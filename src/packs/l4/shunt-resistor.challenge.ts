@@ -68,7 +68,7 @@ export default defineChallenge({
     const face = viz.face(sim.body('lift'), v(0, -0.074, 0.001), 0.022);
     const light = viz.label('Light', 'signal').at(v(-0.62, -0.1, 0.02)), heavy = viz.label('Heavy', 'signal').at(v(0.62, -0.1, 0.02));
     const seat = v(0, 0, 0);
-    let turn = 0, state: 'load' | 'ride' | 'send' = 'load', side = 0, amps = 0, reading = 0, shown = 0, wait = 0, warmth = 0, timer = 0, slow = 0, told = false;
+    let turn = 0, state: 'load' | 'ride' | 'send' = 'load', side = 0, amps = 0, reading = 0, shown = 0, wait = 0, warmth = 0, timer = 0, slow = 0, told = '';
     light.visible = heavy.visible = true;
     return {
       turn: () => turn,
@@ -99,12 +99,21 @@ export default defineChallenge({
         const crate = crates[turn];
         if (state === 'load') {
           if (lift.pos > 0.004 || (wait += dt) < 0.3) return;
+          // Which one comes next depends on the player's timing: nobody can learn the order by failing.
+          if (turn > 0) {
+            const other = turn + (Math.round(sim.time / dt) % (N - turn));
+            crates[turn] = crates[other];
+            crates[other] = crate;
+          }
           seat.z = FLOOR + lift.pos + 0.01 + BOX;
-          crate.place(seat);
+          crates[turn].place(seat);
           sfx('pop');
           state = 'ride';
         } else if (state === 'ride') {
-          if (high && controls.shunt.value === 'tiny' && !told) { told = true; tell('1 mΩ gives a tiny signal. It drowns in the noise.'); }
+          if (high && controls.shunt.value !== 'small' && told !== controls.shunt.value) {
+            told = controls.shunt.value;
+            tell(told === 'tiny' ? '1 mΩ gives a tiny signal. It drowns in the noise.' : '2 Ω gives far more than the 150 mV this chip can read.');
+          }
           if (!controls.left.value && !controls.right.value) return;
           side = controls.right.value ? 1 : -1;
           state = 'send';

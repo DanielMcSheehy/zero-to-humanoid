@@ -7,7 +7,7 @@ const VOLTS = 12, RISE = 0.3; // battery, and metres from the ground to the beam
 /** Two hoists. ohm: the motor's winding. grip: newtons per ampere, and also volts per m/s, as in every DC motor. */
 const HOISTS = [
   { x: -0.42, kg: 2, ohm: 6, grip: 40, half: 0.075 },
-  { x: 0.42, kg: 6, ohm: 2.4, grip: 46, half: 0.1 },
+  { x: 0.42, kg: 9, ohm: 2.4, grip: 46, half: 0.1 },
 ] as const;
 const FUSE_Y = -0.32, FUSE_Z = 0.1, SLOW = 1.5; // seconds a fuse wire takes to warm up
 const BURN = 1.1; // seconds a stuck motor survives

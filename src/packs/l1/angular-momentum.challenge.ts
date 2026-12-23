@@ -2,9 +2,9 @@ import { bench, defineChallenge, v } from '@kit';
 
 /** Jumps in the order they come: the turn that the springboard gives (rad/s) and the flips asked for. */
 const JUMPS = [
-  { spin: 1.05, flips: 1 },
-  { spin: 1.5, flips: 1 },
-  { spin: 2, flips: 2 },
+  { spin: 0.9, flips: 1 },
+  { spin: 1.25, flips: 1 },
+  { spin: 1.5, flips: 2 },
 ] as const;
 const G = 1.62; // the Moon
 const PAD = 0.72, TOP = 0.1; // x of the pads, and their height
@@ -33,7 +33,7 @@ export default defineChallenge({
   hook: 'Mid-jump on the Moon: nothing to push against. Can you turn faster?',
   goal: 'Land on your feet three times. The last jump needs two flips.',
   why: 'With nothing to push on, a robot steers its flip by changing shape, just like a falling cat.',
-  hints: ['Tuck in to spin fast, stretch out to spin slowly.', 'Too far round? Tuck for a shorter time. Upside down? Tuck longer.', 'Stretch out when your head is nearly up again: the feet need time to come out.'],
+  hints: ['Tuck in to spin fast, stretch out to spin slowly.', 'Too far round? Tuck for a shorter time. Upside down? Tuck longer.', 'Stretch out at about 260°, then 200°, then 640°. Too quick? Use slow motion.'],
   simplified: 'The springboard is one short scripted push, and the magnetic soles are a plain pull near a pad.',
   camera: { from: [0, -3.3, 1.15], look: [0, 0, 0.72] },
   mat: { size: [2.3, 1.1] },
@@ -72,7 +72,7 @@ export default defineChallenge({
     const tag = viz.label('');
     const plot = hud.plot({ label: 'Spin', unit: '°/s', min: 0, max: 600, seconds: 5, lines: [{ label: 'Spin', color: 'velocity' }] });
     const L = hud.gauge({ label: 'Angular momentum', unit: 'kg·m²/s', min: 0, max: 1, digits: 2, color: 'signal' });
-    const spinNow = v(0, 0, 0), magnet = v(0, 0, -70), at = v(0, -0.08, 0);
+    const spinNow = v(0, 0, 0), magnet = v(0, 0, -100), at = v(0, -0.08, 0);
     const steady = hold(0.4);
     let shown = -1, jump = 0, side = -1, t = 0, start = 0, contact = 0;
     let phase: 'ready' | 'air' | 'landed' = 'ready';
@@ -104,7 +104,7 @@ export default defineChallenge({
         }
         plot.push(Math.abs(turn.vel) * DEG);
         const down = sim.touching(feet[0]) && sim.touching(feet[1]);
-        if (phase !== 'air') for (let i = 0; i < 2; i++) if (feet[i].pos.z < TOP + FOOT + 0.07) feet[i].push(magnet); // magnetic soles
+        if (phase !== 'air') for (let i = 0; i < 2; i++) if (feet[i].pos.z < TOP + FOOT + 0.14) feet[i].push(magnet); // magnetic soles
         if (jump === JUMPS.length) return;
         controls.jump.enabled = phase === 'ready';
         const { spin: kick, flips } = JUMPS[jump];
@@ -136,7 +136,7 @@ export default defineChallenge({
           return;
         }
         const upright = Math.cos(turn.pos) > 0.95;
-        if (steady(upright && down && Math.abs(turn.vel) < 0.3 && !sim.touching(feet[0], floor)) === 1 && Math.round(contact / 360) >= flips) {
+        if (steady(upright && down && Math.abs(turn.vel) < 0.3 && !sim.touching(feet[0], floor)) === 1 && Math.round(contact / 360) === flips) {
           viz.pop(flips > 1 ? 'Double flip!' : 'Landed!', robot.pos, 'goal');
           sfx('ding');
           face.mood = 'happy';
@@ -175,9 +175,9 @@ export default defineChallenge({
     yield s.wait(1.5);
     yield s.until(() => s.run.ready());
     for (const [open, text] of [
-      [225, 'Tuck in: same angular momentum, much more spin. Then stretch out.'],
-      [130, 'A stronger kick: stretch out sooner.'],
-      [530, 'Two flips: stay tucked for longer.'],
+      [260, 'Tuck in: same angular momentum, much more spin. Then stretch out.'],
+      [200, 'A stronger kick: stretch out sooner.'],
+      [637, 'Two flips: stay tucked for longer.'],
     ] as const) {
       const before = s.run.jump();
       s.say(text);

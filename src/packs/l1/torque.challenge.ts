@@ -7,18 +7,19 @@ const BOLTS = [
   { x: -0.16, need: 24, r: 0.045 },
   { x: 0.1, need: 4, r: 0.022 },
 ] as const;
-const SNAP = 1.4; // times `need`: more than this breaks the bolt
+const SNAP = 1.6; // times `need`: more than this breaks the bolt
 const HAND = 60; // N
 const RINGS = { near: 0.12, middle: 0.3, end: 0.5 } as const; // m from the bolt
 const TURN = 45 / 57.3; // from loose to tight
 const DECK = 0.14, LIFT = 0.12;
+const LEVEL = DECK + 0.1; // height of the wrench when it is on a bolt
 
 export default defineChallenge({
   hook: 'One hand, three bolts. The big one does not care how hard you pull.',
   goal: 'Turn each bolt until it clicks, then let go.',
   why: 'A motor gives torque. The same motor pushes hard close to the joint and weakly at the end of a long arm.',
   hints: ['Pull a yellow ring clockwise, across the wrench, not along it.', 'Bolt will not move? Hold the wrench further from it.', 'Big bolt: the end ring. Tiny bolt: the ring closest to it.'],
-  camera: { from: [-0.05, -1.3, 1.3], look: [-0.06, 0, 0.1] },
+  camera: { from: [-0.05, -0.92, 1.6], look: [-0.06, 0, 0.1] },
   mat: { size: [1.5, 0.9] },
   controls: {
     hand: { type: 'grab', label: 'Pull', bodies: { end: 'End ring', middle: 'Middle ring', near: 'Near ring' }, maxForce: HAND, arrowScale: 0.004 },
@@ -48,6 +49,7 @@ export default defineChallenge({
           <geom type="cylinder" size=".045 .016" mass=".1" material="steel"/>
           <geom type="capsule" size=".013" fromto="0 0 0 .53 0 0" mass=".2" material="steel"/>
           ${Object.entries(RINGS).map(([name, r]) => `<body name="${name}" pos="${r} 0 0">
+            <joint axis="0 0 1" stiffness="20" damping="1" armature=".01"/>
             <geom type="cylinder" size=".034 .02" mass=".03" material="player"/>
           </body>`).join('')}
         </body>
@@ -74,7 +76,10 @@ export default defineChallenge({
       turn: () => turn,
       clicked: () => clicked,
       step(dt) {
-        hand.target.setZ(hand.point.z); // the hand stays level: all of its force is in the plane of the wrench
+        if (hand.body) { // the hand stays level: a drag down the screen, which lowers it, pulls it to the front instead
+          hand.target.y += 2 * (hand.target.z - hand.point.z);
+          hand.target.z = hand.point.z;
+        }
         torque = hand.body ? -((hand.point.x - arm.pos.x) * hand.force.y - (hand.point.y - arm.pos.y) * hand.force.x) : 0;
 
         if (moving > 0) { // up, across to the next bolt, down
@@ -137,7 +142,7 @@ export default defineChallenge({
 
   *solution(s) {
     s.say('60 N on the near ring: only 7 N·m. The bolt stays loose.');
-    yield s.drag('hand', 'near', [-0.3, -0.4, 0], 1);
+    yield s.drag('hand', 'near', [-0.3, -0.4, LEVEL], 1);
     yield s.wait(1.2);
     yield s.drop('hand');
     for (const [ring, far, text] of [
@@ -148,8 +153,8 @@ export default defineChallenge({
       const now = s.run.turn(), at = BOLTS[now].x;
       s.say(text);
       yield s.wait(0.3);
-      yield s.drag('hand', ring, [at + far * 0.95, -far * 0.1, 0], 0.8);
-      yield s.drag('hand', ring, [at + far * 0.6, -far * 0.9, 0], 2.5);
+      yield s.drag('hand', ring, [at + far * 0.95, -far * 0.1, LEVEL], 0.8);
+      yield s.drag('hand', ring, [at + far * 0.6, -far * 0.9, LEVEL], 1.8);
       yield s.until(() => s.run.clicked());
       yield s.drop('hand');
       yield s.wait(1.7);
