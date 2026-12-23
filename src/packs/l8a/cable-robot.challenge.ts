@@ -75,7 +75,7 @@ export default defineChallenge({
         a.copy(b);
         const s = (k + 1) / PIECES;
         b.lerpVectors(from, hook.pos, s);
-        b.z -= 4 * sag * s * (1 - s);
+        b.z = Math.max(0.006, b.z - 4 * sag * s * (1 - s)); // the rest lies on the grass
         pieces[k].set(a, b);
         (pieces[k].object.material as MeshStandardMaterial).color.setHex(colour);
         (pieces[k].object.material as MeshStandardMaterial).emissive.setHex(colour);

@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, CircleGeometry, Color, DirectionalLight, ExtrudeGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping,
+  CanvasTexture, CircleGeometry, Color, DirectionalLight, ExtrudeGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, Shape, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import type { BufferGeometry, Material, Object3D, Texture } from 'three';
@@ -26,8 +26,11 @@ export interface Insets { top: number; right: number; bottom: number; left: numb
 
 const WHITE = new Color(0xffffff);
 const MAT_THICKNESS = 0.014;
-/** The framing of a challenge holds down to this shape; narrower screens zoom out instead of cropping. */
-const MIN_ASPECT = 1.45;
+/**
+ * The framing of a challenge holds down to this shape; narrower screens zoom out instead of cropping.
+ * A scene that is taller than wide holds down to a square, which leaves it some room to move sideways.
+ */
+const MIN_ASPECT = 1.45, MIN_ASPECT_TALL = 1;
 const SLOW_MS = 21, WATCH_MS = 1000, LEAST_RATIO = 0.6;
 
 const FOLLOW_S = 0.45; // how far behind the view follows a body: long enough to smooth out the sway of a walk
@@ -52,6 +55,7 @@ export class Stage {
   private view: StageView | undefined;
   private props: Object3D[] = [];
   private fov = 40;
+  private minAspect = MIN_ASPECT;
   private reach = 2;
   /** How far the view has slid along with what it follows. */
   private readonly slid = new Vector3();
@@ -118,6 +122,7 @@ export class Stage {
     this.scene.add(view.root);
 
     this.fov = view.camera.fov ?? 40;
+    this.minAspect = MIN_ASPECT;
     this.slid.set(0, 0, 0);
     this.resetCamera();
     const distance = this.camera.position.distanceTo(this.orbit.target);
@@ -161,6 +166,34 @@ export class Stage {
     this.camera.position.set(...from).add(this.slid);
     this.orbit.update();
     this.orbit.enableDamping = !reducedMotion();
+  }
+
+  /** Frames a scene by its shape, once it stands in its first view: the things in `root`, and other points it needs. */
+  measure(root: Object3D, points: readonly Vector3[]): void {
+    const { from, look } = this.view!.camera, camera = new PerspectiveCamera(this.fov, 1), at = new Vector3();
+    camera.up.set(0, 0, 1);
+    camera.position.set(...from);
+    camera.lookAt(...look);
+    camera.updateMatrixWorld();
+    let wide = 0, low = 1, high = -1;
+    const add = (point: Vector3) => {
+      const { x, y, z } = point.project(camera);
+      if (z > 1) return; // behind the viewer
+      wide = Math.max(wide, Math.abs(x));
+      low = Math.max(-1, Math.min(low, y));
+      high = Math.min(1, Math.max(high, y));
+    };
+    for (const point of points) add(at.copy(point));
+    root.updateMatrixWorld(true);
+    root.traverseVisible((o) => {
+      if (!(o instanceof Mesh) || o instanceof InstancedMesh) return;
+      const geometry = o.geometry as BufferGeometry;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      const { min, max } = geometry.boundingBox!;
+      if (min.x <= max.x) for (let k = 0; k < 8; k++) add(at.set(k & 1 ? max.x : min.x, k & 2 ? max.y : min.y, k & 4 ? max.z : min.z).applyMatrix4(o.matrixWorld));
+    });
+    if ((high - low) / 2 > wide) this.minAspect = MIN_ASPECT_TALL;
+    this.frame();
   }
 
   /**
@@ -269,7 +302,7 @@ export class Stage {
   private frame({ top, right, bottom, left } = this.shown): void {
     const { width, height, camera } = this;
     const freeW = Math.max(80, width - left - right), freeH = Math.max(80, height - top - bottom);
-    const zoomOut = Math.max(1, MIN_ASPECT / (freeW / freeH));
+    const zoomOut = Math.max(1, this.minAspect / (freeW / freeH));
     camera.fov = (2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) * zoomOut * (height / freeH)) * 180) / Math.PI;
     camera.aspect = width / height;
     camera.setViewOffset(width, height, (right - left) / 2, (bottom - top) / 2, width, height);

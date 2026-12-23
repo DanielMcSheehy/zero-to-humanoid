@@ -31,10 +31,11 @@ export default defineChallenge({
     'By hand: line the probe up with the green line first, then slide it in along the line.',
     'By hand, the stick aims the probe: up and down tilts it, left and right turns it.',
   ],
-  camera: { from: [0.1, -1.75, 0.72], look: [0.07, 0, 0.35] },
+  simplified: 'A screen is flat, so near a green line the hand finds its depth by itself. The joint angles are solved as on a real arm.',
+  camera: { from: [0.096, -1.54, 0.67], look: [0.07, 0, 0.35] },
   mat: { size: [1.2, 0.8] },
   controls: {
-    hand: { type: 'handle', label: 'Probe tip', at: START, x: [-0.2, 0.5], y: [-0.3, 0.3], z: [0.05, 0.75] },
+    hand: { type: 'handle', label: 'Probe tip', at: START, x: [-0.2, 0.5], z: [0.05, 0.75] },
     joint: { type: 'choice', label: 'Joint', options: { j1: '1', j2: '2', j3: '3', j4: '4', j5: '5', j6: '6' }, value: 'j1' },
     stick: { type: 'pad', label: 'Turn joint / aim', keys: 'arrows' },
   },
@@ -47,7 +48,8 @@ export default defineChallenge({
   </worldbody>`),
   start({ sim, viz, hud, controls, tell, sfx, hold }) {
     const arm = openArm({ sim, viz }, model);
-    arm.show.axes(0.07);
+    arm.show.axes(0.07, false); // six numbers would hide the arm on a phone
+    const number = viz.label('', 'player');
     // Round one, forward kinematics: the green arm stands ready at the first socket, the probe in line with it.
     const first = SOCKETS[0], ready = v(0, 0, 0), readyWay = pointing(first.tilt, first.turn, v(0, 0, 0));
     ready.set(...first.at).addScaledVector(readyWay, -0.13);
@@ -65,8 +67,19 @@ export default defineChallenge({
       return { ...s, open, line, seat: floor.addScaledVector(open, BALL), done: false };
     });
     const need = viz.line('danger', { width: 0.003 }), along = v(0, 0, 0), way = v(0, 0, 0), quat = new Quaternion(), swing = new Quaternion(), Z = v(0, 0, 1);
+    /** Depth for the hand at x, z: that of a green line close by, as if a guide leads the probe in. */
+    const depth = (x: number, z: number): number => {
+      let y = 0;
+      for (let i = 0; i < goals.length; i++) {
+        const { seat, open } = goals[i], flat = open.x * open.x + open.z * open.z;
+        const along = Math.min(0.18, Math.max(-0.02, ((x - seat.x) * open.x + (z - seat.z) * open.z) / flat));
+        const away = Math.hypot(x - seat.x - along * open.x, z - seat.z - along * open.z), k = Math.min(1, Math.max(0, (0.07 - away) / 0.03));
+        y += k * k * (3 - 2 * k) * (seat.y + along * open.y); // the lines are too far apart to mix
+      }
+      return y;
+    };
     const settled = hold(0.4), matched = hold(0.4);
-    let six = false, tilt = 0, turn = 0, plugged = 0, share = 0, angle = 0, far = 0, wrong = 0, near = goals[0], reach = 0;
+    let six = false, tilt = 0, turn = 0, plugged = 0, share = 0, angle = 0, far = 0, wrong = 0, near = goals[0], reach = 0, close = 0;
     return {
       plugged: () => plugged,
       byHand: () => six,
@@ -86,7 +99,12 @@ export default defineChallenge({
           hand.value.copy(arm.tip.pos); // the knob rides along until it is its turn
           far = arm.tip.pos.distanceTo(ready);
           angle = (along.copy(Z).applyQuaternion(arm.tip.quat).angleTo(readyWay) * 180) / Math.PI;
-          share = matched(far < 0.02 && angle < 10);
+          share = matched(far < 0.03 && angle < 12);
+          close = far < 0.07 && angle < 25 && stick.value.x === 0 ? close + dt : 0;
+          if (close > 2.5) {
+            close = -6;
+            tell(far < 0.03 ? 'Nearly: the angle must be within 12°. Turn the wrist, joints 4 and 5.' : 'Nearly: bring the tip within 3 cm of the green one. Turn a joint a little.');
+          }
           if (share < 1) return;
           share = 0;
           six = true;
@@ -106,6 +124,7 @@ export default defineChallenge({
         pointing(tilt, turn, along);
         quat.premultiply(swing.setFromUnitVectors(way.copy(Z).applyQuaternion(quat), along));
         quat.multiply(swing.setFromAxisAngle(Z, -3 * dt * arm.joints[5].pos)).normalize();
+        hand.value.y = depth(hand.value.x, hand.value.z);
         arm.toHand(hand.value, quat);
         arm.step();
         const { pos } = arm.tip;
@@ -129,7 +148,7 @@ export default defineChallenge({
           near.line.hide();
         }
         // At the mouth but crooked: say why it does not go in.
-        const stuck = far < 0.09 && far > 0.02 && angle > 25 && arm.tip.vel.length() < 0.02;
+        const stuck = far < 0.11 && far > 0.02 && angle > 25 && arm.tip.vel.length() < 0.02;
         wrong = stuck ? wrong + dt : 0;
         if (wrong > 1.2) {
           wrong = -6;
@@ -139,16 +158,19 @@ export default defineChallenge({
         reach = miss > 0.02 ? reach + dt : 0;
         if (reach > 1) {
           reach = -6;
-          tell('No joint angles can put the probe there.');
+          tell('The arm cannot reach that spot at this angle. Aim the probe with the stick.');
         }
       },
       progress: () => ((six ? 1 : 0) + plugged + share) / 4,
       frame() {
         arm.frame();
+        number.visible = !six;
         if (six) pick.hide();
         else {
           const { xanchor, xaxis } = sim.data, at = 3 * arm.joints[Number(controls.joint.value[1]) - 1].id;
           pick.set(hub.fromArray(xanchor, at), way.fromArray(xaxis, at).multiplyScalar(controls.stick.value.x < 0 ? -0.8 : 0.8));
+          number.text = controls.joint.value[1];
+          number.at(hub, 0.11);
         }
         off.set(angle);
         spot.set(far === Infinity ? 0 : far * 100);

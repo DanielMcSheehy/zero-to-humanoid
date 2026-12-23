@@ -22,7 +22,7 @@ export default defineChallenge({
   camera: { from: [-0.05, -0.92, 1.6], look: [-0.06, 0, 0.1] },
   mat: { size: [1.5, 0.9] },
   controls: {
-    hand: { type: 'grab', label: 'Pull', bodies: { end: 'End ring', middle: 'Middle ring', near: 'Near ring' }, maxForce: HAND, arrowScale: 0.004 },
+    hand: { type: 'grab', label: 'Pull', bodies: { end: 'End ring', middle: 'Middle ring', near: 'Near ring' }, maxForce: HAND, plane: 'level', arrowScale: 0.004 },
   },
   mjcf: bench(`
     <default><geom contype="0" conaffinity="0"/></default>
@@ -49,7 +49,6 @@ export default defineChallenge({
           <geom type="cylinder" size=".045 .016" mass=".1" material="steel"/>
           <geom type="capsule" size=".013" fromto="0 0 0 .53 0 0" mass=".2" material="steel"/>
           ${Object.entries(RINGS).map(([name, r]) => `<body name="${name}" pos="${r} 0 0">
-            <joint axis="0 0 1" stiffness="20" damping="1" armature=".01"/>
             <geom type="cylinder" size=".034 .02" mass=".03" material="player"/>
           </body>`).join('')}
         </body>
@@ -76,10 +75,6 @@ export default defineChallenge({
       turn: () => turn,
       clicked: () => clicked,
       step(dt) {
-        if (hand.body) { // the hand stays level: a drag down the screen, which lowers it, pulls it to the front instead
-          hand.target.y += 2 * (hand.target.z - hand.point.z);
-          hand.target.z = hand.point.z;
-        }
         torque = hand.body ? -((hand.point.x - arm.pos.x) * hand.force.y - (hand.point.y - arm.pos.y) * hand.force.x) : 0;
 
         if (moving > 0) { // up, across to the next bolt, down

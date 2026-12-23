@@ -83,7 +83,7 @@ export default defineChallenge({
   why: 'The rods hold the tool level, so the wrist needs no motor to do it. Two more motors turn the base and the hand.',
   hints: ['With a locked wrist, the box tips when the arm moves. Try the rods.', 'Each rod runs parallel to an arm, so the hand keeps the angle of the base.', 'Lift the box above the stack first, then go right, then down. Then let go.'],
   simplified: 'The suction is simply on or off, and it loses a box that tips more than 25 degrees. Waiting boxes roll in by script.',
-  camera: { from: [-0.05, -2, 0.95], look: [-0.08, 0, 0.33] },
+  camera: { from: [-0.06, -1.55, 0.81], look: [-0.08, 0, 0.33] },
   mat: { size: [1.1, 0.7] },
   controls: {
     hand: { type: 'handle', label: 'Hand', at: [HOME.x, -0.1, HOME.z], x: [-0.16, 0.27], z: [0.27, 0.66], geoms: ['pad'] },
@@ -101,7 +101,7 @@ export default defineChallenge({
     const labels = [viz.label('', 'signal'), viz.label('', 'signal')], at = v(0, 0, 0), axis = v(0, 0, 0), spot = v(0, 0, 0);
     const want = { ...HOME }, angle = { ...home };
     const settled = hold(0.4), standing = hold(0.6);
-    let held = -1, stacked = 0, first = 0, y = 0, final = 0, wasOn = controls.grip.value;
+    let held = -1, stacked = 0, first = 0, y = 0, final = 0, wasOn = controls.grip.value, fell = false;
 
     /** Degrees between the up of a body and the real up; positive when it leans to the right. */
     const lean = (body: typeof hand) => {
@@ -150,7 +150,7 @@ export default defineChallenge({
             sfx('tap');
             break;
           }
-          if (held < 0 && !wasOn) tell('Nothing to hold here. Press the pad onto a box.');
+          if (held < 0 && !wasOn) tell(leaning < 12 ? 'Nothing to hold here. Press the pad onto a box.' : 'The pad is tilted, so it cannot seal. What could keep the hand level?');
         } else if (held >= 0 && leaning > PEEL) {
           release();
           sfx('pop');
@@ -158,7 +158,9 @@ export default defineChallenge({
         }
         wasOn = on;
 
+        if (fell) return;
         for (let i = 0; i < 3; i++) if (sim.touching(shapes[i], floor)) {
+          fell = true;
           sfx('thud');
           fail(controls.rods.value ? 'A box fell. Lift it over the stack, then lower it.' : 'The box fell: a locked wrist tips with the arm. Use the levelling rods.');
           return;
