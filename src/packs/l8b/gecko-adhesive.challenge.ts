@@ -43,7 +43,7 @@ export default defineChallenge({
   </worldbody><actuator>${craneMotors(40, 90)}</actuator>`),
 
   start({ sim, controls, viz, hud, tell, sfx }) {
-    const arm = new Crane(sim, 8, 0.6, 6), push = sim.actuator('tool_x'), START = arm.body.pos.x, panes = PANES.map((p, i) => ({ ...p, load: new Load(sim, `pane_${i}`) }));
+    const arm = new Crane(sim, 6, 0.6, 6), push = sim.actuator('tool_x'), START = arm.body.pos.x, panes = PANES.map((p, i) => ({ ...p, load: new Load(sim, `pane_${i}`) }));
     const rows = ROWS.map((z) => ({ z, stuck: false, dusty: false, anchor: 0, last: 0, rest: 0, along: 0, away: 0 }));
     const face = viz.face(arm.body, v(-0.036, -0.062, 0.012), 0.026);
     viz.zone('box', v(0.05, 0.12, 0.2), v(BAY, 0, FLOOR + 0.2));
@@ -76,6 +76,8 @@ export default defineChallenge({
         if (turn === panes.length) return;
         const { load, from: low, to: high } = panes[turn];
         let dirty = 0, slipped = false, peeled = false;
+        // Glass that stands is let go by pulling the pad off sideways, also when the hand wanders up a little.
+        const aside = x - (knob.x - KNOB), leaving = load.body.pos.z - HALF < FLOOR + 0.004 && aside > 0.004 && aside > knob.z - z;
         for (const row of rows) {
           load.find(x, z + row.z);
           const gap = -THIN - load.lx, h = load.lz;
@@ -93,7 +95,7 @@ export default defineChallenge({
           const limit = STRONG * (row.dusty ? DUSTY : 1), speed = (h - row.last) / dt;
           row.last = h;
           // They grip in one direction only: when the glass pulls down on them.
-          row.anchor = Math.min(row.anchor, h);
+          row.anchor = leaving ? h : Math.min(row.anchor, h);
           row.along = Math.max(0, STIFF * (h - row.anchor) + (h > row.anchor ? DAMP * speed : 0));
           if (row.along > limit) {
             row.anchor = h - (0.4 * limit) / STIFF;
