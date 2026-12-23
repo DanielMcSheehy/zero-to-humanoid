@@ -32,6 +32,8 @@ export const colorOf = (q: Quantity) => `var(--${q})`;
 
 /** Number of digits that makes the smallest visible change readable. */
 export const digitsOf = (min: number, max: number) => (max - min >= 50 ? 0 : max - min >= 5 ? 1 : 2);
+/** Like toFixed, but never "-0". */
+export const fixed = (value: number, digits: number) => value.toFixed(digits).replace(/^-(0(\.0*)?)$/, '$1');
 
 /** Text that touches the page only when it changes. */
 export class Text {

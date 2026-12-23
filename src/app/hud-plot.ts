@@ -1,10 +1,13 @@
 import type { Plot } from '../core/hud.ts';
 import { QUANTITY, css } from '../viz/palette.ts';
+import type { Quantity } from '../viz/palette.ts';
 import { h } from './dom.ts';
-import { Text, digitsOf } from './hud-parts.ts';
+import { Text, digitsOf, fixed } from './hud-parts.ts';
 
 const PAD_TOP = 7, PAD_BOTTOM = 7, AXIS = 30;
 const VALUES_MS = 120; // numbers that change every frame cannot be read
+const PLAIN_MARK = 'rgb(39 48 79 / 0.55)';
+const MARK_COLORS = Object.fromEntries(Object.entries(QUANTITY).map(([name, color]) => [name, css(color)])) as Record<Quantity, string>;
 
 /** Draws a live plot of the last few seconds. */
 export class PlotView {
@@ -59,7 +62,7 @@ export class PlotView {
     const { plot, width, height, g } = this;
     if (plot.total === this.drawn || width < 10) return;
     this.drawn = plot.total;
-    const { data, capacity, count, head, spec, marks } = plot;
+    const { data, capacity, count, head, spec, marks, markColors } = plot;
     const x0 = AXIS, w = width - x0 - 4, tall = height - PAD_TOP - PAD_BOTTOM, span = spec.max - spec.min;
     const y = (v: number) => PAD_TOP + (1 - (v - spec.min) / span) * tall;
 
@@ -94,13 +97,13 @@ export class PlotView {
     g.rect(x0, 0, w, height);
     g.clip();
     const dx = w / (capacity - 1), start = x0 + w - (count - 1) * dx;
-    g.strokeStyle = 'rgb(39 48 79 / 0.55)';
-    g.lineWidth = 1.5;
-    g.setLineDash(DASH);
     for (let i = 0; i < marks.length; i++) {
       const ago = plot.total - marks[i];
       if (marks[i] < 0 || ago >= count) continue;
-      const at = x0 + w - ago * dx;
+      const at = x0 + w - ago * dx, color = markColors[i];
+      g.strokeStyle = color ? MARK_COLORS[color] : PLAIN_MARK;
+      g.lineWidth = color ? 2 : 1.5;
+      g.setLineDash(color ? SOLID : DASH);
       g.beginPath();
       g.moveTo(at, PAD_TOP);
       g.lineTo(at, height - PAD_BOTTOM);
@@ -127,7 +130,7 @@ export class PlotView {
 
     if (now - this.valuesAt < VALUES_MS || count === 0) return;
     this.valuesAt = now;
-    for (let k = 0; k < data.length; k++) this.values[k].set(data[k][(head - 1 + capacity) % capacity].toFixed(this.digits));
+    for (let k = 0; k < data.length; k++) this.values[k].set(fixed(data[k][(head - 1 + capacity) % capacity], this.digits));
   }
 }
 const DASH = [3, 3], SOLID: number[] = [];

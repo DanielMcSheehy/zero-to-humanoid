@@ -32,6 +32,8 @@ export class Sim {
   rawData!: MjData;
   rawModel!: MjModel;
   dt = 0.002;
+  /** Simulated seconds. A copy: every read through the bindings leaves garbage. */
+  time = 0;
 
   private readonly wrench: DoubleBuffer;
   private readonly refs: Record<Obj, Map<string, Ref>> = {
@@ -39,6 +41,7 @@ export class Sim {
   };
   private contactReader: ContactReader;
   private loaded = false;
+  private readonly _com = new Vector3();
 
   constructor(mj: MainModule, xml: string, files?: ReadonlyMap<string, Uint8Array>) {
     this.mj = mj;
@@ -79,19 +82,17 @@ export class Sim {
     this.forward();
   }
 
-  get time(): number {
-    return this.rawData.time;
-  }
-
   /** Recomputes positions and contacts without advancing time. Call after moving things by hand. */
   forward(): void {
     this.mj.mj_forward(this.rawModel, this.rawData);
+    this.time = this.rawData.time;
     this.contactReader.stale = true;
   }
 
   /** Advances one step. Called by the engine; challenges use the `step` hook instead. */
   step(): void {
     this.mj.mj_step(this.rawModel, this.rawData);
+    this.time = this.rawData.time;
     this.contactReader.stale = true;
   }
 
@@ -137,17 +138,35 @@ export class Sim {
     return this.contactReader.read();
   }
 
+  /**
+   * The common centre of mass of several bodies, each with everything attached below it: a robot and what it carries.
+   * List a body or one below it, not both. Like the getters, it refills one vector, unless you give it your own.
+   */
+  com(bodies: readonly BodyRef[], out: Vector3 = this._com): Vector3 {
+    let mass = 0;
+    out.set(0, 0, 0);
+    for (const body of bodies) {
+      out.addScaledVector(body.com, body.mass);
+      mass += body.mass;
+    }
+    return out.divideScalar(mass);
+  }
+
   /** Total normal force in newtons between two geoms or bodies; with one argument, on everything it touches. */
   contactForce(a: BodyRef | GeomRef, b?: BodyRef | GeomRef): number {
+    const { contacts } = this;
     let sum = 0;
-    for (const c of this.contacts) {
+    for (let i = 0; i < contacts.length; i++) {
+      const c = contacts[i];
       if ((a.owns(c.geom1) && (!b || b.owns(c.geom2))) || (a.owns(c.geom2) && (!b || b.owns(c.geom1)))) sum += c.normalForce;
     }
     return sum;
   }
 
   touching(a: BodyRef | GeomRef, b?: BodyRef | GeomRef): boolean {
-    for (const c of this.contacts) {
+    const { contacts } = this;
+    for (let i = 0; i < contacts.length; i++) {
+      const c = contacts[i];
       if ((a.owns(c.geom1) && (!b || b.owns(c.geom2))) || (a.owns(c.geom2) && (!b || b.owns(c.geom1)))) return true;
     }
     return false;

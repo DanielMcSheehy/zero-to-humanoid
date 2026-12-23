@@ -185,6 +185,21 @@ describe('push', () => {
   });
 });
 
+test('com joins a robot, the parts below it and a free body it carries', () => {
+  const sim = make(bench(`<worldbody>
+    <body name="robot" pos="0 0 1"><freejoint/><geom size=".05" mass="2"/><body pos=".3 0 .1"><geom size=".05" mass="1"/></body></body>
+    <body name="crate" pos=".6 .2 1.2"><freejoint/><geom size=".05" pos="0 0 .1" mass="3"/></body>
+  </worldbody>`));
+  const robot = sim.body('robot'), crate = sim.body('crate'), out = new Vector3();
+  near(sim.com([robot]), new Vector3(0.1, 0, 3.1 / 3), 1e-12);
+  expect(sim.com([robot, crate], out)).toBe(out);
+  near(out, new Vector3(0.35, 0.1, 7 / 6), 1e-12); // (2 * 0 + 1 * 0.3 + 3 * 0.6) / 6, and so on
+  crate.place({ x: -0.6, y: 0, z: 1.2 });
+  sim.forward();
+  near(sim.com([robot, crate]), new Vector3(-0.25, 0, 7 / 6), 1e-12);
+  near(out, new Vector3(0.35, 0.1, 7 / 6), 1e-12); // a vector of your own is left alone
+});
+
 test('place moves free and mocap bodies and explains itself otherwise', () => {
   const sim = make(bench(`<worldbody><body name="fixed"/><body name="ghost" mocap="true"><geom size=".01" contype="0"/></body>
     <body name="ball"><freejoint/><geom size=".02"/></body></worldbody>`));

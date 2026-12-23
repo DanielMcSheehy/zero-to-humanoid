@@ -520,6 +520,8 @@ function bridgeView({ ros, show }: Panel): View {
     el: h('div', {},
       h('p', { class: 'ros-about' }, 'Extra, for people with a real ROS 2 machine. The game never needs it. Start the other side with:'),
       h('pre', {}, 'ros2 launch rosbridge_server rosbridge_websocket_launch.xml'),
+      h('p', { class: 'ros-about' }, 'Messages carry the time of the game, which starts at 0 again with every restart. While you send topics, the game sends that time as /clock. Your ROS nodes need this setting, or they reject the messages as too old:'),
+      h('pre', {}, 'use_sim_time:=true'),
       form,
       h('p', { class: 'ros-status', role: 'status' }, h('span', { class: 'ros-chip', 'data-status': status === 'on' ? 'succeeded' : status === 'connecting' ? 'executing' : '' },
         { off: 'Not connected', connecting: 'Connecting', on: 'Connected' }[status])),

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { addressProblem, Rosbridge } from '../src/ros/bridge.ts';
 import type { Socket } from '../src/ros/bridge.ts';
 import { QOS, Ros } from '../src/ros/graph.ts';
+import { toSeconds } from '../src/ros/messages.ts';
+import type { Time } from '../src/ros/messages.ts';
 
 type Packet = Record<string, unknown> & { op: string };
 
@@ -26,7 +28,9 @@ class FakeSocket implements Socket {
     if (this.subscribed.has(topic)) this.receive({ op: 'publish', topic, msg });
   }
   receive(packet: unknown): void { (this.onmessage as (e: { data: string }) => void)({ data: JSON.stringify(packet) }); }
-  ops(op: string): Packet[] { return this.sent.filter((p) => p.op === op); }
+  /** Everything but /clock, which has its own tests. */
+  ops(op: string): Packet[] { return this.sent.filter((p) => p.op === op && p.topic !== '/clock'); }
+  get clock(): Packet[] { return this.sent.filter((p) => p.topic === '/clock'); }
 }
 
 let bridge: Rosbridge;
@@ -61,7 +65,7 @@ test('sends a topic to the robot and brings another one in', () => {
   bridge.link('/odom', 'nav_msgs/msg/Odometry', 'send'); // chosen before connecting
   const socket = connect();
   bridge.link('/cmd_vel', TWIST, 'receive');
-  expect(socket.sent).toMatchObject([
+  expect([...socket.ops('advertise'), ...socket.ops('subscribe')]).toMatchObject([
     { op: 'advertise', topic: '/odom', type: 'nav_msgs/msg/Odometry', latch: false },
     { op: 'subscribe', topic: '/cmd_vel', type: TWIST },
   ]);
@@ -174,6 +178,74 @@ test('follows the running graph when the challenge restarts', () => {
   expect(socket.ops('subscribe').length).toBe(1);
   bridge.disconnect();
   expect(next.nodes.size).toBe(1);
+});
+
+const seconds = ({ msg }: Packet) => {
+  const { clock } = msg as { clock: Time };
+  return toSeconds(clock);
+};
+
+test('sends /clock only while something goes out', () => {
+  const { bridge, spin, connect, ros } = setup();
+  const pub = ros.node('/n').publisher('/odom', 'nav_msgs/msg/Odometry');
+  const socket = connect();
+  bridge.link('/cmd_vel', TWIST, 'receive');
+  spin(100);
+  expect(socket.clock).toEqual([]);
+
+  bridge.link('/odom', 'nav_msgs/msg/Odometry', 'send');
+  expect(socket.clock).toMatchObject([
+    { op: 'advertise', type: 'rosgraph_msgs/msg/Clock' }, { op: 'publish', msg: { clock: { sec: 0, nanosec: 198e6 } } },
+  ]);
+  for (let i = 0; i < 1000; i++) {
+    pub.publish();
+    spin();
+  }
+  const times = socket.clock.slice(1).map(seconds);
+  expect(times.length, 'about 50 a second').toBeGreaterThan(95);
+  expect(times.length).toBeLessThan(105);
+  expect(times.every((t, i) => i === 0 || t > times[i - 1])).toBe(true);
+  expect(times.at(-1)).toBeGreaterThan(2.17);
+
+  bridge.link('/image', 'sensor_msgs/msg/Image', 'send');
+  bridge.unlink('/odom');
+  expect(socket.clock.filter((p) => p.op !== 'publish').length, 'one topic is still sent').toBe(1);
+  bridge.unlink('/image');
+  const sent = socket.clock.length;
+  expect(socket.clock.at(-1)!.op).toBe('unadvertise');
+  spin(100);
+  expect(socket.clock.length).toBe(sent);
+});
+
+test('a restart sets /clock back to 0 before any message of the new attempt', () => {
+  const { bridge, ros, spin, connect } = setup();
+  ros.node('/n').publisher('/map', 'nav_msgs/msg/OccupancyGrid', QOS.latched).publish();
+  bridge.link('/map', 'nav_msgs/msg/OccupancyGrid', 'send');
+  const socket = connect();
+  spin(1000);
+  const before = socket.sent.length;
+  const next = new Ros();
+  next.node('/n').publisher('/map', 'nav_msgs/msg/OccupancyGrid', QOS.latched).publish();
+  for (let i = 0; i < 50; i++) next.spin(i * 0.002);
+  const after = socket.sent.slice(before);
+  expect(after.filter((p) => p.op !== 'publish'), 'the connection stays as it is').toEqual([]);
+  expect(after.map((p) => p.topic).slice(0, 2)).toEqual(['/clock', '/map']);
+  expect(after.filter((p) => p.topic === '/clock').map((p) => +seconds(p).toFixed(6))).toEqual([0, 0.02, 0.04, 0.06, 0.08]);
+});
+
+test('/clock waits when the connection is slow, and is announced again on the next one', () => {
+  const { bridge, spin, connect } = setup();
+  bridge.link('/cmd_vel', TWIST, 'send');
+  const first = connect();
+  first.bufferedAmount = 2 << 20;
+  spin(100);
+  expect(first.clock.filter((p) => p.op === 'publish').length, 'only the one before it got slow').toBe(1);
+  bridge.disconnect();
+  spin(100);
+  const second = connect();
+  spin(100);
+  expect(second.clock[0].op).toBe('advertise');
+  expect(second.clock.length).toBeGreaterThan(9);
 });
 
 test('explains addresses that cannot work', () => {

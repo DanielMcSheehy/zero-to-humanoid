@@ -11,6 +11,8 @@ import type { Stage } from './stage.ts';
 interface Movable { control: string; body?: string; knob?: Knob; meshes: Mesh[]; outlines: Mesh[] }
 
 const KNOB_RADIUS = 0.028;
+/** A camera that looks down more steeply than this counts as "from above", as for the arrow keys. */
+const FROM_ABOVE = -0.82;
 const ONE = new Vector3(1, 1, 1);
 
 /** Drags things in the scene with the mouse or a finger. Everything else on the canvas turns the camera. */
@@ -157,7 +159,10 @@ export class Pointer {
     this.held = { movable, id: e.pointerId };
     const { ray } = this.caster;
     if (movable.body !== undefined) {
+      // Down on the screen is straight down in the world, not towards the viewer. From above, things slide level.
       stage.camera.getWorldDirection(this.normal);
+      if (this.normal.z < FROM_ABOVE) this.normal.set(0, 0, 1);
+      else this.normal.setZ(0).normalize();
       this.plane.setFromNormalAndCoplanarPoint(this.normal, this.hit);
       const body = session.sim.body(movable.body);
       const local = this.offset.copy(this.hit).sub(body.pos).applyQuaternion(this.quat.copy(body.quat).invert());

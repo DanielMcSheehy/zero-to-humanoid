@@ -49,10 +49,10 @@ export const LEVEL_COLOR = [0x5f86ab, 0x7f79b5, 0xb67b62, 0x4a9088, 0x966b92, 0x
 export const css = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
 const HEAT = [0x3b6fd6, 0x7fb2e5, 0xf2e9c9, 0xffa73d, 0xe0312f];
+const mix = (a: number, b: number, k: number, shift: number) => Math.round(((a >> shift) & 255) * (1 - k) + ((b >> shift) & 255) * k) << shift;
 /** Blue (0) through sand (0.5) to red (1), for temperature, pressure or stress. */
 export function heat(t: number): number {
   const x = Math.min(1, Math.max(0, t)) * (HEAT.length - 1);
-  const i = Math.min(HEAT.length - 2, Math.floor(x)), k = x - i;
-  const mix = (shift: number) => Math.round(((HEAT[i] >> shift) & 255) * (1 - k) + ((HEAT[i + 1] >> shift) & 255) * k);
-  return (mix(16) << 16) | (mix(8) << 8) | mix(0);
+  const i = Math.min(HEAT.length - 2, Math.floor(x)), k = x - i, a = HEAT[i], b = HEAT[i + 1];
+  return mix(a, b, k, 16) | mix(a, b, k, 8) | mix(a, b, k, 0);
 }

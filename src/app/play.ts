@@ -153,7 +153,7 @@ class Game implements Mounted {
     let ready = false; // the first onStart comes from inside the constructor of Session
     this.session = create({
       onStart: () => { if (ready) this.attach(); },
-      onTell: (text) => this.tell(text),
+      onTell: (text) => { if (!ready || this.session.state === 'playing') this.tell(text); },
       onSfx: playSound,
       onPass: (assisted) => this.passed(assisted),
       onFail: (reason) => this.failed(reason),
@@ -459,7 +459,7 @@ class Game implements Mounted {
 
   private failed(reason: string): void {
     playSound('fail');
-    this.hintBox.hidden = true;
+    this.hintBox.hidden = this.told.hidden = true;
     clearTimeout(this.timer);
     this.timer = window.setTimeout(() => this.showResult('fail',
       h('div', {}, h('h2', {}, 'Not yet'), h('p', {}, reason)),
@@ -469,6 +469,7 @@ class Game implements Mounted {
   private completed: number | undefined;
   private passed(assisted: boolean): void {
     playSound('win');
+    this.told.hidden = true;
     const { levelCompleted } = saves.markPassed(this.id, assisted ? 'solution' : 'self');
     this.completed ??= levelCompleted;
     if (!reducedMotion()) {

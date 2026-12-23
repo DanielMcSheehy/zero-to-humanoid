@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import type { Gauge, Hud } from '../core/hud.ts';
 import type { Label } from '../viz/viz.ts';
 import { h } from './dom.ts';
-import { Text, colorOf, digitsOf } from './hud-parts.ts';
+import { Text, colorOf, digitsOf, fixed } from './hud-parts.ts';
 import { PlotView } from './hud-plot.ts';
 import type { Stage } from './stage.ts';
 
@@ -136,7 +136,7 @@ class GaugeView {
   }
   draw(): void {
     const { value, spec: { min, max, goal } } = this.gauge;
-    this.value.set(value.toFixed(this.digits).replace(/^-(0(\.0*)?)$/, '$1'));
+    this.value.set(fixed(value, this.digits));
     const k = Math.round(Math.min(1, Math.max(0, (value - min) / (max - min))) * 500) / 500;
     if (k !== this.k) {
       this.k = k;

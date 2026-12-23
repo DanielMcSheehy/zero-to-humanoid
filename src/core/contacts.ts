@@ -71,7 +71,7 @@ export class ContactReader {
       sim.mj.mj_contactForce(sim.rawModel, sim.rawData, i, this.wrench);
       const fn = force[0], f1 = force[1], f2 = force[2];
       contact.normalForce = fn;
-      contact.frictionForce = Math.hypot(f1, f2);
+      contact.frictionForce = Math.sqrt(f1 * f1 + f2 * f2);
       contact.force.set(
         fn * f64[f] + f1 * f64[f + 3] + f2 * f64[f + 6],
         fn * f64[f + 1] + f1 * f64[f + 4] + f2 * f64[f + 7],

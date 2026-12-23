@@ -28,7 +28,8 @@ export class Grabber {
   }
 
   apply(): void {
-    for (const { state, bodies, maxForce } of this.grips) {
+    for (let i = 0; i < this.grips.length; i++) {
+      const { state, bodies, maxForce } = this.grips[i];
       if (!state.body) continue;
       const body = bodies.get(state.body)!;
       this.quat.copy(body.quat);

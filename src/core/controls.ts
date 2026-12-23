@@ -43,7 +43,13 @@ export interface HandleSpec extends Base {
   knob?: boolean;
 }
 /** Lets the player pull bodies around with a spring, never harder than `maxForce` newtons. */
-export interface GrabSpec extends Base { type: 'grab'; bodies: Readonly<Record<string, string>>; maxForce: number }
+export interface GrabSpec extends Base {
+  type: 'grab';
+  bodies: Readonly<Record<string, string>>;
+  maxForce: number;
+  /** Metres per newton of the hand's arrow, to compare it with other arrows. Default: 32 cm at `maxForce`. */
+  arrowScale?: number;
+}
 
 export type ControlSpec = SliderSpec | HoldSpec | TapSpec | ToggleSpec | ChoiceSpec | PadSpec | HandleSpec | GrabSpec;
 export type ControlSpecs = Readonly<Record<string, ControlSpec>>;

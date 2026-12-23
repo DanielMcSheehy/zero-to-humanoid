@@ -32,8 +32,9 @@ export class Plot {
   /** Index of the next sample, and how many are filled. */
   head = 0;
   count = 0;
-  /** Vertical marks, such as "pushed here", as sample numbers. */
+  /** Vertical marks, such as "pushed here", as sample numbers, and their colours. */
   readonly marks = new Float64Array(64).fill(-1);
+  readonly markColors = new Array<Quantity | undefined>(64).fill(undefined);
   total = 0;
   private markHead = 0;
   private wait = 0;
@@ -57,9 +58,10 @@ export class Plot {
     this.count = Math.min(this.count + 1, this.capacity);
     this.total++;
   }
-  /** Draws a vertical tick at the current moment. */
-  mark(): void {
+  /** Draws a vertical line at the current moment. Give it a colour to tell kinds apart, such as 'goal' and 'danger'. */
+  mark(color?: Quantity): void {
     this.marks[this.markHead] = this.total;
+    this.markColors[this.markHead] = color;
     this.markHead = (this.markHead + 1) % this.marks.length;
   }
 }

@@ -52,8 +52,8 @@ export class SceneSync {
       mesh.position.fromArray(p, 3 * id);
       mesh.quaternion.set(q[4 * id + 1], q[4 * id + 2], q[4 * id + 3], q[4 * id]);
     }
-    for (const t of this.tendons) this.syncTendon(t.id, t.mesh);
-    for (const s of this.soft) this.syncSoft(s);
+    for (let i = 0; i < this.tendons.length; i++) this.syncTendon(this.tendons[i].id, this.tendons[i].mesh);
+    for (let i = 0; i < this.soft.length; i++) this.syncSoft(this.soft[i]);
   }
 
   /** Geom ids of a body and, by default, everything attached below it. */

@@ -302,7 +302,21 @@ describe('visual helpers', () => {
     }
     const share = (volume: number) => (volume / 0.8 ** 3) * 4000;
     [8 * 0.1 * 0.2 * 0.3, (4 / 3) * Math.PI * 0.2 ** 3, Math.PI * 0.2 ** 2 * 0.2].forEach((volume, k) => expect(inside[k] / share(volume)).toBeCloseTo(1, 0));
-    expect(ball.object.material.uniforms.halfZ.value, 'fill needs a height').toBe(0.2);
+    expect(ball.uniforms.halfZ.value, 'fill needs a height').toBe(0.2);
+  });
+
+  test('zones share one shader program, not their fill', () => {
+    const { viz } = make(xml);
+    const at = { x: 0, y: 0, z: 0 }, zones = [viz.zone('box', { x: 0.1, y: 0.2, z: 0.3 }, at), viz.zone('ball', { x: 0.2, y: 0, z: 0 }, at)];
+    const shaders = zones.map(({ object: { material } }) => {
+      const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' } as Parameters<Material['onBeforeCompile']>[0];
+      material.onBeforeCompile(shader, undefined as never);
+      return { ...shader, key: material.customProgramCacheKey() };
+    });
+    expect(shaders[0].key).toBe(shaders[1].key);
+    expect(shaders[0].fragmentShader).toBe(shaders[1].fragmentShader);
+    zones[0].fill = 0.7;
+    expect(shaders.map((s) => s.uniforms.fill.value)).toEqual([0.7, 0]);
   });
 
   test('contact arrows push the given body, whichever geom comes first', () => {
@@ -325,6 +339,28 @@ describe('visual helpers', () => {
     ghost.children.forEach((copy, i) => near(copy.getWorldPosition(new Vector3()), real[i].getWorldPosition(new Vector3())));
     expect(ghost.children.length).toBe(2);
     expect(((ghost.children[0] as Mesh).material as { color: Color } & Material).color.getHex()).toBe(QUANTITY.goal);
+  });
+
+  test('a puff swells near its nozzle, then is gone', () => {
+    const { viz } = make(xml);
+    const at = { x: 0.2, y: 0, z: 1 }, m = new Matrix4(), pos = new Vector3(), size = new Vector3();
+    const mesh = viz.root.children.find((o): o is InstancedMesh => o instanceof InstancedMesh)!;
+    viz.puff(at, { x: -1, y: 0, z: 0 }, { count: 60, size: 0.03 }); // more than the pool holds
+    const after = (dt: number) => {
+      viz.tick(dt);
+      viz.sync();
+      let biggest = 0, far = 0;
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, m);
+        biggest = Math.max(biggest, size.setFromMatrixScale(m).x);
+        if (size.x > 0) far = Math.max(far, pos.setFromMatrixPosition(m).distanceTo(at));
+      }
+      return { biggest, far };
+    };
+    const young = after(0.02), grown = after(0.4);
+    expect(grown.biggest).toBeGreaterThan(1.5 * young.biggest);
+    expect(grown.far).toBeLessThan(0.25);
+    expect(after(0.5).biggest).toBe(0);
   });
 
   test('pop-ups rise and disappear', () => {

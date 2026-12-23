@@ -1,4 +1,5 @@
 import { listenQos, running } from './graph.ts';
+import { setTime } from './messages.ts';
 import type { Publisher, Ros, RosNode, Subscription } from './graph.ts';
 import { isMessageType, messageShape } from './messages.ts';
 import type { MessageType } from './messages.ts';
@@ -27,6 +28,8 @@ interface Call { resolve(values: unknown): void; reject(error: Error): void; tim
 
 const CONNECT_TIMEOUT = 8000;
 const CALL_TIMEOUT = 5000;
+/** Simulated seconds between two /clock messages. */
+const CLOCK_PERIOD = 0.02;
 /** Bytes waiting in the socket before messages are skipped instead of piling up. */
 const FULL = 1 << 20;
 
@@ -50,6 +53,7 @@ export function addressProblem(url: string, securePage: boolean): string | null 
 /**
  * Optional link to a real ROS 2 machine that runs rosbridge (protocol v2, JSON).
  * A topic goes one way only, so a message can never come back to where it started.
+ * Time stamps are simulated time. So while anything is sent, /clock is sent as well, for nodes with `use_sim_time`.
  */
 export class Rosbridge {
   status: 'off' | 'connecting' | 'on' = 'off';
@@ -64,6 +68,9 @@ export class Rosbridge {
   private readonly securePage: boolean;
   private ros: Ros | null = null;
   private node: RosNode | null = null;
+  private clock: { destroy(): void } | null = null;
+  private clockAdvertised = false;
+  private readonly now = { clock: { sec: 0, nanosec: 0 } };
   private socket: Socket | null = null;
   private timeout: ReturnType<typeof setTimeout> | undefined;
   private readonly calls = new Map<string, Call>();
@@ -81,6 +88,7 @@ export class Rosbridge {
     this.ros = ros;
     if (this.status !== 'on') return;
     for (const link of [...this.links.values()]) if (!this.join(link)) this.unlink(link.topic);
+    this.updateClock();
   }
 
   connect(url: string): void {
@@ -106,6 +114,7 @@ export class Rosbridge {
       running.ros = this.ros;
       running.onChange = (ros) => this.attach(ros);
       for (const link of [...this.links.values()]) if (!this.announce(link)) this.links.delete(link.topic);
+      this.updateClock();
     };
     socket.onmessage = ({ data }: { data: unknown }) => { if (typeof data === 'string') this.handle(data); };
     socket.onclose = () => this.fail(this.status === 'on' ? 'The connection was lost. Press Connect to try again.' : unreachable);
@@ -124,6 +133,7 @@ export class Rosbridge {
     const link: Link = { topic, type, direction, count: 0 };
     if (this.status === 'on' && !this.announce(link)) return;
     this.links.set(topic, link);
+    this.updateClock();
     this.version++;
   }
 
@@ -136,6 +146,7 @@ export class Rosbridge {
       this.send({ op: link.direction === 'send' ? 'unadvertise' : 'unsubscribe', id: `${link.direction}:${topic}`, topic });
     }
     this.links.delete(topic);
+    this.updateClock();
     this.version++;
   }
 
@@ -201,9 +212,34 @@ export class Rosbridge {
     }
   }
 
+  /**
+   * Starts or stops /clock. The first message goes out at once: after a restart the robot must see time jump back
+   * to 0 before it gets a message from the new attempt, or tf2 would drop that message as too old.
+   */
+  private updateClock(): void {
+    const wanted = this.status === 'on' && [...this.links.values()].some((l) => l.direction === 'send');
+    if (this.status === 'on' && wanted !== this.clockAdvertised) {
+      this.clockAdvertised = wanted;
+      this.send({ op: wanted ? 'advertise' : 'unadvertise', id: 'send:/clock', topic: '/clock', type: 'rosgraph_msgs/msg/Clock' });
+    }
+    if (!wanted) {
+      this.clock?.destroy();
+      this.clock = null;
+    } else if (this.node && !this.clock) {
+      const { ros } = this.node;
+      const tick = () => {
+        if (this.socket!.bufferedAmount > FULL) return;
+        setTime(this.now.clock, ros.time);
+        this.send({ op: 'publish', topic: '/clock', msg: this.now });
+      };
+      tick();
+      this.clock = this.node.timer(CLOCK_PERIOD, tick);
+    }
+  }
+
   private leaveGraph(): void {
     this.node?.destroy();
-    this.node = null;
+    this.node = this.clock = null;
     for (const link of this.links.values() as Iterable<Bound>) link.publisher = link.subscription = undefined;
   }
 
@@ -250,6 +286,7 @@ export class Rosbridge {
     const { socket } = this;
     this.socket = null;
     this.status = 'off';
+    this.clockAdvertised = false;
     if (socket) {
       socket.onopen = socket.onmessage = socket.onclose = null;
       socket.close();

@@ -326,3 +326,16 @@ test('a plot keeps 60 samples a second and scrolls', () => {
   expect(newest - oldest).toBeCloseTo(119 * (1 / 60 / 0.002), -1);
   expect(plot.data[1][0]).toBe(-plot.data[0][0]);
 });
+
+test('plot marks keep their colour, and old ones make room', () => {
+  const session = play(outcome(() => 0)), plot = session.hud.plot({ label: 'x', min: 0, max: 1, lines: [{ label: 'a', color: 'force' }] });
+  for (let i = 0; i < 70; i++) {
+    for (let k = 0; k < 10; k++) plot.push(0);
+    plot.mark(i === 69 ? undefined : i % 2 ? 'goal' : 'danger');
+  }
+  const newest = plot.marks.indexOf(Math.max(...plot.marks));
+  expect(plot.markColors[newest], 'a plain mark in a used place').toBeUndefined();
+  expect(plot.markColors[newest - 1]).toBe('danger');
+  expect(plot.markColors[newest - 2]).toBe('goal');
+  expect(plot.marks.length).toBe(plot.markColors.length);
+});

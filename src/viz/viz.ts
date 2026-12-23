@@ -1,6 +1,6 @@
 import {
-  BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedMesh, Material, Matrix4,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, TorusGeometry, Vector3,
+  BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Material, Matrix4,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3,
 } from 'three';
 import type { ControlSet, GrabState, HandleSpec } from '../core/controls.ts';
 import type { BodyRef, Sim, Vec3 } from '../core/sim.ts';
@@ -61,6 +61,7 @@ class Visual<T extends Object3D = Group> {
 
 /** A straight arrow for a vector quantity. */
 export class Arrow extends Visual {
+  private readonly labelAtTail: boolean;
   private readonly shaft: Mesh;
   private readonly head: Mesh;
   private readonly scale: number;
@@ -70,8 +71,9 @@ export class Arrow extends Visual {
 
   constructor(color: Quantity, options: ArrowOptions, label: Label | undefined) {
     super(new Group(), label);
-    const { scale, width = 0.011, unit = '', digits = 0 } = options;
+    const { scale, width = 0.011, unit = '', digits = 0, labelAt = 'tip' } = options;
     this.scale = scale;
+    this.labelAtTail = labelAt === 'tail';
     this.unit = unit;
     this.digits = digits;
     const material = paint(color);
@@ -88,27 +90,29 @@ export class Arrow extends Visual {
 
   /** Draws `vector` starting at `from`. Too short to see means hidden. */
   set(from: Vec3, vector: Vec3): void {
-    const size = Math.hypot(vector.x, vector.y, vector.z);
+    const size = this.dir.set(vector.x, vector.y, vector.z).length();
     const length = size * this.scale;
     const head = (this.head.geometry as ConeGeometry).parameters.height;
     this.visible = length > 0.004;
     if (!this.visible) return;
-    this.dir.set(vector.x / size, vector.y / size, vector.z / size);
+    this.dir.divideScalar(size);
     this.object.position.set(from.x, from.y, from.z);
     this.object.quaternion.setFromUnitVectors(Z, this.dir);
     const k = Math.min(1, length / head); // tiny arrows shrink as a whole
     this.shaft.scale.set(k, k, Math.max(1e-4, length - head * k));
     this.head.scale.setScalar(k);
     this.head.position.z = Math.max(0, length - head * k);
-    this.label?.number(size, this.unit, this.digits).at(this.dir.multiplyScalar(length + 0.05).add(this.object.position));
+    this.label?.number(size, this.unit, this.digits).at(this.dir.multiplyScalar(this.labelAtTail ? -0.05 : length + 0.05).add(this.object.position));
   }
 }
 export interface ArrowOptions {
   /** Metres drawn per unit: 0.004 draws 100 N as 40 cm. */
   scale: number;
   width?: number;
-  /** Adds a live number at the tip, such as "N". */
+  /** Adds a live number, such as "N". */
   unit?: string;
+  /** Where the number goes. 'tail' keeps it off the thing that the arrow points at. Default 'tip'. */
+  labelAt?: 'tip' | 'tail';
   digits?: number;
 }
 
@@ -142,11 +146,11 @@ export class Twist extends Visual {
   }
   /** `axis` is the torque or spin vector: its direction is the axis, its length the amount. */
   set(center: Vec3, axis: Vec3): void {
-    const size = Math.hypot(axis.x, axis.y, axis.z), share = Math.min(1, size / this.full);
+    const size = this.dir.set(axis.x, axis.y, axis.z).length(), share = Math.min(1, size / this.full);
     this.visible = share > 0.02;
     if (!this.visible) return;
     this.object.position.set(center.x, center.y, center.z);
-    this.object.quaternion.setFromUnitVectors(Z, this.dir.set(axis.x / size, axis.y / size, axis.z / size));
+    this.object.quaternion.setFromUnitVectors(Z, this.dir.divideScalar(size));
     const rings = Math.max(1, Math.round(share * Twist.SEGMENTS)), angle = (rings / Twist.SEGMENTS) * Twist.SWEEP;
     // The middle of the arc is on top, or in front when the axis is upright, so floor and body do not hide it.
     const up = Math.abs(this.dir.z) < 0.9;
@@ -205,8 +209,22 @@ export class Trail extends Visual<InstancedMesh> {
 }
 export interface TrailOptions { beads?: number; every?: number; size?: number }
 
+const ZONE_VERTEX = `varying vec3 p; varying vec3 n; varying vec3 v;
+  void main() { p = position; n = normalize(normalMatrix * normal); vec4 e = modelViewMatrix * vec4(position, 1.); v = normalize(-e.xyz); gl_Position = projectionMatrix * e; }`;
+const ZONE_FRAGMENT = `uniform vec3 color; uniform float time, fill, halfZ; varying vec3 p; varying vec3 n; varying vec3 v;
+  void main() {
+    float h = clamp(p.z / (2. * halfZ) + .5, 0., 1.);
+    float rim = pow(1. - abs(dot(n, v)), 2.);
+    float stripe = smoothstep(.42, .5, abs(fract((p.x + p.y + p.z) * 9. - time * .35) - .5));
+    float level = 1. - smoothstep(fill - .02, fill + .02, h);
+    gl_FragColor = vec4(color, .16 + .4 * rim + .12 * stripe + .32 * level * step(.001, fill));
+    #include <colorspace_fragment>
+  }`;
+
 /** A see-through place to reach. */
-export class Zone extends Visual<Mesh<BufferGeometry, ShaderMaterial>> {
+export class Zone extends Visual<Mesh<BufferGeometry, MeshBasicMaterial>> {
+  /** Engine: what this one zone tells the shader. */
+  readonly uniforms: { color: { value: Color }; time: { value: number }; fill: { value: number }; halfZ: { value: number } };
   private readonly half: Vector3;
   private readonly shape: ZoneShape;
   constructor(shape: ZoneShape, size: Vec3, pos: Vec3) {
@@ -214,21 +232,17 @@ export class Zone extends Visual<Mesh<BufferGeometry, ShaderMaterial>> {
     const geometry = shape === 'box' ? softBox(x, y, z)
       : shape === 'ball' ? new SphereGeometry(x, 40, 28)
       : new CylinderGeometry(x, x, 2 * z, 48, 1, true).rotateX(Math.PI / 2);
-    super(new Mesh(geometry, new ShaderMaterial({
-      transparent: true, depthWrite: false, side: DoubleSide,
-      uniforms: { color: { value: new Color(QUANTITY.goal) }, time: { value: 0 }, fill: { value: 0 }, halfZ: { value: shape === 'ball' ? x : z } },
-      vertexShader: `varying vec3 p; varying vec3 n; varying vec3 v;
-        void main() { p = position; n = normalize(normalMatrix * normal); vec4 e = modelViewMatrix * vec4(position, 1.); v = normalize(-e.xyz); gl_Position = projectionMatrix * e; }`,
-      fragmentShader: `uniform vec3 color; uniform float time, fill, halfZ; varying vec3 p; varying vec3 n; varying vec3 v;
-        void main() {
-          float h = clamp(p.z / (2. * halfZ) + .5, 0., 1.);
-          float rim = pow(1. - abs(dot(n, v)), 2.);
-          float stripe = smoothstep(.42, .5, abs(fract((p.x + p.y + p.z) * 9. - time * .35) - .5));
-          float level = 1. - smoothstep(fill - .02, fill + .02, h);
-          gl_FragColor = vec4(color, .16 + .4 * rim + .12 * stripe + .32 * level * step(.001, fill));
-          #include <colorspace_fragment>
-        }`,
-    })));
+    // three.js gives every new ShaderMaterial its own program once the last one is freed. A built-in material
+    // with another shader inside finds the compiled program again after a restart.
+    const material = new MeshBasicMaterial({ transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
+    const uniforms = { color: { value: new Color(QUANTITY.goal) }, time: { value: 0 }, fill: { value: 0 }, halfZ: { value: shape === 'ball' ? x : z } };
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = ZONE_VERTEX;
+      shader.fragmentShader = ZONE_FRAGMENT;
+    };
+    super(new Mesh(geometry, material));
+    this.uniforms = uniforms;
     this.shape = shape;
     this.half = new Vector3(x, y, z);
     this.object.position.set(pos.x, pos.y, pos.z);
@@ -236,7 +250,7 @@ export class Zone extends Visual<Mesh<BufferGeometry, ShaderMaterial>> {
   }
   get pos(): Vector3 { return this.object.position; }
   /** Fills up from the bottom, 0 to 1: use it for "stay here" progress. */
-  set fill(share: number) { this.object.material.uniforms.fill.value = share; }
+  set fill(share: number) { this.uniforms.fill.value = share; }
   contains(p: Vec3): boolean {
     const { half, pos } = this;
     const dx = p.x - pos.x, dy = p.y - pos.y, dz = p.z - pos.z;
@@ -305,7 +319,7 @@ export class ComMarker extends Visual {
 }
 
 function ownsAny(bodies: readonly BodyRef[], geom: number): boolean {
-  for (const body of bodies) if (body.owns(geom)) return true;
+  for (let i = 0; i < bodies.length; i++) if (bodies[i].owns(geom)) return true;
   return false;
 }
 
@@ -323,14 +337,17 @@ export class SupportPatch extends Visual<Mesh<BufferGeometry, MeshBasicMaterial>
     const index: number[] = [];
     for (let i = 1; i < 33; i++) index.push(0, i, i + 1);
     g.setIndex(index);
-    super(new Mesh(g, new MeshBasicMaterial({ color: QUANTITY.goal, transparent: true, opacity: 0.45, depthWrite: false, side: DoubleSide })));
+    // Shows through the feet, or a robot standing still would hide its own patch.
+    super(new Mesh(g, new MeshBasicMaterial({ color: QUANTITY.goal, transparent: true, opacity: 0.45, depthWrite: false, depthTest: false, side: DoubleSide, forceSinglePass: true })));
     this.object.frustumCulled = false;
     this.object.renderOrder = 1;
   }
   /** Takes the outline of all contacts of `feet` and tests `com` against it. Returns true when it is above the patch. */
   update(sim: Sim, feet: readonly BodyRef[], com: Vec3): boolean {
+    const { contacts } = sim;
     let k = 0, z = 0;
-    for (const c of sim.contacts) {
+    for (let i = 0; i < contacts.length; i++) {
+      const c = contacts[i];
       if (k === this.pts.length || !(ownsAny(feet, c.geom1) || ownsAny(feet, c.geom2))) continue;
       this.pts[k].x = Math.round(c.pos.x * MICRON);
       this.pts[k++].y = Math.round(c.pos.y * MICRON);
@@ -341,7 +358,7 @@ export class SupportPatch extends Visual<Mesh<BufferGeometry, MeshBasicMaterial>
     this.margin = n < 3 ? -Infinity : Infinity;
     for (let i = 0; i < n && n >= 3; i++) {
       const j = (i + 1) % n, ex = hull[2 * j] - hull[2 * i], ey = hull[2 * j + 1] - hull[2 * i + 1];
-      this.margin = Math.min(this.margin, (ex * (com.y - hull[2 * i + 1]) - ey * (com.x - hull[2 * i])) / Math.hypot(ex, ey));
+      this.margin = Math.min(this.margin, (ex * (com.y - hull[2 * i + 1]) - ey * (com.x - hull[2 * i])) / Math.sqrt(ex * ex + ey * ey));
     }
     const position = this.object.geometry.attributes.position;
     for (let i = 0; i < n; i++) position.setXYZ(i, hull[2 * i], hull[2 * i + 1], z + 0.002);
@@ -430,43 +447,63 @@ export class Face extends Visual {
   }
 }
 
-const PUFFS = 48;
-/** Small clouds for thrusters, dust and impacts. */
+const PUFFS = 48, PUFF_LIFE = 0.8, PUFF_DRAG = 7; // clouds, seconds, 1/s
+/** Small clouds for thrusters, dust and impacts: soft balls that rush out, stop in the air, swell and fade. */
 class Puffs {
-  readonly mesh = new InstancedMesh(new SphereGeometry(1, 12, 8), new MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, roughness: 1, depthWrite: false }), PUFFS);
-  private readonly p = new Float32Array(PUFFS * 8); // x y z, vx vy vz, age, size
+  readonly mesh: InstancedMesh<SphereGeometry, MeshStandardMaterial>;
+  private readonly p = new Float32Array(PUFFS * 8).fill(9); // x y z, vx vy vz, age, size
+  private readonly fade = new InstancedBufferAttribute(new Float32Array(PUFFS), 1).setUsage(DynamicDrawUsage);
   private next = 0;
   private readonly m = new Matrix4();
   constructor() {
+    const material = new MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.25, transparent: true, roughness: 1, depthWrite: false });
+    // Each ball has its own fade and a soft rim, so that overlapping balls melt into one cloud.
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float fade; varying float vFade;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = fade;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vFade;')
+        .replace('#include <opaque_fragment>', 'diffuseColor.a *= vFade * smoothstep(0., .75, dot(normal, normalize(vViewPosition)));\n#include <opaque_fragment>');
+    };
+    this.mesh = new InstancedMesh(new SphereGeometry(1, 16, 12).setAttribute('fade', this.fade), material, PUFFS);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;
-    this.p.fill(9);
+    this.mesh.renderOrder = 3;
     for (let i = 0; i < PUFFS; i++) this.mesh.setMatrixAt(i, HIDDEN);
   }
   emit(at: Vec3, vel: Vec3, size: number, spread: number): void {
-    const o = 8 * this.next, a = this.next * 2.399963; // golden angle: even spread, repeatable
-    this.next = (this.next + 1) % PUFFS;
-    this.p[o] = at.x;
-    this.p[o + 1] = at.y;
-    this.p[o + 2] = at.z;
-    this.p[o + 3] = vel.x + Math.cos(a) * spread;
-    this.p[o + 4] = vel.y + Math.sin(a) * spread;
-    this.p[o + 5] = vel.z + Math.abs(Math.sin(2 * a)) * spread * 0.6;
-    this.p[o + 6] = 0;
-    this.p[o + 7] = size;
+    const { p, next: i } = this, o = 8 * i;
+    this.next = (i + 1) % PUFFS;
+    // Golden steps: directions, speeds and sizes are spread evenly and the same in every run.
+    const turn = i * 2.399963, z = 1 - 2 * ((i * 0.618034) % 1), flat = Math.sqrt(1 - z * z) * spread, k = (i * 0.754878) % 1;
+    const along = 0.5 + 0.7 * k;
+    p[o] = at.x;
+    p[o + 1] = at.y;
+    p[o + 2] = at.z;
+    p[o + 3] = vel.x * along + Math.cos(turn) * flat;
+    p[o + 4] = vel.y * along + Math.sin(turn) * flat;
+    p[o + 5] = vel.z * along + z * spread;
+    p[o + 6] = 0;
+    p[o + 7] = size * (1.1 + 0.9 * k);
   }
   sync(dt: number): void {
-    const { p } = this;
+    const { p, fade, mesh } = this, slow = Math.exp(-PUFF_DRAG * dt), travel = (1 - slow) / PUFF_DRAG;
+    let alive = false;
     for (let i = 0; i < PUFFS; i++) {
       const o = 8 * i;
-      if (p[o + 6] > 1) continue;
-      p[o + 6] += dt / 0.55;
-      const age = p[o + 6];
-      for (let c = 0; c < 3; c++) p[o + c] += p[o + 3 + c] * dt * (1 - 0.7 * Math.min(1, age));
-      const s = age >= 1 ? 0 : p[o + 7] * Math.sin(Math.PI * Math.min(1, 0.25 + age * 0.75));
-      this.mesh.setMatrixAt(i, this.m.makeScale(s, s, s).setPosition(p[o], p[o + 1], p[o + 2]));
+      if (p[o + 6] >= 1) continue;
+      alive = true;
+      const age = p[o + 6] = Math.min(1, p[o + 6] + dt / PUFF_LIFE), left = 1 - age;
+      for (let c = 0; c < 3; c++) {
+        p[o + c] += p[o + 3 + c] * travel;
+        p[o + 3 + c] *= slow;
+      }
+      const s = age === 1 ? 0 : p[o + 7] * (1 - 0.7 * left * left * left);
+      fade.array[i] = Math.min(1, 1.7 * left);
+      mesh.setMatrixAt(i, this.m.makeScale(s, s, s).setPosition(p[o], p[o + 1], p[o + 2]));
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    if (alive) mesh.instanceMatrix.needsUpdate = fade.needsUpdate = true;
   }
 }
 
@@ -500,7 +537,7 @@ export class Viz {
     this.root.add(this.scene.root, this.puffs.mesh);
     for (const [name, { spec, value }] of Object.entries(controls.live)) {
       if (spec.type === 'handle') this.knobs.push(this.knob(name, spec));
-      if (spec.type === 'grab') this.springs.push(this.grabSpring(value as GrabState, spec.maxForce));
+      if (spec.type === 'grab') this.springs.push(this.grabSpring(value as GrabState, spec.arrowScale ?? 0.32 / spec.maxForce));
     }
   }
 
@@ -514,9 +551,11 @@ export class Viz {
     this.zones.push(zone);
     return zone;
   }
-  /** A bar of the given width in metres; `measure` adds its live length. */
-  line(color: Quantity, { width = 0.004, measure = false } = {}): Line {
-    return this.show(new Line(new CylinderGeometry(1, 1, 1, 12).rotateX(Math.PI / 2).translate(0, 0, 0.5), paint(color), width, measure ? this.label('', color) : undefined));
+  /** A bar of the given width in metres; `measure` adds its live length. Turn `shadow` off for a line that leaves the scene. */
+  line(color: Quantity, { width = 0.004, measure = false, shadow = true }: { width?: number; measure?: boolean; shadow?: boolean } = {}): Line {
+    const line = this.show(new Line(new CylinderGeometry(1, 1, 1, 12).rotateX(Math.PI / 2).translate(0, 0, 0.5), paint(color), width, measure ? this.label('', color) : undefined));
+    line.object.castShadow = shadow;
+    return line;
   }
   /** A coil that stretches between two points. */
   spring(color: Quantity | 'steel' = 'steel', { radius = 0.02, turns = 9 } = {}): Line {
@@ -592,17 +631,18 @@ export class Viz {
     this.elapsed += dt;
   }
 
-  /** Engine: once per drawn frame. */
+  /** Engine: once per drawn frame. Plain loops: until V8 has optimised this, `for of` leaves an object per item. */
   sync(): void {
-    const dt = this.elapsed;
+    const { zones, faces, contactArrows, knobs, springs, elapsed: dt } = this;
     this.elapsed = 0;
     this.scene.sync();
     this.puffs.sync(dt);
-    for (const zone of this.zones) zone.object.material.uniforms.time.value += dt;
-    for (const face of this.faces) face.sync(this.sim, dt);
-    for (const { arrows, bodies } of this.contactArrows) this.syncContacts(arrows, bodies);
-    for (const knob of this.knobs) knob.object.position.copy(this.controls.live[knob.name].value as Vector3);
-    for (const { grab, line, arrow, ball } of this.springs) {
+    for (let i = 0; i < zones.length; i++) zones[i].uniforms.time.value += dt;
+    for (let i = 0; i < faces.length; i++) faces[i].sync(this.sim, dt);
+    for (let i = 0; i < contactArrows.length; i++) this.syncContacts(contactArrows[i].arrows, contactArrows[i].bodies);
+    for (let i = 0; i < knobs.length; i++) knobs[i].object.position.copy(this.controls.live[knobs[i].name].value as Vector3);
+    for (let i = 0; i < springs.length; i++) {
+      const { grab, line, arrow, ball } = springs[i];
       ball.visible = grab.body !== null;
       if (!grab.body) {
         line.hide();
@@ -642,9 +682,10 @@ export class Viz {
   }
 
   private syncContacts(arrows: Arrow[], bodies: readonly BodyRef[] | undefined): void {
+    const { contacts } = this.sim;
     let n = 0;
-    for (const c of this.sim.contacts) {
-      if (n === arrows.length) break;
+    for (let i = 0; i < contacts.length && n < arrows.length; i++) {
+      const c = contacts[i];
       const second = !bodies || ownsAny(bodies, c.geom2);
       if (!second && !ownsAny(bodies, c.geom1)) continue;
       arrows[n++].set(c.pos, this.tmp.copy(c.force).multiplyScalar(second ? 1 : -1));
@@ -672,9 +713,9 @@ export class Viz {
     return { name, object, spec };
   }
 
-  private grabSpring(grab: GrabState, maxForce: number): { grab: GrabState; line: Line; arrow: Arrow; ball: Mesh } {
+  private grabSpring(grab: GrabState, scale: number): { grab: GrabState; line: Line; arrow: Arrow; ball: Mesh } {
     const line = this.show(new Line(coil(8, 0.012, 0.0022), paint('player'), 1));
-    const arrow = this.arrow('force', { scale: 0.32 / maxForce, unit: 'N' });
+    const arrow = this.arrow('force', { scale, unit: 'N' });
     const ball = new Mesh(softCylinder(0.022, 0.008), paint('player'));
     this.root.add(ball);
     return { grab, line, arrow, ball };
