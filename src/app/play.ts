@@ -25,7 +25,7 @@ import type { Stage } from './stage.ts';
 const LONGEST_FRAME = 0.05; // seconds caught up after a hitch
 const STEP_BUDGET_MS = 28; // slow machines get slow motion, not a frozen page
 const SLOW = 0.25;
-const TELL_MS = 4200;
+const TELL_MS = 4200, TELL_BESIDE_MS = 3000; // shorter above the caption of a solution, where it covers more
 const CARD_DEAF_MS = 600; // a card appears where the player may still be pressing
 /** Same limits as in play.css. */
 const WIDE = matchMedia('(min-width: 860px) and (min-height: 521px)');
@@ -481,7 +481,7 @@ class Game implements Mounted {
   private tell(text: string): void {
     this.toldText.set(text);
     this.told.hidden = false;
-    this.saidUntil = performance.now() + TELL_MS;
+    this.saidUntil = performance.now() + (this.session.solving ? TELL_BESIDE_MS : TELL_MS);
   }
 
   private pause(on = !this.paused): void {
