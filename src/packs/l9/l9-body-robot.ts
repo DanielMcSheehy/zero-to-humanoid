@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import type { BodyRef, Vec3 } from '@kit';
-import type { Foot } from '../../kits/legged/index.ts';
+import type { Foot, Motor } from '../../kits/legged/index.ts';
 import { Humanoid } from '../../kits/legged/index.ts';
 import { clamp, slew } from '../../kits/legged/robot.ts';
 
@@ -85,5 +85,25 @@ export class BodyRobot extends Humanoid {
     if (this.command.forward === 0) { this.command.side = this.command.turn = 0; return; }
     this.command.side = clamp(0.8 * (y - this.com.y), 0.12);
     this.command.turn = clamp(-1.5 * this.yaw, 0.4);
+  }
+}
+
+/** The robot is proud: both arms go up and wave. Call `step` before the robot's own step, from the win on. */
+export class Cheer {
+  private readonly arms: readonly { pitch: Motor; roll: Motor; elbow: Motor }[];
+  private time = 0;
+
+  constructor(robot: Humanoid) {
+    this.arms = ['left', 'right'].map((side) => ({ pitch: robot.motor(`${side}_shoulder_pitch`), roll: robot.motor(`${side}_shoulder_roll`), elbow: robot.motor(`${side}_elbow`) }));
+  }
+
+  step(dt: number): void {
+    this.time += dt;
+    const most = 3.5 * dt, wave = 0.45 + 0.25 * Math.sin(7 * this.time);
+    for (const { pitch, roll, elbow } of this.arms) {
+      pitch.target = slew(pitch.target, -2.75, most);
+      roll.target = slew(roll.target, wave, most);
+      elbow.target = slew(elbow.target, -0.3, most);
+    }
   }
 }

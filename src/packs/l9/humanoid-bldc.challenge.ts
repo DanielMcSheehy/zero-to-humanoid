@@ -1,7 +1,7 @@
 import { bench, defineChallenge, heat, v } from '@kit';
 import { BalanceView, RobotFace, humanoid } from '../../kits/legged/index.ts';
 import { BigMotor } from './l9-body-motor.ts';
-import { BodyRobot } from './l9-body-robot.ts';
+import { BodyRobot, Cheer } from './l9-body-robot.ts';
 
 const START = -1.4, GOAL = 1.4;
 /** The low roofs: from x to x, and the height of their underside. */
@@ -31,11 +31,11 @@ export default defineChallenge({
   mat: { size: [3.5, 1.4], grid: 0.25 },
   controls: {
     walk: { type: 'hold', label: 'Walk', key: 'ArrowRight' },
-    duck: { type: 'hold', label: 'Duck', key: 'ArrowDown' },
+    duck: { type: 'toggle', label: 'Duck', key: 'ArrowDown' }, // a mouse can only hold one button
   },
   mjcf: bench(`${humanoid({ x: START })}<worldbody>${ROOFS.map(roof).join('')}</worldbody>`),
   start({ sim, controls, viz, hud, fail, tell, sfx, hold }) {
-    const robot = new BodyRobot(sim), face = new RobotFace(viz, robot);
+    const robot = new BodyRobot(sim), cheer = new Cheer(robot), face = new RobotFace(viz, robot);
     const balance = new BalanceView(viz, robot, { com: false, support: false, capture: false });
     const roofs = ROOFS.map((_, i) => sim.geom(`roof${i}`));
     const knees = (['left_knee', 'right_knee'] as const).map((name) => ({ name, motor: robot.motor(name), at: sim.geom(name), warmth: 0.1 }));
@@ -44,7 +44,7 @@ export default defineChallenge({
     const above = v(0, 0, 0);
     const gauge = hud.gauge({ label: 'Knee coils', unit: '%', min: 0, max: 100, digits: 0, color: 'danger' });
     const plot = hud.plot({ label: 'Knee torque', unit: 'N m', min: 0, max: 100, seconds: 6, lines: [{ label: 'left', color: 'torque' }, { label: 'right', color: 'signal' }] });
-    let over = false, warned = false, cleared = 0;
+    let over = false, won = false, warned = false, cleared = 0;
     return {
       warmth: () => Math.max(knees[0].warmth, knees[1].warmth),
       robot,
@@ -52,6 +52,7 @@ export default defineChallenge({
         robot.crouch = controls.duck.value ? DUCK : 0;
         robot.command.forward = controls.walk.value && !over && robot.com.x < GOAL ? SPEED : 0;
         robot.holdLine(0);
+        if (won) cheer.step(dt);
         robot.step();
         plot.push(Math.abs(knees[0].motor.torque), Math.abs(knees[1].motor.torque));
         for (const knee of knees) {
@@ -65,7 +66,7 @@ export default defineChallenge({
         }
         if (over) return;
         const hot = Math.max(knees[0].warmth, knees[1].warmth);
-        if (hot > 0.75 && !warned) { warned = true; tell('The coils are nearly burnt. Stand up straight as soon as you can.'); }
+        if (hot > 0.75 && !warned) { warned = true; tell('The coils are nearly burnt. Stand tall as soon as the roof ends.'); }
         if (hot < 0.5) warned = false;
         if (sim.touching(robot.head, roofs[0]) || sim.touching(robot.head, roofs[1])) {
           over = true;
@@ -82,6 +83,7 @@ export default defineChallenge({
         const there = !over && cleared === ROOFS.length && robot.com.x > GOAL - 0.2 && robot.mode === 'stand' && robot.lowered < 0.02;
         const share = arrived(there);
         disc.fill = share;
+        if (share > 0.99) won = true;
         return over ? 0 : 0.9 * Math.min(1, Math.max(0, (robot.com.x - START) / (GOAL - 0.2 - START))) + 0.1 * share;
       },
       frame() {
@@ -103,12 +105,15 @@ export default defineChallenge({
     const { robot, warmth } = s.run;
     s.say('Duck just before the roof: the bent knees draw a lot of current.');
     yield s.hold('walk', () => robot.com.x > -1.3);
-    yield s.all(s.hold('walk', () => robot.com.x > -0.52), s.hold('duck', () => robot.com.x > -0.52));
+    yield s.all(s.set('duck', true), s.hold('walk', () => robot.com.x > -0.52));
+    yield s.set('duck', false);
     s.say('Stand tall and wait. Almost no torque, so the coils cool.');
     yield s.until(() => warmth() < 0.25, 20);
     s.say('Now the long one, with cool motors.');
-    yield s.hold('duck', 0.3);
-    yield s.all(s.hold('walk', () => robot.com.x > 0.8), s.hold('duck', () => robot.com.x > 0.8));
+    yield s.set('duck', true);
+    yield s.wait(0.3);
+    yield s.hold('walk', () => robot.com.x > 0.8);
+    yield s.set('duck', false);
     yield s.hold('walk', () => robot.com.x > GOAL - 0.08);
     yield s.wait(4);
   },

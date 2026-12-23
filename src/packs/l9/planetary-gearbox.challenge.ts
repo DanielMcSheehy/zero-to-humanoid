@@ -1,7 +1,7 @@
 import { bench, defineChallenge, v } from '@kit';
 import { DEG, gear, ringGear } from './l9-gears-parts.ts';
 
-const X = -0.32, Z = 0.56; // the knee
+const X = -0.42, Z = 0.56; // the knee
 /** Teeth. Sun plus ring must divide by three, or three evenly spaced planets would not fit in. */
 const SUN = 18, PLANET = 18, RING = 54;
 const M = 0.1 / RING; // metres of radius per tooth
@@ -10,7 +10,7 @@ const LEG = 0.36, BAG = 3.2; // knee to foot in metres, the sandbag in kg
 const LIFT = 80; // degrees, where the bag must stay
 const TASKS = ['bag', 'ball', 'bag'];
 const TEE = 42; // degrees of the knee when the foot meets the ball
-const BALL = 0.055, GOAL = 0.47; // radius of the ball, x of the goal
+const BALL = 0.055, GOAL = 0.53, BAR = 0.46; // radius of the ball, x of the goal and height of its bar
 const at = (deg: number, r: number) => ({ x: X + r * Math.sin(deg * DEG), z: Z - r * Math.cos(deg * DEG) });
 const tee = at(TEE, LEG - 0.01);
 tee.x += (BALL + 0.034) * Math.cos(TEE * DEG);
@@ -26,8 +26,8 @@ export default defineChallenge({
     'For the kick, lock the ring to the motor: everything turns together, weak but fast.',
   ],
   simplified: 'Teeth are drawn. The physics joins sun, planets and ring by the exact planetary equation, without friction in the teeth.',
-  camera: { from: [-0.04, -1.95, 0.8], look: [-0.04, 0, 0.43] },
-  mat: { size: [1.5, 0.8] },
+  camera: { from: [-0.15, -2.05, 0.82], look: [-0.15, 0, 0.42] },
+  mat: { size: [1.7, 0.8] },
   controls: {
     ring: { type: 'choice', label: 'Outer ring', options: { free: 'Free', held: 'Held still', locked: 'Locked to motor' }, value: 'free' },
     motor: { type: 'hold', label: 'Motor', key: 'Space' },
@@ -58,10 +58,10 @@ export default defineChallenge({
       </body>
       <geom name="tee" class="ghost" type="cylinder" size=".022 ${(tee.z - BALL) / 2}" pos="${tee.x} -.05 ${(tee.z - BALL) / 2}" material="steel"/>
       <body name="ball" pos=".35 .3 ${BALL}"><freejoint/><geom name="ball" type="sphere" size="${BALL}" mass=".2" condim="4" friction=".8 .01 .004" solref=".01 .5" material="rose"/></body>
-      ${[-1, 1].map((s) => `<geom type="capsule" size=".012" fromto="${GOAL} ${-0.05 + s * 0.17} 0 ${GOAL} ${-0.05 + s * 0.17} .34" material="shell"/>
-        <geom type="box" size=".1 .004 .17" pos="${GOAL + 0.1} ${-0.05 + s * 0.17} .17" material="glass"/>`).join('')}
-      <geom type="capsule" size=".012" fromto="${GOAL} -.22 .34 ${GOAL} .12 .34" material="shell"/>
-      <geom type="box" size=".005 .17 .17" pos="${GOAL + 0.2} -.05 .17" material="glass"/>
+      ${[-1, 1].map((s) => `<geom type="capsule" size=".012" fromto="${GOAL} ${-0.05 + s * 0.17} 0 ${GOAL} ${-0.05 + s * 0.17} ${BAR}" material="shell"/>
+        <geom type="box" size=".1 .004 ${BAR / 2}" pos="${GOAL + 0.1} ${-0.05 + s * 0.17} ${BAR / 2}" material="glass"/>`).join('')}
+      <geom type="capsule" size=".012" fromto="${GOAL} -.22 ${BAR} ${GOAL} .12 ${BAR}" material="shell"/>
+      <geom type="box" size=".005 .17 ${BAR / 2}" pos="${GOAL + 0.2} -.05 ${BAR / 2}" material="glass"/>
     </worldbody>
     <tendon><fixed name="mesh"><joint joint="sun" coef="${SUN / (SUN + RING)}"/><joint joint="ring" coef="${RING / (SUN + RING)}"/><joint joint="knee" coef="-1"/></fixed></tendon>
     <equality>
@@ -84,15 +84,15 @@ export default defineChallenge({
     drawnSun.position.copy(hub);
     drawnRing.position.copy(hub);
 
-    const high = at(LIFT, LEG + 0.09), basket = v(GOAL + 0.1, -0.05, 0.16);
-    const zone = viz.zone('ball', v(0.105, 0, 0), v(high.x, -0.05, high.z)), net = viz.zone('box', v(0.09, 0.16, 0.15), basket);
+    const high = at(LIFT, LEG + 0.09), basket = v(GOAL + 0.1, -0.05, BAR / 2);
+    const zone = viz.zone('ball', v(0.105, 0, 0), v(high.x, -0.05, high.z)), net = viz.zone('box', v(0.09, 0.16, BAR / 2 - 0.01), basket);
     const twist = viz.twist('torque', { full: 22, radius: 0.16 }), speed = viz.arrow('velocity', { scale: 0.07 });
     const status = viz.label('', 'signal');
     const strength = hud.gauge({ label: 'Knee torque', unit: 'N·m', min: 0, max: 20, digits: 0, color: 'torque' });
     const fast = hud.gauge({ label: 'Knee speed', unit: 'rad/s', min: 0, max: 14, digits: 0, color: 'velocity' });
     const axis = v(0, 0, 0), front = v(X, -0.08, Z), a = v(0, 0, 0), b = v(0, 0, 0), place = v(tee.x, -0.05, tee.z + 0.001), away = v(0.35, 0.3, BALL);
     const held = hold(2);
-    let turn = 0, filled = 0, mode: string = 'free', push = 0, stuck = 0, kicked = 0, happy = 0, best = 0;
+    let turn = 0, filled = 0, mode: string = 'free', push = 0, stuck = 0, kicked = 0, happy = 0, best = 0, told = false;
 
     /** Joins the ring to its new partner where both are now. */
     function join(next: string): void {
@@ -103,7 +103,7 @@ export default defineChallenge({
       grip.active = next === 'held';
       lock.active = next === 'locked';
     }
-    const { body_mass: mass, body_inertia: inertia } = sim.model;
+    const { body_mass: mass, body_inertia: inertia, actuator_biasprm: bias } = sim.model;
     const turning = [0, 1, 2].map((k) => inertia[3 * bag.id + k]);
     /** Hangs the sandbag on the foot, or takes it off. */
     function hang(on: boolean): void {
@@ -115,6 +115,14 @@ export default defineChallenge({
       best = -9;
     }
 
+    /** Says why the leg does not move, after the player has tried for a while. */
+    function complain(useless: boolean, dt: number): void {
+      stuck = controls.motor.value && useless ? stuck + dt : 0;
+      if (stuck < 0.9) return;
+      tell(mode === 'free' ? 'The ring spins and the leg stays: gears always move the easy part.' : `Fast but weak: ${STALL} N·m cannot lift this bag.`);
+      stuck = -3;
+    }
+
     return {
       turn: () => turn,
       ready: () => kicked === 0 && Math.abs(knee.vel) < 0.3 && Math.abs(knee.pos) < 0.15,
@@ -124,6 +132,8 @@ export default defineChallenge({
           sfx('tap');
         }
         motor.ctrl = controls.motor.value ? 1 : 0;
+        // Switched off, the motor brakes a hanging bag. The empty leg may swing back for the next kick.
+        bias[10 * motor.id + 2] = -STALL / FREE / (TASKS[turn] === 'ball' && mode === 'held' && !controls.motor.value ? 8 : 1);
         push = controls.motor.value ? motor.force * (mode === 'held' ? (SUN + RING) / SUN : mode === 'locked' ? 1 : 0) : 0;
         happy -= dt;
         if (turn === TASKS.length) return;
@@ -131,11 +141,7 @@ export default defineChallenge({
           const angle = knee.pos / DEG, inside = zone.contains(bag.pos);
           filled = held(inside);
           zone.fill = filled;
-          stuck = controls.motor.value && !inside && Math.abs(knee.vel) < 0.12 && angle < LIFT - 15 ? stuck + dt : 0;
-          if (stuck > 0.9) {
-            tell(mode === 'free' ? 'The ring spins and the leg stays: gears always move the easy part.' : `Fast but weak: ${STALL} N·m cannot lift this bag.`);
-            stuck = -3;
-          }
+          complain(!inside && Math.abs(knee.vel) < 0.12 && angle < LIFT - 15, dt);
           if (filled < 1) return;
           turn++;
           filled = 0;
@@ -146,6 +152,7 @@ export default defineChallenge({
           if (turn < TASKS.length) hang(false);
           return;
         }
+        complain(mode === 'free', dt);
         const { pos } = ball;
         if (kicked === 0) {
           // On its tee the ball waits for the foot. It starts to fall only when it is hit.
@@ -158,14 +165,20 @@ export default defineChallenge({
         }
         kicked += dt;
         if (best > -9) best = Math.max(best, pos.x);
-        if (net.contains(pos)) {
+        if (!told && net.contains(pos)) { // a ball that rolls in does not count
           turn++;
           happy = 2;
           viz.pop('Goal!', pos, 'goal');
           sfx('ding');
           hang(true);
-        } else if (kicked > 0.4 && Math.abs(knee.pos) < 0.2 && !controls.motor.value && (best === -9 || kicked > 2 || sim.touching(ball, floor))) {
-          if (best > tee.x) tell(mode === 'held' ? 'Strong, but too slow to kick that far.' : 'Too short. Swing all the way through.');
+          return;
+        }
+        if (!told && best > tee.x && sim.touching(ball, floor)) {
+          tell(mode === 'held' ? 'Strong but slow: the ball only rolls. It must fly in.' : 'Too short. Swing all the way through.');
+          told = true;
+        }
+        if (kicked > 0.4 && Math.abs(knee.pos) < 0.2 && !controls.motor.value && (best === -9 || kicked > 2 || sim.touching(ball, floor))) {
+          told = false;
           place.set(tee.x, -0.05, tee.z + 0.001);
           ball.place(place);
           viz.puff(place, undefined, { count: 5 });
@@ -194,7 +207,7 @@ export default defineChallenge({
         a.copy(foot.pos).setY(-0.12);
         speed.set(a, shin.vel.set(knee.vel * LEG * Math.cos(knee.pos), 0, knee.vel * LEG * Math.sin(knee.pos)));
         status.text = mode === 'free' ? 'Ring is free' : mode === 'held' ? '4 motor turns = 1 leg turn' : 'All turn as one';
-        status.at(hub, 0.2);
+        status.at(a.copy(hub).setX(X + 0.2), 0.2); // beside the face
         strength.set(Math.abs(push));
         fast.set(Math.abs(knee.vel));
         face.mood = happy > 0 || turn === TASKS.length ? 'happy' : stuck > 0.3 ? 'worried' : 'calm';
