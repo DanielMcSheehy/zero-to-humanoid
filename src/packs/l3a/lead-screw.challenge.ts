@@ -33,10 +33,10 @@ export default defineChallenge({
     left: { type: 'hold', label: 'Turn back', key: 'ArrowLeft' },
     right: { type: 'hold', label: 'Turn', key: 'ArrowRight' },
     poke: { type: 'hold', label: 'Pin down', key: 'Space' },
-    thread: { type: 'choice', label: 'Thread', options: { coarse: 'Coarse', medium: 'Medium', fine: 'Fine' }, value: 'coarse', rebuild: true },
+    thread: { type: 'choice', label: 'Thread', options: { coarse: 'Coarse', medium: 'Medium', fine: 'Fine' }, value: 'coarse' },
   },
 
-  mjcf: ({ thread }) => bench(`
+  mjcf: bench(`
     <default><default class="ghost"><geom contype="0" conaffinity="0"/></default></default>
     <worldbody>
       ${EDGES.slice(1).map((to, i) => {
@@ -64,42 +64,55 @@ export default defineChallenge({
         </body>
       </body>
     </worldbody>
-    <equality><joint joint1="nut" joint2="screw" polycoef="0 ${THREADS[thread.value].lead / 2000 / Math.PI} 0 0 0" solref=".004 1" solimp=".99 .999 .001"/></equality>
+    <equality><joint name="thread" joint1="nut" joint2="screw" polycoef="0 1 0 0 0" solref=".004 1" solimp=".99 .999 .001"/></equality>
     <actuator>
       <position name="motor" joint="screw" kp="40" dampratio="1"/>
       <position name="pin" joint="pin" kp="400" dampratio="1" forcerange="-12 12"/>
     </actuator>`),
 
   start({ sim, controls, viz, hud, tell, sfx }) {
-    const { lead, starts } = THREADS[controls.thread.value], click = lead / CLICKS;
-    const nut = sim.body('nut'), pin = sim.joint('pin'), screw = sim.body('screw'), motor = sim.actuator('motor'), push = sim.actuator('pin');
+    const nut = sim.body('nut'), slide = sim.joint('nut'), turned = sim.joint('screw'), grip = sim.equality('thread'), pin = sim.joint('pin'), screw = sim.body('screw'), motor = sim.actuator('motor'), push = sim.actuator('pin');
     const steel = new MeshStandardMaterial({ color: 0x8f9bad, metalness: 0.7, roughness: 0.3 });
-    const threads = Array.from({ length: starts }, (_, i) => {
+    const threads = Object.entries(THREADS).flatMap(([name, { lead, starts }]) => Array.from({ length: starts }, (_, i) => {
       const curve = new Helix(lead / 1000, i / starts), turns = (2 * HALF * 1000) / lead;
       const mesh = viz.add(new Mesh(new TubeGeometry(curve, Math.ceil(turns * 14), 0.0028, 5), steel));
       mesh.position.set(0, 0, ROD);
       mesh.castShadow = true;
-      return mesh;
-    });
+      return { name, mesh };
+    }));
     const face = viz.face(nut, v(0, -0.036, 0.067), 0.032);
     const zones = HOLES.map((x) => viz.zone('box', v(HOLE, 0.05, 0.034), v(x, 0, TOP - 0.034)));
     const miss = viz.line('signal', { width: 0.003 }), number = viz.label('', 'signal');
-    const step = viz.label(`1 click = ${click} mm`, 'player');
+    const step = viz.label('', 'player');
     const gauge = hud.gauge({ label: 'Pin to hole', unit: 'mm', min: 0, max: 100, digits: 0, color: 'signal', goal: [0, 3] });
     const a = v(0, -0.056, TOP + 0.012), b = v(0, -0.056, TOP + 0.012), over = v(0, 0, TOP + 0.1);
-    const last = Math.round(((END - START) * 1000) / click);
-    let clicks = 0, wait = 0, done = 0, down = 0, told = false;
+    let thread = '', click = 1, clicks = 0, wait = 0, done = 0, down = 0, told = false;
     const off = () => (nut.pos.x - HOLES[Math.min(done, 2)]) * 1000;
+    /** Another rod, with the nut on the nearest click. The filled holes stay filled. */
+    const fit = () => {
+      const { lead } = THREADS[controls.thread.value];
+      thread = controls.thread.value;
+      click = lead / CLICKS;
+      clicks = Math.round((slide.pos * 1000) / click);
+      turned.pos = motor.ctrl = (clicks / CLICKS) * 2 * Math.PI;
+      slide.pos = (clicks * click) / 1000;
+      sim.model.eq_data[grip.address + 1] = lead / 2000 / Math.PI;
+      for (const { name, mesh } of threads) mesh.visible = name === thread;
+      step.text = `1 click = ${click} mm`;
+    };
+    fit();
     return {
       off, done: () => done,
       step(dt) {
         const free = pin.pos > -0.02; // a pin in a hole would bend
+        controls.thread.enabled = free;
+        if (thread !== controls.thread.value) fit();
         controls.left.enabled = controls.right.enabled = free;
         const way = free && !controls.poke.value ? Number(controls.right.value) - Number(controls.left.value) : 0;
         if (way === 0) wait = 0;
         else if (wait === 0 || (wait -= dt) <= 0) {
           wait = wait === 0 ? REPEAT : wait + 1 / RATE;
-          const next = Math.min(last, Math.max(0, clicks + way));
+          const next = Math.min(Math.round(((END - START) * 1000) / click), Math.max(0, clicks + way));
           if (next !== clicks) sfx('tap', 0.25);
           clicks = next;
         }
@@ -127,7 +140,7 @@ export default defineChallenge({
       },
       progress: () => done / HOLES.length,
       frame() {
-        for (const thread of threads) thread.quaternion.copy(screw.quat);
+        for (const { mesh } of threads) mesh.quaternion.copy(screw.quat);
         const by = off(), busy = done < HOLES.length;
         gauge.set(busy ? Math.abs(by) : 0);
         a.x = nut.pos.x;
@@ -156,14 +169,15 @@ export default defineChallenge({
     yield s.wait(0.4);
     yield s.hold('poke', 0.8);
     s.say('Medium thread: slower, but each click is only 4 mm.');
+    yield s.wait(0.4);
     yield s.set('thread', 'medium');
-    yield s.wait(0.5);
+    yield s.wait(0.4);
     for (const text of ['Go close, then click by click.', 'The same again.', 'Many turns, still exact.']) {
       const before = s.run.done();
       s.say(text);
-      yield* go(20);
-      while (s.run.off() < -2.2) {
-        yield s.hold('right', 0.05);
+      if (s.run.off() < -20) yield* go(20);
+      while (Math.abs(s.run.off()) > 2.2) {
+        yield s.hold(s.run.off() < 0 ? 'right' : 'left', 0.05);
         yield s.wait(0.2);
       }
       yield s.hold('poke', () => s.run.done() > before);

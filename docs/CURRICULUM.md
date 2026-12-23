@@ -10,7 +10,7 @@ IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, .
 - `torque`: **Torque**: twisting force, force times distance; what a motor gives
 - `lever`: **Lever**: a longer arm trades force for distance
 - `friction`: **Friction**: lets wheels grip and grippers hold; wastes energy
-- `center-of-mass`: **Center of mass**: keep it over the feet or the robot falls
+- `center-of-mass`: **Centre of mass**: keep it over the feet or the robot falls
 - `gravity-compensation`: **Gravity compensation**: torque a joint needs to hold still against gravity
 - `moment-of-inertia`: **Moment of inertia**: how hard something is to spin up; long arms are slow
 - `momentum`: **Momentum**: mass times speed; a fast arm keeps moving after the motor stops
@@ -99,7 +99,7 @@ IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, .
 
 ## Level 5: The senses, how it sees and feels (pack L5, 15)
 
-- `rgb-camera`: **RGB camera**: color pictures, cheap and rich, but no distance
+- `rgb-camera`: **RGB camera**: colour pictures, cheap and rich, but no distance
 - `depth-camera`: **Depth camera**: distance for every pixel, from infrared patterns or two lenses
 - `lidar`: **LiDAR**: spinning lasers that measure distance all around; self-driving cars and mapping
 - `event-camera`: **Event camera**: reports only what changes, thousands of times a second
@@ -111,7 +111,7 @@ IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, .
 - `motor-current-sensing`: **Motor current sensing**: more current means more load, so the motor itself becomes a sensor
 - `ultrasonic-sensor`: **Ultrasonic sensor**: a sound ping and its echo give a distance; cheap and rough
 - `radar`: **Radar**: radio waves that see through rain, dust and fog
-- `gnss-rtk`: **GNSS / RTK**: satellite position, down to centimeters with RTK corrections
+- `gnss-rtk`: **GNSS / RTK**: satellite position, down to centimetres with RTK corrections
 - `wheel-odometry`: **Wheel odometry**: counts wheel turns to estimate distance; slips on smooth floors
 - `microphone-array`: **Microphone array**: several mics that hear where a sound comes from
 
@@ -194,7 +194,7 @@ IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, .
 
 - `parallel-jaw`: **Parallel jaw gripper**: two flat fingers close straight toward each other; the default
 - `angular-gripper`: **Angular gripper**: fingers swing closed on pivots, like pliers
-- `three-jaw`: **Three-jaw gripper**: centers round parts automatically
+- `three-jaw`: **Three-jaw gripper**: centres round parts automatically
 - `adaptive-fingers`: **Adaptive fingers**: jointed fingers that wrap odd shapes with one motor
 - `fin-ray`: **Fin ray fingers**: fish-fin-inspired fingers that bend toward what they touch
 - `suction-cup`: **Suction cup**: vacuum holds flat, smooth things; most warehouse picking
@@ -214,7 +214,7 @@ Uses full humanoid models, with balance and locomotion play.
 
 - `humanoid-bldc`: **BLDC motor**: brushless motor in almost every joint
 - `harmonic-drive`: **Harmonic drive**: flexing gear with zero backlash and huge reduction in a flat package
-- `planetary-gearbox`: **Planetary gearbox**: gears orbiting a center gear, compact and strong
+- `planetary-gearbox`: **Planetary gearbox**: gears orbiting a centre gear, compact and strong
 - `cycloidal-drive`: **Cycloidal drive**: wobbling disk that survives shocks, popular in legs
 - `roller-screw`: **Roller screw**: turns spinning into a strong straight push, for knees and ankles
 - `motor-driver`: **Motor driver**: board that turns commands into precise motor current

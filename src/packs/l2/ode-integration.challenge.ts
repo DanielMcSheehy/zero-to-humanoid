@@ -18,7 +18,7 @@ interface State { x: number; y: number; vx: number; vy: number }
 export default defineChallenge({
   hook: 'To see the future, a robot walks there in small steps of time.',
   goal: 'Choose how the robot looks ahead. Catch three pucks in a row.',
-  why: 'Every simulator works like this. This game steps its physics forward 500 times per second.',
+  why: 'Every simulator works like this. This game steps its physics forward hundreds of times a second.',
   hints: [
     'Big slices cut the corners. Tiny slices are true, but take too long to think through.',
     'Slices near 30 ms catch the first puck, but not the second.',

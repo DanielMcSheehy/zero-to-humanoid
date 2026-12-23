@@ -5,7 +5,8 @@ const AXIS = 0.24, CHIP = -0.6, REST = -0.328; // height of the lens, x of the c
 const FOCAL = 0.2, RADIUS = 0.12; // the lens, in metres
 const FAR = 0.62, NEAR = 0.3; // x of the robot
 const BL = 5; // N per ampere: magnet strength times wire length
-const SHARP = 0.0025; // metres that the lens may be off
+const SHARP = 0.0025, LOOSE = 0.0035; // metres that the lens may be off, and for the robot that walks
+const WALK = 16, FILM = 6; // seconds: once near and back, and to take the last photo
 const LAMP = 0.1; // the lamp on the robot, above the axis
 const { clamp } = MathUtils;
 
@@ -86,17 +87,17 @@ export default defineChallenge({
       step(dt) {
         coil.ctrl = controls.current.value;
         if (photos === 2) walk += dt;
-        const goal = photos === 0 ? FAR : photos === 1 ? NEAR : (FAR + NEAR) / 2 - ((FAR - NEAR) / 2) * Math.cos((walk * 2 * Math.PI) / 14);
+        const goal = photos === 0 ? FAR : photos === 1 ? NEAR : (FAR + NEAR) / 2 - ((FAR - NEAR) / 2) * Math.cos((walk * 2 * Math.PI) / WALK);
         place.x += clamp(goal - place.x, -0.3 * dt, 0.3 * dt);
         robot.place(place);
         off = lens.pos.x - best(place.x);
-        sharp = Math.abs(off) < SHARP && (photos === 2 || (place.x === goal && Math.abs(joint.vel) < 0.02));
+        sharp = photos === 2 ? Math.abs(off) < LOOSE : Math.abs(off) < SHARP && place.x === goal && Math.abs(joint.vel) < 0.02;
       },
       progress() {
         if (photos === 3) return 1;
         const last = photos === 2, still = shot(sharp && !last);
         // The last photo slowly fades while it is blurred. It takes longer than the robot needs to turn around, so a parked lens never gets it.
-        if (last) film = clamp(film + ((sharp ? 1 : -0.5) * sim.dt) / 4, 0, 1);
+        if (last) film = clamp(film + ((sharp ? 1 : -0.5) * sim.dt) / FILM, 0, 1);
         const full = last ? film : still;
         if (full === 1) {
           photos++;
