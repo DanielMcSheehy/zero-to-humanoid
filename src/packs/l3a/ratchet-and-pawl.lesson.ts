@@ -2,7 +2,7 @@ import { DEG, TAU, clamp, cross, defineLesson, during, ease, gripper, head, num,
 import type { P, Paint, Pen } from '@lesson';
 
 // The wheel of the game, in metres: radius between the teeth, at their tips, and of the drum with the rope.
-const LOW = 0.125, HIGH = 0.15, DRUM = 0.06, TEETH = 12;
+const LOW = 0.125, HIGH = 0.15, DRUM = 0.48 / TAU, TEETH = 12;
 const PAWL = 0.11, NOSE = 0.008, SEAT = 3.6; // length and half the thickness of the pawl; degrees from its tip to the tooth it holds
 const polar = (r: number, deg: number): [number, number] => [r * Math.cos(deg * DEG), r * Math.sin(deg * DEG)];
 
@@ -54,7 +54,7 @@ const LOST = 25; // where the hand lets go at first: nearly one click
 export default defineLesson({
   symbols: {
     s: { name: 'one click', color: 'signal', unit: 'cm', times: 100, digits: 1 },
-    r: { name: 'drum radius', unit: 'cm', times: 100, digits: 0 },
+    r: { name: 'drum radius', unit: 'cm', times: 100, digits: 1 },
     N: { name: 'teeth' },
   },
   steps: [
@@ -155,7 +155,7 @@ export default defineLesson({
         p.mat();
         ratchet(p, 0, 1.5, size, k * 360, { teeth: N, at: 60 });
         p.line([[0, 1.5], [-DRUM * size, 1.5]], 'white', { width: 0.1 });
-        p.label('6 cm', -0.55, 1.45, 'signal', 'down');
+        p.label(`${num(100 * DRUM, 1)} cm`, -0.7, 1.45, 'signal', 'down');
         p.label(`${N} teeth`, -3, 3.7, 'signal', 'left');
         p.box(0, y, 11.4, 1.15, { fill: 'white', round: 0.12 });
         for (let i = 0; i < N; i++) {
@@ -166,7 +166,7 @@ export default defineLesson({
           p.measure([x0, y - 0.95], [x0 + piece, y - 0.95], '');
           p.label(`one click ${num(100 * s, 1)} cm`, x0 + piece, y - 0.95, 'signal', 'right');
         }
-        p.label('one turn of rope 37.7 cm', 2.4, y + 0.65, 'signal', 'up');
+        p.label('one turn of rope 48 cm', 2.4, y + 0.65, 'signal', 'up');
       },
     },
     {
@@ -210,6 +210,10 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 's = 2 pi * r / N', say: ({ on }) => (on ? 'Pawl on: the wheel turns one way only.' : 'Pawl off: nothing holds the wheel.') },
-  won: ({ clicks, s }) => `The pawl held your basket at ${num(clicks)} whole {s:clicks} of ${num(100 * s, 1)} cm. No hand, no motor: a steep tooth leaning on a small bar.`,
+  live: { formula: 's = 2 pi * r / N', say: () => 'Look at the teeth, and at the pawl.' },
+  won: ({ s, top, off, hangs }) => {
+    const clicks = Math.round(hangs / (100 * s));
+    return off ? `The motor let go at ${top} cm. The pawl did not touch the teeth, so nothing held the wheel. You saw that, and waited at the floor.`
+      : `The motor let go at ${top} cm. With {s:clicks} of ${num(100 * s)} cm, the pawl caught the basket at ${hangs} cm: ${clicks} whole ${clicks === 1 ? 'click' : 'clicks'}, as you said.`;
+  },
 });

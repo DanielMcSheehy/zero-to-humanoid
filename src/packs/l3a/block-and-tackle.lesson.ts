@@ -158,6 +158,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'F = W / n', say: () => 'Your hand can pull with 60 N.' },
-  won: ({ W, n, F, s, h }) => `The last basket: ${num(n)} strands shared {W:${num(W)} N}, so your hand pulled only {F:${num(F)} N}. The price was ${num(100 * s)} cm of rope for ${num(100 * h)} cm of height.`,
+  live: { formula: 's = n * h', say: ({ W, left }) => (left > 0 ? `Load: {W:${num(W)} N}. Your hand: {F:60 N} at most.` : 'All robots are up.') },
+  won: ({ W, shared }) => `The last robot: ${shared} strands shared {W:${num(W)} N}, so your hand pulled only {F:${num(W / shared)} N}. The price: ${shared} cm of rope for each cm of height.`,
 });

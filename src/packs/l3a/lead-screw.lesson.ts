@@ -21,7 +21,7 @@ function crank(p: Pen, x: number, y: number, r: number, turns: number): void {
   p.bar([x, y + up], [x - 0.5, y + up], 0.3, { fill: 'brass' });
 }
 
-const LEAD = 32, COARSE = 12, MEDIUM = 4; // mm: one turn in step 3, one click of two threads of the game in step 4
+const LEAD = 32, COARSE = 12, MEDIUM = 4; // mm: one turn in step 3, one click of a long and of a short lead in step 4
 
 export default defineLesson({
   symbols: {
@@ -163,6 +163,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'x = L * n', say: () => 'One click of the motor is an eighth of a turn.' },
-  won: ({ L }) => `A {L:lead} of ${num(1000 * L)} mm, cut into 8 clicks: ${num(125 * L)} mm for each. The hole gives the pin only 3 mm to each side, so the jumps had to be small.`,
+  live: { formula: 'x = L * n', say: ({ far }) => `This hole is {x:${num(far)} mm} away.` },
+  won: ({ L, right, far }) => `The last hole was {x:${num(far)} mm} away. ${right} turns of ${num(1000 * L)} mm each brought the pin exactly there, without looking.`,
 });
