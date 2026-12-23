@@ -166,6 +166,7 @@ export class Pointer {
     stage.canvas.setPointerCapture(e.pointerId);
     this.hands.touch();
     this.held = { movable, id: e.pointerId };
+    this.aim(e.clientX, e.clientY); // the pick may have ended on a spot beside the finger
     const { ray } = this.caster;
     if (movable.body !== undefined) {
       // Down on the screen is straight down in the world, not towards the viewer. From above, things slide level.
@@ -177,6 +178,8 @@ export class Pointer {
       const body = session.sim.body(movable.body);
       const local = this.offset.copy(this.hit).sub(body.pos).applyQuaternion(this.quat.copy(body.quat).invert());
       this.hands.grab(movable.control, movable.body, local, this.hit);
+      this.offset.set(0, 0, 0);
+      if (ray.intersectPlane(this.plane, this.at)) this.offset.copy(this.hit).sub(this.at);
       return;
     }
     const value = controls.get(movable.control).value as Vector3;
@@ -195,6 +198,7 @@ export class Pointer {
     const { ray } = this.caster;
     if (body !== undefined) {
       if ((controls.get(control).value as GrabState).body !== body || !ray.intersectPlane(this.plane, this.at)) return;
+      this.at.add(this.offset);
       if (this.hasFloor) this.at.z = Math.max(0, this.at.z);
       controls.moveGrab(control, this.at);
     } else if (this.along(ray, control, controls.get(control).value as Vector3)) {
