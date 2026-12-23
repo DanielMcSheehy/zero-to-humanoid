@@ -211,7 +211,7 @@ class Game implements Mounted {
     let ready = false; // the first onStart comes from inside the constructor of Session
     this.session = create({
       onStart: () => { if (ready) this.attach(); },
-      onTell: (text) => { if (!ready || this.session.state === 'playing') this.tell(text); },
+      onTell: (text) => { if (this.session.state === 'playing') this.tell(text); },
       onSfx: playSound,
       onPass: (assisted) => this.passed(assisted),
       onFail: (reason) => this.failed(reason),
