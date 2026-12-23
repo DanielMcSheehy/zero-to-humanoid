@@ -76,6 +76,7 @@ export default defineChallenge({
     shelf.visible = false;
     const pen = sim.geom('pen'), track = sim.body('track');
     const want = arm.goal.slice(), saved = arm.goal.slice(), move = new Vector3(), at = new Vector3();
+    let hooked = 0; // the up part of arrow 1 when the pen took the weight
     let share = 0;
     let corner = 1, hurt = 0, touches = 0, stuck = 0, warned = false;
 
@@ -132,6 +133,7 @@ export default defineChallenge({
           } else if (corner === 5) {
             hang.active = false;
             carry.active = true;
+            hooked = J[4];
             arm.payload = WEIGHT;
             end.visible = false;
             shelf.visible = true;
@@ -150,6 +152,20 @@ export default defineChallenge({
         }
       },
       progress: () => (corner === 6 ? 1 : (corner - 1 + 0.9 * share) / 5),
+      live(n) {
+        const { x, y } = controls.joints.value, J = arm.jacobian();
+        n.c = J[4];
+        n.d = J[5];
+        n.w_1 = FULL * x;
+        n.w_2 = FULL * y;
+        n.v_x = J[0] * n.w_1 + J[1] * n.w_2;
+        n.v_z = n.c * n.w_1 + n.d * n.w_2;
+        n.carries = corner === 5 ? 1 : 0;
+        n.T = J[4] * PULL;
+        n.most = LIMIT;
+        n.c0 = hooked;
+        n.T0 = hooked * PULL;
+      },
       frame() {
         arm.frame();
         const { x, y } = controls.joints.value, J = arm.jacobian();
