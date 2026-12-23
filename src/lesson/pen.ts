@@ -286,21 +286,21 @@ export class Pen {
 
   // Quantities
 
-  /** An arrow from x, y by dx, dy. Too short to see is not drawn. */
+  /** An arrow from x, y by dx, dy. A short one gets thinner, so that it still is an arrow. Too short to see is not drawn. */
   arrow(x: number, y: number, dx: number, dy: number, color: Paint, { width = 0.2, alpha = 1 }: Stroke = {}): void {
     const length = Math.hypot(dx, dy);
     if (!(length > 0.06)) {
       if (Number.isNaN(length)) this.line([[x, y], [x + dx, y + dy]], color);
       return;
     }
-    const w = width / 2, head = Math.min(length * 0.6, width * 2), neck = length - head;
+    const w = Math.min(width, length * 0.3) / 2, neck = length - w * 4;
     const points: P[] = [[0, w], [neck, w], [neck, w * 2.5], [length, 0], [neck, -w * 2.5], [neck, -w], [0, -w]];
     this.fade(alpha, () => this.at(x, y, { turn: Math.atan2(dy, dx) }, () => this.solid(color, 0.05, () => this.outline(points, true))));
   }
   /** A bent arrow around a point: a torque or a turning speed. `sweep` below 0 is clockwise. */
   twist(x: number, y: number, r: number, from: number, sweep: number, color: Paint = 'torque', { width = 0.2, alpha = 1 }: Stroke = {}): void {
     if (Math.abs(sweep) < 0.05) return;
-    const way = Math.sign(sweep), head = Math.min(Math.abs(sweep) * 0.6, (width * 2) / r), end = from + sweep, neck = end - way * head, w = width / 2;
+    const way = Math.sign(sweep), w = Math.min(width, r * Math.abs(sweep) * 0.3) / 2, end = from + sweep, neck = end - way * ((w * 4) / r);
     const on = (a: number, d: number): P => [x + (r + d) * Math.cos(a), y + (r + d) * Math.sin(a)], n = Math.max(2, Math.ceil(Math.abs(neck - from) * 10));
     const outer: P[] = [], inner: P[] = [];
     for (let i = 0; i <= n; i++) {

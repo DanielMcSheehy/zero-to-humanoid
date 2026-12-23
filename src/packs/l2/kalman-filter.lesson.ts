@@ -86,7 +86,7 @@ export default defineLesson({
       alt: 'A graph of how far the best guess is off over ten seconds, with the jumping GPS dots. With no trust in GPS the line drifts away, with full trust it jumps like the dots, in between it stays near zero.',
       seconds: 10,
       still: 9.9,
-      drag: { K: { label: 'Trust in the GPS', min: 0, max: 1, value: 1, step: 0.01, unit: '', digits: 2, at: ({ K }) => [mix(-3.6, 3.6, K), -4.1] } },
+      drag: { K: { label: 'Trust in the GPS', min: 0, max: 1, value: 1, step: 0.01, at: ({ K }) => [mix(-3.6, 3.6, K), -4.1] } },
       draw(p, t, { K }) {
         const { misses, typical } = track80(K), graph = axes(p, { x: 0, y: 1, w: 11.4, h: 7.2, from: [0, -50], to: [10, 50], names: ['time', 'cm off'], marksY: [-40, 0, 40] });
         graph.band(-10, 10);

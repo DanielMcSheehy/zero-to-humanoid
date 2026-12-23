@@ -125,6 +125,17 @@ export function symbolsIn(node: Node, found = new Set<string>()): Set<string> {
   return found;
 }
 
+/** Higher than one line, so that brackets and roots around it must grow. */
+export function isTall(node: Node): boolean {
+  switch (node.is) {
+    case 'over': case 'matrix': return true;
+    case 'minus': case 'brackets': return isTall(node.of);
+    case 'chain': case 'call': return node.of.some(isTall);
+    case 'power': return isTall(node.base);
+    default: return false;
+  }
+}
+
 /** The value, or undefined when it has none: words, sums, matrices. */
 export function compute(node: Node, n: Numbers): number | undefined {
   const all = (nodes: Node[]) => {
