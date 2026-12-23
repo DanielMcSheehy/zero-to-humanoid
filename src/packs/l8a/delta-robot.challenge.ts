@@ -1,5 +1,5 @@
 import { bench, defineChallenge, v } from '@kit';
-import { add, bar, clamp, DEG, GHOST, text } from './l8a-parallel-parts.ts';
+import { add, bar, DEG, GHOST, text } from './l8a-parallel-parts.ts';
 import type { Triple } from './l8a-parallel-parts.ts';
 
 const TOP = 0.86; // m, height of the three motors
@@ -90,7 +90,7 @@ export default defineChallenge({
   start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const motors = SIDES.map((_, i) => sim.actuator(`motor${i}`)), joints = SIDES.map((_, i) => sim.joint(`motor${i}`));
     const hand = sim.body('hand'), belt = sim.joint('belt');
-    const sweets = Array.from({ length: POOL }, (_, i) => ({ body: sim.body(`sweet${i}`), weld: clamp(sim, `hold${i}`), side: i % 2 ? 1 : -1, state: 'parked' as 'parked' | 'belt' | 'held' | 'falling' | 'done', since: 0 }));
+    const sweets = Array.from({ length: POOL }, (_, i) => ({ body: sim.body(`sweet${i}`), weld: sim.equality(`hold${i}`), side: i % 2 ? 1 : -1, state: 'parked' as 'parked' | 'belt' | 'held' | 'falling' | 'done', since: 0 }));
     const face = viz.face(sim.body('robot'), v(0, -0.072, 0.1), 0.06);
     const trail = viz.trail('velocity', { beads: 36, every: 0.014, size: 0.006 });
     const zones = [-1, 1].map((s) => viz.zone('box', v(0.055, 0.06, 0.05), v(s * BIN.x, 0, 0.19)));
@@ -155,12 +155,12 @@ export default defineChallenge({
             if (held < 0 && Math.hypot(p.x - pos.x, p.y - pos.y) < 0.02 && pos.z - CUP - p.z - SWEET.h < 0.007 && pos.z > p.z) {
               held = i;
               s.state = 'held';
-              s.weld.close();
+              s.weld.active = true;
               sfx('tap');
             } else if (sim.time - s.since > 0.1 && (p.z < BELT - 0.01 || Math.abs(p.x) > 0.2)) miss(i); // positions are one step old after place()
           } else if (s.state === 'held') {
             if (zones[s.side > 0 ? 1 : 0].contains(p)) {
-              s.weld.open();
+              s.weld.active = false;
               s.state = 'falling';
               s.since = sim.time;
               held = -1;

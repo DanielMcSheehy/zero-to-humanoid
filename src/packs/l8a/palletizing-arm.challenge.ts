@@ -1,5 +1,5 @@
 import { bench, defineChallenge, v } from '@kit';
-import { add, bar, clamp, DEG, GHOST, pin, text } from './l8a-parallel-parts.ts';
+import { add, bar, DEG, GHOST, pin, text } from './l8a-parallel-parts.ts';
 import type { Triple } from './l8a-parallel-parts.ts';
 
 const S = { x: -0.42, z: 0.34 }; // the shoulder: both motors sit here
@@ -94,7 +94,7 @@ export default defineChallenge({
 
   start({ sim, controls, viz, hud, tell, fail, sfx, hold }) {
     const shoulder = sim.actuator('shoulder'), crank = sim.actuator('crank'), pad = sim.geom('pad'), hand = sim.body('hand'), floor = sim.geom('floor');
-    const boxes = [0, 1, 2].map((i) => sim.body(`box${i}`)), shapes = [0, 1, 2].map((i) => sim.geom(`box${i}`)), welds = [0, 1, 2].map((i) => clamp(sim, `hold${i}`));
+    const boxes = [0, 1, 2].map((i) => sim.body(`box${i}`)), shapes = [0, 1, 2].map((i) => sim.geom(`box${i}`)), welds = [0, 1, 2].map((i) => sim.equality(`hold${i}`));
     const face = viz.face(sim.body('robot'), v(0, -0.072, 0.15), 0.055);
     const slot = viz.zone('box', v(BOX.w, BOX.w, BOX.h), v(PALLET.x, 0, PALLET.top + BOX.h));
     const tilt = hud.gauge({ label: 'Tilt of the hand', unit: '°', min: -60, max: 60, color: 'signal', goal: [-3, 3] });
@@ -113,7 +113,7 @@ export default defineChallenge({
       return held !== i && Math.abs(pos.x - PALLET.x) < 0.04 && Math.abs(pos.z - PALLET.top - BOX.h * (2 * i + 1)) < 0.012 && Math.abs(lean(boxes[i])) < 3 && boxes[i].vel.length() < 0.03;
     };
     const release = () => {
-      if (held >= 0) welds[held].open();
+      if (held >= 0) welds[held].active = false;
       held = -1;
     };
     return {
@@ -146,7 +146,7 @@ export default defineChallenge({
         else if (held < 0 && y === 0) {
           for (let i = 0; i < 3; i++) if (sim.touching(pad, shapes[i]) && boxes[i].pos.z < pad.pos.z && leaning < 12) {
             held = i;
-            welds[i].close();
+            welds[i].active = true;
             sfx('tap');
             break;
           }

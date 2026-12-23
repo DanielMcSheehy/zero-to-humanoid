@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { bench, defineChallenge, heat, v } from '@kit';
-import { bar, clamp, DEG, GHOST, ramp, text } from './l8a-parallel-parts.ts';
+import { bar, DEG, GHOST, ramp, text } from './l8a-parallel-parts.ts';
 
 const P = { y: -0.25, z: 0.42 }; // the point that every boom direction goes through
 const MOUTH = 0.6, SEAT = 0.77; // m from there to an oven's mouth and to the middle of its casting
@@ -85,7 +85,7 @@ export default defineChallenge({
     const turned = sim.joint('turn'), tilted = sim.joint('tilt'), out = sim.joint('reach');
     const palm = sim.geom('palm'), tip = sim.site('tip'), housing = sim.body('housing');
     const casts = OVENS.map((_, i) => sim.body(`cast${i}`)), stubs = OVENS.map((_, i) => sim.geom(`stub${i}`));
-    const seats = OVENS.map((_, i) => clamp(sim, `seat${i}`)), holds = OVENS.map((_, i) => clamp(sim, `hold${i}`));
+    const seats = OVENS.map((_, i) => sim.equality(`seat${i}`)), holds = OVENS.map((_, i) => sim.equality(`hold${i}`));
     const face = viz.face(sim.body('robot'), v(0, -0.092, 0.16), 0.07);
     const aim = viz.line('signal', { width: 0.004, shadow: false }), good = viz.line('goal', { width: 0.008, shadow: false });
     const over = viz.zone('box', v(TANK.half - 0.01, TANK.half - 0.01, 0.06), v(TANK.x, TANK.y, TANK.top + 0.06));
@@ -124,14 +124,14 @@ export default defineChallenge({
           for (let i = 0; i < OVENS.length; i++) if (!done[i] && sim.touching(palm, stubs[i])) {
             held = i;
             done[i] = true;
-            seats[i].open();
-            holds[i].close();
+            seats[i].active = false;
+            holds[i].active = true;
             sfx('tap');
             tell('Got it. The way out is the way in: straight back.');
             break;
           }
         } else if (over.contains(casts[held].pos)) {
-          holds[held].open();
+          holds[held].active = false;
           viz.puff(casts[held].pos, undefined, { count: 14, size: 0.04 });
           viz.tint(`cast${held}`, 0x8fa3b8);
           sfx('whoosh');
