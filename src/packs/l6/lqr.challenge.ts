@@ -80,7 +80,7 @@ export default defineChallenge({
     });
     viz.label('Gains from LQR', 'signal').at(v(-0.62, 0.385, 0.46), 0.05);
     const steady = hold(HOLD), at = v(0, 0, 0), force = v(0, 0, 0), gust = v(0, 0, 0), breeze = v(0, 0, 0);
-    let turn = 0, asked = NaN, solved = 0, next = 1, blow = 0, used = 2, held = 0, puffIn = 0, rest = 0, tick = 0, gusts = 0;
+    let turn = 0, asked = NaN, solved = 0, next = 1, blow = 0, used = 2, held = 0, puffIn = 0, rest = 0, tick = 0, gusts = 0, quiet = 5;
 
     const solve = () => {
       model.length = ROUNDS[0].pole + reach.pos;
@@ -125,10 +125,15 @@ export default defineChallenge({
         if (turn === ROUNDS.length) return;
         if (rest > 0) { rest -= dt; held = steady(false); return; }
         held = steady(Math.abs(cart.pos) < round.place && used < round.force);
+        if ((quiet -= dt) <= 0 && held === 0) {
+          quiet = 8;
+          tell(used >= round.force ? 'Too much force: place matters too much, or saving force too little.' : 'Out of the green box: place matters too little, or saving force too much.');
+        }
         if (held < 1) return;
         held = 0;
         turn++;
         rest = 1.5;
+        quiet = 6;
         sfx('ding');
         viz.pop('Well done!', at.copy(tip.pos).setZ(tip.pos.z + 0.12), 'goal');
         if (turn < ROUNDS.length) tell(ROUNDS[turn].text);

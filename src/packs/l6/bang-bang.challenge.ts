@@ -86,6 +86,7 @@ export default defineChallenge({
     const heatGauge = hud.gauge({ label: 'Relay heat', unit: '%', min: 0, max: 100, color: 'danger', goal: [0, 85] });
     const steady = hold(NEED), up = v(0, 0, 0), from = v(0, 0, 0), wind = v(0, 0, -1.6), drop = v(0, 0, 0);
     let on = false, relay = 0, resting = 0, round = 0, held = 0, puff = 0;
+    let outside = 0, tops = 0, bottoms = 0, quiet = 0, lines = 0; // how it left the window since the lines were moved
     const flip = (next: boolean) => {
       if (on === next) return;
       on = next;
@@ -121,14 +122,29 @@ export default defineChallenge({
           viz.puff(from.setX(-0.15), wind, { size: 0.018, spread: 0.1 });
         }
         if (round === 2) return;
-        const before = held;
         held = steady(held < 1 && Math.abs(z - MIDDLE) < HALF && resting <= 0); // starts again after a win
-        if (before > 0.25 && before < 1 && held === 0) tell(z > MIDDLE ? 'Out at the top: it flies on after the fans stop.' : 'Out at the bottom: the fans need time to catch it.');
+        quiet -= dt;
+        const side = z > MIDDLE + HALF ? 1 : z < MIDDLE - HALF ? -1 : 0;
+        if (low + 3 * high !== lines || resting > 0) {
+          lines = low + 3 * high;
+          tops = bottoms = 0;
+        } else if (outside === 0 && side > 0) tops++;
+        else if (outside === 0 && side < 0) bottoms++;
+        outside = side;
+        if (tops + bottoms > 1 && quiet <= 0) {
+          tell(tops && bottoms ? 'Out on both sides: it flies on past each line. Bring the lines closer together.'
+            : tops ? 'Out at the top: it flies on after the fans stop. Lower the lines.'
+              : 'Out at the bottom: the fans need time to catch it. Raise the lines.');
+          tops = bottoms = 0;
+          quiet = 7;
+        }
         if (held < 1) return;
         round++;
         sfx('ding');
         viz.pop('8 s!', robot.pos, 'goal');
         if (round > 1) return;
+        tops = bottoms = 0;
+        quiet = 4;
         crate.place(drop.copy(robot.pos).setZ(z + 0.16));
         tell('A crate: now it sinks fast and climbs slowly.');
       },

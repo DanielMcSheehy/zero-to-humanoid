@@ -16,7 +16,7 @@ export default defineChallenge({
   hook: 'Move a crane fast, and its load swings for ages.',
   goal: 'Two steps per trip. Time the second so the load arrives still, on three ropes.',
   why: 'Cranes and long robot arms split their moves like this: no swing, and no extra sensor needed.',
-  hints: ['One step starts a swing. A second step starts another. Let them cancel.', 'Step again just before the load swings forward past the crane: half a swing.', 'Wait 0.7 s on the first rope, 1 s on the long one, 0.62 s on the short one.'],
+  hints: ['One step starts a swing. A second step starts another. Let them cancel.', 'Step again just after the load swings forward past the crane: half a swing.', 'Wait 0.7 s on the first rope, 1 s on the long one, 0.62 s on the short one.'],
   camera: { from: [0, -2.4, 0.95], look: [0, 0, 0.62] },
   mat: { size: [1.5, 0.9] },
   controls: { step: { type: 'tap', label: 'Step', key: 'Space' } },
