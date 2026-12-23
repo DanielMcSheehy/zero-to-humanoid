@@ -2,19 +2,19 @@ import { Vector3 } from 'three';
 import { bench, defineChallenge, v } from '@kit';
 
 /**
- * Two landscapes. The height is the error: `a` is the curvature across the valley, `b` along it, `turn` where the valley points,
- * `at` the lowest point.
+ * Three valleys, wide to steep. The height is the error: `a` is the curvature across the valley, `b` along it, `turn` where
+ * the valley points, `at` the lowest point. Each is 2.6 times as steep as the one before, so no step size fits two of them.
  */
 const FIELDS = [
-  { a: 0.9, b: 0.62, turn: 0.4, at: v(0.18, 0.02, 0), start: v(-0.42, -0.2, 0), hops: 3 },
-  { a: 3, b: 0.6, turn: 0.5, at: v(-0.08, 0.03, 0), start: v(0.32, 0.02, 0), hops: 6 },
+  { a: 0.5, b: 0.2, turn: 0.3, at: v(0.02, 0, 0) },
+  { a: 1.3, b: 0.52, turn: -0.25, at: v(0, 0.01, 0) },
+  { a: 3.4, b: 1.36, turn: 0.2, at: v(-0.02, 0, 0) },
 ] as const;
 type Field = (typeof FIELDS)[number];
-/** The steep valley comes twice, the second time from the other side. */
-const ROUNDS = [{ land: 0, start: FIELDS[0].start }, { land: 1, start: FIELDS[1].start }, { land: 1, start: v(-0.42, 0.05, 0) }] as const;
 const HALF = { x: 0.52, y: 0.34 }, BASE = 0.03, DEEP = -0.8; // metres
 const COLS = 73, ROWS = 49;
-const GOAL = 0.042; // m, radius of the green disc
+const GOAL = 0.03; // m, radius of the green disc
+const HOPS = 2, NEED = 4; // hops for each run, and valleys to solve
 const AIR = 0.38; // s in the air for each hop
 const FOOT = 0.022, G = 9.81;
 
@@ -46,193 +46,180 @@ function hills(field: Field): string {
 
 export default defineChallenge({
   hook: 'This robot is blind. It feels only the slope under its foot.',
-  goal: 'Hop to the green lowest point in three runs, before the battery is empty.',
+  goal: 'Two hops to the green disc, in four valleys. A miss costs one valley.',
   why: 'Robots learn this way: measure the slope of the error, step downhill, repeat. The step size makes or breaks it.',
-  hints: ['Each hop goes straight downhill. Its length is step size x slope.', 'Too small and the battery runs out. Too big and it lands higher on the other side.', 'About 1.3 works in the wide valley, about 0.5 in the steep one.'],
+  hints: ['A steep slope makes long hops by itself. A gentle one needs a big step size.', 'The strip tells how long the first hop will be. One square on the mat is 10 cm.', 'About 1.9 in the wide valley, 0.75 in the middle one, 0.3 in the steep one.'],
   simplified: 'The robot stays upright by itself, and each hop gets the take-off speed that a formula finds. Flight and landing are simulated.',
   camera: { from: [0, -1.4, 1.15], look: [0, 0, 0.17] },
   mat: { size: [1.25, 0.85] },
   controls: {
-    rate: { type: 'slider', label: 'Step size', min: 0.05, max: 2, value: 0.2, step: 0.05, keys: ['ArrowLeft', 'ArrowRight'] },
-    hop: { type: 'tap', label: 'Hop', key: 'Space' },
+    rate: { type: 'slider', label: 'Step size', min: 0.1, max: 2.2, value: 1, step: 0.05, unit: 'm', keys: ['ArrowLeft', 'ArrowRight'] },
+    go: { type: 'tap', label: 'Hop twice', key: 'Space' },
   },
   mjcf: bench(`<asset>${FIELDS.map((f, i) => `<hfield name="land${i}" ${hills(f)}/>`).join('')}</asset>
-  <worldbody>
-    ${FIELDS.map((_, i) => `<body name="land${i}" mocap="true" pos="0 0 ${i === 0 ? BASE : DEEP}"><geom name="land${i}" type="hfield" hfield="land${i}" material="${i === 0 ? 'mint' : 'sky'}" friction="2.5 .005 .0001" priority="1"/></body>`).join('')}
-    <body name="robot">
-      <joint name="x" type="slide" axis="1 0 0"/><joint name="y" type="slide" axis="0 1 0"/><joint name="z" type="slide" axis="0 0 1"/>
-      <geom name="foot" type="sphere" size="${FOOT}" mass=".3" material="rubber"/>
-      <geom type="capsule" size=".008" fromto="0 0 .01 0 0 .06" mass=".05" material="steel" contype="0" conaffinity="0"/>
-      <geom type="box" size=".036 .03 .03" pos="0 0 .085" mass=".3" material="shell" contype="0" conaffinity="0"/>
-    </body>
-  </worldbody>`),
-  start({ sim, viz, hud, controls, tell, sfx }) {
+    <worldbody>
+      ${FIELDS.map((_, i) => `<body name="land${i}" mocap="true" pos="0 0 ${DEEP}"><geom name="land${i}" type="hfield" hfield="land${i}" material="mint" friction="2.5 .005 .0001" priority="1"/></body>`).join('')}
+      <body name="robot">
+        <joint name="x" type="slide" axis="1 0 0"/><joint name="y" type="slide" axis="0 1 0"/><joint name="z" type="slide" axis="0 0 1"/>
+        <geom name="foot" type="sphere" size="${FOOT}" mass=".3" material="rubber"/>
+        <geom type="capsule" size=".008" fromto="0 0 .01 0 0 .06" mass=".05" material="steel" contype="0" conaffinity="0"/>
+        <geom type="box" size=".036 .03 .03" pos="0 0 .085" mass=".3" material="shell" contype="0" conaffinity="0"/>
+      </body>
+    </worldbody>`),
+
+  start({ sim, viz, hud, controls, rng, tell, sfx }) {
     const robot = sim.body('robot'), foot = sim.geom('foot'), axes = [sim.joint('x'), sim.joint('y'), sim.joint('z')] as const;
-    const lands = [sim.body('land0'), sim.body('land1')], heights = [v(0, 0, BASE), v(0, 0, DEEP)].map((p) => new Vector3().copy(p as Vector3));
-    const meshes = [0, 1].map((i) => viz.scene.meshes[sim.geom(`land${i}`).id]!);
+    const lands = FIELDS.map((_, i) => sim.body(`land${i}`)), places = FIELDS.map(() => new Vector3(0, 0, DEEP)), meshes = FIELDS.map((_, i) => viz.scene.meshes[sim.geom(`land${i}`).id]!);
     const face = viz.face(robot, v(0, -0.033, 0.088), 0.03);
     const goal = viz.zone('disc', v(GOAL, 0, 0.012), v(0, 0, 0));
-    const slope = viz.arrow('signal', { scale: 0.2, width: 0.007 }), step = viz.line('player', { width: 0.005 }), ring = viz.zone('disc', v(0.022, 0, 0.004), v(0, 0, 0));
-    ring.uniforms.color.value.setHex(0xffc21a);
-    const path = Array.from({ length: 6 }, () => viz.line('velocity', { width: 0.004 }));
-    const battery = hud.gauge({ label: 'Hops left', min: 0, max: 6, digits: 0, color: 'energy' });
-    const plot = hud.plot({ label: 'Error = height', unit: 'cm', min: 0, max: 26, seconds: 12, lines: [{ label: 'Error', color: 'signal' }] });
-    const used = [0, 0]; // step size that reached the bottom of each land, for the lesson
-    const grad = { x: 0, y: 0 }, last = new Vector3(), here = new Vector3(), there = new Vector3(), down = new Vector3();
-    let round = 0, hops = 0, state: 'ready' | 'air' | 'landing' | 'swap' | 'lost' = 'ready', clock = 0, before = 0;
+    const slope = viz.arrow('signal', { scale: 0.2, width: 0.007 });
+    const path = Array.from({ length: HOPS }, () => viz.line('velocity', { width: 0.004 }));
+    const battery = hud.gauge({ label: 'Hops left', min: 0, max: HOPS, digits: 0, color: 'energy' });
+    const plot = hud.plot({ label: 'Error = height', unit: 'cm', min: 0, max: 30, seconds: 12, lines: [{ label: 'Error', color: 'signal' }] });
 
-    const run = () => ROUNDS[Math.min(round, 2)], field = () => FIELDS[run().land];
+    const used = FIELDS.map(() => 0); // step size that reached the bottom of each valley, for the lesson
+    const done: number[] = []; // valleys that are solved
+    const grad = { x: 0, y: 0 }, start = new Vector3(), last = new Vector3(), here = new Vector3(), down = new Vector3();
+    let now = 0, hops = 0, rate = 0, state: 'swap' | 'ready' | 'air' | 'landing' | 'after' = 'swap', clock = 0, before = 0, happy = false;
+    const field = () => FIELDS[now];
+
+    /** Another valley: never the one that was just played, and first those that are not solved. */
+    const deal = (not = -1) => {
+      const left = FIELDS.map((_, i) => i).filter((i) => i !== not && (done.length >= FIELDS.length || !done.includes(i)));
+      now = rng.pick(left);
+      const { at, turn } = field(), far = rng.range(0.33, 0.41) * (rng.next() < 0.5 ? -1 : 1);
+      start.set(at.x + far * Math.cos(turn), at.y + far * Math.sin(turn), 0);
+      goal.pos.set(at.x, at.y, BASE + 0.008);
+      for (const line of path) line.hide();
+      state = 'swap';
+      clock = hops = 0;
+    };
     const put = () => {
-      const { start } = run();
       axes[0].pos = start.x;
       axes[1].pos = start.y;
       axes[2].pos = BASE + land(field(), start.x, start.y) + FOOT + 0.004;
       for (let i = 0; i < 3; i++) axes[i].vel = 0;
-      hops = 0;
       state = 'ready';
-      for (const line of path) line.hide();
       sim.forward();
     };
-    /** Where the next hop would land. */
-    const next = () => {
+    const measure = () => land(field(), robot.pos.x, robot.pos.y, grad);
+    const hop = () => {
       const { pos } = robot;
-      land(field(), pos.x, pos.y, grad);
-      let dx = -controls.rate.value * grad.x, dy = -controls.rate.value * grad.y;
+      measure();
+      let dx = -rate * grad.x, dy = -rate * grad.y;
       // A hop that leaves the land by far still ends inside the picture.
       const cut = Math.min(1, 0.95 / Math.max(1e-9, Math.hypot(dx, dy)));
       dx *= cut;
       dy *= cut;
-      there.set(pos.x + dx, pos.y + dy, 0);
-      there.z = BASE + land(field(), there.x, there.y);
-      return there;
-    };
-    const inside = (p: Vector3) => Math.abs(p.x) < HALF.x - 0.01 && Math.abs(p.y) < HALF.y - 0.01;
-    const above = () => robot.pos.z - FOOT - BASE;
-    /** Shows what went wrong for a moment, then starts this run again. */
-    const lose = (reason: string) => {
-      state = 'lost';
+      last.copy(pos);
+      before = pos.z - FOOT - BASE;
+      axes[0].vel = dx / AIR;
+      axes[1].vel = dy / AIR;
+      axes[2].vel = (BASE + land(field(), pos.x + dx, pos.y + dy) + FOOT - pos.z) / AIR + (G * AIR) / 2;
+      hops++;
       clock = 0;
-      sfx('fail', 0.4);
-      tell(reason);
+      state = 'air';
+      sfx('tap');
     };
-    put();
+    /** A miss costs one solved valley, so a setting that fits only some of them never gets there. */
+    const miss = (reason: string) => {
+      const lost = done.pop() !== undefined;
+      tell(`${reason} ${lost ? 'One valley lost.' : 'Here is another valley.'}`);
+      state = 'after';
+      clock = 0;
+      happy = false;
+      sfx('fail', 0.4);
+    };
+    deal();
 
     return {
-      round: () => round,
-      ready: () => state === 'ready' && round < 3,
+      /** Valley that waits for a step size: 0 is wide, 2 is steep. Undefined while the robot is busy. */
+      valley: () => (state === 'ready' && done.length < NEED ? now : undefined),
+      solved: () => done.length,
       step(dt) {
         clock += dt;
         plot.push(land(field(), robot.pos.x, robot.pos.y) * 100);
-        for (let i = 0; i < 2; i++) {
-          const wish = i === run().land ? BASE : DEEP;
-          heights[i].z += Math.max(-1.6 * dt, Math.min(1.6 * dt, wish - heights[i].z));
-          lands[i].place(heights[i]);
+        for (let i = 0; i < FIELDS.length; i++) {
+          const wish = i === now ? BASE : DEEP;
+          places[i].z += Math.max(-1.6 * dt, Math.min(1.6 * dt, wish - places[i].z));
+          lands[i].place(places[i]);
         }
-        if (round === 3) return;
+        controls.rate.enabled = controls.go.enabled = state === 'ready' || state === 'swap';
+        if (done.length === NEED) return;
         if (state === 'swap') {
           axes[2].pos = 0.75; // waits in the air while the land changes
-          axes[2].vel = 0;
-          if (clock > 0.7) put();
-        } else if (state === 'ready' && controls.hop.value) {
-          const to = next(), { pos } = robot;
-          last.copy(pos);
-          before = above();
-          axes[0].vel = (to.x - pos.x) / AIR;
-          axes[1].vel = (to.y - pos.y) / AIR;
-          axes[2].vel = (to.z + FOOT - pos.z) / AIR + (G * AIR) / 2;
-          hops++;
-          clock = 0;
-          state = 'air';
-          sfx('tap');
-        } else if (state === 'air' && clock > 0.6 * AIR && sim.touching(foot, lands[run().land])) {
-          state = 'landing';
-          clock = 0;
-          sfx('thud', 0.5);
-          here.copy(robot.pos);
-          path[hops - 1].set(last, here);
-        } else if (state === 'air' && clock > 2 * AIR) {
-          lose('Right out of the valley! Choose a smaller step size.');
-        } else if (state === 'lost') {
-          if (clock > 1.2) put();
-        } else if (state === 'landing' && clock > 0.25) {
-          state = 'ready';
-          const { pos } = robot, { at } = field(), now = above();
-          if (Math.hypot(pos.x - at.x, pos.y - at.y) < GOAL) {
-            used[run().land] = controls.rate.value;
-            round++;
-            sfx('ding');
-            viz.pop('Lowest point!', pos, 'goal');
+          axes[0].vel = axes[1].vel = axes[2].vel = 0;
+          if (clock > 0.6) put();
+        } else if (state === 'ready') {
+          if (!controls.go.value) return;
+          rate = controls.rate.value;
+          hop();
+        } else if (state === 'air') {
+          if (clock > 0.6 * AIR && sim.touching(foot, lands[now])) {
+            state = 'landing';
             clock = 0;
-            if (round < 3) {
-              state = 'swap';
-              tell(round === 1 ? 'A new valley, with steep sides. Does the same step size still work?' : 'The same valley from the other side. What does the step size depend on?');
-            }
-          } else if (now > before + 0.004) {
+            sfx('thud', 0.5);
+            path[hops - 1].set(last, here.copy(robot.pos));
+          } else if (clock > 2 * AIR) miss('Right out of the valley: that step size is too big for this slope.');
+        } else if (state === 'landing' && clock > 0.25) {
+          const { pos } = robot, { at } = field(), side = (pos.x - at.x) * (start.x - at.x) < 0;
+          if (Math.hypot(pos.x - at.x, pos.y - at.y) < GOAL) {
+            used[now] = rate;
+            done.push(now);
+            viz.pop('Lowest point!', pos, 'goal');
+            sfx('ding');
+            state = 'after';
+            clock = 0;
+            happy = true;
+            if (done.length < NEED) tell(done.length === NEED - 1 ? 'One more valley.' : 'Now a valley with another shape.');
+          } else if (pos.z - FOOT - BASE > before + 0.004) {
             viz.pop('Higher!', pos, 'danger');
-            lose('It landed higher than before: the step size is too big for this slope.');
-          } else if (hops === field().hops) {
-            lose('Battery empty. Another step size gets there in fewer hops.');
-          }
-        }
+            miss('It landed higher than before: too big for this slope.');
+          } else if (hops < HOPS) hop();
+          else miss(side ? 'It jumped across the lowest point and is still not there.' : 'Two hops, and still on its way.');
+        } else if (state === 'after' && clock > (happy ? 0.8 : 1.6)) deal(now);
       },
       live(n) {
-        if (state === 'ready') next(); // measures the slope under the foot
-        n.r = controls.rate.value;
+        if (state === 'ready') measure(); // the slope under the foot
+        n.r = state === 'air' || state === 'landing' ? rate : controls.rate.value;
         n.g = Math.hypot(grad.x, grad.y);
         n.hop = n.r * n.g;
         n.wide = used[0];
-        n.steep = used[1];
+        n.steep = used[2];
       },
-      progress: () => round / 3,
+      progress: () => done.length / NEED,
       frame() {
-        const { at, hops: all } = field(), { pos } = robot;
-        goal.pos.set(at.x, at.y, heights[run().land].z + 0.008);
-        for (let i = 0; i < 2; i++) meshes[i].visible = heights[i].z > DEEP + 0.01;
-        battery.set(all - hops);
-        const show = state === 'ready' && round < 3;
-        ring.visible = step.visible = slope.visible = show;
-        if (show) {
-          const to = next();
-          here.copy(pos);
+        battery.set(HOPS - hops);
+        for (let i = 0; i < FIELDS.length; i++) meshes[i].visible = places[i].z > DEEP + 0.01;
+        slope.visible = state === 'ready' && done.length < NEED;
+        if (slope.visible) {
+          here.copy(robot.pos);
           here.z -= FOOT - 0.012;
-          down.set(-grad.x, -grad.y, -(grad.x ** 2 + grad.y ** 2));
-          slope.set(here, down);
-          if (inside(to)) ring.pos.copy(to);
-          else ring.visible = false;
-          step.set(here, to);
+          slope.set(here, down.set(-grad.x, -grad.y, -(grad.x ** 2 + grad.y ** 2)));
         }
-        face.mood = round === 3 ? 'happy' : state === 'lost' ? 'dizzy' : 'calm';
+        face.mood = state === 'after' || done.length === NEED ? (happy ? 'happy' : 'dizzy') : 'calm';
       },
     };
   },
+
   *solution(s) {
-    s.say('A tiny step size: hardly any progress.');
-    yield s.tap('hop');
-    yield s.wait(0.2);
-    yield s.until(() => s.run.ready());
-    s.say('A wide, gentle valley allows a big step size.');
-    yield s.set('rate', 1.3, 1);
-    while (s.run.round() === 0) {
-      yield s.tap('hop');
+    const FIT = [1.9, 0.75, 0.3], WHY = ['Wide and gentle: the slope is small, so the step size may be big.', 'Steeper now: a smaller step size.', 'Very steep: the slope alone makes long hops. A tiny step size.'];
+    let spoiled = false;
+    while (s.run.solved() < NEED) {
+      yield s.until(() => s.run.valley() !== undefined);
+      const valley = s.run.valley()!;
+      if (s.run.solved() === 1 && !spoiled) {
+        spoiled = true;
+        s.say('Keep the same step size in another valley? It does not get there.');
+        yield s.wait(0.4);
+      } else {
+        s.say(WHY[valley]);
+        yield s.set('rate', FIT[valley], 0.8);
+        yield s.wait(0.3);
+      }
+      yield s.tap('go');
       yield s.wait(0.2);
-      yield s.until(() => s.run.ready() || s.run.round() > 0);
-      yield s.wait(0.3);
-    }
-    yield s.until(() => s.run.ready());
-    s.say('The same step size in a steep valley: it lands higher than before.');
-    yield s.wait(0.5);
-    yield s.tap('hop');
-    yield s.wait(0.2);
-    yield s.until(() => s.run.ready());
-    yield s.wait(0.6);
-    s.say('Smaller, so that every hop ends lower.');
-    yield s.set('rate', 0.5, 1);
-    while (s.run.round() < 3) {
-      if (s.run.round() === 2) s.say('Another start, the same steepness: the same step size works.');
-      yield s.tap('hop');
-      yield s.wait(0.2);
-      yield s.until(() => s.run.ready() || s.run.round() === 3);
-      yield s.wait(0.3);
+      yield s.until(() => s.run.valley() !== undefined || s.run.solved() === NEED);
     }
   },
 });
