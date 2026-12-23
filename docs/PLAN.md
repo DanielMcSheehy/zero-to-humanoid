@@ -66,7 +66,7 @@ A pack is done when its pull request is open with checks green, **a different ag
 | L9 | Humanoid | 15 | KH |
 | Z | Whole-game pass: difficulty curve, consistency, performance, accessibility | all 179 | all |
 
-Order, up to four at a time: F, then KA + KH + L1 + L3A, then L2 + L3B + L4 + L5, then L6 + L7A + L7B + L8A, then L8B + L9, then Z.
+Order: F first, with KA and KH started alongside. After that a rolling queue instead of waves: batches of about five related challenges, each with one builder, one pull request and one reviewer. Only the challenges that really use a kit wait for it.
 
 ### Steps in each content pack
 

@@ -1,9 +1,10 @@
 /**
  * Takes screenshots of the real game in Chrome.
  *
- *   npm run shot -- <challenge id | menu> [--solution] [--at 2,6,end] [--size 1280x800] [--touch] [--out dir]
+ *   npm run shot -- <challenge id | menu> [--solution] [--at 2,6,end] [--size 1280x800] [--touch] [--out dir] [--realtime]
  *
  * --at counts simulated seconds since the start (of the solution); `end` waits for the result card.
+ * It skips to each moment with the same steps as normal play. --realtime plays at normal speed, to judge motion and frame times.
  * Set CHROME_PATH if Chrome is somewhere unusual.
  */
 import { existsSync, mkdirSync } from 'node:fs';
@@ -16,12 +17,20 @@ import puppeteer from 'puppeteer-core';
 import type { Browser } from 'puppeteer-core';
 import { createServer } from 'vite';
 
-const USAGE = 'npm run shot -- <challenge id | menu> [--solution] [--at 2,6,end] [--size 1280x800] [--touch] [--out dir]';
+const USAGE = 'npm run shot -- <challenge id | menu> [--solution] [--at 2,6,end] [--size 1280x800] [--touch] [--out dir] [--realtime]';
 const LONGEST_S = 180;
 
-/** What `?debug` puts on the page, plus the clock this script adds. */
-interface Debug { session: { step(): void; startSolution(): void; state: string; sim: { dt: number } }; seconds: number }
-declare const window: { zth?: Debug } & typeof globalThis;
+/** What `?debug` puts on the page, plus what this script adds. */
+interface Debug {
+  session: { step(): void; frame(): void; state: string; sim: { dt: number } };
+  /** Simulated time since the start. */
+  seconds: number;
+  /** When the attempt passed or failed. */
+  ended?: number;
+  /** Steps as fast as possible to a moment, or to the end of the attempt, and holds the scene there. */
+  skipTo(moment: number): void;
+}
+declare const window: { zth?: Debug; skippedMs: number } & typeof globalThis;
 
 function fail(message: string): never {
   console.error(message);
@@ -32,7 +41,7 @@ function options() {
   try {
     return parseArgs({
       allowPositionals: true,
-      options: { solution: { type: 'boolean' }, at: { type: 'string' }, size: { type: 'string', default: '1280x800' }, touch: { type: 'boolean' }, out: { type: 'string' } },
+      options: { solution: { type: 'boolean' }, at: { type: 'string' }, size: { type: 'string', default: '1280x800' }, touch: { type: 'boolean' }, out: { type: 'string' }, realtime: { type: 'boolean' } },
     });
   } catch (error) {
     return fail(`${(error as Error).message}\n${USAGE}`);
@@ -98,6 +107,13 @@ try {
     console.error(`console error: ${message.text()} ${message.location().url ?? ''}`);
   });
 
+  // The page clock skips along with the simulation, so messages expire when they would in normal play.
+  await page.evaluateOnNewDocument(() => {
+    window.skippedMs = 0;
+    const now = performance.now.bind(performance), raf = requestAnimationFrame.bind(window);
+    performance.now = () => now() + window.skippedMs;
+    window.requestAnimationFrame = (callback) => raf((time) => callback(time + window.skippedMs));
+  });
   const base = server.resolvedUrls!.local[0], playing = target !== 'menu';
   await page.goto(`${base}?debug#/${playing ? `play/${target}` : ''}`, { waitUntil: 'load' });
   await page.addStyleTag({ content: '.debug { display: none !important; }' });
@@ -107,25 +123,43 @@ try {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
   if (playing) {
-    await page.evaluate((solve) => {
-      const zth = window.zth!, { session } = zth, step = session.step;
-      zth.seconds = 0;
-      session.step = () => {
-        step.call(session);
+    await page.evaluate((solve, realtime) => {
+      const zth = window.zth!, { session } = zth, original = session.step;
+      const step = () => {
+        original.call(session);
         zth.seconds += session.sim.dt;
+        if (session.state !== 'playing') zth.ended ??= zth.seconds;
       };
+      const hold = () => { session.step = () => {}; };
+      zth.seconds = 0;
+      zth.skipTo = (moment) => {
+        const from = zth.seconds;
+        for (let frame = from; zth.seconds < moment && zth.ended === undefined;) {
+          step();
+          if (zth.seconds - frame < 1 / 60) continue;
+          frame = zth.seconds;
+          session.frame();
+        }
+        window.skippedMs += (zth.seconds - from) * 1000;
+        if (zth.ended === undefined) hold();
+        else session.step = step; // what follows a result runs on timers
+      };
+      if (realtime) session.step = step;
+      else hold();
       if (solve) document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS', shiftKey: true, bubbles: true }));
-    }, values.solution ?? false);
+    }, values.solution ?? false, values.realtime ?? false);
   }
   for (const moment of moments) {
+    if (playing && !values.realtime) await page.evaluate((to) => window.zth!.skipTo(to), moment === 'end' ? LONGEST_S : Number(moment));
     if (!playing) await sleep(Number(moment === 'end' ? 3 : moment) * 1000);
     else if (moment === 'end') {
-      await page.waitForFunction((longest) => document.querySelector('.result:not([hidden])') !== null || window.zth!.seconds > longest, { timeout: LONGEST_S * 4000 }, LONGEST_S);
-      const state = await page.evaluate(() => window.zth!.session.state);
-      console.log(`state at the end: ${state}`);
+      await page.waitForFunction((longest) => document.querySelector('.result:not([hidden])') !== null || window.zth!.seconds >= longest, { timeout: LONGEST_S * 4000 }, LONGEST_S);
+      const { state, at } = await page.evaluate(() => ({ state: window.zth!.session.state, at: window.zth!.ended ?? window.zth!.seconds }));
+      console.log(`state at the end: ${state}, after ${at.toFixed(3)} s`);
       if (state !== 'passed') problems++;
       await sleep(700); // the card slides in
     } else await page.waitForFunction((s) => window.zth!.seconds >= s, { timeout: LONGEST_S * 4000 }, Number(moment));
+    if (playing && !values.realtime) await sleep(500); // captions and the camera settle while the scene is held
     const file = join(out, `${target}-${width}x${height}-${moment}.png`);
     await page.screenshot({ path: file as `${string}.png` });
     console.log(file);
