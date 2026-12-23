@@ -152,7 +152,7 @@ export default defineChallenge({
         } else if (crane.z > Z[0] + 0.06) pressed = air > 0.9 && up > 0;
         // Pressed down and lifted again, all without the pump.
         if (air > 0.1 || up + home > 0) soft = false;
-        else if (spots > 0 && crane.z < Z[0] + 0.03) soft = true;
+        else if (spots > 0 && crane.z < Z[0] + 0.03 && Math.abs(crane.x - FROM) < 0.06) soft = true;
         else if (soft && lifted) { soft = false; sad = 2; tell('A soft bag holds nothing. Press down, pump the air out, then lift.'); }
         calm = clear && home === set.length && carried ? calm + dt : 0;
         // Lost some, or left some behind: the set goes back for another grab.
