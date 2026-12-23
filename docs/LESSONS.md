@@ -109,7 +109,7 @@ live(n) {
 **Formulas**: `T = F * r`, `x = p + K * (z - p)`, `E = 1/2 * m * v^2`, `f = 1 / (2 pi) * sqrt(k / m)`. A fraction takes only its two neighbours; brackets around a whole part are not shown. Known: `sqrt sin cos tan atan atan2 asin acos exp ln log min max abs sum change`, `pi`, `"words"`, `[a, b; c, d]`, `= < > <= >= ~ ->`. Roots, matrices and high brackets are drawn by the page, so they look the same with every font; for a root write `sqrt()`, never the sign √ in a text. The proof computes both sides of `=`, so keep numbers in SI units and let `times` change what is shown: `{ unit: '°', times: 180 / Math.PI }`, `{ unit: '%', times: 100 }`. Use `~` when it is only roughly true.
 A symbol can be written differently from its key: `sign: 'ω'`, and `t_rest` gets a small "rest".
 
-**The strip** (`live`): a formula, a short `say(n)`, or both. It helps to think and does not give the answer: "This bolt needs 24 N·m", not "use the end ring". `every: 0.5` slows down numbers that jump.
+**The strip** (`live`): a formula, a short `say(n)`, or both. Fractions keep letters of full size there, and a long formula goes on in a new line at its `=`; up to about 35 characters of numbers on a line stay easy to read on a phone. It helps to think and does not give the answer: "This bolt needs 24 N·m", not "use the end ring". `every: 0.5` slows down numbers that jump.
 
 ## Drawing
 
@@ -125,7 +125,7 @@ The picture is 12 wide and 10 high on every screen: x from -6 to 6, y from -5 to
 
 | Quantities and words | |
 | --- | --- |
-| `p.arrow(x, y, dx, dy, 'force')`, `p.twist(x, y, r, from, sweep, 'torque')` | the length means the amount: one scale per step |
+| `p.arrow(x, y, dx, dy, 'force')`, `p.twist(x, y, r, from, sweep, 'torque')` | the length means the amount: one scale per step. Short ones get thinner by themselves |
 | `p.measure(a, b, '0.35 m')` | a dimension line. `{ off, side }` |
 | `p.label(text, x, y, color, side)` | a chip next to a point |
 | `p.text(text, x, y, { size })`, `p.spot(x, y, r, k)` | print on a part; "look here" |
