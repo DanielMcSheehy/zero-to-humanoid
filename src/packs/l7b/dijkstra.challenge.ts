@@ -1,4 +1,4 @@
-import { CircleGeometry, Mesh, MeshBasicMaterial } from 'three';
+import { CircleGeometry, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
 import { bench, defineChallenge, QUANTITY, v } from '@kit';
 import { Bars } from './l7b-plan-draw.ts';
 import { boxGeoms, distance, FREE, GridMap, WALL } from './l7b-plan-map.ts';
@@ -66,10 +66,11 @@ export default defineChallenge({
     const battery = hud.gauge({ label: 'Battery', min: 0, max: 26, color: 'energy', digits: 1 });
     const zone = viz.zone('disc', v(0.09, 0.09, 0.03), v(0, 0, 0.03));
     const wave = viz.add(new Bars(2 * ROADS.length, 'signal', 0.011, 0.004)), route = viz.add(new Bars(JUNCTIONS.length, 'goal', 0.012, 0.012));
+    const ring = viz.add(new Mesh(new RingGeometry(0.07, 0.085, 40), new MeshBasicMaterial({ color: QUANTITY.player })));
     const spots = JUNCTIONS.map(({ x, y }) => {
       const disc = viz.add(new Mesh(new CircleGeometry(0.055, 32), new MeshBasicMaterial()));
       disc.position.set(x, y, 0.004);
-      return { label: viz.label('', 'signal').at(disc.position, 0.1), paint: disc.material };
+      return { label: viz.label('', 'signal').at(disc.position, 0.15), paint: disc.material };
     });
 
     let trip = 0, charge = 0, used = 0, front = 0, target = 0, dwell = 0, over = -1, gambles = 0, arrivals = 0, ended = false;
@@ -180,7 +181,7 @@ export default defineChallenge({
           return;
         }
         let near = -1;
-        for (let i = 0; i < JUNCTIONS.length; i++) if (distance(JUNCTIONS[i], scout.value) < 0.075) near = i;
+        for (let i = 0; i < JUNCTIONS.length; i++) if (distance(JUNCTIONS[i], scout.value) < 0.13) near = i;
         dwell = near === over ? dwell + dt : 0;
         over = near;
         if (near < 0 || closed[near] || dwell < 0.3 || dwell - dt >= 0.3) return;
@@ -189,6 +190,8 @@ export default defineChallenge({
       },
       progress: () => trip / TRIPS.length,
       frame() {
+        ring.visible = scout.enabled;
+        ring.position.set(scout.value.x, scout.value.y, 0.006);
         battery.set(Math.max(0, charge - used));
         // The wave runs along the roads: as far from the start as the highest price that is final.
         for (let i = 0; i < ROADS.length; i++) {
