@@ -74,7 +74,7 @@ export default defineChallenge({
 
     const samples = new Float32Array(KEEP), times = new Float64Array(KEEP), heard = new Float32Array(BINS);
     const m = new Matrix4(), dark = new Color(QUANTITY.signal), good = new Color(QUANTITY.goal), dir = new Vector3(), a = v(0, 0, 0), b = v(0, 0, 0), spot = new Vector3();
-    let head = 0, count = 0, wait = 0, fixed = 0, wrong = 0, bin = 0, fresh = 0;
+    let head = 0, count = 0, wait = 0, fixed = 0, wrong = 0, bin = 0, fresh = KEEP / RATE;
     const sum = { x: 0, z: 0 }, found = [0, 0, 0]; // found: rhythms of the balanced fans, for the lesson
     let last = 0; // bar of the last one, mm
     const paint = (i: number) => {
@@ -97,7 +97,7 @@ export default defineChallenge({
     };
     return {
       fixed: () => fixed,
-      /** False while the last three seconds still hold the shaking of a fan that was just balanced. */
+      /** False until three seconds are heard, all of them without the shaking of a fan that was just balanced. */
       fresh: () => fresh <= 0,
       step(dt) {
         fresh -= dt;
@@ -147,11 +147,13 @@ export default defineChallenge({
         const hz = controls.listen.value, goal = Math.round((hz - LOW) / STEP);
         // Paint every bar that the slider passed on its way.
         while (bin !== goal) {
-          heard[bin] = transform(LOW + bin * STEP);
+          heard[bin] = fresh > 0 ? 0 : transform(LOW + bin * STEP);
           paint(bin);
           bin += Math.sign(goal - bin);
         }
-        heard[bin] = transform(hz);
+        // A short piece of any shake leans a little: no bar before the three seconds are full.
+        const lopsided = transform(hz);
+        heard[bin] = fresh > 0 ? 0 : lopsided;
         paint(bin);
         if (fresh > 0) for (let i = 0; i < BINS; i++) if (i !== bin) { heard[i] *= 0.95; paint(i); }
         bars.instanceMatrix.needsUpdate = true;
@@ -169,6 +171,7 @@ export default defineChallenge({
           a.z = b.z;
         }
         lean.set(a.y ? spot.set(ROUND.x, ROUND.y - 0.01, ROUND.z) : ROUND, dir.set(sum.x, 0, sum.z).multiplyScalar(0.018));
+        lean.visible = fresh <= 0;
         a.x = b.x = xOf(hz);
         a.y = b.y = BOARD - 0.005;
         a.z = BASE - 0.025;
@@ -183,7 +186,8 @@ export default defineChallenge({
   },
 
   *solution(s) {
-    yield s.wait(2.5);
+    s.say('First listen for three seconds.');
+    yield s.until(() => s.run.fresh());
     s.say('A messy shake. Sweep through all rhythms and see which ones answer.');
     yield s.set('listen', 8, 4);
     s.say('Three tall bars: three loose fans. Go back to the tallest.');

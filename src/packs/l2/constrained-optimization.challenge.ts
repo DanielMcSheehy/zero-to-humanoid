@@ -5,10 +5,14 @@ const G = 9.81, RAD = Math.PI / 180;
 const MUZZLE = v(-0.78, 0, 0.16); // where the ball leaves
 const BALL = 0.024, FAST = 3.7, SLOW = 2; // m, m/s
 const BAR = 0.014; // m, radius of the red bars
-/** Height of the lowest red bar for each round (its middle), and the share of the best distance that counts. */
-const ROUNDS = [{ bar: 0.62, enough: 0.97 }, { bar: 0.37, enough: 0.965 }] as const;
+/**
+ * Three kinds of ceiling: the lowest and highest place of the bars (their middle), and the share of the best distance that
+ * counts. Under the first, the best of all throws fits, and going right up to the bars would be too steep. No angle is good
+ * for both the first and the last.
+ */
+const KINDS = [{ bar: [0.66, 0.69], enough: 0.94 }, { bar: [0.38, 0.42], enough: 0.91 }, { bar: [0.28, 0.32], enough: 0.91 }] as const;
 const STEEP = 80, FLAT = 5; // degrees
-const MAP = { x: 0.05, y: 0.42, z: 0.9, w: 0.42, h: 0.17 }; // the map on the wall: middle and half sizes
+const MAP = { x: 0.05, y: 0.42, z: 0.95, w: 0.42, h: 0.17 }; // the map on the wall: middle and half sizes
 const COLS = 60, ROWS = 24;
 
 /** Where a throw lands (m from the muzzle), and how high it gets above the floor. */
@@ -22,10 +26,10 @@ const allowed = (top: number, bar: number) => top < bar - BAR - BALL;
 
 export default defineChallenge({
   hook: 'Throw as far as you can. But never touch the red bars.',
-  goal: 'Land in the green strip, once under each ceiling. It starts near the best throw.',
+  goal: 'Land in the green strip under three ceilings. A miss costs one.',
   why: 'A robot plans like this: the fastest step or longest reach that still respects its motors, joints and walls.',
-  hints: ['Each throw uncovers part of the board: green is far, red is forbidden.', 'With room above, about 42 degrees is best. Speed is best at its own limit.', 'Under the low ceiling the best throw nearly brushes the bars: full speed, 29 degrees.'],
-  simplified: 'The launcher sets the speed of the ball directly, and the board uses a formula without air drag. The flight is simulated.',
+  hints: ['Bars far up are not in the way: throw as if they were not there.', 'Bars in the way: full speed, and as steep as still fits below them.', 'Under high bars about 42 degrees. Under low ones, watch how high the throw will get.'],
+  simplified: 'The launcher sets the speed of the ball directly, and board and height come from a formula without air drag. The flight is simulated.',
   camera: { from: [0, -2.4, 0.95], look: [0, 0, 0.32] },
   mat: { size: [1.9, 0.7] },
   controls: {
@@ -34,11 +38,11 @@ export default defineChallenge({
     launch: { type: 'tap', label: 'Throw', key: 'Space' },
   },
   mjcf: bench(`<worldbody>
-    <body name="ceiling" mocap="true" pos="0 0 ${ROUNDS[0].bar}">
+    <body name="ceiling" mocap="true" pos="0 0 ${KINDS[0].bar[1]}">
       ${[-0.7, -0.5, -0.3, -0.1, 0.1, 0.3].map((x) => `<geom type="capsule" size="${BAR}" fromto="${x} -.14 0 ${x} .14 0" rgba="${[0xd8, 0x1f, 0x45].map((c) => (c / 255).toFixed(3)).join(' ')} 1"/>`).join('')}
       <geom type="box" size=".53 .006 .006" pos="-.2 .146 0" material="graphite"/><geom type="box" size=".53 .006 .006" pos="-.2 -.146 0" material="graphite"/>
     </body>
-    ${[-0.54, 0.34].map((x) => `<geom type="cylinder" size=".009 .33" pos="${x} .16 .33" material="graphite"/>`).join('')}
+    ${[-0.54, 0.34].map((x) => `<geom type="cylinder" size=".009 .36" pos="${x} .16 .36" material="graphite"/>`).join('')}
     <body name="robot" pos="${MUZZLE.x} 0 0">
       <geom type="box" size=".07 .06 .035" pos="-.03 0 .035" material="shell" contype="0" conaffinity="0"/>
       <geom type="box" size=".02 .02 .05" pos="0 .05 .11" material="mint" contype="0" conaffinity="0"/>
@@ -48,16 +52,16 @@ export default defineChallenge({
     </body>
     <body name="ball" pos="${MUZZLE.x} 0 ${MUZZLE.z}"><freejoint/><geom name="ball" type="sphere" size="${BALL}" mass=".05" condim="4" friction=".8 .01 .002" material="brass"/></body>
   </worldbody><actuator><position name="aim" joint="aim" kp="30" kv="3"/></actuator>`),
-  start({ sim, viz, hud, controls, tell, sfx }) {
+  start({ sim, viz, hud, controls, rng, tell, sfx }) {
     const ball = sim.body('ball'), ceiling = sim.body('ceiling'), aim = sim.actuator('aim'), barrel = sim.joint('aim'), floor = sim.geom('floor');
     const face = viz.face(sim.body('robot'), v(-0.03, -0.063, 0.038), 0.035);
     const strip = viz.zone('box', v(0.1, 0.16, 0.02), v(0, 0, 0.02)), trail = viz.trail('velocity', { beads: 60, every: 0.02, size: 0.007 }), push = viz.arrow('velocity', { scale: 0.06, unit: 'm/s', digits: 2 });
-    const best = hud.gauge({ label: 'Longest allowed throw', unit: 'm', min: 0, max: 1.6, digits: 2, color: 'goal' });
-    const roof = new Vector3(0, 0, ROUNDS[0].bar), muzzle = new Vector3(MUZZLE.x, 0, MUZZLE.z), dir = new Vector3(), at = new Vector3();
+    const high = hud.gauge({ label: 'Top of this throw', unit: 'm', min: 0, max: 0.9, digits: 2, color: 'signal' }), limit = viz.label('', 'danger');
+    const roof = new Vector3(0, 0, KINDS[0].bar[1]), muzzle = new Vector3(MUZZLE.x, 0, MUZZLE.z), dir = new Vector3(), at = new Vector3();
     const throwing = { far: 0, top: 0 };
 
     // The map: one corner of the grid per pair of settings, coloured by how far that throw goes.
-    const count = (COLS + 1) * (ROWS + 1), shades = new Float32Array(3 * count), seen = new Uint8Array(count), place: number[] = [], index: number[] = [];
+    const count = (COLS + 1) * (ROWS + 1), shades = new Float32Array(3 * count), place: number[] = [], index: number[] = [];
     for (let r = 0; r <= ROWS; r++) {
       for (let c = 0; c <= COLS; c++) {
         place.push(MAP.x + (2 * c / COLS - 1) * MAP.w, MAP.y, MAP.z + (2 * r / ROWS - 1) * MAP.h);
@@ -68,62 +72,66 @@ export default defineChallenge({
     }
     const geometry = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(place, 3)).setAttribute('color', new Float32BufferAttribute(shades, 3)).setIndex(index);
     viz.add(new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })));
-    const shade = new Color(), far = new Color(QUANTITY.goal), near = new Color(0xffffff), no = new Color(QUANTITY.danger), fog = new Color(0xb9bfd0);
-    const paint = () => {
-      const { bar } = ROUNDS[Math.min(round, 1)], color = geometry.attributes.color;
+    const shade = new Color(), far = new Color(QUANTITY.goal), near = new Color(0xffffff), no = new Color(QUANTITY.danger);
+    /** The board always shows how far throws go. What the bars forbid is shown after a throw. */
+    const paint = (forbidden: boolean) => {
+      const color = geometry.attributes.color;
       for (let r = 0; r <= ROWS; r++) {
         for (let c = 0; c <= COLS; c++) {
           const i = r * (COLS + 1) + c;
           flight(FLAT + ((STEEP - FLAT) * c) / COLS, SLOW + ((FAST - SLOW) * r) / ROWS, throwing);
-          if (!seen[i]) shade.copy(fog);
-          else if (!allowed(throwing.top, bar)) shade.copy(no);
+          if (forbidden && !allowed(throwing.top, bar)) shade.copy(no);
           else shade.copy(near).lerp(far, Math.floor(10 * Math.max(0, throwing.far / 1.55)) / 9);
           color.setXYZ(i, shade.r, shade.g, shade.b);
         }
       }
       color.needsUpdate = true;
     };
-    /** Uncovers the map around one throw. */
-    const uncover = (deg: number, speed: number) => {
-      const c0 = ((deg - FLAT) / (STEEP - FLAT)) * COLS, r0 = ((speed - SLOW) / (FAST - SLOW)) * ROWS;
-      for (let r = 0; r <= ROWS; r++) for (let c = 0; c <= COLS; c++) if (Math.hypot(c - c0, r - r0) < 9) seen[r * (COLS + 1) + c] = 1;
-      paint();
-    };
     const dot = viz.add(new Mesh(new SphereGeometry(0.017, 20, 14), new MeshBasicMaterial({ color: QUANTITY.player })));
     const onMap = (deg: number, speed: number, out: Vector3) => out.set(MAP.x + ((2 * (deg - FLAT)) / (STEEP - FLAT) - 1) * MAP.w, MAP.y - 0.02, MAP.z + ((2 * (speed - SLOW)) / (FAST - SLOW) - 1) * MAP.h);
     viz.label('Angle →').at(at.set(MAP.x, MAP.y, MAP.z - MAP.h - 0.05));
     viz.label('Speed ↑').at(at.set(MAP.x - MAP.w - 0.06, MAP.y, MAP.z + MAP.h + 0.05));
 
-    const won = [0, 0]; // angles that worked, for the lesson
-    let round = 0, state: 'aim' | 'fly' | 'landed' = 'aim', clock = 0, fault = false, record = 0, from = 0, thrown = 0, peak = 0, under = 0;
-    /** The best allowed throw of this round, found by trying all settings. */
-    const target = () => {
-      const { bar, enough } = ROUNDS[round];
-      let top = 0;
+    const won = KINDS.map(() => 0); // angle that worked under each kind of ceiling, for the lesson
+    const done: number[] = []; // kinds that are solved
+    let kind = 0, bar: number = KINDS[0].bar[1], state: 'aim' | 'fly' | 'landed' = 'aim', clock = 0, fault = false, from = 0, thrown = 0, peak = 0, under = 0;
+    /** Another ceiling: never the kind that was just played, and never one that is solved. */
+    const deal = (not = -1) => {
+      kind = rng.pick(KINDS.map((_, i) => i).filter((i) => i !== not && !done.includes(i)));
+      bar = rng.range(KINDS[kind].bar[0], KINDS[kind].bar[1]);
+      let top = 0; // the best allowed throw, found by trying all angles
       for (let a = FLAT; a <= STEEP; a += 0.25) {
         flight(a, FAST, throwing);
         if (allowed(throwing.top, bar)) top = Math.max(top, throwing.far);
       }
-      from = enough * top;
+      from = KINDS[kind].enough * top;
       strip.pos.x = MUZZLE.x + from + 0.1;
-      record = 0;
-      seen.fill(0);
-      paint();
+      state = 'aim';
+      paint(false);
     };
-    target();
+    /** A miss costs one solved ceiling, so a throw that fits only some of them never gets there. */
+    const miss = (reason: string) => {
+      face.mood = 'dizzy';
+      tell(`${reason} ${done.pop() === undefined ? 'The bars move.' : 'One ceiling lost, and the bars move.'}`);
+    };
+    deal();
 
     return {
-      round: () => round,
-      ready: () => state === 'aim' && Math.abs(roof.z - ROUNDS[Math.min(round, 1)].bar) < 1e-4,
+      solved: () => done.length,
+      /** Kind of ceiling that waits for a throw: 0 is high. Undefined while the robot is busy. */
+      kind: () => (state === 'aim' && done.length < KINDS.length && Math.abs(roof.z - bar) < 1e-4 ? kind : undefined),
+      /** Steepest angle that stays below the bars at full speed, in degrees. */
+      steepest: () => Math.asin(Math.min(1, Math.sqrt(2 * G * (bar - BAR - BALL - MUZZLE.z)) / FAST)) / RAD,
       step(dt) {
         clock += dt;
-        const { bar } = ROUNDS[Math.min(round, 1)], angle = controls.angle.value * RAD;
+        const angle = controls.angle.value * RAD;
         roof.z += Math.max(-0.4 * dt, Math.min(0.4 * dt, bar - roof.z));
         ceiling.place(roof);
         aim.ctrl = angle;
+        controls.launch.enabled = state === 'aim' && done.length < KINDS.length && Math.abs(bar - roof.z) < 1e-4;
         if (state === 'aim') {
           ball.place(muzzle);
-          if (round === 2 || !controls.launch.value || Math.abs(bar - roof.z) > 1e-4) return;
+          if (!controls.launch.enabled || !controls.launch.value) return;
           const { qvel } = sim.data, k = sim.model.jnt_dofadr[sim.model.body_jntadr[ball.id]], speed = controls.speed.value;
           qvel[k] = speed * Math.cos(angle);
           qvel[k + 2] = speed * Math.sin(angle);
@@ -134,7 +142,6 @@ export default defineChallenge({
           fault = false;
           trail.clear();
           sfx('whoosh');
-          uncover(controls.angle.value, speed);
           return;
         }
         const { pos } = ball;
@@ -151,62 +158,57 @@ export default defineChallenge({
           clock = 0;
           sfx('thud');
           const far = pos.x - MUZZLE.x;
-          if (fault) return tell('It must stay below the red bars. That throw does not count.');
-          record = Math.max(record, far);
+          paint(true);
+          if (fault) return miss('Too high: it touched the limit.');
           viz.pop(`${far.toFixed(2)} m`, pos, far >= from ? 'goal' : 'signal');
-          if (far < from) return;
-          won[round] = thrown;
-          under = bar - BAR - BALL - peak;
-          round++;
+          if (far < from) return miss('Allowed, but a longer throw was possible.');
+          won[kind] = thrown;
+          if (kind === 2) under = bar - BAR - BALL - peak;
+          done.push(kind);
+          face.mood = 'happy';
           sfx('ding');
-          if (round < 2) {
-            tell('Best throw found! Now the ceiling comes down.');
-            target();
-          } else {
-            seen.fill(1);
-            paint();
-          }
-        } else if (clock > 0.5 && round < 2) state = 'aim';
+          if (done.length < KINDS.length) tell('Hardly any allowed throw goes further. Now the bars move.');
+        } else if (clock > 1.5 && done.length < KINDS.length) {
+          face.mood = 'calm';
+          deal(kind);
+        }
       },
       live(n) {
         flight(controls.angle.value, controls.speed.value, throwing);
         n.h = throwing.top + BALL; // the upper edge of the ball
-        n.c = ROUNDS[Math.min(round, 1)].bar - BAR; // the lower edge of the bars
+        n.c = bar - BAR; // the lower edge of the bars
         n.first = won[0];
-        n.last = won[1];
+        n.last = won[2];
         n.under = under;
       },
-      progress: () => round / 2,
+      progress: () => done.length / KINDS.length,
       frame() {
         const angle = barrel.pos;
         dir.set(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(controls.speed.value);
         if (state === 'aim') push.set(muzzle, dir);
         else push.hide();
         onMap(controls.angle.value, controls.speed.value, dot.position);
-        best.set(record);
-        face.mood = round === 2 ? 'happy' : fault && state !== 'aim' ? 'dizzy' : 'calm';
+        high.set(flight(controls.angle.value, controls.speed.value, throwing).top + BALL);
+        limit.number(bar - BAR, 'm', 2).at(at.set(0.44, -0.14, roof.z));
       },
     };
   },
   *solution(s) {
-    const shoot = function* (angle: number, speed: number) {
-      yield s.all(s.set('angle', angle, 0.8), s.set('speed', speed, 0.8));
-      yield s.until(() => s.run.ready());
-      yield s.wait(0.4);
+    let tried = false;
+    while (s.run.solved() < 3) {
+      yield s.until(() => s.run.kind() !== undefined);
+      const kind = s.run.kind()!, low = s.run.steepest();
+      let angle = Math.min(42, Math.floor(low - 0.3));
+      if (kind > 0 && !tried) {
+        tried = true;
+        angle = 42;
+        s.say('42 degrees would go furthest, but the bars are in the way.');
+      } else s.say(kind === 0 ? 'The bars are far up, not in the way: the best throw of all, 42 degrees.' : 'Full speed, and just flat enough to slip below the bars.');
+      yield s.all(s.set('angle', angle, 0.8), s.set('speed', FAST, 0.8));
+      yield s.wait(0.5);
       yield s.tap('launch');
       yield s.wait(0.2);
-      yield s.until(() => s.run.ready() || s.run.round() === 2);
-      yield s.wait(0.4);
-    };
-    s.say('A first try, to learn something about the map.');
-    yield* shoot(60, 3.2);
-    s.say('Faster is farther, and a flatter angle too. Full speed, 42 degrees.');
-    yield* shoot(42, FAST);
-    s.say('Under a low ceiling: forbidden.');
-    yield* shoot(42, FAST);
-    s.say('Slower fits below, but it falls short.');
-    yield* shoot(42, 2.6);
-    s.say('Full speed, and just flat enough to slip below the bars.');
-    yield* shoot(29, FAST);
+      yield s.until(() => s.run.kind() !== undefined || s.run.solved() === 3);
+    }
   },
 });
