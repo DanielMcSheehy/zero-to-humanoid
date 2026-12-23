@@ -56,7 +56,7 @@ export default defineChallenge({
     const target = v(0, 0, 0), elbow = v(0, 0, 0), wave = arm.goal.slice();
     let shown = '';
     return {
-      gripper,
+      holding: () => gripper.holds(block), // for the solution
       step() {
         const { mode, hand, grip, stiffness } = controls;
         target.x = hand.value.x;
@@ -103,7 +103,6 @@ export default defineChallenge({
   },
 
   *solution(s) {
-    const block = s.sim.body('block');
     yield s.set('arm', 'two');
     yield s.set('show', 'ellipse');
     s.say('Two joints. Stretched out, the hand can hardly move in or out: the ellipse goes flat.');
@@ -136,7 +135,7 @@ export default defineChallenge({
     yield s.set('hand', [0.42, -0.12, 0.03], 0.8);
     yield s.wait(0.5);
     yield s.set('grip', true);
-    yield s.until(() => s.run.gripper.holds(block as never));
+    yield s.until(() => s.run.holding());
     yield s.wait(0.3);
     yield s.set('hand', [0.42, -0.12, 0.2], 0.8);
     yield s.set('hand', [DISC.x, DISC.y, 0.2], 1.5);
