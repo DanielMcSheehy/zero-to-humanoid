@@ -10,7 +10,7 @@ const CLOTHS = [
   { name: 'cotton', kg: 0.01, sparks: 2.6, color: 0xe8b4b8 },
   { name: 'denim', kg: 0.04, sparks: 4.7, color: 0x6f8fc4 },
 ] as const;
-const PULL = 0.05; // N per strip at 1 kV; grows with voltage squared
+const PULL = 0.07; // N per strip at 1 kV; grows with voltage squared
 const FILL = 0.25, FADE = 2.5; // seconds: charging is quick, losing the charge is slow
 
 export default defineChallenge({
@@ -19,7 +19,7 @@ export default defineChallenge({
   why: 'Cloth leaks air and is not magnetic. Electric pads hold it with very little power, but only light things.',
   simplified: 'The cloth is a chain of strips. Pull, sparks and fading charge follow simple rules, no field is computed.',
   hints: ['Charge the plate before you swing it over.', 'Over the table, set 0 kV. Then wait until the charge has faded.', 'About 2.2 kV for cotton, 4 kV for heavy denim. Swing back only when it lies flat.'],
-  camera: { from: [0, -1.3, 0.76], look: [0, 0, 0.21] },
+  camera: { from: [0, -1.1, 0.64], look: [0, 0, 0.22] },
   mat: { size: [0.86, 0.36] },
   controls: {
     volts: { type: 'slider', label: 'Voltage', min: 0, max: 5, value: 0, step: 0.1, unit: 'kV', keys: ['ArrowDown', 'ArrowUp'] },
@@ -42,7 +42,7 @@ export default defineChallenge({
   </worldbody><actuator><position name="plate" joint="plate" kp="60" dampratio="1.2"/></actuator>`, { memory: '16M' }),
 
   start({ sim, controls, viz, hud, tell, sfx, hold }) {
-    const plate = sim.body('plate'), hinge = sim.joint('plate'), motor = sim.actuator('plate'), arm = new Follow(0, 6, 2.2, 14);
+    const plate = sim.body('plate'), hinge = sim.joint('plate'), motor = sim.actuator('plate'), arm = new Follow(0, 6, 1.8, 7);
     const strips = Array.from({ length: STRIPS }, (_, i) => ({
       body: sim.body(`strip_${i}`), geom: sim.geom(`strip_${i}`), joint: sim.joint(i ? `strip_${i}` : 'strip_0_turn'), pull: 0, arrow: viz.arrow('force', { scale: 0.09, width: 0.004 }),
     }));
@@ -50,11 +50,13 @@ export default defineChallenge({
     const inertia = strips.map(({ body }) => Array.from(sim.model.body_inertia.slice(3 * body.id, 3 * body.id + 3)));
     const zone = viz.zone('box', v(0.19, 0.115, 0.012), v(0.22, 0, BED + 0.012));
     const left = hud.gauge({ label: 'Charge left', unit: 'kV', min: 0, max: 5, digits: 1, color: 'electric' });
-    const grip = hud.gauge({ label: 'Hold', unit: '× weight', min: 0, max: 4, digits: 1, color: 'force', goal: [1.5, 4] });
+    const grip = hud.gauge({ label: 'Hold', unit: '× weight', min: 0, max: 5, digits: 1, color: 'force', goal: [1.5, 5] });
     const force = v(0, 0, 0), shown = v(0, 0, 0), settled = hold(0.8);
-    let turn = 0, charge = 0, blocked = 0, flat = 0, state: 'work' | 'done' | 'lost' = 'work', lost = 0, waiting = 0, swungBack = false;
+    let turn = 0, charge = 0, blocked = 0, flat = 0, state: 'work' | 'done' | 'lost' = 'work', lost = 0, waiting = 0, swungBack = false, over = false, fell = '';
     const lay = () => {
       state = 'work';
+      over = false;
+      fell = '';
       const { kg, color } = CLOTHS[turn];
       rootX.pos = rootZ.pos = rootX.vel = rootZ.vel = 0;
       strips.forEach(({ body, joint, geom }, i) => {
@@ -109,6 +111,14 @@ export default defineChallenge({
           return;
         }
         swungBack = angle < 1.5;
+        if (on > STRIPS - 3) {
+          fell = '';
+          if (angle > 3) over = true;
+          else if (over && swungBack) { over = false; tell('Still charged: the cloth came back with the plate. Over the table, set 0 kV and wait.'); }
+        } else if (on < 3 && fell === '') {
+          fell = over ? 'Crumpled: the charge still held it when the plate left. Wait longer.'
+            : volts < 0.5 ? (charge < 1 && angle < 2 ? 'It slid off: nothing held it.' : 'Let go too early. Swing right over the table first.') : 'Too weak: it fell off on the way. More voltage.';
+        }
         const good = low === STRIPS && to - from > 0.93 * (STRIPS - 1) * LONG;
         flat = settled(good && swungBack);
         lost = still && on < 3 && !good && Math.abs(hinge.vel) < 0.05 ? lost + dt : 0;
@@ -121,7 +131,7 @@ export default defineChallenge({
         } else if (lost > 1) {
           state = 'lost';
           waiting = -0.6;
-          tell(charge < 1 && angle < 2 ? 'It slid off: nothing held it. Swing back for a new one.' : 'Crumpled! Swing back for a new one.');
+          tell(`${fell} Swing back for a new one.`);
           sfx('thud', 0.4);
         }
       },

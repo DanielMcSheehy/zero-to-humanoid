@@ -24,7 +24,7 @@ const STATIONS = [{ x: -0.85, y: -0.35 }, { x: 0, y: 0.05 }, { x: 0.85, y: 0.35 
 const ROUNDS = [{ open: [0, 3], orders: [2, 0] }, { open: [1, 2], orders: [2, 1] }];
 const ROOM = ROVER_RADIUS + 0.017; // metres: room for the rover, and for cutting a corner a little
 const SHUT = 0.045, SUNK = -0.06; // height of a door's middle
-const POINTS = 60, RATE = 14, RING = 0.15; // points per round, per second, and how far (m) they scatter
+const POINTS = 80, RATE = 14, RING = 0.15; // points per round, per second, and how far (m) they scatter
 
 export default defineChallenge({
   hook: 'Scatter points once, and every later trip has its roads ready.',

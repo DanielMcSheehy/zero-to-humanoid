@@ -136,8 +136,9 @@ class GaugeView {
   }
   draw(): void {
     const { value, spec: { min, max, goal } } = this.gauge;
-    this.value.set(fixed(value, this.digits));
-    const k = Math.round(Math.min(1, Math.max(0, (value - min) / (max - min))) * 500) / 500;
+    const known = Number.isFinite(value);
+    this.value.set(known ? fixed(value, this.digits) : '–');
+    const k = !known ? this.zero : Math.round(Math.min(1, Math.max(0, (value - min) / (max - min))) * 500) / 500;
     if (k !== this.k) {
       this.k = k;
       this.fill.style.transform = `translateX(${(Math.min(k, this.zero) * 100).toFixed(1)}%) scaleX(${Math.max(0.004, Math.abs(k - this.zero)).toFixed(3)})`;

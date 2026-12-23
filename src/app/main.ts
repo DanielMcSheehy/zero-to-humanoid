@@ -2,6 +2,7 @@ import './tokens.css';
 import { lessonById, levels } from '../curriculum/index.ts';
 import { isBuilt } from '../packs/registry.ts';
 import { h } from './dom.ts';
+import { FINALE } from './layers.ts';
 import type { Mounted } from './dom.ts';
 import { saves } from './saves.ts';
 import type { Stage } from './stage.ts';
@@ -78,6 +79,10 @@ async function open(attempt = 0): Promise<void> {
         }));
       });
       delete document.documentElement.dataset.ready;
+      if (name !== FINALE && levels.every((l) => saves.levelDone(l.n))) {
+        location.hash = `#/play/${FINALE}`; // comes back here
+        return;
+      }
     }
 
     if (place === 'play' && name) {

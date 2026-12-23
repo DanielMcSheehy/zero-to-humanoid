@@ -1,200 +1,208 @@
 import { MathUtils } from 'three';
 import { bench, defineChallenge, v } from '@kit';
 
-/** The boxes in the order they come. After the third one the gears are cold. */
-const KG = [1, 3.2, 1.4, 1.5, 2.7] as const;
-const COLD_FROM = 3, LINE = 2; // kg: below goes left
-const FRICTION = { warm: 5, cold: 14 } as const; // N in the gears of the winch
-const HOOK = 0.3; // kg
-const AMPS = 0.05; // A for every newton the winch pulls
-const BAY = 0.4, SIDE = 0.06, HIGH = 0.46, RAIL = 0.62; // m
-const END = BAY + 0.04; // m: how far the trolley goes. A box at either end is still inside the bay
-const LOW = 2 * SIDE + 0.004; // the hook, when it touches a box on the floor
-const FAST = 0.26; // m/s
-const mark = AMPS * (9.81 * (HOOK + LINE) + FRICTION.warm);
+/** Every lid from the top down: thickness (m) between two limits. `air` cuts nothing. */
+interface Layer { air?: true; least: number; most: number }
+interface Lid { layers: Layer[]; idle: number; bite: number; wood: string }
+/** `idle`: amperes in the air. `bite`: amperes for each newton that presses the bit into the wood. */
+const LIDS: Lid[] = [
+  { layers: [{ least: 0.028, most: 0.055 }], idle: 0.4, bite: 0.06, wood: 'wood' },
+  { layers: [{ least: 0.014, most: 0.022 }, { air: true, least: 0.02, most: 0.027 }, { least: 0.014, most: 0.024 }], idle: 0.4, bite: 0.06, wood: 'wood' },
+  // Stiff old gears, and a soft board: most of the current is the drill itself.
+  { layers: [{ least: 0.028, most: 0.055 }], idle: 1.5, bite: 0.04, wood: 'card' },
+];
+const CRATE = [-0.46, 0, 0.46] as const, WIDE = 0.17, DEEP = 0.12, TOP = 0.28, WALL = 0.008; // m
+const GAP = 0.045; // m of air between the lid and the balloon
+const BALLOON = { r: 0.075, high: 0.055 };
+const UP = 0.03, BIT = 0.17; // m: the tip above the lid at rest, the length of the bit
+const PUSH = 40; // N at 100 %
+const DRAG = { air: 260, wood: 2000 }; // N per m/s of feed
+const AMP = 0.02; // N·m of drill torque for every ampere
+const RETURN = 0.3; // m/s
 
 export default defineChallenge({
-  hook: 'Five boxes that look the same, and no scale. Ask the motor.',
-  goal: 'Lift each box and read the current. Light ones go left, heavy ones right.',
-  why: 'Many robot arms have no force sensor. They notice a load, or a person in the way, by the motor current.',
+  hook: 'A balloon under each lid, and nobody knows how thick the lids are.',
+  goal: 'Drill through all three lids. Let go before the drill reaches a balloon.',
+  why: 'A motor feels its load as current. Bone drills stop themselves this way, and robot arms notice a person they bump into.',
   hints: [
-    'Lower the hook on the box, then lift. Read the current while it goes up at a steady speed.',
-    'The first peak is the start: speeding up costs extra current. Wait until the line is flat.',
-    'Cold gears add current too. Lift the empty hook: 2 kg adds 1 A to that.',
+    'Wood holds the drill back, so the motor draws more current. In air the current drops.',
+    'Watch the line, not the drill. It drops while you push the same as before? Let go.',
+    'Push at about 40 %. Crate two: let go at the second drop. Crate three: a small drop.',
   ],
-  simplified: 'The current is computed from the pull of the simulated winch: 1 A for 20 N.',
-  camera: { from: [0, -1.65, 0.85], look: [0, 0, 0.3] },
-  mat: { size: [1.35, 0.85] },
+  simplified: 'How hard wood is to cut, and the current for each bit of torque, are simple rules. MuJoCo turns and pushes the drill.',
+  camera: { from: [0, -1.95, 1.0], look: [0, 0, 0.33] },
+  mat: { size: [1.55, 0.8] },
   controls: {
-    trolley: { type: 'slider', label: 'Move', min: -100, max: 100, value: 0, unit: '%', keys: ['ArrowLeft', 'ArrowRight'] },
-    winch: { type: 'slider', label: 'Lower / lift', min: -100, max: 100, value: 0, unit: '%', spring: true, keys: ['ArrowDown', 'ArrowUp'] },
+    push: { type: 'slider', label: 'Push', min: 20, max: 100, value: 70, step: 5, unit: '%', keys: ['ArrowLeft', 'ArrowRight'] },
+    drill: { type: 'hold', label: 'Drill', key: 'Space' },
   },
-  mjcf: bench(`
-    <default><default class="ghost"><geom contype="0" conaffinity="0"/></default></default>
+  mjcf: (_controls, rng) => {
+    // Metres below the top of the lid. No try has the same lids as the one before.
+    const lids = LIDS.map(({ layers }) => {
+      let depth = 0;
+      return layers.map(({ least, most, air }) => ({ air, from: depth, to: (depth += rng.range(least, most)) }));
+    });
+    return bench(`
+    <default><geom contype="0" conaffinity="0"/></default>
     <worldbody>
-      ${[-1, 1].map((s) => `
-        <geom class="ghost" type="box" size=".014 .014 ${RAIL / 2}" pos="${s * 0.6} .1 ${RAIL / 2}" material="graphite"/>
-        <geom class="ghost" type="box" size=".09 .09 .002" pos="${s * BAY} 0 .002" material="${s < 0 ? 'sky' : 'iron'}"/>`).join('')}
-      <geom class="ghost" type="capsule" size=".012" fromto="-.6 .1 ${RAIL} .6 .1 ${RAIL}" material="steel"/>
-      <body name="trolley" pos="0 0 ${RAIL}" gravcomp="1">
-        <joint name="trolley" type="slide" axis="1 0 0" armature="6"/>
-        <geom class="ghost" type="box" size=".075 .05 .05" pos="0 .01 .02" mass=".5" material="shell"/>
-        <geom name="motor" class="ghost" type="cylinder" size=".03 .035" pos=".11 0 .01" euler="0 90 0" mass=".1" material="graphite"/>
-        <geom class="ghost" type="cylinder" size=".02 .02" pos="0 0 -.045" mass=".05" material="iron"/>
-        <body name="hook" pos="0 0 ${HIGH - RAIL}">
-          <joint name="winch" type="slide" axis="0 0 1" range="${LOW - HIGH - 0.02} .01" frictionloss="${FRICTION.warm}" solimpfriction=".99 .99 .001"/>
-          <geom class="ghost" type="cylinder" size=".035 .008" pos="0 0 .008" mass="${HOOK}" material="player"/>
-          <geom class="ghost" type="cylinder" size=".012 .012" pos="0 0 .026" mass="0.0001" material="graphite"/>
-          <site name="hook"/>
+      ${[-1, 1].map((s) => `<geom type="box" size=".016 .016 .37" pos="${s * 0.72} .16 .37" material="graphite"/>`).join('')}
+      <geom type="capsule" size=".013" fromto="-.72 .16 .7 .72 .16 .7" material="steel"/>
+      ${CRATE.map((x, i) => {
+        const under = lids[i][lids[i].length - 1].to, balloon = TOP - under - GAP - BALLOON.high;
+        return `
+        <geom type="box" size="${WIDE} ${WALL} ${TOP / 2}" pos="${x} ${DEEP} ${TOP / 2}" material="card"/>
+        ${[-1, 1].map((s) => `<geom type="box" size="${WALL} ${DEEP} ${TOP / 2}" pos="${x + s * (WIDE - WALL)} 0 ${TOP / 2}" material="card"/>`).join('')}
+        ${lids[i].map(({ air, from, to }, k) => (air ? '' : `<geom name="board${i}_${k}" type="box" size="${WIDE - 2 * WALL} ${DEEP - WALL} ${(to - from) / 2}" pos="${x} 0 ${TOP - (from + to) / 2}" material="${LIDS[i].wood}"/>`)).join('')}
+        <body name="front${i}" mocap="true" pos="${x} ${-DEEP} ${TOP / 2}"><geom name="front${i}" type="box" size="${WIDE} ${WALL} ${TOP / 2}" material="card"/>
+          <geom name="strap${i}" type="box" size="${WIDE * 0.85} ${WALL + 0.002} .012" material="wood"/></body>
+        <body name="balloon${i}" pos="${x} 0 ${balloon}"><geom name="balloon${i}" type="ellipsoid" size="${BALLOON.r} ${BALLOON.r} ${BALLOON.high}" material="${['rose', 'sky', 'mint'][i]}"/></body>`;
+      }).join('')}
+      <body name="carriage"><joint name="carriage" type="slide" axis="1 0 0" armature="4"/>
+        <geom type="box" size=".05 .03 .045" pos="0 .16 .7" mass=".5" material="shell"/>
+        <geom type="box" size=".016 .012 .16" pos="0 .1 .62" mass=".2" material="graphite"/>
+        <body name="head" pos="0 0 ${TOP + UP + BIT}" gravcomp="1"><joint name="feed" type="slide" axis="0 0 1" range="-.2 .001" armature=".4"/>
+          <geom name="motor" type="cylinder" size=".045 .045" pos="0 0 .19" mass=".5" material="graphite"/>
+          <geom type="box" size=".062 .055 .05" pos="0 0 .1" mass=".6" material="shell"/>
+          <geom type="box" size=".014 .03 .02" pos="0 .07 .1" mass=".1" material="graphite"/>
+          <body name="bit" pos="0 0 0" gravcomp="1"><joint name="spin" axis="0 0 1" armature=".0004" damping=".0001"/>
+            <geom type="cylinder" size=".02 .025" pos="0 0 .025" mass=".1" material="iron"/>
+            <geom type="box" size=".026 .006 .012" pos="0 0 .026" mass=".02" material="brass"/>
+            <geom type="cylinder" size=".008 ${BIT / 2 - 0.008}" pos="0 0 ${-BIT / 2 + 0.008}" mass=".05" material="steel"/>
+            <geom type="ellipsoid" size=".008 .008 .018" pos="0 0 ${-BIT + 0.018}" mass=".01" material="steel"/>
+          </body>
         </body>
       </body>
-      ${KG.map((kg, i) => `<body name="box${i}" pos="${-0.28 + i * 0.14} .3 ${SIDE + 0.001}"><freejoint/>
-        <geom type="box" size="${SIDE} ${SIDE} ${SIDE}" mass="${kg}" friction=".8" solref=".01 1" material="card"/>
-        <geom class="ghost" type="box" size="${SIDE + 0.001} .012 ${SIDE + 0.001}" mass=".0001" material="wood"/>
-        <site name="lid${i}" pos="0 0 ${SIDE}"/></body>`).join('')}
     </worldbody>
-    <equality>${KG.map((_, i) => `<weld name="grip${i}" site1="hook" site2="lid${i}" active="false" solref=".008 1"/>`).join('')}</equality>
     <actuator>
-      <position name="trolley" joint="trolley" kp="1500" dampratio="1"/>
-      <velocity name="winch" joint="winch" kv="500" forcerange="-80 80"/>
-    </actuator>`),
+      <position name="carriage" joint="carriage" kp="900" dampratio="1"/>
+      <motor name="feed" joint="feed"/>
+      <velocity name="spin" joint="spin" kv=".02" ctrlrange="0 60"/>
+    </actuator>`);
+  },
 
   start({ sim, controls, viz, hud, ros, rng, tell, fail, sfx }) {
-    const hook = sim.body('hook'), trolley = sim.body('trolley'), slide = sim.joint('trolley'), rope = sim.joint('winch');
-    const drive = sim.actuator('trolley'), winch = sim.actuator('winch'), floor = sim.geom('floor');
-    const boxes = KG.map((kg, i) => ({ kg, body: sim.body(`box${i}`), grip: sim.equality(`grip${i}`) }));
-    const dof = sim.model.jnt_dofadr[rope.id];
+    const { model } = sim, feed = sim.joint('feed'), spin = sim.joint('spin'), press = sim.actuator('feed'), motor = sim.actuator('spin'), carriage = sim.actuator('carriage');
+    const feedDof = model.jnt_dofadr[feed.id], spinDof = model.jnt_dofadr[spin.id];
+    const lids = LIDS.map((lid, i) => {
+      const boards = lid.layers.flatMap(({ air }, k) => {
+        if (air) return [];
+        const { id, pos } = sim.geom(`board${i}_${k}`), half = model.geom_size[3 * id + 2];
+        return [{ from: TOP - pos.z - half, to: TOP - pos.z + half }];
+      });
+      const under = boards[boards.length - 1].to;
+      return { ...lid, boards, under, balloon: under + GAP, front: sim.body(`front${i}`), face: viz.face(sim.body(`balloon${i}`), v(0, -BALLOON.r - 0.001, 0), 0.04) };
+    });
+    const cart = sim.body('carriage'), head = sim.body('head');
 
-    const node = ros.node('/joint_state_broadcaster');
-    const states = node.publisher('/joint_states', 'sensor_msgs/msg/JointState');
-    states.msg.name = ['trolley', 'winch'];
+    const node = ros.node('/joint_state_broadcaster'), states = node.publisher('/joint_states', 'sensor_msgs/msg/JointState');
+    states.msg.name = ['feed', 'drill'];
     node.timer(0.02, () => {
       const { position, velocity, effort } = states.msg;
-      position[0] = slide.pos; position[1] = rope.pos;
-      velocity[0] = slide.vel; velocity[1] = rope.vel;
-      effort[0] = drive.force; effort[1] = Math.sign(winch.force) * (amps / AMPS); // what the driver works out from the current
+      position[0] = feed.pos; position[1] = spin.pos;
+      velocity[0] = feed.vel; velocity[1] = spin.vel;
+      effort[0] = press.force; effort[1] = amps * AMP; // what the driver works out from the current
       states.publish();
     });
 
-    const plot = hud.plot({ label: 'Winch current', unit: 'A', min: 0, max: 3, seconds: 8, lines: [{ label: 'now', color: 'electric' }, { label: '2 kg with warm gears', color: 'signal' }] });
-    const cable = viz.line('signal', { width: 0.004 }), reading = viz.label('', 'electric'), gears = viz.label('Warm gears', 'signal');
-    viz.label(`Under ${LINE} kg`, 'goal').at(v(-BAY, -0.15, 0.01));
-    viz.label(`Over ${LINE} kg`, 'goal').at(v(BAY, -0.15, 0.01));
-    const bays = [-1, 1].map((s) => viz.zone('box', v(0.09, 0.09, 0.07), v(s * BAY, 0, 0.07)));
-    const face = viz.face(trolley, v(0, -0.042, 0.02), 0.05);
-    const start = v(0, 0, SIDE + 0.001), top = v(0, 0, 0), end = v(0, 0, 0), spot = v(0, 0, 0);
-    let turn = 0, amps = 0, held = false, down = 0, missed = 0, wrong = 0, sad = 0, placed = false, cold = false;
-    const stored = [0, 0];
+    const plot = hud.plot({ label: 'Drill current', unit: 'A', min: 0, max: 4, seconds: 7, lines: [{ label: 'now', color: 'electric' }] });
+    const reading = viz.label('', 'electric'), face = viz.face(sim.body('head'), v(0, -0.056, 0.1), 0.048);
+    spin.vel = motor.ctrl = 40; // rad/s, always
+    sim.joint('carriage').pos = carriage.ctrl = CRATE[0];
+    const at = v(0, 0, 0), chips = v(0, 0, 0.35);
+    let turn = 0, deepest = 0, amps = 0, chip = 0, popped = false, opening = -1, resting = 0, ready = true;
 
     return {
-      turn: () => turn, amps: () => amps, held: () => held, waiting: () => placed && !held, height: () => hook.pos.z,
+      turn: () => turn, amps: () => amps, ready: () => ready,
       step(dt) {
-        sad = Math.max(0, sad - dt);
-        drive.ctrl += MathUtils.clamp((controls.trolley.value / 100) * END - drive.ctrl, -0.55 * dt, 0.55 * dt);
-
-        const box = turn < boxes.length ? boxes[turn] : null;
-        const landed = held && box !== null && sim.touching(box.body, floor);
-        let want = (controls.winch.value / 100) * FAST;
-        if (want < 0 && (landed || hook.pos.z < LOW)) want = 0; // the cable would only go slack
-        if (want > 0) want = Math.min(want, Math.max(0, 6 * (HIGH - hook.pos.z)));
-        winch.ctrl += MathUtils.clamp(want - winch.ctrl, -2.5 * dt, 2.5 * dt);
-        amps += (Math.max(0, Math.abs(winch.force) * AMPS + rng.gauss(0, 0.06)) - amps) * Math.min(1, dt / 0.03);
-        plot.push(amps, mark);
-        if (!box) return;
-
-        // The next box comes when the hook is out of the way.
-        if (!placed && hook.pos.z > 0.27) {
-          box.body.place(start);
-          placed = true;
-          sfx('pop', 0.6);
-        }
-        if (!placed) return;
-        const { pos } = box.body;
-        if (!held) {
-          if (hook.pos.z > pos.z + SIDE + 0.008) { missed = 0; return; }
-          if (Math.abs(hook.pos.x - pos.x) > 0.055 || Math.abs(pos.y) > 0.035) {
-            missed += dt;
-            if (missed > 0.3 && missed - dt <= 0.3) tell('The hook is beside the box. Move over its middle.');
-            return;
+        const lid = lids[Math.min(turn, lids.length - 1)], tip = -UP - feed.pos; // metres below the top of the lid
+        if (opening >= 0) {
+          const { front } = lids[opening], z = front.pos.z - 0.45 * dt;
+          front.place(at.set(front.pos.x, front.pos.y, z));
+          if (z < -TOP / 2 - 0.01) {
+            for (const part of ['front', 'strap']) viz.scene.meshes[sim.geom(`${part}${opening}`).id]!.visible = false;
+            opening = -1;
           }
-          box.grip.active = held = true;
-          down = missed = 0;
-          sfx('tap');
+        }
+        const goal = CRATE[Math.min(turn, lids.length - 1)];
+        carriage.ctrl += MathUtils.clamp(goal - carriage.ctrl, -0.5 * dt, 0.5 * dt);
+        ready = turn < lids.length && !popped && Math.abs(goal - cart.pos.x) < 0.004;
+        controls.drill.enabled = ready;
+
+        const down = ready && controls.drill.value;
+        let cutting = false;
+        if (down && tip > deepest - 0.0005) for (const { from, to } of lid.boards) cutting ||= tip >= from && tip < to;
+        model.dof_damping[feedDof] = cutting ? DRAG.wood : DRAG.air;
+        press.ctrl = down ? (-controls.push.value / 100) * PUSH : RETURN * DRAG.air; // lifts itself out of the hole
+        deepest = Math.max(deepest, tip);
+        // The harder the bit is pressed into the wood, the more it holds the motor back.
+        const load = cutting ? Math.min(-press.ctrl, -feed.vel * DRAG.wood) : 0;
+        model.dof_frictionloss[spinDof] = AMP * (lid.idle + lid.bite * load);
+        amps += (Math.max(0, Math.abs(motor.force) / AMP + rng.gauss(0, 0.25)) - amps) * Math.min(1, dt / 0.06);
+        plot.push(amps);
+        if (cutting && (chip += dt) > 0.12) {
+          chip = 0;
+          viz.puff(at.set(CRATE[turn], -0.02, TOP + 0.005), chips, { size: 0.007, count: 2, spread: 0.4 });
+        }
+        if (popped || turn === lids.length) return;
+
+        if (tip > lid.balloon) {
+          popped = true;
+          opening = turn;
+          viz.scene.meshes[sim.geom(`balloon${turn}`).id]!.visible = lid.face.visible = false;
+          viz.puff(at.set(CRATE[turn], -0.05, TOP - lid.balloon - 0.05), undefined, { count: 16 });
+          sfx('thud');
+          return fail(turn === 2 ? 'Pop! The drop was small: this old drill needs 1.5 A even in the air.' : 'Pop! The current had dropped: the drill was through.');
+        }
+        // Back at the top: was that the whole lid?
+        resting = !down && feed.pos > -0.004 ? resting + dt : 0;
+        if (resting < 0.1 || deepest < 0.002 || resting - dt >= 0.1) return;
+        if (deepest < lid.under) {
+          tell(turn === 1 && deepest > lid.boards[0].to ? 'That was the first board. There is air, and then one more.' : 'Not through yet. The hole stays, so go on.');
           return;
         }
-        // Set down inside a bay: the magnet lets go.
-        const bay = pos.x < 0 ? 0 : 1, inside = Math.abs(Math.abs(pos.x) - BAY) < 0.05;
-        down = landed && inside && controls.winch.value <= 0 ? down + dt : 0;
-        if (down < 0.25) return;
-        box.grip.active = held = placed = false;
-        spot.x = pos.x; spot.y = 0; spot.z = 0.2;
-        const right = (box.kg > LINE) === (bay === 1);
-        viz.pop(`${box.kg} kg`, spot, right ? 'goal' : 'danger');
-        if (!right) {
-          sfx('thud');
-          sad = 2;
-          if (++wrong === 2) return fail('Two boxes in the wrong bay. Read the current while the box goes up.');
-          tell(cold ? 'The cold gears took part of that current. Compare with the empty hook.' : 'Wrong bay. Read the current while the box goes up steadily.');
-          return; // the same box comes again
-        }
+        opening = turn++;
+        deepest = 0;
         sfx('ding');
-        // Sorted boxes go on a pile at the back.
-        spot.x = bay ? 0.47 : -0.47; spot.y = 0.3; spot.z = SIDE + 0.002 + 2 * (SIDE + 0.001) * stored[bay]++;
-        box.body.place(spot);
-        if (++turn === COLD_FROM) {
-          cold = true;
-          sim.model.dof_frictionloss[dof] = FRICTION.cold;
-          tell('It got cold: the gears rub more. The dark line is not true any more.');
-        }
+        viz.pop(`${Math.round(lid.under * 1000)} mm`, at.set(CRATE[opening], -DEEP, TOP + 0.06), 'goal');
+        if (turn === 1) tell('This lid has two boards, with air between them.');
+        if (turn === 2) tell('Now a stiff old drill: it needs a lot of current even in the air.');
       },
-      progress: () => turn / boxes.length,
+      progress: () => turn / lids.length,
       frame() {
-        top.x = trolley.pos.x; top.z = trolley.pos.z - 0.05;
-        end.x = hook.pos.x; end.z = hook.pos.z + 0.03;
-        cable.set(top, end);
-        spot.x = trolley.pos.x + 0.2; spot.y = 0; spot.z = RAIL + 0.02;
-        reading.at(spot).number(amps, 'A', 1);
-        spot.x = trolley.pos.x; spot.z = RAIL + 0.12;
-        gears.text = cold ? 'Cold gears' : 'Warm gears';
-        gears.at(spot);
-        const hot = Math.min(1, amps / 2.5);
-        viz.tint('motor', hot < 0.08 ? 0x343b52 : 0x00a896, 0.8 * hot);
-        bays[0].visible = bays[1].visible = held;
-        face.mood = turn === boxes.length ? 'happy' : sad > 0 ? 'worried' : 'calm';
+        const { x, z } = head.pos;
+        reading.number(amps, 'A', 1).at(at.set(x + 0.16, 0, z + 0.19));
+        viz.tint('motor', amps > 0.7 ? 0x00a896 : 0x343b52, Math.min(0.8, amps / 4));
+        face.mood = popped ? 'dizzy' : turn === lids.length ? 'happy' : 'calm';
+        for (let i = 0; i < turn; i++) lids[i].face.mood = 'happy';
       },
     };
   },
 
   *solution(s) {
     const { run } = s;
-    let empty = 0.4;
-    for (let i = 0; i < KG.length; i++) {
-      if (i === COLD_FROM) {
-        s.say('Cold gears. First, how much does the empty hook need now?');
-        yield s.set('winch', -100, 0.2);
-        yield s.until(() => run.height() < 0.22);
-        yield s.set('winch', 60, 0.2);
-        yield s.wait(0.6);
-        empty = run.amps();
-        yield s.set('winch', 0);
-      }
-      s.say(i === 0 ? 'Hook on, then lift.' : i < COLD_FROM ? 'The next one.' : `Empty: ${empty.toFixed(1)} A. So 2 kg is at ${(empty + 1).toFixed(1)} A now.`);
-      yield s.until(() => run.waiting());
-      yield s.set('winch', -100, 0.2);
-      yield s.until(() => run.held());
-      yield s.set('winch', 60, 0.2);
-      yield s.wait(0.8);
-      const heavy = run.amps() > empty + AMPS * 9.81 * LINE;
-      s.say(`${run.amps().toFixed(1)} A at a steady speed: ${heavy ? 'heavy' : 'light'}.`);
-      yield s.wait(0.6);
-      yield s.set('winch', 0);
-      yield s.set('trolley', heavy ? 91 : -91, 0.9);
-      yield s.wait(0.3);
-      yield s.set('winch', -100, 0.2);
-      yield s.until(() => run.turn() > i);
-      yield s.set('winch', 100, 0.2);
-      yield s.set('trolley', 0, 0.9);
-      yield s.set('winch', 0);
-    }
+    /** True when the current has dropped this many times: it falls well below its highest, or climbs well above its lowest. */
+    const drops = (count: number) => {
+      let edge = 0, falling = false, seen = 0;
+      return () => {
+        const now = run.amps();
+        if (falling ? now > edge + 0.3 : now < edge - 0.3) {
+          falling = !falling;
+          edge = now;
+          if (falling) seen++;
+        } else edge = falling ? Math.min(edge, now) : Math.max(edge, now);
+        return seen === count;
+      };
+    };
+    yield s.set('push', 40, 0.4);
+    s.say('Wood holds the drill back: the current goes up.');
+    yield s.hold('drill', drops(1));
+    s.say('It dropped: through! Let go at once.');
+    yield s.until(() => run.turn() === 1 && run.ready());
+    s.say('Two boards: the first drop is only the air between them.');
+    yield s.hold('drill', drops(2));
+    yield s.until(() => run.turn() === 2 && run.ready());
+    s.say('Stiff gears: look for the drop, not for a low number.');
+    yield s.hold('drill', drops(1));
+    yield s.wait(3);
   },
 });

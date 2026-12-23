@@ -16,7 +16,7 @@ const PLATE = 0.05; // m: from the flange to the bottom of the plate
  */
 const PULL = 2, FLOAT = 0.003, BEST = 0.009; // N at full air, m, m
 /** Ns/m: a thin film of air is thick as syrup. But with more than CALM times the lift a disc needs, it starts to flutter. */
-const FILM = 2, CALM = 3.4;
+const FILM = 2, CALM = 2.9;
 const lift = (gap: number): number => { const x = (gap - FLOAT) / (BEST - FLOAT); return x * Math.exp(1 - x); };
 const X = [-0.17, 0.17] as const, Z = [STAND + 0.005 + PLATE + 0.01, 0.3] as const, HOME = [FROM, 0.25] as const;
 
@@ -67,7 +67,7 @@ export default defineChallenge({
     const at = v(0, 0, 0), force = v(0, 0, 0), turn = v(0, 0, 0), normal = v(0, 0, 0), wind = v(0, 0, 0), flat = hand.quat.clone().identity();
     // The crane follows the handle softly: a calm drag is a calm ride, a flick is a jerk.
     const place = { x: HOME[0] as number, z: HOME[1] as number, vx: 0, vz: 0 };
-    let now = 0, air = 0, lifts = 0, gap = 0.012, rest = 0, away = 0, sad = 0, puff = 0, flying = false;
+    let now = 0, air = 0, lifts = 0, gap = 0.012, rest = 0, away = 0, sad = 0, puff = 0, flying = false, weak = false;
     const next = (): void => {
       discs[now].body.place(at.set(FROM, 0, STAND + discs[now].thick / 2 + 0.001), flat);
       viz.puff(at, undefined, { count: 6 });
@@ -82,6 +82,7 @@ export default defineChallenge({
       viz.tint(discs[now].name, 0xd81f45);
       sad = 2;
       away = 0.001;
+      weak = false;
     };
     return {
       now: () => now,
@@ -125,6 +126,10 @@ export default defineChallenge({
         }
         if (away === 0) {
           if (pos.z > STAND + 0.03) flying = true;
+          // The plate was close, the air was on, and the disc stayed where it was.
+          if (flying || air < 0.05) weak = false;
+          else if (off < 0.02 && space < 0.02) weak = true;
+          else if (weak && space > 0.045) { weak = false; tell('Too little air: it lifts less than the disc weighs.'); }
           if (sim.touching(body, plate)) lose('Touched!', air > 0.3 ? 'Too much air: it fluttered into the plate. A scratch!' : 'The plate touched it: a scratch.');
           else if (pos.z < STAND - 0.003) lose('Dropped', off > 0.02 ? 'It slid off sideways. Air barely holds there: move gently.' : 'It fell. More air for this one, or move more gently.');
           else if (flying && gap > 0.0119 && zone.contains(pos) && vel.length() < 0.02) rest += dt;

@@ -130,21 +130,15 @@ export class Stage {
     this.fov = view.camera.fov ?? 40;
     this.minAspect = MIN_ASPECT;
     this.slid.set(0, 0, 0);
-    this.resetCamera();
-    const distance = this.camera.position.distanceTo(this.orbit.target);
+    const { from, look } = view.camera, distance = Math.hypot(from[0] - look[0], from[1] - look[1], from[2] - look[2]);
     this.camera.near = distance * 0.02;
     this.camera.far = distance * 40;
     this.reach = mat ? Math.hypot(...mat.size) / 2 : distance * 0.45;
     this.lit = view.camera.follow === undefined ? this.reach : Math.min(this.reach, distance * 0.9); // sharp shadows on a long mat
     this.placeSun();
 
-    if (mat) this.props.push(...cuttingMat(mat.size, mat.grid ?? 0.1, levelColor));
-    this.props.push(...backdrop(this.reach, background === undefined, mat ? -MAT_THICKNESS : 0));
-    this.scene.add(...this.props);
-
     const { orbit } = this;
     orbit.enabled = orbit.enableRotate = orbit.enableZoom = orbit.enablePan = true;
-    orbit.enableDamping = !reducedMotion();
     orbit.dampingFactor = 0.09;
     orbit.rotateSpeed = 0.75;
     orbit.zoomSpeed = 0.8;
@@ -153,7 +147,12 @@ export class Stage {
     orbit.minPolarAngle = 0.02;
     orbit.maxPolarAngle = Math.PI / 2 - 0.02;
     orbit.maxTargetRadius = this.reach * 1.2;
-    orbit.cursor.set(...view.camera.look);
+    orbit.cursor.set(...look);
+    this.resetCamera(); // after the limits: those of the last view would hold it back
+
+    if (mat) this.props.push(...cuttingMat(mat.size, mat.grid ?? 0.1, levelColor));
+    this.props.push(...backdrop(this.reach, background === undefined, mat ? -MAT_THICKNESS : 0));
+    this.scene.add(...this.props);
 
     this.setInsets(0, 0, 0, 0);
     this.lastFrame = 0;

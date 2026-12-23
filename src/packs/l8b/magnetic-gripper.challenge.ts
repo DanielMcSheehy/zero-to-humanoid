@@ -19,7 +19,7 @@ export default defineChallenge({
   why: 'Robots in car plants feed presses this way. Two sheets at once can wreck the press. Aluminium does not stick at all.',
   simplified: 'The pull grows with current squared and fades quickly with distance. Real fields also bend and saturate.',
   hints: ['Full current also pulls the second sheet through the first.', 'Watch both gauges: first sheet above 1, second sheet below 1.', 'About 6 A for thick sheets, 2.7 A for thin ones, 4.7 A through cardboard.'],
-  camera: { from: [0, -1.4, 0.66], look: [0, 0, 0.14] },
+  camera: { from: [0, -1.12, 0.52], look: [0, 0, 0.16] },
   mat: { size: [0.88, 0.5] },
   controls: {
     tool: { type: 'handle', label: 'Move the magnet', at: [-0.02, 0, 0.24 + TOP], x: [-0.36, 0.34], z: [0.02 + TOP, 0.32 + TOP], geoms: ['pole', 'coil'] },
@@ -35,7 +35,7 @@ export default defineChallenge({
     <geom type="box" size=".145 .13 .006" pos="${HOME} 0 .006" material="wood"/>
     <geom type="box" size=".16 .13 .006" pos="${BAY} 0 .006" material="mint"/>
     ${STACKS.flatMap(({ name, w, d, t, kg, cover }, s) => Array.from({ length: SHEETS }, (_, i) => `<body name="${name}_${i}" pos="${8 + s * 2 + i * 0.4} 0 ${t / 2}">${planar(`${name}_${i}`)}
-      <geom type="box" size="${w} ${d} ${t / 2 - 0.0004}" mass="${kg}" material="steel" solref=".005 1"/>
+      <geom type="box" size="${w} ${d} ${t / 2 - 0.0004}" mass="${kg}" material="${i % 2 ? 'graphite' : 'steel'}" solref=".005 1"/>
       ${cover && i === 0 ? `<geom type="box" size="${w} ${d} ${cover / 2}" pos="0 0 ${(t + cover) / 2}" mass=".03" material="card" solref=".005 1"/>` : ''}</body>`)).join('')}
   </worldbody><actuator>${craneMotors()}</actuator>`, { memory: '16M' }),
 
@@ -48,10 +48,10 @@ export default defineChallenge({
     const second = hud.gauge({ label: '2nd sheet', unit: '× weight', min: 0, max: 4, digits: 1, color: 'force', goal: [0, 1] });
     const arrows = [0, 1].map(() => viz.arrow('force', { scale: 0.0006 }));
     const from = v(0, 0, 0), vec = v(0, 0, 0);
-    let turn = 0, still = 0, two = false;
+    let turn = 0, still = 0, two = false, met = false;
     const bring = () => {
       still = 0;
-      two = false;
+      two = met = false;
       if (turn === stacks.length) return;
       const { sheets, t, text } = stacks[turn];
       for (let i = 0; i < SHEETS; i++) sheets[i].load.place(HOME, 0.0125 + t * (SHEETS - i - 0.5));
@@ -65,7 +65,7 @@ export default defineChallenge({
         const knob = controls.tool.value;
         arm.step(knob.x, knob.z - TOP, dt);
         if (turn === stacks.length) return;
-        const { sheets, w, t, kg } = stacks[turn], { x, z } = arm.body.pos;
+        const { sheets, w, t, kg, cover } = stacks[turn], { x, z } = arm.body.pos;
         const field = controls.on.value ? (FULL / SPOTS.length) * (controls.current.value / 10) ** 2 : 0;
 
         let out = 0, inBay = 0, lifted = 0, moving = false;
@@ -88,6 +88,11 @@ export default defineChallenge({
         }
         if (lifted > 1 && !two) { two = true; tell('Two sheets at once! The field reaches through the first one.'); sfx('thud', 0.5); }
         if (lifted === 0) two = false;
+        // The magnet lay on the stack and went up alone.
+        const above = z - sheets[0].load.body.pos.z - t / 2 - cover;
+        if (lifted > 0 || field === 0) met = false;
+        else if (out === 0 && above < 0.004 && Math.abs(x - HOME) < w) met = true;
+        else if (met && above > 0.03) { met = false; tell('Too weak: it pulls less than the sheet weighs. More current.'); }
         still = !moving && lifted === 0 && out > 0 ? still + dt : 0;
         if (still < 0.4) return;
         if (out === 1 && inBay === 1) {
