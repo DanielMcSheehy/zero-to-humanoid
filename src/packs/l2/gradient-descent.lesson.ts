@@ -104,7 +104,7 @@ export default defineLesson({
       alt: 'A side view of a valley. A yellow knob sets where the first hop lands. The robot makes six hops: it creeps, arrives, swings from side to side, or climbs out.',
       seconds: 7,
       still: 6.6,
-      drag: { r: { label: 'Step size', min: 0.05, max: 0.74, value: 0.05, step: 0.01, unit: 'm', digits: 2, at: ({ r }) => spot(SIDE, START * (1 - SIDE.c * r)) } },
+      drag: { r: { label: 'Step size', min: 0.05, max: 0.74, value: 0.05, step: 0.01, at: ({ r }) => spot(SIDE, START * (1 - SIDE.c * r)) } },
       draw(p, t, { r }) {
         const share = SIDE.c * r, all = landings(START, share, HOPS), out = all.findIndex((x) => Math.abs(x) > 0.48), stops = out < 0 ? all : all.slice(0, out + 1);
         const k = count(t, 0.6, 0.9, stops.length - 1), [x, y] = hopping(SIDE, stops, k, 0.9), left = Math.abs(all[HOPS]);

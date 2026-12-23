@@ -103,7 +103,7 @@ export default defineLesson({
       alt: 'A messy shake is wound around a circle. A yellow knob changes the winding speed. At 2.5 and at 4.5 turns a second the curve leans over, and a tall green bar grows in the graph next to it.',
       seconds: 4,
       still: 2,
-      drag: { f: { label: 'Winding speed', min: LOW, max: HIGH, value: LOW, step: 0.05, unit: 'Hz', digits: 1, at: ({ f }) => [mix(0.6, 5.35, (f - LOW) / (HIGH - LOW)), -3.65] } },
+      drag: { f: { label: 'Winding speed', min: LOW, max: HIGH, value: LOW, step: 0.05, at: ({ f }) => [mix(0.6, 5.35, (f - LOW) / (HIGH - LOW)), -3.65] } },
       numbers({ f }) {
         const [x, y] = average(TWO, f, HEARD);
         return { x, y, A: (2 * Math.hypot(x, y)) / 1000 };
