@@ -10,7 +10,7 @@ declare module '../../ros/messages.ts' {
 }
 defineMessage('radar_msgs/msg/RadarScan', () => ({ header: { stamp: { sec: 0, nanosec: 0 }, frame_id: '' }, returns: [] }));
 
-/** Every ball: its wave, when it starts within the wave (s), its lane (m) and its speed (m/s). */
+/** Every ball: its wave, when it starts within the wave (s), its lane (m) and its speed (m/s). A try can swap left and right, wave by wave. */
 const BALLS = [
   { wave: 0, at: 0, x: -0.28, speed: 0.62 },
   { wave: 1, at: 0, x: 0.3, speed: 1.05 },
@@ -55,7 +55,8 @@ export default defineChallenge({
 
   start({ sim, controls, viz, hud, ros, rng, sfx, tell, fail }) {
     const keeper = sim.actuator('keeper'), robot = sim.body('keeper');
-    const balls = BALLS.map((spec, i) => ({ ...spec, body: sim.body(`ball${i}`), geom: sim.geom(`ball${i}`), dof: sim.model.jnt_dofadr[sim.model.body_jntadr[sim.body(`ball${i}`).id]], state: 'waiting' as 'waiting' | 'coming' | 'saved', since: 0 }));
+    const swap = BALLS.map(() => (rng.next() < 0.5 ? -1 : 1));
+    const balls = BALLS.map((spec, i) => ({ ...spec, x: spec.x * swap[spec.wave] + rng.range(-0.03, 0.03), body: sim.body(`ball${i}`), geom: sim.geom(`ball${i}`), dof: sim.model.jnt_dofadr[sim.model.body_jntadr[sim.body(`ball${i}`).id]], state: 'waiting' as 'waiting' | 'coming' | 'saved', since: 0 }));
     const shelf = v(0, 0, 0);
 
     // --- /radar: 20 scans a second, one return per thing it hits ---
@@ -109,7 +110,7 @@ export default defineChallenge({
     viz.label('Fog', 'signal').at(v(-0.52, BACK, 0.25));
 
     return {
-      saved: () => saved,
+      saved: () => saved, lane: (ball: number) => balls[ball].x,
       step(dt) {
         const go = controls.keeper.value - keeper.ctrl, most = 1.1 * dt;
         keeper.ctrl += Math.max(-most, Math.min(most, go));
@@ -193,24 +194,24 @@ export default defineChallenge({
     yield s.wait(0.6);
     yield s.set('sensor', 'radar');
     s.say('The arrow is its speed. Two echoes have none: they stand still.');
-    yield s.set('keeper', -0.28, 0.8);
+    yield s.set('keeper', s.run.lane(0), 0.8);
     yield s.until(() => s.run.saved() === 1);
     s.say('Next arrow, next lane.');
     yield s.wait(1.4);
-    yield s.set('keeper', 0.3, 0.4);
+    yield s.set('keeper', s.run.lane(1), 0.4);
     yield s.until(() => s.run.saved() === 2);
     yield s.wait(1.7);
     s.say('Two come. The far one has the longer arrow: it gets here first.');
-    yield s.wait(0.6);
+    yield s.set('keeper', s.run.lane(3), 0.4);
     yield s.until(() => s.run.saved() === 3);
     s.say('Now the slow one.');
-    yield s.set('keeper', -0.32, 0.5);
+    yield s.set('keeper', s.run.lane(2), 0.5);
     yield s.until(() => s.run.saved() === 4);
     yield s.wait(2.2);
     s.say('Again: long arrow first, then the short one.');
-    yield s.set('keeper', -0.22, 0.3);
+    yield s.set('keeper', s.run.lane(5), 0.3);
     yield s.until(() => s.run.saved() === 5);
-    yield s.set('keeper', 0.34, 0.5);
+    yield s.set('keeper', s.run.lane(4), 0.5);
     yield s.until(() => s.run.saved() === 6);
     yield s.wait(0.5);
   },

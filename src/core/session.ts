@@ -54,6 +54,10 @@ export class Session {
 
   private run!: Run;
   private rng!: Rng;
+  /** Resets so far. Every try has its own random numbers, so that nobody wins by learning an order by heart. */
+  private tries = 0;
+  /** Added to the seed for this attempt. */
+  private luck = 0;
   private ros_: Ros | undefined;
   private grabber!: Grabber;
   private script: SolutionScript | undefined;
@@ -83,17 +87,21 @@ export class Session {
     return this.script !== undefined;
   }
 
-  /** A fresh, identical attempt. */
+  /** A fresh attempt with other random numbers. */
   reset(): void {
+    this.fresh(++this.tries);
+  }
+  private fresh(luck: number): void {
+    this.luck = luck;
     this.endScript();
     this.assisted = false;
     this.controls.reset();
     this.restart();
   }
 
-  /** Resets, then plays the solution through the player's controls. */
+  /** Resets, then plays the solution through the player's controls. Always with the numbers of the first attempt. */
   startSolution(): void {
-    this.reset();
+    this.fresh(0);
     this.assisted = true;
     this.solver = new Solver<ControlSpecs, Run>(this.sim, this.controls, () => this.run);
     this.script = this.challenge.solution(this.solver);
@@ -150,7 +158,7 @@ export class Session {
 
   private restart(): void {
     this.viz.dispose();
-    this.rng = new Rng(this.challenge.seed ?? 1);
+    this.rng = new Rng((this.challenge.seed ?? 1) + this.luck);
     this.sim.load(this.xml(), this.files);
     this.begin();
   }
