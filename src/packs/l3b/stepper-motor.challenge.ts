@@ -177,6 +177,7 @@ export default defineChallenge({
     yield s.until(() => s.run.round() === 1);
     s.say('The block is slow to get going. Ramp up the speed gently.');
     yield s.until(() => s.run.ready());
+    yield s.wait(0.4); // a hand is never faster than the controls unlock
     yield s.set('ramp', true);
     yield s.set('rate', 28, 0.7);
     yield s.wait(0.5);
