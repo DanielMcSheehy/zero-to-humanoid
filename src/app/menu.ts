@@ -6,7 +6,7 @@ import { isBuilt } from '../packs/registry.ts';
 import { LEVEL_COLOR, css } from '../viz/palette.ts';
 import { h, reducedMotion } from './dom.ts';
 import type { Mounted } from './dom.ts';
-import { LAYERS } from './layers.ts';
+import { FINALE, LAYERS } from './layers.ts';
 import type { RobotView } from './robot.ts';
 import { saves } from './saves.ts';
 import { playSound } from './sound.ts';
@@ -132,10 +132,13 @@ export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, fo
   const warning = h('p', { class: 'warning', role: 'status' });
   updates.push(() => {
     const n = countPassed(lessons), layers = layersOn().size;
-    totalText.textContent = `${n} of ${lessons.length} parts, ${layers} of ${levels.length} layers`;
+    totalText.textContent = `${n} of ${lessons.length} challenges, ${layers} of ${levels.length} layers`;
     totalFill.style.width = `${(100 * n) / lessons.length}%`;
-    nextLink.hidden = !next;
-    if (next) {
+    nextLink.hidden = !next && layers < levels.length;
+    if (layers === levels.length) {
+      nextLink.href = `#/play/${FINALE}`;
+      nextText.textContent = 'Walk your humanoid';
+    } else if (next) {
       nextLink.href = `#/play/${next.id}`;
       nextText.textContent = `${n === 0 ? 'Start with' : saves.passed(next.id) ? 'Try alone' : 'Play next'}: ${next.name}`;
     }
@@ -216,16 +219,19 @@ export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, fo
 
   // Page
 
+  const smallPrint = h('p', { class: 'small-print' }, 'The physics comes from MuJoCo, a simulator that robot labs use. It runs in your browser. Tap “Simplified” in a challenge to read what it leaves out.',
+    import.meta.env.PROD && h('a', { href: './licenses.txt' }, 'Licences'));
+
   const root = h('div', { class: 'menu' },
     h('header', { class: 'bench' },
       h('h1', { tabindex: -1 }, 'Zero to Humanoid'),
-      h('p', { class: 'pitch' }, `Learn robotics by playing. ${lessons.length} parts, one robot.`),
+      h('p', { class: 'pitch' }, `Learn robotics by playing: ${lessons.length} small 3D games with real physics. Every level you finish adds a layer to your robot.`),
       h('div', { class: 'assembly' }, robotHost, h('nav', { 'aria-label': 'Levels' }, h('ol', { class: 'layers' }, ...levels.map(overview)))),
       h('div', { class: 'total' }, totalText, h('span', { class: 'total-bar', 'aria-hidden': 'true' }, totalFill)),
       nextLink,
       h('div', { class: 'bench-tools' }, sound, resetButton),
       warning),
-    h('main', { class: 'trays' }, h('p', { class: 'sr-only' }, 'Every part can be opened in any order. Arrow keys move between parts.'), ...levels.map(tray)),
+    h('main', { class: 'trays' }, h('p', { class: 'sr-only' }, 'Every challenge can be opened in any order. Arrow keys move between them.'), ...levels.map(tray), smallPrint),
     slip, resetDialog);
 
   const goTo = (id: string, behavior: ScrollBehavior) => {
@@ -349,7 +355,7 @@ export function mountLevelReward(host: HTMLElement, openStage: () => Promise<Sta
       h('h2', { id: 'reward-title' }, complete ? 'Your humanoid is complete!' : 'Level complete!'),
       news),
     robotHost,
-    h('button', { class: 'next-button', type: 'button', autofocus: true, onclick: () => dialog.close() }, 'Keep going'));
+    h('button', { class: 'next-button', type: 'button', autofocus: true, onclick: () => dialog.close() }, complete ? 'Take it for a walk' : 'Keep going'));
   let live = true, robot: RobotView | undefined;
   const announce = () => {
     if (!live) return;
