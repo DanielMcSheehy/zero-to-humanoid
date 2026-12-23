@@ -6,10 +6,10 @@ const CRANK = 0.1, ROD = 0.25; // metres; the coupler goes on for another ROD, d
 const START = { x: 0.11, z: 0.66 }; // the pin that the player moves
 const TURN = 2 * Math.PI, SPEED = 5; // rad/s
 const RING = 0.036;
-/** Points of the foot's curve with the pin 0.20 m right of the motor, and with 0.14 m right and 0.05 m up. */
+/** Points of the foot's curve with the pin 0.20 m right of the motor: level with it, then 0.11 m higher. No pin fits both. */
 const STEPS = [
   { text: 'A flat step!', rings: [[-0.139, 0.149], [0, 0.06], [0.139, 0.149]] },
-  { text: 'A high step!', rings: [[-0.245, 0.146], [0.029, 0.173], [0.335, 0.34]] },
+  { text: 'A high step!', rings: [[0.022, 0.205], [0.197, 0.219], [0.377, 0.387]] },
 ] as const;
 
 const A = { x: HIP.x + CRANK, z: HIP.z }, B = elbow(A, START, ROD, ROD), AB = minus(B, A);
@@ -19,7 +19,7 @@ export default defineChallenge({
   hook: 'One motor turns. One pin decides how the robot steps.',
   goal: 'Move the yellow pin until the foot hits all three rings on every turn.',
   why: 'Knees, grippers and walking toys use four bars: the lengths set the path, so one motor is enough.',
-  hints: ['Drag the pin slowly and watch the blue curve change.', 'Pin level with the motor: a flat step. Pin higher: the right side kicks up.', 'First 20 cm right of the motor, same height. Then closer and a little higher.'],
+  hints: ['Drag the pin slowly and watch the blue curve change.', 'Pin level with the motor: a flat step. Pin higher: the right side kicks up.', 'First 20 cm right of the motor, same height. Then straight up by 11 cm.'],
   camera: { from: [0, -1.75, 0.75], look: [0, 0, 0.38] },
   mat: { size: [1.3, 0.9] },
   controls: {
@@ -126,9 +126,9 @@ export default defineChallenge({
     s.say('Move one pin, and the whole curve changes shape.');
     yield s.set('pin', [0, 0, 0.55], 2);
     yield s.until(() => s.run.round() === 1);
-    s.say('Closer and higher: the same motor now kicks up.');
+    s.say('Pin straight up: the same motor now kicks the foot up.');
     yield s.wait(1);
-    yield s.set('pin', [-0.06, 0, 0.6], 2);
+    yield s.set('pin', [0, 0, 0.66], 2);
     yield s.until(() => s.run.round() === 2);
   },
 });

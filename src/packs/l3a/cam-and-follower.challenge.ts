@@ -24,9 +24,9 @@ export default defineChallenge({
   hook: 'A wheel with bumps can remember a dance.',
   goal: 'Cut the cam so that it lifts the robot through all three gates.',
   why: 'A cam repeats one exact motion with a single motor and no computer. Engines time their valves this way.',
-  hints: ['A round cam lifts nothing. Give each corner a bump.', 'The corner that is on top sets the height. Corner A comes first.', 'Bumps: A 9 cm, B 3 cm, C 11 cm.'],
-  camera: { from: [-0.6, -1.65, 0.85], look: [0.06, 0, 0.42] },
-  mat: { size: [1.5, 0.7] },
+  hints: ['A round cam lifts nothing. Give each corner a bump.', 'The corner that is on top sets the height. Corner A is for gate A.', 'Bumps: A 9 cm, B 3 cm, C 11 cm.'],
+  camera: { from: [-0.38, -1.2, 0.79], look: [0.1, 0, 0.5] },
+  mat: { size: [1.1, 0.6] },
   controls: {
     a: slider('Bump A', 'KeyQ', 'KeyA'),
     b: slider('Bump B', 'KeyW', 'KeyD'),
@@ -76,10 +76,12 @@ export default defineChallenge({
   start({ sim, controls, viz, hud, tell, sfx }) {
     const cam = sim.joint('cam'), lift = sim.joint('lift'), motor = sim.actuator('motor'), robot = sim.body('robot');
     const face = viz.face(robot, v(0, -0.041, 0.005), 0.034);
-    const letters = GATES.map(({ name }) => ({ label: viz.label(name.toUpperCase(), 'signal'), site: sim.site(name) }));
+    // Each gate has its letter; on the cam only the next corner has one, so that its shape stays visible on a phone.
+    const names = GATES.map(({ name }) => ({ gate: viz.label(name.toUpperCase(), 'goal'), corner: sim.site(name) }));
+    const next = viz.label('', 'player');
     const holes = GATES.map(({ lift: cm }) => viz.zone('box', v(0.012, 0.045, ROBOT + SLACK), v(0, 0, HOME + cm / 100)));
     const plot = hud.plot({ label: 'Lift', unit: 'cm', min: 0, max: 14, seconds: 8, lines: [{ label: 'Lift', color: 'signal' }] });
-    const above = v(-0.2, 0, 0.9);
+    const above = v(-0.25, 0, 0.7);
     let passed = 0, stuck = 0;
     return {
       step(dt) {
@@ -103,10 +105,13 @@ export default defineChallenge({
       },
       progress: () => Math.min(1, Math.max(0, cam.pos) / LAP),
       frame() {
-        for (let i = 0; i < letters.length; i++) {
-          letters[i].label.at(letters[i].site.pos);
+        for (let i = 0; i < names.length; i++) {
           holes[i].pos.x = GAP * (i + 1) - cam.pos * PER_RAD;
+          names[i].gate.at(holes[i].pos, 0.25 - GATES[i].lift / 100);
         }
+        const corner = Math.min(passed, GATES.length - 1);
+        next.text = names[corner].gate.text;
+        next.at(names[corner].corner.pos);
         face.mood = passed === GATES.length ? 'happy' : stuck !== 0 ? 'dizzy' : 'calm';
       },
     };
