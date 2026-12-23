@@ -1,13 +1,11 @@
-import { inside } from './l7b-plan-map.ts';
-import type { Box } from './l7b-plan-map.ts';
+import type { Box, Spot } from './l7b-plan-map.ts';
 import { compose, seenFrom, turned } from './l7b-localize-rover.ts';
 import type { Base, Pose } from './l7b-localize-rover.ts';
 
 const FINE = 0.025, HEADINGS = 72; // the table of expected ranges: metres and steps per turn
-const BLUR = 0.045, OUTLIER = 0.08, TRUST = 0.14; // metres, share of odd beams, weight of one beam
-const BIN = 0.1, TURN_BIN = Math.PI / 12; // for counting how spread out the cloud is
-const FEWEST = 1000, EARLY = 8; // guesses, and updates after a scatter that judge more mildly, while guesses are still rare
-const WRONG_WAY = 0.3; // metres
+const BLUR = 0.03, OUTLIER = 0.05, TRUST = 0.5; // metres, share of odd beams, weight of one beam
+const BIN = 0.1; // metres, for counting how spread out the cloud is
+const FEWEST = 500, COMPASS = 0.04; // guesses, radians
 const WIDE = 0.05, SAFE = 2.33; // KLD sampling: allowed error, and its 99 % quantile
 
 /** What the lidar should measure at every place of a known map. */
@@ -28,10 +26,15 @@ export class RangeTable {
     this.cols = Math.round((2 * halfX) / FINE);
     this.rows = Math.round((2 * halfY) / FINE);
     this.far = new Float32Array(this.cols * this.rows * HEADINGS);
-    for (let i = 0; i < this.far.length; i++) {
-      const angle = ((i % HEADINGS) * 2 * Math.PI) / HEADINGS, cell = Math.floor(i / HEADINGS);
+    const near: Box[] = [];
+    for (let cell = 0; cell < this.cols * this.rows; cell++) {
       const x = ((cell % this.cols) + 0.5) * FINE - halfX, y = (Math.floor(cell / this.cols) + 0.5) * FINE - halfY;
-      this.far[i] = cast(boxes, x, y, Math.cos(angle), Math.sin(angle), reach);
+      near.length = 0;
+      for (const b of boxes) if (Math.abs(b.x - x) < b.hx + reach && Math.abs(b.y - y) < b.hy + reach) near.push(b);
+      for (let k = 0; k < HEADINGS; k++) {
+        const angle = (k * 2 * Math.PI) / HEADINGS;
+        this.far[cell * HEADINGS + k] = cast(near, x, y, Math.cos(angle), Math.sin(angle), reach);
+      }
     }
   }
 
@@ -54,131 +57,119 @@ function cast(boxes: readonly Box[], x: number, y: number, dx: number, dy: numbe
 }
 
 interface Rng { next(): number; range(min: number, max: number): number; gauss(mean?: number, sigma?: number): number }
+/** All guesses in one place of the map: their mean, and their share of the whole cloud. */
+export interface Group extends Pose { share: number }
 
-/** Adaptive Monte Carlo localization: a cloud of possible poses that shrinks when the robot gets sure (KLD sampling). */
+/**
+ * Adaptive Monte Carlo localization: a cloud of possible poses that shrinks when the robot gets sure (KLD sampling).
+ * A compass gives the heading.
+ */
 export class Cloud {
   readonly x: Float64Array;
   readonly y: Float64Array;
   readonly yaw: Float64Array;
   count: number;
-  /** Middle of the biggest group. */
-  readonly best: Pose = { x: 0, y: 0, yaw: 0 };
-  /** Mean distance in metres of all guesses from `best`. Facing the other way counts as far off. */
-  spread = 1;
-  private age = 0;
+  /** One for every place that `placeOf` knows. */
+  readonly groups: readonly Group[];
   private readonly next: readonly Float64Array[];
   private readonly weight: Float64Array;
-  private readonly bins = new Map<number, number>();
+  private readonly bins = new Set<number>();
   private readonly max: number;
   private readonly table: RangeTable;
   private readonly rng: Rng;
-  private readonly move: Pose = { x: 0, y: 0, yaw: 0 };
+  private readonly placeOf: (x: number, y: number) => number;
+  private readonly step: Pose = { x: 0, y: 0, yaw: 0 };
   private readonly tmp: Pose = { x: 0, y: 0, yaw: 0 };
 
-  constructor(max: number, table: RangeTable, rng: Rng) {
+  constructor(max: number, table: RangeTable, rng: Rng, places: number, placeOf: (x: number, y: number) => number) {
     this.max = this.count = max;
     this.table = table;
     this.rng = rng;
+    this.placeOf = placeOf;
+    this.groups = Array.from({ length: places }, () => ({ x: 0, y: 0, yaw: 0, share: 0 }));
     [this.x, this.y, this.yaw, this.weight] = Array.from({ length: 4 }, () => new Float64Array(max));
     this.next = Array.from({ length: 3 }, () => new Float64Array(max));
-    this.scatter();
   }
 
-  /**
-   * Anywhere on the free floor, facing anywhere. Guesses come in pairs, half a turn apart around the middle of the map:
-   * so bad luck cannot leave one of two places that look alike without guesses.
-   */
-  scatter(): void {
-    const { rng, table: { halfX, halfY, boxes } } = this;
-    this.count = this.max;
-    this.age = 0;
-    for (let i = 0; i < this.max; i++) {
-      do {
-        this.x[i] = rng.range(-halfX, halfX);
-        this.y[i] = rng.range(-halfY, halfY);
-      } while (boxes.some((b) => inside(b, this.x[i], this.y[i], 0.05)));
-      this.yaw[i] = rng.range(-Math.PI, Math.PI);
-      if (i + 1 >= this.max || boxes.some((b) => inside(b, -this.x[i], -this.y[i], 0.05))) continue;
-      this.x[i + 1] = -this.x[i];
-      this.y[i + 1] = -this.y[i];
-      this.yaw[i + 1] = this.yaw[i] + Math.PI;
-      i++;
+  /** The same random places in every square of `size` metres, so bad luck cannot leave one of two look-alikes without guesses. */
+  scatter(yaw: number, squares: readonly Readonly<Spot>[], size: number): void {
+    const { rng, max } = this, each = Math.floor(max / squares.length);
+    this.count = each * squares.length;
+    for (let i = 0; i < each; i++) {
+      const dx = rng.range(-size / 2, size / 2), dy = rng.range(-size / 2, size / 2), turn = yaw + rng.gauss(0, COMPASS);
+      for (let k = 0; k < squares.length; k++) {
+        const j = i * squares.length + k;
+        this.x[j] = squares[k].x + dx;
+        this.y[j] = squares[k].y + dy;
+        this.yaw[j] = turn;
+      }
     }
-    this.judge();
+    this.sort();
   }
 
-  /** The wheels say the robot went from pose `a` to pose `b`; then it made this scan. */
-  update(a: Readonly<Pose>, b: Readonly<Pose>, { ranges, angles }: Pick<Base, 'ranges' | 'angles'>): void {
-    const { rng, table, weight, x, y, yaw, tmp } = this, { reach } = table, move = seenFrom(a, b, this.move);
-    const far = Math.hypot(move.x, move.y), slip = 0.004 + 0.12 * far, twist = 0.02 + 0.12 * Math.abs(move.yaw) + 0.4 * far;
-    const trust = TRUST * Math.min(1, ++this.age / EARLY);
-    let total = 0;
+  /** The wheels say the robot went from pose `a` to pose `b`: every guess does the same. */
+  move(a: Readonly<Pose>, b: Readonly<Pose>): void {
+    const { rng, x, y, yaw, tmp } = this, step = seenFrom(a, b, this.step), slip = 0.04 * Math.hypot(step.x, step.y);
     for (let i = 0; i < this.count; i++) {
       tmp.x = x[i];
       tmp.y = y[i];
       tmp.yaw = yaw[i];
-      compose(tmp, move, tmp);
+      compose(tmp, step, tmp);
       x[i] = tmp.x + rng.gauss(0, slip);
       y[i] = tmp.y + rng.gauss(0, slip);
-      yaw[i] = tmp.yaw + rng.gauss(0, twist);
+      yaw[i] = tmp.yaw;
+    }
+    this.sort();
+  }
+
+  /** Guesses that expect this scan are copied, the others die out. */
+  weigh({ ranges, angles }: Pick<Base, 'ranges' | 'angles'>): void {
+    const { rng, table, weight, x, y, yaw } = this, { reach } = table;
+    let total = 0;
+    for (let i = 0; i < this.count; i++) {
       let log = 0;
       for (let k = 0; k < ranges.length; k++) {
         const off = (Math.min(reach, ranges[k]) - table.at(x[i], y[i], yaw[i] + angles[k])) / BLUR;
         log += Math.log(Math.exp(-0.5 * off * off) + OUTLIER);
       }
-      total += weight[i] = Math.exp(trust * log);
+      total += weight[i] = Math.exp(TRUST * log);
     }
+    this.bins.clear();
+    for (let i = 0; i < this.count; i++) if (weight[i] * this.count > 0.1 * total) this.bins.add((Math.floor(x[i] / BIN) + 50) * 100 + Math.floor(y[i] / BIN) + 50);
     // Draw the next cloud with even strides; how many depends on how many places are still possible.
-    const [nx, ny, nyaw] = this.next, want = this.wanted(), stride = total / want;
+    const k = Math.max(2, this.bins.size) - 1, a = 2 / (9 * k);
+    const want = Math.round(Math.min(this.max, Math.max(FEWEST, (k / (2 * WIDE)) * (1 - a + Math.sqrt(a) * SAFE) ** 3)));
+    const [nx, ny, nyaw] = this.next, stride = total / want;
     let sum = weight[0], from = 0, mark = rng.next() * stride;
     for (let i = 0; i < want; i++, mark += stride) {
       while (sum < mark && from < this.count - 1) sum += weight[++from];
-      nx[i] = x[from];
-      ny[i] = y[from];
-      nyaw[i] = yaw[from];
+      nx[i] = x[from] + rng.gauss(0, 0.004);
+      ny[i] = y[from] + rng.gauss(0, 0.004);
+      nyaw[i] = yaw[from] + rng.gauss(0, 0.01);
     }
     this.count = want;
     x.set(nx);
     y.set(ny);
     yaw.set(nyaw);
-    this.judge();
+    this.sort();
   }
 
-  private bin(i: number): number {
-    return (Math.floor(this.x[i] / BIN) + 50) * 10000 + (Math.floor(this.y[i] / BIN) + 50) * 100 + Math.floor((turned(this.yaw[i]) + Math.PI) / TURN_BIN);
-  }
-
-  private wanted(): number {
-    const k = Math.max(2, this.bins.size) - 1, a = 2 / (9 * k);
-    return Math.round(Math.min(this.max, Math.max(FEWEST, (k / (2 * WIDE)) * (1 - a + Math.sqrt(a) * SAFE) ** 3)));
-  }
-
-  private judge(): void {
-    const { bins, best, x, y, yaw, count } = this;
-    bins.clear();
-    let top = 0, most = 0;
+  private sort(): void {
+    const { groups, x, y, yaw, count } = this;
+    for (const g of groups) g.x = g.y = g.yaw = g.share = 0;
     for (let i = 0; i < count; i++) {
-      const bin = this.bin(i), n = (bins.get(bin) ?? 0) + 1;
-      bins.set(bin, n);
-      if (n > most) [top, most] = [i, n];
+      const g = groups[this.placeOf(x[i], y[i])];
+      g.x += x[i];
+      g.y += y[i];
+      g.yaw += turned(yaw[i] - yaw[0]);
+      g.share++;
     }
-    const cx = x[top], cy = y[top], cyaw = yaw[top];
-    let n = 0, sx = 0, sy = 0, c = 0, s = 0;
-    for (let i = 0; i < count; i++) {
-      if (Math.hypot(x[i] - cx, y[i] - cy) > 0.15 || Math.cos(yaw[i] - cyaw) < 0.6) continue;
-      n++;
-      sx += x[i];
-      sy += y[i];
-      c += Math.cos(yaw[i]);
-      s += Math.sin(yaw[i]);
+    for (const g of groups) {
+      if (g.share === 0) continue;
+      g.x /= g.share;
+      g.y /= g.share;
+      g.yaw = turned(yaw[0] + g.yaw / g.share);
+      g.share /= count;
     }
-    best.x = sx / n;
-    best.y = sy / n;
-    best.yaw = Math.atan2(s, c);
-    let sum = 0;
-    for (let i = 0; i < count; i++) {
-      sum += Math.hypot(x[i] - best.x, y[i] - best.y) + (Math.cos(yaw[i] - best.yaw) < 0 ? WRONG_WAY : 0);
-    }
-    this.spread = sum / count;
   }
 }

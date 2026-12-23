@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compute, parse, wrongIn } from '../src/lesson/formula.ts';
 import type { Lesson } from '../src/lesson/lesson.ts';
-import { defineLesson, numbersOf, shownAs, words } from '../src/lesson/lesson.ts';
+import { defineLesson, numbersOf, reachable, shownAs, words } from '../src/lesson/lesson.ts';
 import { checkLesson } from './lesson-proof.ts';
 import { Pen } from '../src/lesson/pen.ts';
 import type { Ink } from '../src/lesson/pen.ts';
@@ -56,6 +56,13 @@ it('what the player drags goes over the start value, and numbers follow', () => 
   const step = { say: '', alt: '', drag: { r: { label: 'r', min: 0, max: 1, value: 0.2 } }, numbers: ({ r }: Record<string, number>) => ({ T: 60 * r }) };
   expect(numbersOf(step, 0)).toEqual({ r: 0.2, T: 12 });
   expect(numbersOf(step, 0, { r: 0.5 })).toEqual({ r: 0.5, T: 30 });
+});
+
+it('a drag stops at its steps, also at the end of its range', () => {
+  const load = { min: 1, max: 4, step: 1 };
+  expect([0, 1.4, 2.5, 9].map((v) => reachable(load, v))).toEqual([1, 1, 3, 4]);
+  expect(reachable({ min: 0, max: 1, step: 0.3 }, 1)).toBeCloseTo(0.9);
+  expect(reachable({ min: 0, max: 1 }, 0.123)).toBe(0.123);
 });
 
 it('a drag is shown like its symbol, unless it has a unit of its own', () => {

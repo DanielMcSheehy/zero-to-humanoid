@@ -1,11 +1,13 @@
 import { bench, defineChallenge, v } from '@kit';
 
-/** Runaway carts in the order they come. */
-const CARTS = [
-  { kg: 2, speed: 0.5 },
-  { kg: 4, speed: 0.8 },
-  { kg: 1, speed: 1.6 },
-] as const;
+/**
+ * Runaway carts: a slow heavy one, then in either order a light fast one and one that is heavy and quick.
+ * All are heavier or faster than yours can be, so copying one never stops it. A miss brings another of its kind.
+ */
+const SLOW = [{ kg: 6, speed: 0.2 }, { kg: 8, speed: 0.2 }, { kg: 5, speed: 0.2 }];
+const FAST = [{ kg: 1, speed: 2 }, { kg: 1, speed: 2.4 }, { kg: 2, speed: 1.3 }];
+const STRONG = [{ kg: 6, speed: 0.6 }, { kg: 8, speed: 0.4 }, { kg: 8, speed: 0.5 }];
+const ROUNDS = 3, MISSES = 2; // the third miss ends the attempt
 const HALF = 0.17; // half the length of a cart
 const CART = -0.76, RAM = 0.66; // where the bumpers wait, x in metres
 const ACCEL = 8; // m/s²: both motors only work for a moment, then the carts coast
@@ -20,15 +22,15 @@ const cart = (name: string, side: number, look: string, extra: string) => `
     <geom type="box" size="${HALF - 0.02} .1 .018" pos="0 0 ${DECK - 0.018}" material="${look}"/>
     <geom type="cylinder" size=".035 .06" pos="${-side * (HALF - 0.01)} 0 ${DECK - 0.018}" zaxis="0 1 0" material="iron"/>
     ${[-0.09, 0.09].map((x) => [-0.085, 0.085].map((y) => `<geom type="cylinder" size=".04 .01" pos="${x} ${y} .062" zaxis="0 1 0" material="rubber"/>`).join('')).join('')}
-    ${[0, 1, 2, 3].map((i) => `<geom name="${name}_${i}" type="box" size=".07 .075 ${BLOCK - 0.002}" pos="${-side * 0.06} 0 ${DECK + BLOCK * (2 * i + 1)}" material="${side < 0 ? 'stone' : 'brass'}"/>`).join('')}
+    ${(side < 0 ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 1, 2, 3]).map((i) => `<geom name="${name}_${i}" type="box" size="${side < 0 ? 0.042 : 0.07} .075 ${BLOCK - 0.002}" pos="${side < 0 ? 0.09 * (i % 3) - 0.1 : -side * 0.06} 0 ${DECK + BLOCK * (2 * (side < 0 ? Math.floor(i / 3) : i) + 1)}" material="${side < 0 ? 'stone' : 'brass'}"/>`).join('')}
     ${extra}
   </body>`;
 
 export default defineChallenge({
   hook: 'A runaway cart is coming. You have no brakes, only a cart of your own.',
-  goal: 'Bump each runaway so that both carts stop dead.',
+  goal: 'Stop three runaways dead. Three misses end it.',
   why: 'A fast or heavy arm keeps going after its motor stops. Something must take all of its momentum.',
-  hints: ['After the bump, the bigger momentum wins. Make both the same.', 'Momentum is mass times speed. Compare the two arrows.', 'A light cart cannot stop 4 kg. Load 4 kg and match its speed.'],
+  hints: ['After the bump, the bigger momentum wins. Make both the same.', 'Momentum is mass times speed. Work out its momentum, then set yours before you go.', '6 kg at 0.2 m/s is 1.2 kg·m/s. So is 2 kg at 0.6 m/s, or 3 kg at 0.4 m/s.'],
   simplified: 'The rails have no friction, so only the bump changes the speed of a coasting cart.',
   camera: { from: [0, -2.35, 1.05], look: [0, 0, 0.24] },
   mat: { size: [2.3, 1] },
@@ -49,7 +51,7 @@ export default defineChallenge({
         <geom name="head" type="box" size=".07 .055 .05" pos=".085 0 ${DECK + 0.21}" material="shell"/>`)}
     </worldbody>
     <equality><joint name="coupler" joint1="cart" joint2="ram" polycoef="0 1 0 0 0" active="false" solref=".02 1"/></equality>`),
-  start({ sim, controls, viz, hud, tell, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, fail, sfx }) {
     const cart = sim.joint('cart'), ram = sim.joint('ram'), coupler = sim.equality('coupler');
     const cartBody = sim.body('cart'), ramBody = sim.body('ram');
     const face = viz.face(ramBody, v(0.085, -0.057, DECK + 0.21), 0.052);
@@ -58,9 +60,11 @@ export default defineChallenge({
     const tag = viz.label('');
     const total = hud.gauge({ label: 'Total momentum', unit: 'kg·m/s', min: -4, max: 4, digits: 1, color: 'signal', goal: [-0.2, 0.2] });
     const from = v(0, -0.1, 0), p = v(0, 0, 0), bump = v(0, -0.1, 0.15);
-    const blocks = (name: string) => [0, 1, 2, 3].map((i) => viz.scene.meshes[sim.geom(`${name}_${i}`).id]!);
-    const cartBlocks = blocks('cart'), ramBlocks = blocks('ram');
-    let round = 0, t = 0, mass = 1;
+    const blocks = (name: string, n: number) => Array.from({ length: n }, (_, i) => viz.scene.meshes[sim.geom(`${name}_${i}`).id]!);
+    const cartBlocks = blocks('cart', 8), ramBlocks = blocks('ram', 4);
+    const rounds = rng.next() < 0.5 ? [SLOW, FAST, STRONG] : [SLOW, STRONG, FAST];
+    const first = rounds.map((kind) => rng.int(kind.length)); // where each kind starts, so that no cart comes twice
+    let round = 0, misses = 0, t = 0, mass = 1, runaway = rounds[0][first[0]];
     let phase: 'ready' | 'coasting' | 'coupled' = 'ready';
     let cartMotor = false, ramMotor = false;
 
@@ -70,20 +74,21 @@ export default defineChallenge({
       cart.pos = CART;
       ram.pos = RAM;
       cart.vel = ram.vel = 0;
-      const { kg, speed } = CARTS[round];
+      const { kg, speed } = (runaway = rounds[round][(first[round] + misses) % rounds[round].length]);
       sim.model.body_mass[cartBody.id] = kg;
       tag.text = `${kg} kg, ${speed} m/s`;
-      for (let i = 0; i < 4; i++) cartBlocks[i].visible = i < kg;
+      for (let i = 0; i < 8; i++) cartBlocks[i].visible = i < kg;
       face.mood = 'calm';
     };
     ready();
 
     return {
       round: () => round,
-      ready: () => phase === 'ready',
+      ready: () => phase === 'ready' && round < ROUNDS,
+      runaway: () => runaway,
       step(dt) {
-        if (round === CARTS.length) return;
-        const { kg, speed } = CARTS[round], waiting = phase === 'ready';
+        if (round === ROUNDS || misses > MISSES) return;
+        const { kg, speed } = runaway, waiting = phase === 'ready';
         controls.load.enabled = controls.speed.enabled = controls.go.enabled = waiting;
         if (waiting) {
           mass = controls.load.value;
@@ -115,16 +120,18 @@ export default defineChallenge({
         if (stopped) {
           viz.pop('Stopped!', bump, 'goal');
           sfx('ding');
-          if (++round < CARTS.length) ready();
+          if (++round < ROUNDS) ready();
           return;
         }
         const its = (kg * speed).toFixed(1), yours = (mass * controls.speed.value).toFixed(1);
-        tell(drift > 0 ? `Too little: your ${yours} against its ${its} kg·m/s.` : `Too much: your ${yours} against its ${its} kg·m/s.`);
+        const why = `Too ${drift > 0 ? 'little' : 'much'}: your ${yours} against ${kg} kg × ${speed} m/s = ${its} kg·m/s.`;
+        if (++misses > MISSES) return fail(why);
+        tell(`${why} Here comes another one.`);
         ready();
       },
-      progress: () => round / CARTS.length,
+      progress: () => round / ROUNDS,
       live(n) {
-        const { kg, speed } = CARTS[Math.min(round, CARTS.length - 1)];
+        const { kg, speed } = runaway;
         n.m = controls.load.value;
         n.v = controls.speed.value;
         n.p = n.m * n.v;
@@ -133,12 +140,10 @@ export default defineChallenge({
         n.need = kg * speed;
       },
       frame() {
-        const last = Math.min(round, CARTS.length - 1), { kg, speed } = CARTS[last];
         for (let i = 0; i < 4; i++) ramBlocks[i].visible = i < controls.load.value;
-        // Before the start the arrow shows the momentum that the runaway is going to have.
-        const pCart = phase === 'ready' ? kg * speed : kg * cart.vel, pRam = phase === 'ready' ? 0 : mass * ram.vel;
+        const pCart = phase === 'ready' ? 0 : runaway.kg * cart.vel, pRam = phase === 'ready' ? 0 : mass * ram.vel;
         from.x = cartBody.pos.x - 0.1;
-        from.z = 0.53;
+        from.z = 0.44;
         p.x = pCart;
         cartArrow.set(from, p);
         from.x = ramBody.pos.x + 0.1;
@@ -156,17 +161,16 @@ export default defineChallenge({
     };
   },
   *solution(s) {
-    s.say('My 1 kg at 0.5 m/s is only half of its momentum.');
+    s.say('The same speed as the runaway? Let me see.');
+    yield s.set('speed', s.run.runaway().speed, 0.6);
     yield s.tap('go');
     yield s.wait(0.5);
     yield s.until(() => s.run.ready());
-    for (const [load, speed, text] of [
-      [1, 1, '1 kg at 1 m/s has as much momentum as 2 kg at 0.5 m/s.'],
-      [4, 0.8, 'Heavy and fast: I need all my mass.'],
-      [2, 0.8, 'Light but very fast: twice its mass, half its speed.'],
-    ] as const) {
-      const before = s.run.round();
-      s.say(text);
+    for (let i = 0; i < ROUNDS; i++) {
+      const before = s.run.round(), { kg, speed: its } = s.run.runaway(), p = kg * its;
+      // The lightest load that can do it below 1.1 m/s, and the speed that then makes the same momentum.
+      const load = Math.min(4, Math.ceil(p / 1.1)), speed = Math.round((20 * p) / load) / 20;
+      s.say(`${kg} × ${its} = ${p.toFixed(1)}. My ${load} kg need ${speed.toFixed(2)} m/s for that.`);
       yield s.all(s.set('load', load, 0.8), s.set('speed', speed, 0.8));
       yield s.wait(1);
       yield s.tap('go');
