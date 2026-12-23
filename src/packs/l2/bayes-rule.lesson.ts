@@ -153,7 +153,7 @@ export default defineLesson({
       seconds: 8,
       still: 6.6,
       draw(p, t) {
-        const base = -3.2, cell = 1.25, now = ECHOES.findLastIndex((from) => t > from), since = now < 0 ? 0 : t - ECHOES[now], done = now + (since > 0.35 ? 1 : 0), real = Math.max(0, done - 1), wrong = now === 0;
+        const base = -3.2, cell = 1.25, now = ECHOES.findLastIndex((from) => t > from), since = now < 0 ? 0 : t - ECHOES[now], done = Math.max(0, now + (since > 0.35 ? 1 : 0)), real = Math.max(0, done - 1), wrong = now === 0;
         p.floor(base);
         rover(p, -4.3, base, { size: 2.6, wheels: 0 });
         for (let i = 0; i < 6; i++) for (let k = 0; k < 5; k++) {

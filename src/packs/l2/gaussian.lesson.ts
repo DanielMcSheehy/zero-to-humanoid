@@ -184,9 +184,6 @@ export default defineLesson({
     },
   ],
 
-  live: {
-    formula: 'd * sqrt(n) ~ s',
-    say: ({ n }) => (n > 0 ? 'So wide is your last pile.' : 'No bumps yet, so no width.'),
-  },
+  live: { say: ({ n, s }) => (n > 0 ? `Your last pile: ${num(n)} rows, {s:${num(100 * s, 1)} cm} wide.` : 'No bumps yet, so no width.') },
   won: ({ rows1, wide1, rows2, wide2 }) => `${num(rows1)} rows of bumps gave a bell {s:${num(wide1 * 100, 1)} cm} wide, ${num(rows2)} rows one of {s:${num(wide2 * 100, 1)} cm}. Small bumps add up, so the number of them sets the width.`,
 });
