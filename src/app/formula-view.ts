@@ -127,9 +127,14 @@ export class FormulaView {
         const parts: Element[] = [];
         node.of.forEach((x, i) => {
           const op = node.ops[i - 1];
-          // Numbers side by side would run together: 2 pi f becomes 2 × π × 3.
-          if (i > 0) parts.push(op === '' && this.mode === 'signs' ? m('mspace') : between(op === '*' || op === '' ? TIMES : op === '-' ? '\u2212' : RELATIONS[op] ?? op));
-          parts.push(this.draw(x, i > 0 && !(op in RELATIONS)));
+          const spoken = op === '' && (x.is === 'word' || node.of[i - 1].is === 'word');
+          // Words get a space. Numbers side by side would run together: 2 pi f becomes 2 × π × 3.
+          if (spoken) {
+            const space = m('mspace');
+            space.setAttribute('width', '0.3em');
+            parts.push(space);
+          } else if (i > 0) parts.push(op === '' && this.mode === 'signs' ? m('mspace') : between(op === '*' || op === '' ? TIMES : op === '-' ? '\u2212' : RELATIONS[op] ?? op));
+          parts.push(this.draw(x, i > 0 && !spoken && !(op in RELATIONS)));
         });
         return m('mrow', ...parts);
       }
