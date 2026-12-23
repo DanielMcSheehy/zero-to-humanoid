@@ -257,12 +257,16 @@ class Game implements Mounted {
     stage.measure(this.session.viz.root, this.handleCorners());
     this.showSaved();
     this.fit();
+    // Paper without a size, only to have its shaders ready: a win must not stutter.
+    if (!reducedMotion()) this.confetti = new Confetti(this.root, new Vector3(), 0);
     void stage.prepare().then(() => {
       if (signal.aborted) return;
       for (const node of loading) node.remove();
       this.raf = requestAnimationFrame((now) => {
         this.last = now;
         this.frame(now);
+        this.confetti?.dispose();
+        this.confetti = undefined;
         document.documentElement.dataset.ready = 'play';
       });
     });
