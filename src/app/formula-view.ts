@@ -89,7 +89,10 @@ export class FormulaView {
   /** Gives a long formula smaller letters, so that it stays within `room` pixels. The size is in the CSS as `--fit`. */
   fit(room: number, onlySmaller = false): void {
     const style = (this.el as MathMLElement).style, before = onlySmaller ? Number(style.getPropertyValue('--fit') || 1) : 1;
-    if (!onlySmaller) style.removeProperty('--fit');
+    if (!onlySmaller) {
+      style.removeProperty('--fit');
+      this.el.classList.remove('stacked');
+    }
     const split = this.el.classList.contains('split'), width = () => (split ? this.el : this.el.firstElementChild!).getBoundingClientRect().width;
     let wide = width();
     if (split && room > 0 && (before * room) / wide < LEAST) {
