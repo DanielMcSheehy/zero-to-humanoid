@@ -107,7 +107,7 @@ Look up once in `start` by MJCF name: `const arm = sim.body('arm')`. A wrong nam
 | `sim.actuator` | `ctrl`, `force` (what it really delivers) | `ctrl =`, stays until changed |
 | `sim.geom`, `sim.site` | `pos quat`, site also `vel` | |
 | `sim.sensor`, `sim.tendon` | sensor: `value`, `at(i)`, `size`; tendon: `length vel` | |
-| `sim.equality` | `active` | `active =`, for magnets, grippers, clamps. A `<weld>` holds two bodies as they are then. Ratio of a joint coupling: `sim.model.eq_data[eq.address + 1] = ratio` |
+| `sim.equality` | `active` | `active =`, for magnets, grippers, clamps. A `<weld>` holds two bodies as they are then; one that is on from the start and holds a part to the world needs `body1="world" body2="part"`. Ratio of a joint coupling: `sim.model.eq_data[eq.address + 1] = ratio` |
 
 Whole scene: `sim.time`, `sim.dt`, `sim.touching(a, b?)`, `sim.contactForce(a, b?)`, `sim.contacts`, `sim.com([robot, crate])`. Touching counts parts attached below a body, not what it carries. For anything else: `sim.data.qpos[i]`, `sim.model...`; index these arrays, do not store them.
 Getters return the same vector each time. Write `pos.clone()` in `start` or `mine.copy(body.pos)` in `step` to remember a value.
