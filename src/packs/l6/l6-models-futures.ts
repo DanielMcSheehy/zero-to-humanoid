@@ -5,7 +5,7 @@ const KNOTS = 4; // pushes in one future
 const G_UP = 4, SIDE = 2.5; // m/s², the hardest push the planner may ask for
 
 const LAG = 0.07; // seconds until the drone has tilted, so until a push sideways works
-const WIDE = 0.15, TALL = 0.1; // the room it keeps to each side of the drone's middle, and above and below
+const WIDE = 0.15, TALL = 0.14; // the room it keeps to each side of the drone's middle, and above and below
 
 /** The wall with a gap as the planner sees it: standing still where it is now. */
 export interface Gate { x: number; half: number; low: number; high: number }
@@ -68,7 +68,7 @@ export class Futures {
       paths[2 * (i * POINTS + n)] = x;
       paths[2 * (i * POINTS + n) + 1] = z;
       const inWall = Math.abs(x - gate.x) < gate.half + WIDE && (z < gate.low + TALL || z > gate.high - TALL);
-      if (inWall || z < TALL || z > 1.3) hit++;
+      if (inWall || z < 0.1 || z > 1.45) hit++;
       cost += (Math.hypot(x - goalX, z - goalZ) + 0.25 * Math.max(0, Math.hypot(vx, vz) - 1)) / POINTS;
     }
     this.hits[i] = hit > 0 ? 1 : 0;
