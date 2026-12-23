@@ -1,5 +1,6 @@
-import { bench, defineChallenge, QUANTITY, v } from '@kit';
-import { boxGeoms, inside } from './l7b-plan-map.ts';
+import { bench, defineChallenge, QOS, QUANTITY, v } from '@kit';
+import { goalMark } from './l7b-plan-draw.ts';
+import { boxGeoms, distance, inside } from './l7b-plan-map.ts';
 import type { Box } from './l7b-plan-map.ts';
 import { roverBody, roverMotors } from './l7b-plan-rover.ts';
 import { Base, limit, serveMap, wrap } from './l7b-follow-base.ts';
@@ -44,7 +45,7 @@ export default defineChallenge({
     const base = new Base({ sim, ros }), { rover } = base, { post } = controls, walls = sim.body('walls'), felt = [...WALLS, ...RIM];
     serveMap(ros, WALLS, HALF);
     const face = viz.face(sim.body('rover_head'), v(0, -0.012, 0.004), 0.027);
-    const zone = viz.zone('disc', v(0.085, 0.085, 0.03), v(GOALS[0].x, GOALS[0].y, 0.03));
+    const zone = goalMark(viz.zone('disc', v(0.085, 0.085, 0.03), v(GOALS[0].x, GOALS[0].y, 0.03)), 0.085);
     const field = viz.add(new Darts(COLS * ROWS, 0.75));
     const pullArrow = viz.arrow('goal', { scale: 0.16, width: 0.009 }), pushArrow = viz.arrow('force', { scale: 0.16, width: 0.009 });
     const pullName = viz.label('pull', 'goal'), pushName = viz.label('push', 'force');
@@ -86,7 +87,9 @@ export default defineChallenge({
 
     // --- /potential_field: adds up the forces where the rover is, and drives that way ---
     const node = ros.node('/potential_field'), command = node.publisher('/cmd_vel', 'geometry_msgs/msg/Twist');
-    const goalPose = ros.node('/player').publisher('/goal_pose', 'geometry_msgs/msg/PoseStamped', { durability: 'transient_local', depth: 1 });
+    const goalPose = ros.node('/player').publisher('/goal_pose', 'geometry_msgs/msg/PoseStamped', QOS.latched);
+    node.subscribe('/goal_pose', 'geometry_msgs/msg/PoseStamped', null, QOS.latched);
+    node.subscribe('/map', 'nav_msgs/msg/OccupancyGrid', null, QOS.latched);
     const sendGoal = () => {
       goalPose.msg.header.frame_id = 'map';
       Object.assign(goalPose.msg.pose.position, GOALS[turn]);
@@ -116,7 +119,8 @@ export default defineChallenge({
           ended = true;
           face.mood = 'dizzy';
           sfx('thud');
-          return fail('Bump! Here the pull was stronger than the push of the wall.');
+          return fail(distance(rover.pos, post.value) < WIDE ? 'Bump! The extra push drove it into the wall. Push from the side, not from behind.'
+            : 'Bump! Here the pull was stronger than the push of the wall.');
         }
         const before = still;
         still = Math.hypot(rover.vel.x, rover.vel.y) < 0.025 ? still + dt : 0;

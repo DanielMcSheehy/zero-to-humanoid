@@ -33,7 +33,7 @@ export class Claw {
     this.body = sim.body('claw');
     this.weld = sim.equality('claw');
     this.rover = sim.body('rover');
-    this.body.place(this.at.set(0, 0, HIGH + 1));
+    this.body.place(this.at.set(0, 0, HIGH + 9)); // out of sight, its shadow too
   }
 
   carry(to: Readonly<Pose>): void {

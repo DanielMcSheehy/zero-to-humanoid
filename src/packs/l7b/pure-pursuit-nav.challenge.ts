@@ -1,5 +1,5 @@
-import { bench, defineChallenge, defineMessage, v } from '@kit';
-import { Bars } from './l7b-plan-draw.ts';
+import { bench, defineChallenge, defineMessage, QOS, v } from '@kit';
+import { Bars, goalMark } from './l7b-plan-draw.ts';
 import { boxGeoms } from './l7b-plan-map.ts';
 import type { Box } from './l7b-plan-map.ts';
 import { roverBody, roverMotors } from './l7b-plan-rover.ts';
@@ -49,7 +49,7 @@ export default defineChallenge({
     const gap = hud.gauge({ label: 'Off the line', unit: 'cm', min: 0, max: 15, color: 'danger', digits: 0, goal: [0, 100 * LANE] });
     const middle = viz.add(new Bars(250, 'signal', 0.006, 0.004)), edges = [viz.add(new Bars(250, 'signal', 0.002, 0.003)), viz.add(new Bars(250, 'signal', 0.002, 0.003))];
     const arc = viz.add(new Bars(16, 'player', 0.007, 0.014)), rod = viz.line('player', { width: 0.004 });
-    const zone = viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03)), low = v(0, 0, 0);
+    const zone = goalMark(viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03)), 0.085), low = v(0, 0, 0);
     let trip = 0, line = lines[0], time: number = TIME, going = false, ended = false, won = false, curve = 0, far = 0;
     const show = () => {
       line = lines[trip];
@@ -65,6 +65,7 @@ export default defineChallenge({
 
     // --- /controller_server: the circle through the rover, along its nose, and through the dot ---
     const node = ros.node('/controller_server'), command = node.publisher('/cmd_vel', 'geometry_msgs/msg/Twist');
+    node.subscribe('/plan', 'nav_msgs/msg/Path', null, QOS.latched);
     const seen = node.publisher('/lookahead_point', 'geometry_msgs/msg/PointStamped');
     seen.msg.header.frame_id = 'map';
     node.subscribe('/odom', 'nav_msgs/msg/Odometry', ({ pose: { pose: { position: p } } }) => {

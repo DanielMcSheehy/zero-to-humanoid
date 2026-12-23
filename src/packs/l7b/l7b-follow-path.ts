@@ -48,7 +48,8 @@ export class Line {
 
 /** Node /planner_server: returns a function that sends a line on /plan. */
 export function servePlan(ros: Ros): (line: Line) => void {
-  const topic = ros.node('/planner_server').publisher('/plan', 'nav_msgs/msg/Path', QOS.latched);
+  const node = ros.node('/planner_server'), topic = node.publisher('/plan', 'nav_msgs/msg/Path', QOS.latched);
+  if (ros.topics.has('/map')) node.subscribe('/map', 'nav_msgs/msg/OccupancyGrid', null, QOS.latched);
   topic.msg.header.frame_id = 'map';
   return ({ points }) => {
     topic.msg.poses = points.filter((_, i) => i % 5 === 0).map(({ x, y }) => ({

@@ -26,7 +26,7 @@ export class Base {
   constructor({ sim, ros, gain = 1.5, spinUp = 40 }: { sim: Sim; ros: Ros; gain?: number; spinUp?: number }) {
     const rover = this.rover = sim.body('rover'), nose = new Vector3(), turn = new Quaternion();
     const base = ros.node('/base');
-    base.staticTransform('map', 'odom', new Vector3());
+    ros.node('/static_transform_publisher').staticTransform('map', 'odom', new Vector3());
     const odom = base.publisher('/odom', 'nav_msgs/msg/Odometry'), moved = base.transform('odom', 'base_link');
     odom.msg.header.frame_id = 'odom';
     odom.msg.child_frame_id = 'base_link';

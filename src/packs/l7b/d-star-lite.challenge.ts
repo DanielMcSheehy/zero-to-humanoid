@@ -1,5 +1,5 @@
 import { bench, defineChallenge, v } from '@kit';
-import { Bars, Tiles } from './l7b-plan-draw.ts';
+import { Bars, goalMark, Tiles } from './l7b-plan-draw.ts';
 import { boxGeoms, clear, FREE, gridFrom, inside, WALL, wallsOf } from './l7b-plan-map.ts';
 import { Navigation, ROVER_RADIUS, roverBody, roverMotors } from './l7b-plan-rover.ts';
 import { AStar, cellsOf, DStarLite, spotsOf } from './l7b-plan-search.ts';
@@ -13,7 +13,8 @@ const WALLS = [5, 10, 15].map((col) => (col - 9.5) * CELL), GAP = 3.5 * CELL; //
 const SIDES = [1, -1, 1];
 const CRATE = { hx: 0.045, hy: 0.1, hz: 0.045 }, UP = 0.18, PARK = { x: -0.77, y: 0.33 };
 const THINK = 40; // cells per second
-const TIME = 33; // seconds
+const PACE = 0.12; // m/s: slow enough to see the way change and carry the crate over in time
+const TIME = 41; // seconds
 const LOOKED = 0x5a78b8; // a tint of the signal colour
 const rotor = (x: number, y: number) => `
   <geom type="cylinder" size=".03 .003" pos="${x} ${y} .118" mass=".01" contype="0" conaffinity="0" material="glass"/>
@@ -57,7 +58,7 @@ export default defineChallenge({
     const work = hud.gauge({ label: 'Cells planned again', min: 0, max: 220, color: 'signal', digits: 0 });
     const seen = viz.add(new Tiles(map, 0.003, 0.6)), route = viz.add(new Bars(80, 'goal', 0.01, 0.012));
     const gates = WALLS.map((x, i) => viz.zone('box', v(0.05, 0.1, 0.06), v(x, SIDES[i] * GAP, 0.06)));
-    viz.zone('disc', v(0.085, 0.085, 0.03), v(map.x(GOAL), map.y(GOAL), 0.03));
+    goalMark(viz.zone('disc', v(0.085, 0.085, 0.03), v(map.x(GOAL), map.y(GOAL), 0.03)), 0.085);
 
     // From scratch is Dijkstra from the robot to the goal, which is what Nav2 does by default.
     let search: AStar | DStarLite = new AStar(map, START, GOAL, 0), planner = 'scratch', thinking = true, credit = 0, looked = 0;
@@ -115,7 +116,7 @@ export default defineChallenge({
     let ready: { x: number; y: number }[] | null = null;
 
     const moveCrate = (dt: number) => {
-      const { value: knob } = controls.crate, reach = 1.3 * dt;
+      const { value: knob } = controls.crate, reach = 1.8 * dt;
       // A crate let go near a gap goes exactly into it: a finger is not that precise.
       hand.x = knob.x;
       hand.y = knob.y;
@@ -159,7 +160,7 @@ export default defineChallenge({
           mapChanged();
         }
         if (thinking) think(dt);
-        nav.speed = thinking || ended ? 0 : 0.17;
+        nav.speed = thinking || ended ? 0 : PACE;
         controls.go.enabled = !running && !thinking && ready !== null;
         if (controls.go.value && !running && ready && !thinking) {
           running = true;

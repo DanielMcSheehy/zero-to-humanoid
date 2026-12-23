@@ -60,7 +60,7 @@ export class Car {
   constructor({ sim, ros }: { sim: Sim; ros: Ros }) {
     const body = this.body = sim.body('car'), ahead = new Vector3(), up = new Vector3(0, 0, 1), turn = new Quaternion();
     const node = ros.node('/car'), odom = node.publisher('/odom', 'nav_msgs/msg/Odometry');
-    node.staticTransform('map', 'odom', new Vector3());
+    ros.node('/static_transform_publisher').staticTransform('map', 'odom', new Vector3());
     const moved = node.transform('odom', 'base_link');
     odom.msg.header.frame_id = 'odom';
     odom.msg.child_frame_id = 'base_link';

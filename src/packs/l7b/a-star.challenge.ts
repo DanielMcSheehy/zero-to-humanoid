@@ -1,5 +1,5 @@
 import { bench, defineChallenge, v } from '@kit';
-import { Bars, Tiles } from './l7b-plan-draw.ts';
+import { Bars, goalMark, Tiles } from './l7b-plan-draw.ts';
 import { boxGeoms, gridFrom, wallsOf } from './l7b-plan-map.ts';
 import { Navigation, roverBody, roverMotors } from './l7b-plan-rover.ts';
 import { AStar, cellsOf, spotsOf } from './l7b-plan-search.ts';
@@ -53,7 +53,7 @@ export default defineChallenge({
     const price = hud.gauge({ label: 'Battery needed', unit: '%', min: 0, max: 150, color: 'energy', digits: 0, goal: [0, 100] });
     const ground = viz.add(new Tiles(map, 0.002, 0.8)), seen = viz.add(new Tiles(map, 0.004, 0.85));
     const good = viz.add(new Bars(60, 'goal', 0.01, 0.012)), bad = viz.add(new Bars(60, 'danger', 0.01, 0.012));
-    const zone = viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03));
+    const zone = goalMark(viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03)), 0.085);
     const sign = viz.label('', 'signal'), limit = viz.label('', 'signal');
 
     let trip = 0, search: AStar | null = null, wait = 0, arrivals = 0, count = 0, cost = 0;

@@ -1,10 +1,10 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
-import { bench, defineChallenge, QUANTITY, v } from '@kit';
-import { Bars } from './l7b-plan-draw.ts';
+import { bench, defineChallenge, QOS, QUANTITY, v } from '@kit';
+import { Bars, goalMark } from './l7b-plan-draw.ts';
 import { boxGeoms } from './l7b-plan-map.ts';
 import type { Box, Spot } from './l7b-plan-map.ts';
 import { roverBody, roverMotors } from './l7b-plan-rover.ts';
-import { Base, limit, serveMap, wrap } from './l7b-follow-base.ts';
+import { Base, serveMap, wrap } from './l7b-follow-base.ts';
 
 const HALL = { left: -1.1, right: 1.1, near: -0.2, far: 0.64 }; // metres
 const RIM: Box[] = [
@@ -12,8 +12,8 @@ const RIM: Box[] = [
   { x: HALL.right + 0.015, y: 0.22, hx: 0.015, hy: 0.42 }, { x: HALL.left - 0.015, y: 0.22, hx: 0.015, hy: 0.42 },
 ];
 const PILLARS: Box[] = [{ x: -0.55, y: 0.3, hx: 0.05, hy: 0.05 }, { x: 0, y: 0.14, hx: 0.05, hy: 0.05 }, { x: 0.52, y: 0.3, hx: 0.05, hy: 0.05 }];
-/** Two people. They wait at the walls first, and stand in the hall on the second trip. */
-const PEOPLE = [{ x: -0.28, wait: 0.57, stand: 0.26 }, { x: 0.27, wait: -0.13, stand: 0.28 }];
+/** Two people. They wait at the walls first. On the second trip the shortest way brushes past one of them. */
+const PEOPLE = [{ x: 0.07, wait: 0.57, stand: 0.41 }, { x: 0.13, wait: -0.13, stand: 0.19 }];
 const REACH = 0.5; // metres of each curve that are checked for room
 const NEAR = 0.12; // metres: this close is there
 const WIDE = 0.045, POLITE = 0.068; // metres: half a person, and how much room they want
@@ -78,7 +78,7 @@ export default defineChallenge({
     const speeds = hud.gauge({ label: 'Speed', unit: 'm/s', min: 0, max: FAST, color: 'velocity', digits: 2 });
     const count = TRIES * PIECES;
     const open = viz.add(new Bars(count, 'signal', 0.0025, 0.012)), shut = viz.add(new Bars(count, 'danger', 0.0015, 0.01)), chosen = viz.add(new Bars(PIECES, 'goal', 0.01, 0.016));
-    const zone = viz.zone('disc', v(NEAR, NEAR, 0.03), v(TRIPS[0].to.x, TRIPS[0].to.y, 0.03));
+    const zone = goalMark(viz.zone('disc', v(NEAR, NEAR, 0.03), v(TRIPS[0].to.x, TRIPS[0].to.y, 0.03)), NEAR);
     const board = new BufferGeometry();
     board.setAttribute('position', new Float32BufferAttribute([ROOM, SPEED, GOAL].flatMap(({ x, y }) => [x, y, 0.003]), 3));
     viz.add(new Mesh(board, new MeshBasicMaterial({ color: 0xe9edf6, transparent: true, opacity: 0.9 })));
@@ -104,7 +104,8 @@ export default defineChallenge({
     local.msg.poses = Array.from({ length: PIECES }, () => ({
       header: { stamp: { sec: 0, nanosec: 0 }, frame_id: 'map' }, pose: { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },
     }));
-    node.subscribe('/odom', 'nav_msgs/msg/Odometry', () => {});
+    node.subscribe('/odom', 'nav_msgs/msg/Odometry');
+    node.subscribe('/map', 'nav_msgs/msg/OccupancyGrid', null, QOS.latched);
     /** Room (m) around a rover that stands here; below 0 it touches something. */
     const roomAt = (x: number, y: number) => {
       let least = Infinity;
@@ -177,9 +178,8 @@ export default defineChallenge({
         }
         if (best.score > -Infinity) tryOut(best.speed, best.turn, chosen);
       }
-      const turning = !going && !won && Math.abs(wrap(startTurn - base.heading)) > 0.05;
       linear.x = best.speed;
-      angular.z = turning ? limit(4 * wrap(startTurn - base.heading), 2.5) : best.turn; // it turns round by itself for the way back
+      angular.z = best.turn;
       command.publish();
       if (best.score === -Infinity) return;
       local.msg.poses.forEach(({ pose }, i) => {
@@ -209,7 +209,7 @@ export default defineChallenge({
           boxes[i].y = body.pos.y;
         });
         mix.enabled = !going && !won; // the mix is set before each drive
-        go.enabled = !won && lost === 0 && (going || trip === 0 || (Math.abs(wrap(startTurn - base.heading)) < 0.06 && people.every(({ body }, i) => Math.abs(body.pos.y - PEOPLE[i].stand) < 0.01)));
+        go.enabled = !won && lost === 0 && (going || trip === 0 || people.every(({ body }, i) => Math.abs(body.pos.y - PEOPLE[i].stand) < 0.01));
         if (won) return;
         if (!go.value) armed = true;
         if (go.value && go.enabled && armed && !going) {
@@ -242,6 +242,7 @@ export default defineChallenge({
         if (time === 0) return lose(share.goal < 0.15 ? 'Out of time: the goal hardly counts, so it wanders.' : share.speed < 0.2 ? 'Out of time: Speed hardly counts, so it is in no hurry.' : 'Out of time: Room counts so much that it shuns the gaps.');
         const { to: goal } = TRIPS[trip];
         if (Math.hypot(rover.pos.x - goal.x, rover.pos.y - goal.y) > NEAR) return;
+        if (share.goal < 0.07) return lose('It only came by here: the goal does not count, so it would never stop. Add some Goal.');
         sfx('ding');
         viz.pop('Made it!', zone.pos, 'goal');
         if (++trip === TRIPS.length) {
@@ -249,10 +250,9 @@ export default defineChallenge({
           face.mood = 'happy';
           return;
         }
-        going = false;
-        time = TRIPS[trip].time;
+        lost = 0.9; // a moment to brake, then it stands ready on the spot for the way back
         zone.pos.set(TRIPS[trip].to.x, TRIPS[trip].to.y, 0.03);
-        [startX, startY, startTurn] = [rover.pos.x, rover.pos.y, Math.PI];
+        [startX, startY, startTurn] = [goal.x, goal.y, Math.PI];
         tell('Now back, with more time. But people are in the way: stay out of their red rings.');
       },
       progress: () => trip / TRIPS.length,
