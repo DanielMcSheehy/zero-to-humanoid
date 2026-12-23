@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Zero to Humanoid</title>
+    <meta name="description" content="Learn robotics by playing with it: 3D physics toys, from your first lever to a full humanoid." />
+    <meta name="theme-color" content="#e9eef6" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='6' width='26' height='21' rx='7' fill='%235f86ab'/%3E%3Crect x='6.5' y='11' width='19' height='10' rx='5' fill='%231b2036'/%3E%3Crect x='10.5' y='13.5' width='3' height='5' rx='1.5' fill='%238ff3ff'/%3E%3Crect x='18.5' y='13.5' width='3' height='5' rx='1.5' fill='%238ff3ff'/%3E%3C/svg%3E" />
+    <style>
+      *, ::before, ::after { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      html, body, #app { height: 100%; margin: 0; }
+      body { background: #e9eef6; color: #1f2743; font: 400 16px/1.45 var(--body, system-ui, sans-serif); -webkit-font-smoothing: antialiased; }
+      button, input, select, textarea { font: inherit; color: inherit; }
+      :focus-visible { outline: 3px solid #1f2743; outline-offset: 2px; }
+      [hidden] { display: none !important; }
+      .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      .notice { min-height: 100%; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; }
+      .notice h1 { margin: 0; font: 600 clamp(1.5rem, 5vw, 2.1rem)/1.15 var(--display, system-ui, sans-serif); text-wrap: balance; }
+      .notice p { margin: 0; max-width: 42ch; color: #566080; text-wrap: balance; }
+      .notice div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+      .notice a, .notice button { display: inline-block; padding: 12px 20px; border: 0; border-radius: 14px; background: #1f2743; color: #fff; font: 600 1rem/1.2 var(--display, system-ui, sans-serif); text-decoration: none; cursor: pointer; }
+      .notice a.quiet { background: #fff; color: #1f2743; }
+    </style>
+  </head>
+  <body>
+    <div id="app"><noscript><div class="notice"><h1>This game needs JavaScript</h1></div></noscript></div>
+    <script type="module" src="/src/app/main.ts"></script>
+  </body>
+</html>

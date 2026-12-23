@@ -1,0 +1,150 @@
+import { lessonById, lessonsOf } from '../curriculum/index.ts';
+
+/** How a challenge was passed: alone, or after watching the solution. */
+export type PassedBy = 'self' | 'solution';
+type Json = Record<string, unknown>;
+type Upgrade = (old: Json) => Json;
+
+const KEY = 'zero-to-humanoid';
+/** An unreadable or newer save is copied here before it is first overwritten. */
+const BACKUP = `${KEY}.backup`;
+
+/**
+ * Entry i turns a version i + 1 save into version i + 2; the current version follows from the length.
+ * Never edit an entry that has shipped. Version 1: { version, muted, passed: { [id]: 'self' | 'solution' } }
+ */
+const UPGRADES: readonly Upgrade[] = [];
+
+const isObject = (x: unknown): x is Json => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+/** Reading `localStorage` itself throws when the browser blocks it. */
+function browserStorage(): Storage | undefined {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Progress and settings. Works from memory when nothing can be stored. */
+export class Saves {
+  private readonly storage: Storage | undefined;
+  private readonly upgrades: readonly Upgrade[];
+  private readonly passes = new Map<string, PassedBy>();
+  private readonly listeners = new Set<() => void>();
+  private quiet = false;
+  private unread: string | undefined;
+  private written = true;
+
+  constructor(storage: Storage | undefined = browserStorage(), upgrades = UPGRADES) {
+    this.storage = storage;
+    this.upgrades = upgrades;
+    this.load();
+  }
+
+  /** False when progress will be lost on closing the page. */
+  get durable(): boolean { return this.storage !== undefined && this.written; }
+
+  passed(id: string): PassedBy | undefined { return this.passes.get(id); }
+
+  /** `levelCompleted` is set only by the pass that finishes a level. */
+  markPassed(id: string, by: PassedBy): { levelCompleted?: number } {
+    const before = this.passes.get(id);
+    if (before === 'self' || before === by) return {};
+    this.passes.set(id, by);
+    this.save();
+    const level = lessonById.get(id)?.level;
+    return !before && level && this.levelDone(level.n) ? { levelCompleted: level.n } : {};
+  }
+
+  levelDone(n: number): boolean {
+    const level = levelByNumber.get(n);
+    return level !== undefined && lessonsOf(level).every((l) => this.passes.has(l.id));
+  }
+
+  get muted(): boolean { return this.quiet; }
+  set muted(on: boolean) {
+    if (on === this.quiet) return;
+    this.quiet = on;
+    this.save();
+  }
+
+  /** Forgets all progress. Settings stay. */
+  reset(): void {
+    this.passes.clear();
+    this.unread = undefined;
+    try {
+      this.storage?.removeItem(BACKUP);
+    } catch { /* save() below reports it */ }
+    this.save();
+  }
+
+  /** Calls `fn` after every change. Returns the way to stop. */
+  onChange(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => void this.listeners.delete(fn);
+  }
+
+  /** Takes over what another tab has saved. */
+  reload(): void {
+    this.load();
+    this.notify();
+  }
+
+  private load(): void {
+    this.passes.clear();
+    this.quiet = false;
+    this.unread = undefined;
+    let text: string | null = null;
+    try {
+      text = this.storage?.getItem(KEY) ?? null;
+    } catch {
+      this.written = false;
+    }
+    if (text === null) return;
+    const data = this.parse(text);
+    if (!data) return;
+    this.quiet = data.muted === true;
+    if (!isObject(data.passed)) return;
+    for (const [id, by] of Object.entries(data.passed)) if (by === 'self' || by === 'solution') this.passes.set(id, by);
+  }
+
+  /** The save in today's format. A newer one is read as far as it makes sense. */
+  private parse(text: string): Json | undefined {
+    const current = this.upgrades.length + 1;
+    try {
+      const data: unknown = JSON.parse(text);
+      if (!isObject(data)) throw new Error('not a save');
+      const { version } = data;
+      if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) throw new Error('not a save');
+      if (version > current) this.unread = text;
+      return this.upgrades.slice(version - 1).reduce((old, upgrade) => upgrade(old), data);
+    } catch {
+      this.unread = text;
+      return undefined;
+    }
+  }
+
+  private save(): void {
+    try {
+      if (this.unread !== undefined) this.storage?.setItem(BACKUP, this.unread);
+      this.unread = undefined;
+      this.storage?.setItem(KEY, JSON.stringify({ version: this.upgrades.length + 1, muted: this.quiet, passed: Object.fromEntries(this.passes) }));
+      this.written = true;
+    } catch {
+      this.written = false;
+    }
+    this.notify();
+  }
+
+  private notify(): void {
+    for (const fn of [...this.listeners]) fn();
+  }
+}
+
+const levelByNumber = new Map([...lessonById.values()].map((l) => [l.level.n, l.level]));
+
+export const saves = new Saves();
+
+// Two open tabs must not overwrite each other's progress. The key is null when storage was cleared.
+if (typeof window !== 'undefined') window.addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) saves.reload(); });
