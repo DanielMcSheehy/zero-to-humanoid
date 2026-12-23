@@ -41,7 +41,7 @@ export default defineChallenge({
   camera: { from: [0, -1.1, 2], look: [0, 0.02, 0] },
   mat: { size: [2.3, 1.3] },
   controls: {
-    guess: { type: 'slider', label: 'Guess per cell', min: 0, max: 5, step: 0.1, value: 0, keys: ['KeyA', 'KeyD'] },
+    guess: { type: 'slider', label: 'Guess per cell', min: 0, max: 5, step: 0.5, value: 0, keys: ['KeyA', 'KeyD'] },
     search: { type: 'tap', label: 'Search', key: 'Space' },
   },
   mjcf: bench(`<worldbody>${boxGeoms(wallsOf(gridFrom(ROOM, CELL)))}${roverBody({ x: STARTX, y: STARTY })}</worldbody>

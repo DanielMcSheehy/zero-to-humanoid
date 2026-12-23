@@ -11,9 +11,11 @@ const HIGH = 0.28, LOW = 0.006; // m, the cup above the floor while it looks, an
 const VIEW = 0.5; // the camera sees this many metres to each side per metre of distance
 const NEAR = 0.13; // centred, in the same measure
 const FAR = HIGH + EYE - 2 * HALF; // m, the distance the controller was tuned for
-const FRAME = 1 / 30, LATE = 4; // s between images, and images of delay
+const FRAME = 1 / 30; // s between images
+/** Images of delay for each part. The second part comes with a slow camera link, so the gain must go down, then up again. */
+const LATE = [4, 14, 4] as const;
 /** How fast the plate turns for each part, in rad/s. The first part is led by the player. */
-const SPIN = [0, 0.8, -1.2] as const;
+const SPIN = [0, 0.4, -1.2] as const;
 const SCREEN = { at: v(0.38, 0.2, 0.53), half: 0.19, tilt: 1.3 };
 const model = sixAxisArm({
   pos: [0, 0.34, 0], yaw: -90, links: [0.26, 0.34, 0.32, 0.09], home: [0, 30, 80, 0, 70, 0],
@@ -28,9 +30,9 @@ export default defineChallenge({
   hook: 'This robot has one wish: the part in the middle of its picture.',
   goal: 'Lead the robot to the green pad. Then let it catch both parts on the plate.',
   why: 'With a camera on the hand, a robot can pick parts that move or lie anywhere, without measuring where they are.',
-  hints: ['The robot only follows what it sees. Bring the part between the four dark lines.', 'Shaking: lower the gain. Falling behind: raise it.', 'A gain near 3.4 follows the fast plate and still stays calm close to the part.'],
+  hints: ['The robot only follows what it sees. Bring the part between the four dark lines.', 'Shaking: lower the gain. Falling behind: raise it. Late pictures need a low gain.', 'Late pictures: a gain near 1.4. Quick pictures and the fast plate: near 3.4.'],
   simplified: 'The picture is calculated from the scene, with a short delay. Finding the part in the pixels is skipped.',
-  camera: { from: [0.04, -1.55, 0.95], look: [0.04, 0.02, 0.3] },
+  camera: { from: [0.05, -1.4, 0.9], look: [0.04, 0.02, 0.3] },
   mat: { size: [1, 0.8] },
   controls: {
     part: { type: 'handle', label: 'Part', at: [0.29, 0.03, 0.06], x: [-0.3, 0.32], y: [-0.2, 0.06] },
@@ -95,7 +97,7 @@ export default defineChallenge({
     const lost = viz.label('Nothing in view', 'danger').at(SCREEN.at, 0);
 
     // The last few images: where the part's middle and corners are. A ring that is written over and over.
-    const shots = Array.from({ length: LATE + 1 }, () => ({ seen: false, x: 0, y: 0, corners: new Float32Array(8) }));
+    const shots = Array.from({ length: Math.max(...LATE) + 1 }, () => ({ seen: false, x: 0, y: 0, corners: new Float32Array(8) }));
     let newest = 0, clock = 0, turn = 0, mode: 'look' | 'carry' | 'back' = 'look', t = 0, near = 0, off = 1, rate = 0, told = 0;
     const speed = new Vector3();
     let shot = shots[0];
@@ -130,7 +132,7 @@ export default defineChallenge({
       parts[turn].body.place(at.set(PLATE.x, PLATE.y - RIDE, HALF + 0.007));
       viz.puff(at, undefined, { count: 6 });
       sfx('pop');
-      tell(turn === 1 ? 'This part rides on the plate. The robot must keep up with it.' : 'The last part goes faster, and the other way round.');
+      tell(turn === 1 ? 'This part moves, and now the pictures arrive half a second late.' : 'The pictures are quick again, but this part moves faster.');
     };
     begin();
 
@@ -156,7 +158,7 @@ export default defineChallenge({
         if ((clock += dt) >= FRAME) {
           clock -= FRAME;
           snap(body);
-          shot = shots[(newest + 1) % shots.length]; // the oldest one: the picture arrives late
+          shot = shots[(newest + shots.length - LATE[now]) % shots.length]; // the picture arrives late
           seenAt.msg.data[0] = shot.x;
           seenAt.msg.data[1] = shot.y;
           if (shot.seen) seenAt.publish();
@@ -254,9 +256,11 @@ export default defineChallenge({
     yield s.wait(0.6);
     yield s.set('part', [PAD.x, PAD.y, 0], 2.6);
     yield s.until(() => s.run.turn() > 0);
-    s.say('A moving part: the gain must be high enough to keep up.');
+    s.say('Late pictures: with a high gain it would chase old news. Turn it down.');
+    yield s.set('gain', 1.4, 0.8);
     yield s.until(() => s.run.turn() > 1, 25);
-    s.say('Closer means every error looks bigger. Too much gain would shake here.');
+    s.say('Quick pictures, faster part: now it needs more gain to keep up.');
+    yield s.set('gain', 3.4, 0.8);
     yield s.until(() => s.run.turn() > 2, 25);
   },
 });

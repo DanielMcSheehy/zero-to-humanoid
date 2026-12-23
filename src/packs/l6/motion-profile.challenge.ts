@@ -77,7 +77,7 @@ export default defineChallenge({
     const peas = Array.from({ length: PEAS }, (_, i) => sim.body(`pea${i}`));
     const face = viz.face(cart, v(0, -0.078, 0.085), 0.05);
     const bay = viz.zone('disc', v(0.14, 0, 0.012), v(TO, 0, 0.012));
-    const pull = viz.arrow('acceleration', { scale: 0.05, unit: 'm/s²', digits: 1, labelAt: 'tail' });
+    const pull = viz.arrow('acceleration', { scale: 0.05 });
     const curve = viz.add(new Lines(12)), limit = viz.line('goal', { width: 0.006 }), now = viz.line('velocity', { width: 0.007 });
     const limitTag = viz.label('', 'goal'), endTag = viz.label('', 'signal');
     viz.label('Speed', 'velocity').at(v(boardX(0), BOARD.y, boardZ(2.1)), 0.05);

@@ -77,6 +77,7 @@ Meshes: `files: { 'hand.stl': () => import('./hand.stl?inline') }`; text files u
 - `step` and `frame` go on after a pass or a fail, so `balls[turn]` must not run past the end.
 - Create nothing in `step` and `frame`: no `new`, `v()`, arrays or closures. Reuse vectors made in `start`. Use `rng`: the proof rejects `Math.random()`.
 - Also in the context: `tell(text)` shows a line for a few seconds, `fail(reason)` ends the attempt, `hold(seconds)` makes a meter that fills while its argument is true and empties when it is not (call it once per step), `sfx('tap' | 'pop' | 'thud' | 'ding' | 'whoosh')`. The page plays the win and fail sounds.
+- `camera: { ..., follow: 'torso' }` slides the view along with that body, for a robot that walks or drives away. Frame its start place, and make the mat as long as its way.
 
 ## Controls
 
@@ -143,7 +144,7 @@ At any moment: `viz.pop('+0.4 J', point, 'goal')`, `viz.puff(point, velocity?, {
 
 ## The proof
 
-`npm run proof -- -t l1/lever` runs one challenge, `-t l1/` a whole pack.
+`npm run proof -- -t l1/lever` runs one challenge, `-t l1/` a whole pack. Before a pull request run `npm run check -- l1`: type check, unit tests, build and the proof of that pack, as CI does when you touch only `src/packs/l1/`.
 It checks that texts and controls are complete, that 20 s of doing nothing and 30 s of random input (three times) do not pass, and that 40 visits leak nothing. The solution must pass, then its inputs without the script, at 20 frames a second and 2 s past the win. A failure names the challenge, the time and a `Fix:`.
 
 - `passed by itself`: `progress` is true at the start, or something falls into place.
