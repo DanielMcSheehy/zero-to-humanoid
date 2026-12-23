@@ -44,7 +44,10 @@ export class Keys {
       return;
     }
     const own = this.focused.get(target)?.get(code);
-    if (!own && (code === 'Space' || code === 'Enter') && target.matches?.(PRESSED_NATIVELY)) return;
+    if (!own && (code === 'Space' || code === 'Enter') && target.matches?.(PRESSED_NATIVELY)) {
+      if (e.repeat) e.preventDefault(); // held since before this button had the focus, or pressing it over and over
+      return;
+    }
     const action = own ?? (e.shiftKey ? this.game.get(code) ?? this.challenge.get(code) : this.challenge.get(code) ?? this.game.get(code));
     if (!action) return;
     e.preventDefault();
@@ -53,9 +56,10 @@ export class Keys {
     action.down();
   }
 
-  private release({ code }: KeyboardEvent): void {
-    const action = this.down.get(code);
+  private release(e: KeyboardEvent): void {
+    const { code } = e, action = this.down.get(code);
     if (!action) return;
+    e.preventDefault(); // some browsers click a focused button when Space comes up
     this.down.delete(code);
     action.up?.();
   }

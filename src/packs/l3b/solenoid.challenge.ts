@@ -18,7 +18,7 @@ export default defineChallenge({
   hints: [
     'Power pulls the iron rod up into the coil. Without power, the spring pushes it down.',
     'The rod starts slowly and snaps in at the end: the pull grows as the gap closes.',
-    'A short tap for one ball. For more, tap again or hold a little longer.',
+    'Hold for about a third of a second: one ball. For more, do it again.',
   ],
   simplified: 'The coil pull is a formula: strong when the rod is close, weak when it is far. Heating is left out.',
   camera: { from: [-0.03, -1.6, 0.75], look: [-0.03, 0, 0.39] },
@@ -59,7 +59,7 @@ export default defineChallenge({
     }).join('')}
   </worldbody>`),
 
-  start({ sim, controls, viz, hud, fail, sfx, hold }) {
+  start({ sim, controls, viz, hud, tell, fail, sfx, hold }) {
     const rod = sim.joint('rod'), seat = sim.site('seat'), spring = viz.spring('steel', { radius: 0.02, turns: 5 });
     const robots = ORDERS.map((_, i) => sim.body(`robot_${i}`)), balls = Array.from({ length: BALLS }, (_, i) => sim.body(`ball_${i}`));
     const faces = robots.map((r) => viz.face(r, v(0, -0.074, 0.095), 0.045)), at = robots.map((r) => r.pos.clone());
@@ -68,6 +68,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Coil', min: 0, max: 14, seconds: 4, lines: [{ label: 'Pull, N', color: 'force' }, { label: 'Rod, cm', color: 'signal' }] });
     const under = v(GATE, 0, 0.636), from = v(GATE + 0.05, -0.05, 0), up = v(0, 0, 0), full = hold(0.7);
     let turn = 0, served = 0, inside = 0, loose = 0, wasOn = false;
+    let passed = 0, before = -1; // balls past the rod: now, and when this pulse began (-1: no pulse)
     return {
       turn: () => turn,
       inside: () => inside,
@@ -77,6 +78,11 @@ export default defineChallenge({
         up.z = on ? 14 * (0.037 / (gap + 0.012)) ** 2 : 0;
         rod.push(up.z);
         if (on !== wasOn) sfx('tap', on ? 1 : 0.5);
+        if (on && !wasOn) before = passed;
+        else if (!on && before >= 0 && rod.pos < 0.01) {
+          if (passed === before) tell('Too short: the rod came down before a ball could roll past.');
+          before = -1;
+        }
         wasOn = on;
         plot.push(up.z, rod.pos * 100);
         // Full robots drive off to the right, the next ones move up.
@@ -85,10 +91,11 @@ export default defineChallenge({
           p.x = Math.min(goal, p.x + 0.5 * dt);
           robots[i].place(p);
         }
-        inside = loose = 0;
+        inside = loose = passed = 0;
         if (turn === ORDERS.length) return;
         const here = at[turn].x === CART;
         for (const { pos } of balls) {
+          if (pos.x > GATE + 0.01) passed++;
           if (pos.x > GATE + 0.01 && pos.x < CART + 0.12) loose++;
           if (pos.x < GATE + 0.1) continue;
           if (here && zone.contains(pos)) inside++;

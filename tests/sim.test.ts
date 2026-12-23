@@ -263,6 +263,32 @@ test('a weld with an anchor takes the same pose as MuJoCo itself would', () => {
   sim.model.eq_data.forEach((x, i) => expect(x).toBeCloseTo(compiled[i], 9));
 });
 
+test('constraints after the first use their own numbers', () => {
+  const sim = make(bench(`<worldbody>
+      <body name="a" pos="-1 0 1"><joint name="ja" axis="0 1 0" damping="1"/><geom size=".05" mass="1"/></body>
+      <body name="b" pos="-1 1 1"><joint name="jb" axis="0 1 0" damping="1"/><geom size=".05" mass="1"/></body>
+      <body name="arm" pos="0 0 1"/>
+      <body name="one" pos="1 0 .1"><freejoint/><geom size=".05" mass=".2"/></body>
+      <body name="two" pos="1 1 .1"><freejoint/><geom size=".05" mass=".2"/></body>
+    </worldbody>
+    <equality>
+      <weld name="first" body1="arm" body2="one" active="false"/>
+      <joint name="gears" joint1="jb" joint2="ja" polycoef="0 1 0 0 0"/>
+      <weld name="third" body1="arm" body2="two" active="false"/>
+    </equality>`));
+  const { eq_data } = sim.model, gears = sim.equality('gears'), third = sim.equality('third');
+  const two = sim.body('two'), there = new Vector3(0.2, 0.3, 0.8), before = [...eq_data];
+  two.place(there);
+  third.active = true;
+  expect([...eq_data.slice(0, third.address)], 'the other constraints keep their numbers').toEqual(before.slice(0, third.address));
+  eq_data[gears.address + 1] = -2;
+  sim.joint('ja').pos = 0.3;
+  run(sim, 1);
+  near(two.pos, there, 0.004);
+  expect(sim.joint('ja').pos).toBeGreaterThan(0.03);
+  expect(sim.joint('jb').pos).toBeCloseTo(-2 * sim.joint('ja').pos, 3);
+});
+
 test('place moves free and mocap bodies and explains itself otherwise', () => {
   const sim = make(bench(`<worldbody><body name="fixed"/><body name="ghost" mocap="true"><geom size=".01" contype="0"/></body>
     <body name="ball"><freejoint/><geom size=".02"/></body></worldbody>`));
