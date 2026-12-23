@@ -63,6 +63,8 @@ export default defineChallenge({
     post.castShadow = true;
     const plan = new Float64Array(3), from = arm.goal.slice(), to = arm.goal.slice(), q = arm.goal.slice();
     const at = new Vector3(), stand = new Vector3().copy(LOW as Vector3), lying = new Vector3(), inside = hold(0.4), settled = hold(0.3);
+    const level = arm.goal.slice(); // the angles that brought the last ball to the green zone
+    let poured = 0; // the tray angle that tipped it out
     let leg = 0, way = 1, seconds = 1, turn = 0, riding = false, parked = false, text = '';
 
     const tilt = () => arm.joints[0].pos + arm.joints[1].pos + arm.joints[2].pos;
@@ -119,6 +121,7 @@ export default defineChallenge({
         }
         if (!parked && way === 1 && Math.abs(tilt()) < 12 * RAD && park.contains(arm.tip.pos)) {
           parked = true;
+          level.set(q);
           sfx('tap');
           viz.pop('Parked', park.pos, 'goal');
         }
@@ -131,6 +134,7 @@ export default defineChallenge({
         } else if (landed) {
           if (turn === 0) lying.copy(pos).sub(stand);
           turn++;
+          poured = tilt();
           riding = false;
           sfx('ding');
           viz.pop('In!', stand, 'goal');
@@ -142,6 +146,18 @@ export default defineChallenge({
         }
       },
       progress: () => turn / balls.length,
+      live(n) {
+        n.a = plan[0];
+        n.b = plan[1];
+        n.c = plan[2];
+        n.s = plan[0] + plan[1] + plan[2];
+        n.riding = riding ? 1 : 0;
+        n.a1 = Math.round(level[0] / RAD);
+        n.b1 = Math.round(level[1] / RAD);
+        n.c1 = Math.round(level[2] / RAD);
+        n.s1 = n.a1 + n.b1 + n.c1;
+        n.poured = poured / RAD;
+      },
       frame() {
         arm.frame();
         const sum = Math.round((plan[0] + plan[1] + plan[2]) / RAD);

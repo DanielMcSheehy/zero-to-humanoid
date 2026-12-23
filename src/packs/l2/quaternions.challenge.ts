@@ -75,6 +75,7 @@ export default defineChallenge({
     const want = new Quaternion(), about = new Quaternion(), now = new Quaternion(), error = new Quaternion();
     const Z = new Vector3(0, 0, 1), X = new Vector3(1, 0, 0);
     const forward = new Vector3(), dir = new Vector3(), at = new Vector3(), spot = new Vector3(), arrow = new Vector3(), spin = new Vector3();
+    let changed = 0; // how far up the beam was at the last change to four numbers
     let yaw = 0, pitch = 0.1, gone = 0, unlit = 0, lit = false, touched = false, before = 'angles', warned = false, power01 = 1;
 
     /** The route is a chain of arcs on the dome. */
@@ -99,6 +100,7 @@ export default defineChallenge({
         const { steer, mode } = controls;
         if (mode.value !== before) {
           before = mode.value;
+          if (before === 'quaternion') changed = pitch;
           sfx('pop');
           forward.set(0, -1, 0).applyQuaternion(want);
           yaw = Math.atan2(forward.x, -forward.y);
@@ -144,6 +146,13 @@ export default defineChallenge({
         }
       },
       progress: () => gone / LENGTH,
+      live(n) {
+        now.copy(robot.quat);
+        n.w = now.w;
+        n.a = 2 * Math.atan2(Math.hypot(now.x, now.y, now.z), now.w);
+        n.angles = controls.mode.value === 'angles' ? 1 : 0;
+        n.up = (n.angles ? pitch : changed) / RAD;
+      },
       frame() {
         const angles = controls.mode.value === 'angles';
         now.copy(robot.quat);
