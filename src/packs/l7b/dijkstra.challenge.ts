@@ -48,7 +48,7 @@ const roads = ROADS.map(({ a, b, ground, length }) => {
 export default defineChallenge({
   hook: 'The short cut runs through sand. Which way really costs least?',
   goal: 'Always visit the junction with the lowest number, until you reach the goal.',
-  why: 'Nav2 searches its cost map like this. Cheapest first means that no better way is missed.',
+  why: 'Nav2, the navigation part of ROS 2, plans like this. Cheapest first means that no better way is missed.',
   hints: [
     'Drag the yellow scout onto a junction that shows a number, and stay a moment.',
     'The number is the battery needed to get there. Sand costs 2.5 times as much as road.',

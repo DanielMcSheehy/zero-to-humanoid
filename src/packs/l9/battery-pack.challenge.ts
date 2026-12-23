@@ -50,7 +50,7 @@ export default defineChallenge({
     const gauge = hud.gauge({ label: 'Charge left', unit: '%', min: 0, max: 100, digits: 0, color: 'electric' });
     const plot = hud.plot({ label: 'Knee torque', unit: 'N m', min: 0, max: 100, seconds: 5, lines: [{ label: 'left', color: 'torque' }, { label: 'right', color: 'signal' }], goal: [0, KNEE] });
     const spot = v(0, 0, 0), up = v(0, 0, 0);
-    let job = 0, kg = 1, crateKg: number = JOBS[0].crate, joules = kg * JOULES, walked = 0, strained = 0, last = -Math.PI / 2, over = false, rest = 0;
+    let job = 0, kg = 1, crateKg: number = JOBS[0].crate, joules = kg * JOULES, walked = 0, strained = 0, last = -Math.PI / 2, over = false, rest = 0, again = 0;
 
     const weigh = () => {
       half.set(CELL.x, CELL.y, CELL.z * kg);
@@ -60,12 +60,29 @@ export default defineChallenge({
     };
     weigh();
     sim.forward();
+    /** The first job starts over. The second one only itself: nobody has to walk the first round again. */
+    const lose = (why: string) => {
+      over = true;
+      if (job === 0) return fail(why);
+      sfx('thud');
+      tell(why);
+      again = 3;
+    };
 
     return {
       robot,
       job: () => job,
       step(dt) {
         const { command, com } = robot;
+        if (again > 0 && (again -= dt) <= 0) {
+          robot.reset();
+          over = false;
+          walked = strained = 0;
+          last = -Math.PI / 2;
+          rest = 0.5;
+          joules = kg * JOULES;
+          trail.clear();
+        }
         const loading = walked < 0.05 && robot.mode === 'stand' && !over && job < JOBS.length;
         controls.battery.enabled = loading;
         if (loading) {
@@ -93,14 +110,12 @@ export default defineChallenge({
           trail.add(spot.copy(com).setZ(0.01), dt);
         }
         if (joules <= 0) {
-          over = true;
           robot.powered = false;
           sfx('whoosh');
           // Knees at their limit most of the time: it stumbled around, and more battery makes that worse.
-          fail(strained > 0.4 ? `It stumbled until it was empty: ${(kg + crateKg).toFixed(0)} kg is too much for the knees.` : `Empty after ${(walked / FULL).toFixed(1)} rounds. It needs more battery.`);
+          lose(strained > 0.4 ? `It stumbled until it was empty: ${(kg + crateKg).toFixed(0)} kg is too much for the knees.` : `Empty after ${(walked / FULL).toFixed(1)} rounds. It needs more battery.`);
         } else if (robot.fallen) {
-          over = true;
-          fail(`${(kg + crateKg).toFixed(0)} kg on its back and belly: too much for the knees.`);
+          lose(`${(kg + crateKg).toFixed(0)} kg on its back and belly: too much for the knees.`);
         } else if (walked >= goal - 0.15 && robot.mode === 'stand') {
           job++;
           sfx('ding');

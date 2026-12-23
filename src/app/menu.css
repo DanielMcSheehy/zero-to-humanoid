@@ -208,6 +208,9 @@
 .part::before { --peg: var(--plastic); top: -4px; left: 17px; height: 5px; }
 .part-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .part-note { font: 400 0.82rem/1 var(--body); }
+/* A paper tab under the part. Fixed height, so that a finger can hit it. */
+.parts li:has(.part-learn) { grid-template-rows: 1fr auto; }
+.part-learn { display: flex; gap: 5px; align-items: center; justify-content: center; min-height: 30px; border-radius: 9px; color: var(--deep); font: 600 0.86rem/1 var(--display); text-decoration: none; }
 .part-note:empty { display: none; }
 .part-mark { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 15px; }
 .part:is(:hover, [data-open]):not([data-state='coming']) { translate: 0 -3px; }
@@ -271,7 +274,9 @@
   border-radius: 22px 22px 0 0;
 }
 .slip.is-sheet::after { content: none; }
+.slip-buttons { display: flex; gap: 10px; }
 .slip .next-button { margin-top: 12px; }
+.slip-learn { display: inline-flex; gap: 8px; align-items: center; margin-top: 12px; padding: 8px 18px; border-radius: 14px; background: rgb(255 255 255 / 0.16); color: white; font: 600 1.12rem/1.15 var(--display); text-decoration: none; }
 .slip-close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: white; font: 400 1.8rem/1 var(--display); cursor: pointer; }
 .menu .slip :is(a, button):focus-visible { outline-color: white; box-shadow: none; }
 
@@ -353,6 +358,7 @@
 }
 
 @media (hover: hover) {
+  .part-learn:hover { background: rgb(255 255 255 / 0.5); }
   .layer:hover { translate: 2px 0; }
   .bench-tool:hover:not(:disabled), .next-button:hover, .plain-button:hover, .danger-button:hover { filter: brightness(1.05); }
 }

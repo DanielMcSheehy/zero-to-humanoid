@@ -5,12 +5,14 @@ import type { SessionEvents } from '../core/session.ts';
 import type { AnyChallenge } from '../core/challenge.ts';
 import { loadMujoco } from '../core/mujoco.ts';
 import { lessonById, lessons } from '../curriculum/index.ts';
-import { isBuilt, loadChallenge } from '../packs/registry.ts';
+import type { Lesson } from '../lesson/lesson.ts';
+import { hasLesson, isBuilt, loadChallenge, loadLesson } from '../packs/registry.ts';
 import { LEVEL_COLOR, css } from '../viz/palette.ts';
 import { Hands, Keys } from './controls-keys.ts';
 import type { KeyAction } from './controls-keys.ts';
 import { Panel } from './controls.ts';
 import { h, reducedMotion } from './dom.ts';
+import { sentence } from './formula-view.ts';
 import type { Mounted } from './dom.ts';
 import { Confetti } from './hud-confetti.ts';
 import { Text, icon } from './hud-parts.ts';
@@ -20,12 +22,13 @@ import { FINALE, LAYERS } from './layers.ts';
 import { Pointer } from './pointer.ts';
 import { saves } from './saves.ts';
 import { playSound } from './sound.ts';
+import { Strip } from './strip.ts';
 import type { Stage } from './stage.ts';
 
 const LONGEST_FRAME = 0.05; // seconds caught up after a hitch
 const STEP_BUDGET_MS = 28; // slow machines get slow motion, not a frozen page
 const SLOW = 0.25;
-const TELL_MS = 4200;
+const TELL_MS = 4200, TELL_BESIDE_MS = 3000; // shorter above the caption of a solution, where it covers more
 const CARD_DEAF_MS = 600; // a card appears where the player may still be pressing
 /** Same limits as in play.css. */
 const WIDE = matchMedia('(min-width: 860px) and (min-height: 521px)');
@@ -45,20 +48,49 @@ function nextAfter(id: string): string | undefined {
   return undefined;
 }
 
-/** Loads a challenge and lets the player play it. */
-export function mountPlay(host: HTMLElement, stage: Stage, id: string): Mounted {
+/** Loads a challenge and lets the player play it. Its lesson comes first when `learn` asks for it, or when it is new to the player. */
+export function mountPlay(host: HTMLElement, stage: Stage, id: string, learn = false): Mounted {
   const level = lessonById.get(id)?.level.n ?? 1;
   const levelColor = LEVEL_COLOR[level - 1];
   document.title = `${titleOf(id)} · Zero to Humanoid`;
   let open = true, game: Game | undefined, tries = 0;
+  let viewer: Mounted | undefined, loaded = () => {};
+  /** Settles when the game has drawn its first picture, or will never do so. */
+  const ready = new Promise<void>((done) => (loaded = done));
+  const lesson = loadLesson(id).catch((error: unknown) => void console.warn(error)); // the game works without it
+
+  const teach = async () => {
+    const [spec, { openLesson }] = await Promise.all([lesson, import('./lesson.ts')]);
+    if (!open || !spec || viewer) return;
+    game?.rest(true);
+    saves.markLearned(id);
+    viewer = openLesson(spec, {
+      title: titleOf(id),
+      color: levelColor,
+      borrow: async () => {
+        await ready;
+        return game && stage;
+      },
+      giveBack: () => { if (open) game?.present(); },
+      closed: () => {
+        viewer = undefined;
+        // The address of the lesson becomes the one of the game, without another visit.
+        if (location.hash.startsWith('#/learn/')) history.replaceState(history.state, '', `#/play/${id}`);
+        game?.rest(false);
+      },
+    });
+  };
+  const showLesson = () => void teach().catch((error: unknown) => console.warn(error));
+  if (hasLesson(id) && (learn || (saves.lessons && !saves.learned(id)))) showLesson();
 
   const load = async () => {
     host.replaceChildren(h('main', { class: 'notice loading', style: `--level: ${css(levelColor)}`, 'aria-busy': 'true' }, h('i', { class: 'spinner' }), h('h1', {}, titleOf(id)), h('p', {}, 'Setting up the workbench')));
     try {
-      const [mj, challenge] = await Promise.all([loadMujoco(), loadChallenge(id)]);
+      const [mj, challenge, spec] = await Promise.all([loadMujoco(), loadChallenge(id), lesson]);
       const files = await loadFiles(challenge);
       if (!open) return;
-      game = new Game(host, stage, id, level, challenge, broken, (events) => new Session(mj, challenge, files, events));
+      game = new Game(host, stage, id, level, challenge, broken, (events) => new Session(mj, challenge, files, events), spec ?? undefined, showLesson, loaded);
+      game.rest(viewer !== undefined);
     } catch (error) {
       if (open) broken(error);
     }
@@ -67,16 +99,19 @@ export function mountPlay(host: HTMLElement, stage: Stage, id: string): Mounted 
     console.error(error);
     game?.dispose();
     game = undefined;
+    loaded();
     // Some browsers remember a failed module download, so the second try loads the whole page again.
     document.documentElement.dataset.ready = 'notice';
     const retry = () => (tries++ === 0 ? void load() : location.reload());
-    host.replaceChildren(h('main', { class: 'notice', role: 'alert' }, h('h1', {}, 'This one did not start'), h('p', {}, 'Check your connection and try again.'),
+    host.replaceChildren(h('main', { class: 'notice', role: 'alert' },
+      h('h1', {}, 'This one did not start'), h('p', {}, 'Check your connection and try again.'),
       h('div', {}, h('button', { type: 'button', onclick: retry }, 'Try again'), h('a', { class: 'quiet', href: '#/' }, 'Back to the menu'))));
   };
   void load();
   return {
     dispose() {
       open = false;
+      viewer?.dispose();
       game?.dispose();
     },
   };
@@ -147,18 +182,29 @@ class Game implements Mounted {
   private progress = -1;
   private saidUntil = 0;
   private hasRos = false;
+  /** A lesson covers the game. */
+  private resting = false;
+  private readonly lesson: Lesson | undefined;
+  private readonly strip: Strip | undefined;
+  private readonly learn: () => void;
+  /** What the lesson says about this win, with the numbers of its last moment. */
+  private because = '';
   private timer = 0;
   private crashes = 0;
   private lastCrash = 0;
   private readonly cost = { step: 0, sync: 0, render: 0, frame: 16.7 };
 
-  constructor(host: HTMLElement, stage: Stage, id: string, level: number, challenge: AnyChallenge, onBroken: (error: unknown) => void, create: (events: SessionEvents) => Session) {
+  constructor(host: HTMLElement, stage: Stage, id: string, level: number, challenge: AnyChallenge, onBroken: (error: unknown) => void,
+    create: (events: SessionEvents) => Session, lesson: Lesson | undefined, learn: () => void, loaded: () => void) {
     const levelColor = LEVEL_COLOR[level - 1];
     this.stage = stage;
     this.id = id;
     this.level = level;
     this.challenge = challenge;
     this.onBroken = onBroken;
+    this.lesson = lesson;
+    this.strip = lesson && new Strip(lesson);
+    this.learn = learn;
     this.next = nextAfter(id);
     let ready = false; // the first onStart comes from inside the constructor of Session
     this.session = create({
@@ -194,12 +240,12 @@ class Game implements Mounted {
       h('p', { class: 'goal-name' }, titleOf(id), this.done),
       h('p', { class: 'goal-hook' }, challenge.hook),
       h('h1', {}, challenge.goal),
-      h('div', { class: 'progress' }, h('div', { class: 'progress-bar', 'aria-hidden': 'true' }, this.bar), h('span', { class: 'progress-text' }, h('span', { class: 'sr-only' }, 'Progress '), this.percent.node)),
+      h('div', { class: 'progress' }, h('div', { class: 'progress-bar', 'aria-hidden': 'true' }, this.bar), h('span', { class: 'progress-text' }, h('span', { class: 'sr-only' }, 'Progress '), this.percent.node), this.strip?.toggle),
+      this.strip?.el,
       challenge.simplified && h('details', { class: 'simplified' }, h('summary', {}, 'Simplified'), h('p', {}, challenge.simplified)));
     this.told.append(this.toldText.node);
     this.caption.append(h('b', {}, 'Solution'), h('span', {}, this.captionText.node));
-    this.deck.append(this.panel.el, h('div', { class: 'helpers' }, this.hintButton, this.solveButton, this.graphButton));
-    const { canvas } = stage;
+    this.deck.append(this.panel.el, h('div', { class: 'helpers' }, lesson && h('button', { type: 'button', class: 'helper', onclick: learn }, icon('learn'), h('span', {}, 'Learn'), this.shellKey('I')), this.hintButton, this.solveButton, this.graphButton));
     this.el = h('main', { class: 'play', style: `--level: ${css(levelColor)}` },
       h('div', { class: 'scene' }, this.labels.el),
       this.goal,
@@ -219,11 +265,7 @@ class Game implements Mounted {
     const loading = [...host.childNodes];
     host.append(this.el);
 
-    stage.show(this.el.querySelector<HTMLElement>('.scene')!, { root: this.root, camera: challenge.camera, mat: challenge.mat ?? { size: [2.4, 1.6] }, levelColor });
-    canvas.tabIndex = 0;
-    canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', '3D scene. Arrow keys turn the view, plus and minus zoom.');
-    this.keys.focused.set(canvas, this.cameraKeys());
+    this.keys.focused.set(stage.canvas, this.cameraKeys());
     this.root.add(this.pointer.outlines);
 
     this.el.addEventListener('mousedown', (e) => {
@@ -253,9 +295,8 @@ class Game implements Mounted {
     ready = true;
     this.attach();
     this.session.frame();
-    stage.measure(this.session.viz.root, this.handleCorners());
+    this.present();
     this.showSaved();
-    this.fit();
     // Paper without a size, only to have its shaders ready: a win must not stutter.
     if (!reducedMotion()) this.confetti = new Confetti(this.root, new Vector3(), 0);
     void stage.prepare().then(() => {
@@ -267,8 +308,27 @@ class Game implements Mounted {
         this.confetti?.dispose();
         this.confetti = undefined;
         document.documentElement.dataset.ready = 'play';
+        loaded();
       });
     });
+  }
+
+  /** Puts the scene of the game on the stage, at first and after a lesson has used it. */
+  present(): void {
+    const { stage, challenge, session: { followed } } = this, { canvas } = stage;
+    stage.show(this.el.querySelector<HTMLElement>('.scene')!, { root: this.root, camera: challenge.camera, mat: challenge.mat ?? { size: [2.4, 1.6] }, levelColor: LEVEL_COLOR[this.level - 1] });
+    canvas.tabIndex = 0;
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', '3D scene. Arrow keys turn the view, plus and minus zoom.');
+    stage.measure(this.session.viz.root, this.handleCorners());
+    if (followed) stage.follow(followed.pos.x - this.home.x, followed.pos.y - this.home.y, Infinity);
+    this.fit();
+  }
+  /** Stands still while a lesson is open. */
+  rest(on: boolean): void {
+    if (on) this.letGo();
+    this.resting = on;
+    this.debt = 0;
   }
 
   dispose(): void {
@@ -318,6 +378,7 @@ class Game implements Mounted {
     this.raf = requestAnimationFrame(this.frame);
     const real = Math.max(0, now - this.last) / 1000, dt = Math.min(real, LONGEST_FRAME), { session, stage, cost } = this;
     this.last = now;
+    if (this.resting) return;
     const t0 = performance.now();
     try {
       this.hands.update(dt);
@@ -363,6 +424,7 @@ class Game implements Mounted {
     const { session } = this;
     this.panel.sync();
     this.readouts.draw(now);
+    this.strip?.draw(now, this.numbers);
     const progress = Math.round(session.progress * 200) / 200;
     if (progress !== this.progress) {
       this.progress = progress;
@@ -401,6 +463,8 @@ class Game implements Mounted {
     this.tell(helped ? 'The solution got stuck. Starting again.' : 'That was too much for the physics. Starting again.');
   }
 
+  private readonly numbers = () => this.session.numbers();
+
   // Actions
 
   private gameKeys(): Map<string, KeyAction> {
@@ -408,7 +472,7 @@ class Game implements Mounted {
     return new Map([
       ['Escape', on(() => this.escape())], ['KeyR', on(() => this.reset())], ['KeyP', on(() => this.pause())], ['KeyH', on(() => this.showHint())],
       ['KeyS', on(() => this.toggleSolution())], ['KeyM', on(() => this.mute())], ['KeyN', on(() => this.goNext())],
-      ['KeyL', on(() => this.setSlow())], ['KeyV', on(() => this.stage.resetCamera())],
+      ['KeyL', on(() => this.setSlow())], ['KeyI', on(() => this.learn())], ['KeyV', on(() => this.stage.resetCamera())],
     ]);
   }
   /** What to press for an action of the game: with Shift when the challenge uses the letter itself. */
@@ -481,7 +545,7 @@ class Game implements Mounted {
   private tell(text: string): void {
     this.toldText.set(text);
     this.told.hidden = false;
-    this.saidUntil = performance.now() + TELL_MS;
+    this.saidUntil = performance.now() + (this.session.solving ? TELL_BESIDE_MS : TELL_MS);
   }
 
   private pause(on = !this.paused): void {
@@ -502,6 +566,7 @@ class Game implements Mounted {
     saves.muted = !saves.muted;
   }
   private showSaved(): void {
+    this.strip?.fold();
     this.muteButton.replaceChildren(icon(saves.muted ? 'muted' : 'sound'));
     this.muteButton.setAttribute('aria-label', saves.muted ? 'Sound on' : 'Mute');
     this.muteButton.classList.toggle('on', saves.muted);
@@ -526,6 +591,7 @@ class Game implements Mounted {
 
   private passed(assisted: boolean): void {
     playSound('win');
+    this.because = this.lesson?.won(this.session.numbers()) ?? '';
     this.told.hidden = true;
     saves.markPassed(this.id, assisted ? 'solution' : 'self');
     if (!reducedMotion()) {
@@ -554,6 +620,7 @@ class Game implements Mounted {
       h('div', {},
         h('h2', {}, icon('check'), assisted ? 'That is how it works' : this.id === FINALE ? 'From zero to humanoid!' : 'Solved!'),
         assisted && h('p', { class: 'result-note' }, 'You watched the solution. Now see if your hands can do it.'),
+        this.because && h('p', {}, h('small', {}, 'Why it worked'), ...sentence(this.because, this.lesson!.symbols)),
         h('p', {}, h('small', {}, 'On a real robot'), this.challenge.why)),
       h('div', { class: 'result-buttons' }, ...(retry ? [again, go] : [go, again]), h('a', { href: '#/' }, icon('menu'), 'Menu')),
       h('button', { type: 'button', class: 'close', 'aria-label': 'Close and keep playing', onclick: () => this.showResult() }, icon('close')));

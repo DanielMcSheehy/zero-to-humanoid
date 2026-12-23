@@ -28,6 +28,17 @@ describe('saves', () => {
     expect([second.passed('torque'), second.passed('lever'), second.passed('friction'), second.muted, second.durable]).toEqual(['self', 'solution', undefined, true, true]);
   });
 
+  it('remember lessons and their settings, and read saves from before there were any', () => {
+    const storage = memory(save({ torque: 'self' })), old = new Saves(storage);
+    expect([old.passed('torque'), old.learned('torque'), old.lessons, old.folded]).toEqual(['self', false, true, false]);
+    old.markLearned('torque');
+    old.lessons = false;
+    old.folded = true;
+    const again = new Saves(storage);
+    expect([again.passed('torque'), again.learned('torque'), again.lessons, again.folded]).toEqual(['self', true, false, true]);
+    again.reset();
+    expect([again.learned('torque'), again.lessons]).toEqual([false, false]);
+  });
   it('never turn an own pass into an assisted one, but do the opposite', () => {
     const storage = memory();
     const s = new Saves(storage);

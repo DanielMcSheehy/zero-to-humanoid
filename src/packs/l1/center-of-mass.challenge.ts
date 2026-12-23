@@ -86,7 +86,7 @@ export default defineChallenge({
     const claw = viz.add(new Mesh(new BoxGeometry(0.1, 0.04, 0.016), new MeshStandardMaterial({ color: 0x343b52, roughness: 0.45 })));
     const patch = viz.support(), com = viz.com(), face = viz.face(robot, v(0, -0.072, 0.34), 0.06);
     const rope = viz.line('signal', { width: 0.004, shadow: false }), tag = viz.label('', 'force');
-    const gauge = hud.gauge({ label: 'Center of mass', unit: 'cm', min: -20, max: 20, digits: 1, color: 'signal', goal: [-EDGE * 100, EDGE * 100] });
+    const gauge = hud.gauge({ label: 'Centre of mass', unit: 'cm', min: -20, max: 20, digits: 1, color: 'signal', goal: [-EDGE * 100, EDGE * 100] });
     const at = v(0, 0, 0), top = v(0, 0, 0), all = v(0, 0, 0), steady = hold(3);
     const load = [robot]; // the robot and every crate it carries
     let turn = 0, t = 0, lean = 0;
@@ -104,7 +104,7 @@ export default defineChallenge({
         slider.ctrl += clamp(3 * (controls.weight.value / 100 - slider.ctrl), -0.4, 0.4) * dt;
 
         const { x, y } = robot.quat, upright = 1 - 2 * (x * x + y * y); // the cosine of the tilt
-        if (upright < 0.8) return fail(`It tipped to the ${all.x < 0 ? 'left' : 'right'}: its center of mass left the green patch.`);
+        if (upright < 0.8) return fail(`It tipped to the ${all.x < 0 ? 'left' : 'right'}: its centre of mass left the green patch.`);
         if (turn === crates.length) return;
 
         // The crane: down to the crate, up, across, and wait above the tray.

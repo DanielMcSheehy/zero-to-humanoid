@@ -19,7 +19,7 @@ const wheels = Object.entries(WHEELS);
 export default defineChallenge({
   hook: 'Push = gain x gap. No gap, no push.',
   goal: 'Hold the robot still in the green bay on all three slopes.',
-  why: 'Most robot motors use this rule first. Under load it always stops short: the next lesson fixes that.',
+  why: 'Most robot motors use this rule first. Under load it always stops short: the next challenge fixes that.',
   hints: [
     'On a slope it needs a push all the time, so a gap must stay. More gain makes it smaller.',
     'Too much gain and it shakes: the motor answers a moment late.',

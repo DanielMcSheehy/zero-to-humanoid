@@ -74,6 +74,7 @@ To see it, open the example `#/play/ros`, or press *ROS 2* in a challenge that u
 
 - [Curriculum](docs/CURRICULUM.md): every level and challenge
 - [Writing a challenge](docs/AUTHORING.md): start here to build one
+- [Writing a lesson](docs/LESSONS.md): the moving pictures before a challenge
 - [Build plan](docs/PLAN.md): design rules and work packs
 
 ## Credits

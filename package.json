@@ -16,6 +16,7 @@
     "preview": "vite preview",
     "shot": "node scripts/shot.ts",
     "perf": "node scripts/perf.ts",
+    "lessons": "node scripts/lessons.ts",
     "check": "node scripts/check.ts"
   },
   "dependencies": {

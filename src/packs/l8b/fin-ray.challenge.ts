@@ -8,7 +8,7 @@ const CAPS = [
   { name: 'large', r: 0.038, kg: 0.11, x: 0.12, root: 5 },
 ] as const;
 const BRUISE = 6.5; // N on one spot
-const SOIL = 0.03, STALK = 0.045, ROOT = 2500; // m, m, N/m: the springy hold of the roots
+const SOIL = 0.03, STALK = 0.045, ROOT = 2500; // m, m, N/m: the springy hold of the roots; sideways the stalk sways easily
 const BASKET = 0.35, LONG = 0.105; // x of the basket, half its length
 const HOME = [-0.165, 0.3] as const, X = [-0.29, 0.42] as const, Z = [0.186, 0.33] as const;
 const SPOTS = 8;
@@ -18,7 +18,7 @@ export default defineChallenge({
   goal: 'Pick three mushrooms and drop them in the basket. Bruise none.',
   why: 'Fin ray fingers wrap around food by their shape alone: no motor inside, no sensor, no bruise.',
   simplified: 'A mushroom counts as bruised when one spot carries more than 6.5 N. Real ones bruise bit by bit.',
-  hints: ['A stiff plate touches a round cap in one spot. All the force goes there.', 'Fin rays bend around the cap and share the force over many spots.', 'Fin rays: go low over the mushroom, squeeze about 7 N, then pull up.'],
+  hints: ['A stiff plate touches a round cap in one spot. All the force goes there.', 'Fin rays bend around the cap and share the force over many spots.', 'Fin rays: go low over the mushroom, squeeze about 5 N, then pull up.'],
   camera: { from: [0.05, -1, 0.5], look: [0.05, 0, 0.17] },
   mat: { size: [1, 0.36] },
   controls: {
@@ -33,7 +33,7 @@ export default defineChallenge({
         <geom type="box" size=".235 .06 ${SOIL / 2}" pos="-.065 0 ${SOIL / 2}" material="wood"/>
         <geom class="look" type="box" size=".228 .053 .001" pos="-.065 0 ${SOIL}" material="graphite"/>
         ${CAPS.map(({ name, r, kg, x }) => `
-        <body name="root_${name}" pos="${x} 0 ${SOIL + 0.004}" gravcomp="1"><joint name="root_${name}" type="slide" axis="0 0 1" stiffness="${ROOT}" damping="8" armature=".02"/>
+        <body name="root_${name}" pos="${x} 0 ${SOIL + 0.004}" gravcomp="1"><joint name="root_${name}" type="slide" axis="0 0 1" stiffness="${ROOT}" damping="8" armature=".02"/><joint type="slide" axis="1 0 0" stiffness="150" damping="8" armature=".02"/>
           <geom class="look" type="sphere" size=".006" mass=".01" material="card"/></body>
         <body name="${name}" pos="${x} 0 ${SOIL + STALK}"><freejoint/>
           <geom name="${name}" type="ellipsoid" size="${r} ${r} ${0.8 * r}" mass="${kg}" friction=".35 .01 .001" condim="4" priority="1" solref=".006 1" material="shell"/>
@@ -89,7 +89,8 @@ export default defineChallenge({
             tug = Math.max(tug, force);
             if (force > cap.root) { cap.weld.active = false; sfx('pop'); viz.puff(body.pos, undefined, { count: 6, size: 0.014 }); }
           }
-          cap.bruise = cap.worst > BRUISE ? cap.bruise + dt : 0;
+          // Over the basket the fingers may brush its wall: that is not the squeeze.
+          cap.bruise = cap.worst > BRUISE && crane.x < BASKET - LONG - 0.06 ? cap.bruise + dt : 0;
           if (cap.bruise > 0.1 && cap.away === 0 && !cap.done) {
             cap.away = 0.001;
             viz.tint(cap.name, 0x8a5a3a);
@@ -146,7 +147,7 @@ export default defineChallenge({
       yield s.wait(0.2);
       yield s.set('hand', [x, 0, 0.19], 0.7);
       yield s.wait(0.2);
-      yield s.set('squeeze', 7, 0.8);
+      yield s.set('squeeze', 5, 0.8);
       yield s.wait(0.6);
       if (i === 1) s.say('Smaller cap: the same fingers fit again.');
       yield s.set('hand', [x, 0, 0.32], 1.2);

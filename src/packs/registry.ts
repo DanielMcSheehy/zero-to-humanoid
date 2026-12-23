@@ -1,5 +1,6 @@
 import type { AnyChallenge } from '../core/challenge.ts';
 import { lessonById } from '../curriculum/index.ts';
+import type { Lesson } from '../lesson/lesson.ts';
 
 export interface Entry {
   id: string;
@@ -35,3 +36,15 @@ export async function loadChallenge(id: string): Promise<AnyChallenge> {
   if (!load) throw new Error(`No challenge named "${id}"`);
   return (await load()).default;
 }
+
+// The lesson of a challenge is the file next to it: `torque.lesson.ts` explains `torque.challenge.ts`.
+const lessonFiles = import.meta.glob<{ default: Lesson }>('/src/**/*.lesson.ts');
+const lessonLoaders = new Map<string, () => Promise<{ default: Lesson }>>();
+for (const [path, load] of Object.entries(lessonFiles)) {
+  const id = path.slice(path.lastIndexOf('/') + 1, -'.lesson.ts'.length);
+  if (!(path.replace('.lesson.ts', '.challenge.ts') in files)) throw new Error(`${path.slice(1)}: there is no ${id}.challenge.ts next to it`);
+  lessonLoaders.set(id, load);
+}
+/** Not every challenge has one yet; those just start. */
+export const hasLesson = (id: string): boolean => lessonLoaders.has(id);
+export const loadLesson = async (id: string): Promise<Lesson | undefined> => (await lessonLoaders.get(id)?.())?.default;

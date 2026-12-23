@@ -54,10 +54,12 @@ export default defineChallenge({
     const drops = Array.from({ length: DROPS }, (_, i) => sim.body(`drop_${i}`)), first = drops[0].id;
     const ghost = viz.ghost(rover), dots = viz.trail('signal', { beads: 14, every: 0, size: 0.013 });
     const spin = viz.arrow('velocity', { scale: 0.35 });
-    const error = hud.plot({ label: 'Error', unit: 'cm', min: -40, max: 40, seconds: 8, goal: [-10, 10], lines: [{ label: 'GPS', color: 'signal' }, { label: 'Best guess', color: 'player' }] });
+    const error = hud.plot({ label: 'Error', unit: 'cm', min: -40, max: 40, seconds: 8, goal: [-10, 10], lines: [{ label: 'GPS', color: 'signal' }, { label: 'Best guess', color: 'goal' }] });
     const wet = hud.gauge({ label: 'Rover is wet', unit: '%', min: 0, max: 100, color: 'danger' });
-    const guessTag = viz.label('best guess', 'player'), gpsTag = viz.label('GPS', 'signal'), wheelTag = viz.label('wheel count', 'velocity');
+    const guessTag = viz.label('best guess', 'goal'), gpsTag = viz.label('GPS', 'signal'), wheelTag = viz.label('wheel count', 'velocity');
     const at = new Vector3(), dot = new Vector3(), count = v(0, 0, 0) as { x: number; y: number; z: number };
+    const trusted = LEGS.map(() => 0); // average trust in each weather, for the lesson
+    let gap = 0; // from the prediction to the last GPS dot
     let leg = 0, rainAt = DRY, until: number = LEGS[0].seconds, guess = rover.pos.x, reading = guess, gps = 0, way = 1, hits = 0, rolled = 0, told = false;
 
     const again = (drop: typeof rover) => drop.place(at.set(rng.range(-0.95, 0.95), rng.range(-0.03, 0.03), CLOUD + rng.range(0, 0.08)));
@@ -89,12 +91,14 @@ export default defineChallenge({
         for (let i = 0; i < 2; i++) motors[i].ctrl = (way * SPEED * (1 + 0.3 * Math.sin(2.1 * sim.time))) / WHEEL;
 
         // Predict from the wheels at every step; correct with a share of the error when a GPS dot arrives.
+        if (leg < LEGS.length) trusted[leg] += (controls.trust.value / 100) * (dt / LEGS[leg].seconds);
         rolled = ((wheels[0].vel + wheels[1].vel) / 2) * WHEEL + CREEP;
         guess += rolled * dt;
         if ((gps -= dt) <= 0) {
           gps += GPS;
           reading = x + rng.gauss(0, noise);
-          guess += (controls.trust.value / 100) * (reading - guess);
+          gap = reading - guess;
+          guess += (controls.trust.value / 100) * gap;
           dots.add(dot.set(Math.max(-1.05, Math.min(1.05, reading)), -0.06, 0.27), dt);
         }
         umbrella.ctrl = Math.max(-0.85, Math.min(0.85, guess)) + 0.3; // the joint starts at x = -0.3
@@ -121,6 +125,13 @@ export default defineChallenge({
           fail(LEGS[leg].ice ? 'Soaked! The wheels slip here: their count is wrong.'
             : controls.trust.value < 4 ? 'Soaked! The wheel count crept away. It needs a little GPS.' : 'Soaked! The umbrella chased the jumping GPS dots.');
         }
+      },
+      live(n) {
+        n.K = controls.trust.value / 100;
+        n.gap = gap;
+        n.fix = n.K * gap;
+        n.storm = trusted[0];
+        n.ice = trusted[1];
       },
       progress: () => Math.min(1, sim.time / TOTAL),
       frame() {

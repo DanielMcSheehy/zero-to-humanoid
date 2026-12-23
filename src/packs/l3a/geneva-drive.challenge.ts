@@ -92,6 +92,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Turns per second', min: 0, max: 1, seconds: 6, lines: [{ label: 'Motor', color: 'velocity' }, { label: 'Wheel', color: 'signal' }] });
     driver.pos = Math.PI;
     let round = 0, dropped = 0, landed = 0, fall = 0;
+    let rested = 0, waited = 0; // seconds since the wheel stopped; the same, added up over all drops
     const wants = (i: number) => !full[i] && (ROUNDS[round].cups as readonly number[]).includes(i);
     const paint = () => {
       for (let i = 0; i < N; i++) {
@@ -111,9 +112,11 @@ export default defineChallenge({
         plot.push(driver.vel / 2 / Math.PI, Math.abs(wheel.vel) / 2 / Math.PI);
 
         const flying = dropped > landed;
+        rested = Math.abs(wheel.vel) < 0.05 ? rested + dt : 0;
         controls.drop.enabled = !flying && dropped < N;
         if (controls.drop.value && !flying && dropped < N) {
           dropped++;
+          waited += rested;
           fall = 0;
           sfx('pop');
         }
@@ -138,6 +141,12 @@ export default defineChallenge({
         paint();
       },
       progress: () => landed / N,
+      live(n) {
+        n.t_turn = 1 / ROUNDS[round].speed;
+        n.t_wait = (2 / 3) * n.t_turn; // six slots: the pin is out of them for 240 of 360 degrees
+        n.turning = rested === 0 ? 1 : 0;
+        n.after = dropped > 0 ? waited / dropped : 0;
+      },
       frame() {
         axis.z = driver.vel;
         turning.set(hub, axis);
