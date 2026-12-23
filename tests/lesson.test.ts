@@ -3,6 +3,8 @@ import { compute, parse, wrongIn } from '../src/lesson/formula.ts';
 import type { Lesson } from '../src/lesson/lesson.ts';
 import { defineLesson, numbersOf, shownAs, words } from '../src/lesson/lesson.ts';
 import { checkLesson } from './lesson-proof.ts';
+import { Pen } from '../src/lesson/pen.ts';
+import type { Ink } from '../src/lesson/pen.ts';
 import { noise, num, track } from '../src/lesson/time.ts';
 import { loadMujoco } from '../src/core/mujoco.ts';
 
@@ -61,6 +63,17 @@ it('a drag is shown like its symbol, unless it has a unit of its own', () => {
   expect(shownAs('x', drag, centimetres)).toEqual({ unit: 'cm', digits: 1, times: 100 });
   expect(shownAs('x', { ...drag, unit: 'm', digits: 2 }, centimetres)).toEqual({ unit: 'm', digits: 2, times: undefined });
   expect(shownAs('y', { ...drag, unit: 'mm', times: 1000 }, centimetres)).toEqual({ unit: 'mm', digits: undefined, times: 1000 });
+});
+
+it.each([0.1, 0.4, 3])('an arrow of length %f is longer than wide', (length) => {
+  const points: [number, number][] = [], note = (x: number, y: number) => void points.push([x, y]);
+  const ink = new Proxy({} as Record<string, unknown>, { get: (o, key: string) => o[key] ?? (key === 'moveTo' || key === 'lineTo' ? note : key.startsWith('create') ? () => ({ addColorStop() {} }) : () => {}) });
+  const pen = new Pen();
+  pen.begin(ink as unknown as Ink, 1200, 1000, 0);
+  pen.arrow(0, 0, length, 0, '#ff0000', { width: 0.4 });
+  const spread = (k: 0 | 1) => Math.max(...points.slice(-7).map((p) => p[k])) - Math.min(...points.slice(-7).map((p) => p[k]));
+  expect(spread(0)).toBeCloseTo(100 * length, 6);
+  expect(spread(1)).toBeLessThan(0.8 * spread(0));
 });
 
 describe('the proof of a lesson', async () => {

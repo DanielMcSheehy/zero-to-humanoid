@@ -58,17 +58,23 @@ function letters(sign: string): Element {
 }
 
 export type Mode = 'words' | 'signs' | 'numbers';
-/** One formula as native MathML, which screen readers can read. `set` puts new numbers in. */
+/** Below this share of their size, the letters of the strip are hard to read on a phone. */
+const LEAST = 0.85;
+/**
+ * One formula as native MathML, which screen readers can read. `set` puts new numbers in.
+ * With `split`, a formula that is too long goes on in a new line at its `=`, before its letters get too small.
+ */
 export class FormulaView {
   readonly el: Element;
   private readonly symbols: Symbols;
   private readonly mode: Mode;
   private readonly live: { key: string; text: Text; open: Text | undefined; close: Text | undefined; always: boolean }[] = [];
 
-  constructor(node: Node, symbols: Symbols, mode: Mode) {
+  constructor(node: Node, symbols: Symbols, mode: Mode, split = false) {
     this.symbols = symbols;
     this.mode = mode;
-    this.el = m('math', this.draw(node));
+    const { is } = node, sides = split && is === 'chain' && node.ops[0] in RELATIONS ? node : undefined;
+    this.el = sides ? h('span', { class: 'split' }, ...sides.of.map((side, i) => m('math', m('mrow', ...(i > 0 ? [between(RELATIONS[sides.ops[i - 1]])] : []), this.draw(side))))) : m('math', this.draw(node));
     this.el.classList.add('formula', mode);
   }
   set(n: Numbers): void {
@@ -84,7 +90,13 @@ export class FormulaView {
   fit(room: number, onlySmaller = false): void {
     const style = (this.el as MathMLElement).style, before = onlySmaller ? Number(style.getPropertyValue('--fit') || 1) : 1;
     if (!onlySmaller) style.removeProperty('--fit');
-    const wide = this.el.firstElementChild!.getBoundingClientRect().width;
+    const split = this.el.classList.contains('split'), width = () => (split ? this.el : this.el.firstElementChild!).getBoundingClientRect().width;
+    let wide = width();
+    if (split && room > 0 && (before * room) / wide < LEAST) {
+      // For good: a formula that jumped between one line and two would move the scene.
+      this.el.classList.add('stacked');
+      wide = width();
+    }
     if (room > 0 && wide > room) style.setProperty('--fit', ((0.97 * before * room) / wide).toFixed(3));
   }
 

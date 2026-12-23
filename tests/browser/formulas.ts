@@ -11,7 +11,7 @@ const MODES = ['words', 'signs', 'numbers'] as const;
 
 /** The card of a lesson and the strip of the game, with one formula. */
 function show(source: string, symbols: Symbols, n: Numbers): void {
-  const node = parse(source, symbols), views = [...MODES, 'words', 'numbers'].map((mode) => new FormulaView(node, symbols, mode as (typeof MODES)[number]));
+  const node = parse(source, symbols), views = [...MODES, 'words', 'numbers'].map((mode, i) => new FormulaView(node, symbols, mode as (typeof MODES)[number], i > 2));
   document.body.replaceChildren(
     h('div', { class: 'lesson', style: 'position: static; height: auto; overflow: visible; background: none; touch-action: auto' },
       h('div', { class: 'lesson-math', style: 'box-shadow: none' }, ...views.slice(0, 3).map((v) => h('div', {}, v.el)))),

@@ -106,6 +106,17 @@ describe.runIf(chrome)('every part of a formula can be seen', () => {
     for (const formula of FORMULAS) expect(await unseen(formula), formula).toEqual([]);
   });
 
+  it('a long fraction in the strip of a phone keeps letters that can be read', async () => {
+    await page.setViewport(SIZES[1]);
+    const rows = await page.evaluate((s, n) => {
+      (window as unknown as Shown).show('d = (a * b + e * c) / (a + e)', s, n);
+      return [...document.querySelectorAll('.strip .formula')].map((e) => ({ smallest: Math.min(...[...e.querySelectorAll('mi, mn')].map((x) => parseFloat(getComputedStyle(x).fontSize))), right: Math.max(...[...e.querySelectorAll('mi, mn')].map((x) => x.getBoundingClientRect().right)) }));
+    }, symbols, numbers);
+    expect(rows.map((r) => r.right < 390)).toEqual([true, true]);
+    expect(rows[0].smallest).toBeGreaterThan(9); // the names, 12.8 when they are short
+    expect(rows[1].smallest).toBeGreaterThan(13); // the numbers, 16.6 when they are short
+  });
+
   it('and one that cannot is found', async () => {
     const broken = await page.addStyleTag({ content: '.formula .root { background-image: none !important; }' });
     expect((await unseen('c = sqrt(b)')).join()).toMatch(/root .* of the lesson.*root .* of the strip/);

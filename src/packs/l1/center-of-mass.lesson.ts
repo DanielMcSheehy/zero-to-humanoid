@@ -45,8 +45,6 @@ export default defineLesson({
     m: { name: 'crates', color: 'force', unit: 'kg', digits: 1 },
     c: { name: 'their place', color: 'signal', unit: 'cm', times: 100 },
     // The same sum in two parts, short enough for the game.
-    R: { name: 'by the robot', color: 'signal', unit: 'cm', times: 100, digits: 1 },
-    C: { name: 'by the crates', color: 'force', unit: 'cm', times: 100, digits: 1 },
   },
   steps: [
     {
@@ -160,7 +158,7 @@ export default defineLesson({
     },
   ],
   live: {
-    formula: 'x = R + C',
+    formula: 'x = (M * r + m * c) / (M + m)',
     say: ({ next, side }) => (next > 0 ? `Feet: 12 cm to each side. Next: ${num(next, next % 1 ? 1 : 0)} kg on the ${side < 0 ? 'left' : 'right'}.` : 'Feet: 12 cm to each side. All crates are on.'),
   },
   won: ({ x, r, c, m }) => `The {m:${num(m)} kg} of crates sit {c:${num(Math.abs(c) * 100)} cm} to the right, outside your feet. You kept the robot {r:${num(Math.abs(r) * 100)} cm} to the left. Together they balance at {x:${num(Math.abs(x) * 100)} cm}, above the patch.`,
