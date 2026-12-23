@@ -143,7 +143,7 @@ At any moment: `viz.pop('+0.4 J', point, 'goal')`, `viz.puff(point, velocity?, {
 
 ## The proof
 
-`npm run proof -- -t l1/lever` runs one challenge, `-t l1/` a whole pack.
+`npm run proof -- -t l1/lever` runs one challenge, `-t l1/` a whole pack. Before a pull request run `npm run check -- l1`: type check, unit tests, build and the proof of that pack, as CI does when you touch only `src/packs/l1/`.
 It checks that texts and controls are complete, that 20 s of doing nothing and 30 s of random input (three times) do not pass, and that 40 visits leak nothing. The solution must pass, then its inputs without the script, at 20 frames a second and 2 s past the win. A failure names the challenge, the time and a `Fix:`.
 
 - `passed by itself`: `progress` is true at the start, or something falls into place.
