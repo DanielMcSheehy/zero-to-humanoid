@@ -216,7 +216,9 @@ class Game implements Mounted {
       this.el.append(this.debug);
       (window as { zth?: unknown }).zth = { session: this.session, stage };
     }
-    host.replaceChildren(this.el);
+    // The loading screen stays on top until the first picture is ready.
+    const loading = [...host.childNodes];
+    host.append(this.el);
 
     stage.show(this.el.querySelector<HTMLElement>('.scene')!, { root: this.root, camera: challenge.camera, mat: challenge.mat ?? { size: [2.4, 1.6] }, levelColor });
     canvas.tabIndex = 0;
@@ -255,10 +257,14 @@ class Game implements Mounted {
     stage.measure(this.session.viz.root, this.handleCorners());
     this.showSaved();
     this.fit();
-    this.raf = requestAnimationFrame((now) => {
-      this.last = now;
-      this.frame(now);
-      document.documentElement.dataset.ready = 'play';
+    void stage.prepare().then(() => {
+      if (signal.aborted) return;
+      for (const node of loading) node.remove();
+      this.raf = requestAnimationFrame((now) => {
+        this.last = now;
+        this.frame(now);
+        document.documentElement.dataset.ready = 'play';
+      });
     });
   }
 
