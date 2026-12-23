@@ -360,7 +360,7 @@ const TALL = 1.12, WIDE = 0.78;
  * Draws the robot into `host` (positioned, with a size), to turn by dragging or with the arrow keys.
  * `snap` starts with that layer flying in; `landed` is called when it sits.
  */
-export function mountRobot(host: HTMLElement, stage: Stage, done: ReadonlySet<number>, { snap, landed, levelColor = LEVEL_COLOR[0] }: { snap?: number; landed?: () => void; levelColor?: number } = {}): RobotView {
+export function mountRobot(host: HTMLElement, stage: Stage, done: ReadonlySet<number>, { snap, landed }: { snap?: number; landed?: () => void } = {}): RobotView {
   const robot = new Robot(), still = reducedMotion();
   let target = 0.42, frame = 0, last = 0, seen = true, aspect = 0;
   let resized = true;
@@ -374,7 +374,7 @@ export function mountRobot(host: HTMLElement, stage: Stage, done: ReadonlySet<nu
     // The stage zooms out on narrow hosts to protect the framing of a challenge; this figure is framed for its own host.
     const half = Math.max(TALL, WIDE / aspect) / 2 / DISTANCE, stageZoom = Math.max(1, 1.3 / aspect);
     stage.show(host, {
-      root: robot.root, levelColor, background: null,
+      root: robot.root, levelColor: LEVEL_COLOR[0], background: null,
       camera: { from: [0, -DISTANCE * 0.985, LOOK[2] + DISTANCE * 0.17], look: LOOK, fov: (2 * Math.atan(half / stageZoom) * 180) / Math.PI },
     });
     stage.orbit.enabled = false;

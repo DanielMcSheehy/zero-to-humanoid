@@ -16,10 +16,10 @@ import { Confetti } from './hud-confetti.ts';
 import { Text, icon } from './hud-parts.ts';
 import type { IconName } from './hud-parts.ts';
 import { Labels, Readouts } from './hud.ts';
+import { LAYERS } from './layers.ts';
 import { Pointer } from './pointer.ts';
 import { saves } from './saves.ts';
 import { playSound } from './sound.ts';
-import { MIN_ASPECT } from './stage.ts';
 import type { Stage } from './stage.ts';
 
 const LONGEST_FRAME = 0.05; // seconds caught up after a hitch
@@ -57,7 +57,7 @@ export function mountPlay(host: HTMLElement, stage: Stage, id: string): Mounted 
       const [mj, challenge] = await Promise.all([loadMujoco(), loadChallenge(id)]);
       const files = await loadFiles(challenge);
       if (!open) return;
-      game = new Game(host, stage, id, challenge, levelColor, broken, (events) => new Session(mj, challenge, files, events));
+      game = new Game(host, stage, id, level, challenge, broken, (events) => new Session(mj, challenge, files, events));
     } catch (error) {
       if (open) broken(error);
     }
@@ -86,9 +86,9 @@ function tool(name: IconName, label: string, key: string, onclick: () => void): 
 }
 
 class Game implements Mounted {
-  private readonly host: HTMLElement;
   private readonly stage: Stage;
   private readonly id: string;
+  private readonly level: number;
   private readonly challenge: AnyChallenge;
   private readonly next: string | undefined;
   private readonly onBroken: (error: unknown) => void;
@@ -105,14 +105,16 @@ class Game implements Mounted {
   private readonly resizer = new ResizeObserver(() => this.fit());
   private confetti: Confetti | undefined;
   private inspector: Mounted | undefined;
-  private reward: Mounted | undefined;
 
   private readonly el: HTMLElement;
   private readonly goal: HTMLElement;
+  private readonly done = h('span', { class: 'goal-done' });
   private readonly bar = h('i', { class: 'progress-fill' });
   private readonly percent = new Text();
   private readonly deck = h('div', { class: 'deck' });
   private readonly result = h('section', { class: 'result', role: 'status', hidden: true });
+  /** The control that had the keyboard focus before a card took its place. */
+  private returnTo: HTMLElement | undefined;
   private readonly told = h('p', { class: 'told', role: 'status', hidden: true });
   private readonly toldText = new Text();
   private readonly caption = h('div', { class: 'caption', role: 'status', hidden: true });
@@ -125,6 +127,7 @@ class Game implements Mounted {
   private readonly pauseButton: HTMLButtonElement;
   private readonly slowButton: HTMLButtonElement;
   private readonly muteButton: HTMLButtonElement;
+  private readonly lostNote = h('div', { class: 'told lost', role: 'alert', hidden: true }, 'The 3D picture is gone.', h('button', { type: 'button', onclick: () => location.reload() }, 'Reload'));
   private readonly pausedNote = h('button', { type: 'button', class: 'paused', hidden: true, onclick: () => this.pause(false) }, icon('play'), 'Paused');
   private readonly debug: HTMLElement | undefined;
 
@@ -143,10 +146,11 @@ class Game implements Mounted {
   private lastCrash = 0;
   private readonly cost = { step: 0, sync: 0, render: 0, frame: 16.7 };
 
-  constructor(host: HTMLElement, stage: Stage, id: string, challenge: AnyChallenge, levelColor: number, onBroken: (error: unknown) => void, create: (events: SessionEvents) => Session) {
-    this.host = host;
+  constructor(host: HTMLElement, stage: Stage, id: string, level: number, challenge: AnyChallenge, onBroken: (error: unknown) => void, create: (events: SessionEvents) => Session) {
+    const levelColor = LEVEL_COLOR[level - 1];
     this.stage = stage;
     this.id = id;
+    this.level = level;
     this.challenge = challenge;
     this.onBroken = onBroken;
     this.next = nextAfter(id);
@@ -173,15 +177,14 @@ class Game implements Mounted {
       point: (control, body) => this.pointer.point(control, body),
     });
 
-    const shellKey = (code: string, name: string) => h('kbd', {}, this.keys.challenge.has(code) ? `⇧ ${name}` : name);
-    this.hintButton = h('button', { type: 'button', class: 'helper', onclick: () => this.showHint() }, icon('hint'), h('span', {}, 'Hint'), shellKey('KeyH', 'H'));
-    this.solveButton = h('button', { type: 'button', class: 'helper', onclick: () => this.toggleSolution() }, icon('solution'), h('span', {}, 'Show solution'), shellKey('KeyS', 'S'));
+    this.hintButton = h('button', { type: 'button', class: 'helper', onclick: () => this.showHint() }, icon('hint'), h('span', {}, 'Hint'), this.shellKey('H'));
+    this.solveButton = h('button', { type: 'button', class: 'helper', onclick: () => this.toggleSolution() }, icon('solution'), h('span', {}, 'Show solution'), this.shellKey('S'));
     this.graphButton = h('button', { type: 'button', class: 'helper', hidden: true, 'aria-expanded': 'false', onclick: () => this.toggleInspector() }, icon('graph'), h('span', {}, 'ROS 2'));
     this.pauseButton = tool('pause', 'Pause', 'P', () => this.pause());
     this.slowButton = tool('slow', 'Slow motion', 'L', () => this.setSlow());
     this.muteButton = tool('sound', 'Mute', 'M', () => this.mute());
     this.goal = h('section', { class: 'goal' },
-      h('p', { class: 'goal-name' }, titleOf(id), h('span', { class: 'goal-done', hidden: !saves.passed(id) }, icon('check'), 'Solved')),
+      h('p', { class: 'goal-name' }, titleOf(id), this.done),
       h('p', { class: 'goal-hook' }, challenge.hook),
       h('h1', {}, challenge.goal),
       h('div', { class: 'progress' }, h('div', { class: 'progress-bar', 'aria-hidden': 'true' }, this.bar), h('span', { class: 'progress-text' }, h('span', { class: 'sr-only' }, 'Progress '), this.percent.node)),
@@ -193,10 +196,10 @@ class Game implements Mounted {
     this.el = h('main', { class: 'play', style: `--level: ${css(levelColor)}` },
       h('div', { class: 'scene' }, this.labels.el),
       this.goal,
-      h('div', { class: 'bottom' }, h('div', { class: 'says' }, this.pausedNote, this.told, this.hintBox, this.caption), this.deck, this.result),
+      h('div', { class: 'bottom' }, h('div', { class: 'says' }, this.lostNote, this.pausedNote, this.told, this.hintBox, this.caption), this.deck, this.result),
       this.readouts.el,
       h('nav', { class: 'top', 'aria-label': 'Game' },
-        h('a', { class: 'tool back', href: '#/', title: 'Menu (Esc)' }, icon('back'), h('span', {}, 'Menu')),
+        h('a', { class: 'tool back', href: '#/', 'aria-label': 'Menu', title: 'Menu (Esc)' }, icon('back'), h('span', {}, 'Menu')),
         h('div', { class: 'tools' }, this.slowButton, this.pauseButton, tool('reset', 'Start again', 'R', () => this.reset()), tool('view', 'Reset the view', 'V', () => stage.resetCamera()), this.muteButton,
           this.next !== undefined && tool('next', 'Next challenge', 'N', () => this.goNext()))),
       this.side);
@@ -229,11 +232,11 @@ class Game implements Mounted {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.letGo(); }, { signal });
     for (const query of [WIDE, LOW]) query.addEventListener('change', () => this.fit(), { signal });
     for (const box of [this.el, this.goal, this.deck, this.result, this.readouts.el, this.side, this.caption, this.hintBox]) this.resizer.observe(box);
-    this.abort.signal.addEventListener('abort', saves.onChange(() => this.showMute()));
+    this.abort.signal.addEventListener('abort', saves.onChange(() => this.showSaved()));
 
     ready = true;
     this.attach();
-    this.showMute();
+    this.showSaved();
     this.fit();
     this.raf = requestAnimationFrame((now) => {
       this.last = now;
@@ -243,9 +246,6 @@ class Game implements Mounted {
   }
 
   dispose(): void {
-    this.reward?.dispose();
-    this.reward = undefined;
-    if (this.abort.signal.aborted) return;
     this.abort.abort();
     cancelAnimationFrame(this.raf);
     clearTimeout(this.timer);
@@ -280,7 +280,7 @@ class Game implements Mounted {
     const t0 = performance.now();
     try {
       this.hands.update(dt);
-      if (!this.paused) {
+      if (!this.paused && !stage.lost) {
         this.debt += dt * (this.slow ? SLOW : 1);
         while (this.debt >= session.sim.dt) {
           this.debt -= session.sim.dt;
@@ -335,6 +335,8 @@ class Game implements Mounted {
     this.captionText.set(caption);
     if (this.caption.hidden !== (caption === '')) this.caption.hidden = caption === '';
     if (!this.told.hidden && now > this.saidUntil) this.told.hidden = true;
+    const { lost } = this.stage;
+    if (this.labels.el.hidden !== lost) this.lostNote.hidden = !(this.labels.el.hidden = lost);
     if ((session.ros !== undefined) !== this.hasRos) this.syncRos();
   }
 
@@ -362,6 +364,10 @@ class Game implements Mounted {
       ['KeyS', on(() => this.toggleSolution())], ['KeyM', on(() => this.mute())], ['KeyN', on(() => this.goNext())],
       ['KeyL', on(() => this.setSlow())], ['KeyV', on(() => this.stage.resetCamera())],
     ]);
+  }
+  /** What to press for an action of the game: with Shift when the challenge uses the letter itself. */
+  private shellKey(letter: string): HTMLElement {
+    return h('kbd', {}, this.keys.challenge.has(`Key${letter}`) ? `⇧ ${letter}` : letter);
   }
   private cameraKeys(): Map<string, KeyAction> {
     const turn = (yaw: number, pitch: number, zoom = 1): KeyAction => ({ down: () => this.stage.turn(yaw, pitch, zoom) });
@@ -449,10 +455,14 @@ class Game implements Mounted {
   private mute(): void {
     saves.muted = !saves.muted;
   }
-  private showMute(): void {
+  private showSaved(): void {
     this.muteButton.replaceChildren(icon(saves.muted ? 'muted' : 'sound'));
     this.muteButton.setAttribute('aria-label', saves.muted ? 'Sound on' : 'Mute');
     this.muteButton.classList.toggle('on', saves.muted);
+    const by = saves.passed(this.id), helped = by === 'solution';
+    this.done.hidden = !by;
+    this.done.classList.toggle('helped', helped);
+    this.done.replaceChildren(icon(helped ? 'hint' : 'check'), helped ? 'With help' : 'Solved');
   }
 
   // Results
@@ -463,15 +473,15 @@ class Game implements Mounted {
     clearTimeout(this.timer);
     this.timer = window.setTimeout(() => this.showResult('fail',
       h('div', {}, h('h2', {}, 'Not yet'), h('p', {}, reason)),
-      h('div', { class: 'result-buttons' }, h('button', { type: 'button', class: 'main', onclick: () => this.reset() }, icon('reset'), 'Try again', h('kbd', {}, 'R')))), 500);
+      h('div', { class: 'result-buttons' },
+        h('button', { type: 'button', class: 'main', onclick: () => this.reset() }, icon('reset'), 'Try again', this.shellKey('R')),
+        h('button', { type: 'button', onclick: () => this.showHint() }, icon('hint'), 'Hint', this.shellKey('H')))), 500);
   }
 
-  private completed: number | undefined;
   private passed(assisted: boolean): void {
     playSound('win');
     this.told.hidden = true;
-    const { levelCompleted } = saves.markPassed(this.id, assisted ? 'solution' : 'self');
-    this.completed ??= levelCompleted;
+    saves.markPassed(this.id, assisted ? 'solution' : 'self');
     if (!reducedMotion()) {
       const { size } = this.challenge.mat ?? { size: [2.4, 1.6] as const };
       const center = this.stage.orbit.target.clone().setZ(0);
@@ -487,43 +497,36 @@ class Game implements Mounted {
     this.timer = window.setTimeout(() => this.showPassed(), ms);
   }
   private showPassed(): void {
-    const assisted = this.session.assisted, reward = this.completed, next = this.next;
+    const { next, session: { assisted } } = this;
+    // Every way out of here passes the reward first, see main.ts.
+    const reward = saves.rewardWaits(this.level), retry = next === undefined || (assisted && !reward);
     this.hintBox.hidden = this.told.hidden = true;
-    this.goal.querySelector<HTMLElement>('.goal-done')!.hidden = false;
-    const again = h('button', { type: 'button', class: assisted ? 'main' : '', onclick: () => this.reset() }, icon('reset'), assisted ? 'Try it yourself' : 'Play again', h('kbd', {}, 'R'));
-    const go = reward !== undefined
-      ? h('button', { type: 'button', class: 'main', onclick: () => void this.showReward(reward) }, icon('check'), `Level ${reward} complete`)
-      : next !== undefined && h('a', { class: assisted ? '' : 'main', href: `#/play/${next}` }, icon('next'), h('span', {}, `Next: ${titleOf(next)}`), h('kbd', {}, 'N'));
+    const again = h('button', { type: 'button', class: retry ? 'main' : '', onclick: () => this.reset() }, icon('reset'), assisted ? 'Try it yourself' : 'Play again', this.shellKey('R'));
+    const go = next !== undefined && h('a', { class: retry ? '' : 'main', href: `#/play/${next}` }, icon(reward ? 'check' : 'next'),
+      h('span', {}, reward ? `Add the ${LAYERS[this.level - 1][0].toLowerCase()} to your robot` : `Next: ${titleOf(next)}`), this.shellKey('N'));
     this.showResult('pass',
       h('div', {},
         h('h2', {}, icon('check'), assisted ? 'That is how it works' : 'Solved!'),
         assisted && h('p', { class: 'result-note' }, 'You watched the solution. Now see if your hands can do it.'),
         h('p', {}, h('small', {}, 'On a real robot'), this.challenge.why)),
-      h('div', { class: 'result-buttons' }, ...(assisted ? [again, go] : [go, again]), h('a', { href: '#/' }, icon('menu'), 'Menu')),
+      h('div', { class: 'result-buttons' }, ...(retry ? [again, go] : [go, again]), h('a', { href: '#/' }, icon('menu'), 'Menu')),
       h('button', { type: 'button', class: 'close', 'aria-label': 'Close and keep playing', onclick: () => this.showResult() }, icon('close')));
   }
 
-  /** Puts a card in the place of the controls, or brings the controls back. */
+  /**
+   * Puts a card in the place of the controls, or brings the controls back. The keyboard focus goes along;
+   * a mouse or a finger has already cleared it on pressing.
+   */
   private showResult(kind?: 'pass' | 'fail', ...content: (Node | false)[]): void {
+    const focused = document.activeElement, fromDeck = this.deck.contains(focused), fromCard = this.result.contains(focused);
     this.result.hidden = kind === undefined;
     this.deck.hidden = kind !== undefined;
     this.result.className = `result ${kind ?? ''}`;
     this.result.replaceChildren(...content.filter((x) => x !== false));
-  }
-
-  /** The new part snaps onto the robot. That screen needs the stage, so the challenge closes first. */
-  private async showReward(level: number): Promise<void> {
-    try {
-      const { mountLevelReward } = await import('./menu.ts');
-      if (this.abort.signal.aborted) return;
-      this.dispose();
-      this.host.replaceChildren();
-      playSound('level');
-      this.reward = mountLevelReward(this.host, this.stage, level, () => { location.hash = '#/'; });
-    } catch (error) {
-      console.warn(error);
-      location.hash = '#/';
-    }
+    if (kind && fromDeck) {
+      this.returnTo = focused as HTMLElement;
+      this.result.querySelector<HTMLElement>('.main')!.focus();
+    } else if (!kind && fromCard) this.returnTo?.focus();
   }
 
   // ROS
@@ -565,25 +568,22 @@ class Game implements Mounted {
 
   /** Tells the stage which edges are covered by panels, so that the action stays in the open. */
   private fit(): void {
-    const all = this.el.getBoundingClientRect();
-    const box = (el: HTMLElement) => el.getBoundingClientRect();
+    const { stage, el: { clientWidth: width, clientHeight: height }, goal, side, readouts: { el: readouts } } = this;
+    // Unlike getBoundingClientRect, offsets leave out the slide of a message or card that is just appearing.
+    const under = (el: HTMLElement) => height - (el.offsetParent as HTMLElement).offsetTop - el.offsetTop;
     const card = this.result.hidden ? this.deck : this.result;
-    const below = card.offsetParent ? all.bottom - box(card).top : 0;
-    const beside = this.side.hidden ? 0 : all.right - box(this.side).left;
-    const hidden = this.readouts.el.offsetParent === null;
-    if (WIDE.matches) {
-      const right = hidden ? beside : all.right - box(this.readouts.el).left;
-      // Moves the view clear of the goal card as far as that costs no size.
-      const spare = all.width - right - MIN_ASPECT * (all.height - 64 - below);
-      this.stage.setInsets(64, right, below + 6, Math.max(0, Math.min(box(this.goal).right - all.left, spare)));
-    } else if (LOW.matches) {
-      this.stage.setInsets(8, Math.max(beside, all.right - box(card).left), 8, box(this.goal).right - all.left);
-    } else {
-      // On a phone the caption and the hint would cover the action as well.
-      const line = [this.caption, this.hintBox].find((el) => !el.hidden);
-      const covered = this.side.hidden ? (line ? all.bottom - box(line).top : below) : all.bottom - box(this.side).top;
-      this.stage.setInsets((hidden ? box(this.goal) : box(this.readouts.el)).bottom - all.top, 0, covered, 0);
+    const beside = side.hidden ? 0 : width - side.offsetLeft;
+    if (LOW.matches) {
+      const column = (card.offsetParent as HTMLElement).offsetLeft;
+      stage.setInsets(8, Math.max(beside, width - column), 8, goal.offsetLeft + goal.offsetWidth);
+      return;
     }
+    const sheet = !WIDE.matches && !side.hidden, above = readouts.offsetParent ? readouts : goal;
+    const top = WIDE.matches ? 64 : above.offsetTop + above.offsetHeight, right = WIDE.matches ? beside : 0;
+    stage.setInsets(top, right, sheet ? height - side.offsetTop : under(card) + 6, 0);
+    // The hint is above the caption. They move the view only when they would cover the mat; a short `told` never does.
+    const line = [this.hintBox, this.caption].find((el) => !el.hidden);
+    if (line && !sheet && stage.matBottom() > height - under(line)) stage.setInsets(top, right, under(line), 0);
   }
 
   private showDebug(): void {

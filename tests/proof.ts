@@ -1,42 +1,49 @@
-import { describe, expect, test } from 'vitest';
+import { describe, test } from 'vitest';
 import type { AnyChallenge } from '../src/core/challenge.ts';
 import type { ControlSet, ControlSpec, GrabState } from '../src/core/controls.ts';
 import { live, loadMujoco } from '../src/core/mujoco.ts';
 import { Rng } from '../src/core/rng.ts';
 import { loadFiles, Session } from '../src/core/session.ts';
 import type { Files } from '../src/core/session.ts';
-import { lessonById, lessons, levels } from '../src/curriculum/index.ts';
-import { allEntries, builtIds, isBuilt, loadChallenge } from '../src/packs/registry.ts';
+import { loadChallenge } from '../src/packs/registry.ts';
+import type { Entry } from '../src/packs/registry.ts';
 
 /**
  * The automated proof: what every challenge must do before a person plays it.
- * One challenge only: `npx vitest run tests/proof.test.ts -t l1/torque`.
+ * One challenge only: `npm run proof -- -t l1/torque`.
+ * The four files proof-*.test.ts share the challenges out, so that they run in parallel.
  */
 const IDLE = 20, MONKEY = 30, SEEDS = [1, 2, 3], SOLVE = 120, CYCLES = 40, WARM_UP = 10;
-const FRAME = 1 / 60;
+const FRAME = 1 / 60, SLOW_FRAME = 1 / 20, AFTER = 2;
+
+const sources = import.meta.glob<string>('../src/packs/*/*.challenge.ts', { query: '?raw', import: 'default' });
 
 const mj = await loadMujoco();
 const failWith = (what: string, fix: string): never => { throw new Error(`${what}\nFix: ${fix}`); };
 
-/** Plays for some simulated seconds the way the page does: fixed steps, 60 frames a second. */
+/** Plays for some simulated seconds the way the page does: fixed steps, and a frame now and then. */
 class Player {
   readonly session: Session;
+  steps = 0;
+  private readonly frame: number;
   private nextFrame = 0;
   private time = 0;
-  constructor(session: Session) {
+  constructor(session: Session, frame = FRAME) {
     this.session = session;
+    this.frame = frame;
   }
   /** Returns the seconds played when `until` came true, or undefined. */
   play(seconds: number, beforeFrame: () => void, until: () => boolean): number | undefined {
     const end = this.time + seconds;
     while (this.time < end) {
       if (this.time >= this.nextFrame) {
-        this.nextFrame += FRAME;
+        this.nextFrame += this.frame;
         checkWarnings(this.session); // before the next input: a restart forgets them
         beforeFrame();
         this.session.frame();
       }
       this.session.step();
+      this.steps++;
       this.time += this.session.sim.dt;
       if (until()) return seconds - (end - this.time);
     }
@@ -51,6 +58,26 @@ function checkWarnings(session: Session): void {
     failWith(`MuJoCo warned about ${warnings.join(', ')}`,
       'CONTACTFULL or CNSTRFULL: raise `memory` in bench(). BADCTRL: an actuator got NaN. INERTIA or BADQ...: the model is unstable, use a smaller timestep, more damping or softer contacts.');
   }
+}
+
+interface Input { step: number; repeat(controls: ControlSet): void }
+
+/** Notes everything that is done to the controls from now on, and at which step. */
+function record(player: Player): Input[] {
+  const inputs: Input[] = [], { controls } = player.session;
+  const watch = <K extends 'set' | 'grab' | 'moveGrab' | 'letGo'>(method: K) => {
+    const real = controls[method] as (...args: unknown[]) => void;
+    controls[method] = ((...args: unknown[]) => {
+      const copy = structuredClone(args); // vectors are reused by the caller
+      inputs.push({ step: player.steps, repeat: (other) => (other[method] as typeof real).apply(other, copy) });
+      real.apply(controls, args);
+    }) as ControlSet[K];
+  };
+  watch('set');
+  watch('grab');
+  watch('moveGrab');
+  watch('letGo');
+  return inputs;
 }
 
 /** Presses everything at random, but only in ways the page allows too. */
@@ -140,31 +167,7 @@ function checkWords(challenge: AnyChallenge): string[] {
   return wrong;
 }
 
-test('the curriculum has 9 levels and 179 challenges with unique ids', () => {
-  expect(levels.map((l) => l.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  expect(lessons.length).toBe(179);
-  expect(lessonById.size, 'an id appears twice in docs/CURRICULUM.md').toBe(179);
-  for (const l of lessons) expect(l.name && l.lesson && l.section.pack, `${l.id} has a name, a lesson and a pack`).toBeTruthy();
-});
-
-test('every challenge file sits in the folder of its curriculum section', () => {
-  const wrong = allEntries().filter((e) => !e.lab && lessonById.get(e.id)?.section.pack !== e.pack).map((e) => {
-    const pack = lessonById.get(e.id)?.section.pack;
-    return `src/packs/${e.pack}/${e.id}.challenge.ts: ${pack ? `move it to src/packs/${pack}/` : 'no such id in docs/CURRICULUM.md; the file name must be the id'}`;
-  });
-  expect(wrong).toEqual([]);
-  const clash = allEntries().filter((e) => e.lab && lessonById.has(e.id)).map((e) => e.id);
-  expect(clash, 'lab examples must not take the id of a real challenge').toEqual([]);
-});
-
-test('the registry knows menu challenges from lab examples', async () => {
-  expect(isBuilt('showcase')).toBe(true);
-  expect(isBuilt('no-such-thing')).toBe(false);
-  expect(builtIds()).not.toContain('showcase');
-  await expect(loadChallenge('no-such-thing')).rejects.toThrow(/no-such-thing/);
-});
-
-describe.each(allEntries().map((e) => ({ ...e, name: `${e.pack}/${e.id}` })))('$name', ({ id, name }) => {
+export const prove = (entries: Entry[]) => describe.each(entries.map((e) => ({ id: e.id, name: `${e.pack}/${e.id}` })))('$name', ({ id, name }) => {
   let challenge: AnyChallenge, files: Files;
 
   const enter = async () => {
@@ -177,10 +180,10 @@ describe.each(allEntries().map((e) => ({ ...e, name: `${e.pack}/${e.id}` })))('$
     }
   };
   /** Runs one attempt and names the challenge and the moment in every error. */
-  const attempt = async (what: string, body: (session: Session) => void) => {
+  const attempt = async <T>(what: string, body: (session: Session) => T): Promise<T> => {
     const session = await enter();
     try {
-      body(session);
+      return body(session);
     } catch (error) {
       throw new Error(`${name}, ${what}, at ${session.sim.time.toFixed(2)} s: ${(error as Error).message}`, { cause: error });
     } finally {
@@ -193,6 +196,12 @@ describe.each(allEntries().map((e) => ({ ...e, name: `${e.pack}/${e.id}` })))('$
     if (wrong.length > 0) failWith(`${name}:\n- ${wrong.join('\n- ')}`, 'the fields at the top of the challenge file.');
   });
   const enterOnly = async () => ({ challenge: (challenge ??= await loadChallenge(id)) });
+
+  test('uses no random numbers but `rng`', async () => {
+    if (/\bMath\.random\b/.test(await sources[`../src/packs/${name}.challenge.ts`]())) {
+      failWith(`${name} uses Math.random, so its solution will not replay`, 'use the seeded `rng` that `start` and `mjcf` get.');
+    }
+  });
 
   test(`does not pass when nobody plays for ${IDLE} s`, () => attempt('left alone', (session) => {
     const passed = new Player(session).play(IDLE, () => {}, () => session.state === 'passed');
@@ -210,17 +219,44 @@ describe.each(allEntries().map((e) => ({ ...e, name: `${e.pack}/${e.id}` })))('$
     if (passed !== undefined) failWith(`random input passed it after ${passed.toFixed(1)} s`, 'ask for the state to be held longer (`hold`), or make the goal narrower.');
   }));
 
-  test('its solution passes', () => attempt('solution', (session) => {
-    session.startSolution();
-    let said = '';
-    const over = () => session.state !== 'playing' || !session.solving;
-    const seconds = new Player(session).play(SOLVE, () => { said = session.solver?.caption || said; }, over);
-    if (session.state === 'passed') return;
-    const where = `progress ${session.progress.toFixed(2)}, last caption "${said}"`;
-    if (session.state === 'failed') failWith(`the solution ran into fail() (${where})`, 'the solution script.');
-    if (seconds === undefined) failWith(`not solved within ${SOLVE} simulated seconds (${where})`, 'make the solution shorter.');
-    failWith(`the solution ended without passing (${where})`, 'the solution script; end with `s.until` or `s.wait` if the goal must be held.');
-  }));
+  test('its solution passes, also without its script and at 20 frames a second', async () => {
+    let inputs: Input[] = [], steps = 0;
+    await attempt('solution', (session) => {
+      session.startSolution();
+      const player = new Player(session);
+      inputs = record(player);
+      let said = '';
+      const over = () => session.state !== 'playing' || !session.solving;
+      const seconds = player.play(SOLVE, () => { said = session.solver?.caption || said; }, over);
+      steps = player.steps;
+      if (session.state === 'passed') return;
+      const where = `progress ${session.progress.toFixed(2)}, last caption "${said}"`;
+      if (session.state === 'failed') failWith(`the solution ran into fail() (${where})`, 'the solution script.');
+      if (seconds === undefined) failWith(`not solved within ${SOLVE} simulated seconds (${where})`, 'make the solution shorter.');
+      failWith(`the solution ended without passing (${where})`, 'the solution script; end with `s.until` or `s.wait` if the goal must be held.');
+    });
+
+    /** Does the same at the same steps, with no script. True when it passes at the same step again. */
+    const replay = (frame: number) => attempt(`solution replayed at ${Math.round(1 / frame)} frames a second`, (session) => {
+      const player = new Player(session, frame);
+      let next = 0;
+      const act = () => { while (inputs[next]?.step === player.steps) inputs[next++].repeat(session.controls); };
+      act();
+      player.play(SOLVE, () => {}, () => (act(), session.state !== 'playing' || player.steps === steps));
+      if (session.state !== 'passed' || player.steps !== steps) return false;
+      try {
+        player.play(AFTER, () => {}, () => false);
+      } catch (error) {
+        failWith(`after the win: ${(error as Error).message}`, '`step` and `frame` go on after a pass, so nothing may run past the end of a list such as `balls[turn]`.');
+      }
+      return true;
+    });
+    if (await replay(SLOW_FRAME)) return;
+    if (await replay(FRAME)) {
+      failWith(`${name}: the solution passes at 60 frames a second, but the same inputs do not pass at the same moment at 20`, 'a rule depends on `frame`. Move everything that `step` or `progress` reads out of `frame` into `step`.');
+    }
+    failWith(`${name}: the inputs of the solution do not pass at the same moment without its script`, 'the script changes the game behind the back of the controls. It may read `s.run` and `s.sim`, but only `s.set`, `s.hold`, `s.tap` and `s.drag` may change things.');
+  });
 
   test(`frees everything after ${CYCLES} visits`, async () => {
     const before = live.objects;

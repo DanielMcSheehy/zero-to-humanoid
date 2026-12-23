@@ -9,7 +9,7 @@ const DATA_F64 = [
   'act', 'actuator_force', 'actuator_length', 'actuator_velocity', 'cfrc_ext', 'ctrl', 'cvel', 'energy', 'flexvert_xpos',
   'geom_xmat', 'geom_xpos', 'geom_xquat', 'mocap_pos', 'mocap_quat', 'qacc', 'qfrc_actuator', 'qfrc_applied', 'qfrc_bias',
   'qfrc_constraint', 'qfrc_passive', 'qpos', 'qvel', 'sensordata', 'site_xmat', 'site_xpos', 'site_xquat', 'subtree_com',
-  'ten_length', 'ten_velocity', 'wrap_xpos', 'xanchor', 'xaxis', 'xfrc_applied', 'xipos', 'xmat', 'xpos', 'xquat',
+  'ten_length', 'ten_velocity', 'wrap_xpos', 'xanchor', 'xaxis', 'xfrc_applied', 'ximat', 'xipos', 'xmat', 'xpos', 'xquat',
 ] as const;
 const DATA_I32 = ['ten_wrapadr', 'ten_wrapnum', 'wrap_obj'] as const;
 const DATA_U8 = ['eq_active', 'arena'] as const;
@@ -24,7 +24,8 @@ const MODEL_F64 = [
 const MODEL_F32 = ['geom_rgba', 'hfield_data', 'mat_rgba', 'mesh_normal', 'mesh_vert', 'tendon_rgba', 'flex_rgba'] as const;
 const MODEL_I32 = [
   'actuator_ctrladr', 'actuator_outadr', 'body_dofadr', 'body_geomadr', 'body_geomnum', 'body_jntadr', 'body_jntnum', 'body_mocapid',
-  'body_parentid', 'body_rootid', 'body_weldid', 'flex_dim', 'flex_elem', 'flex_elemadr', 'flex_elemdataadr', 'flex_elemnum',
+  'body_parentid', 'body_rootid', 'body_weldid', 'eq_obj1id', 'eq_obj2id', 'eq_objtype', 'eq_type',
+  'flex_dim', 'flex_elem', 'flex_elemadr', 'flex_elemdataadr', 'flex_elemnum',
   'flex_matid', 'flex_shell', 'flex_shelldataadr', 'flex_shellnum', 'flex_vertadr', 'flex_vertnum', 'geom_bodyid', 'geom_dataid',
   'geom_group', 'geom_matid', 'geom_type', 'hfield_adr', 'hfield_ncol', 'hfield_nrow', 'jnt_bodyid', 'jnt_dofadr', 'jnt_qposadr',
   'jnt_type', 'mesh_face', 'mesh_faceadr', 'mesh_facenormal', 'mesh_facenum', 'mesh_normaladr', 'mesh_vertadr', 'mesh_vertnum', 'sensor_adr',

@@ -81,7 +81,7 @@
   color: white;
   font: 600 0.9rem/1 var(--display);
 }
-.layer-name { overflow: hidden; font: 500 0.95rem/1.15 var(--display); text-overflow: ellipsis; white-space: nowrap; }
+.layer-name { font: 500 0.95rem/1.15 var(--display); }
 .layer-count { display: grid; color: var(--ink-soft); font-size: 0.76rem; letter-spacing: -0.04em; }
 .layer-count svg { width: 18px; height: 18px; fill: var(--deep); }
 .layer-bar, .total-bar { overflow: hidden; border-radius: 9px; background: var(--hole); }
@@ -324,7 +324,7 @@
   .tray-side { grid-column: auto; flex-direction: column; align-items: flex-end; }
 }
 @media (width >= 1000px) {
-  .menu { display: grid; grid-template-columns: 430px minmax(0, 940px); justify-content: center; }
+  .menu { display: grid; grid-template-columns: clamp(430px, 39vw, 500px) minmax(0, 940px); justify-content: center; }
   .bench {
     position: sticky;
     top: 0;
@@ -336,8 +336,8 @@
     scrollbar-width: thin;
   }
   .bench h1 { font-size: 2.9rem; }
-  .assembly { flex: 1; min-height: 390px; max-height: 520px; }
-  .layers { align-content: center; }
+  .assembly { flex: 1; grid-template-columns: minmax(0, 1fr) 200px; min-height: 390px; max-height: 620px; }
+  .layers { height: 100%; }
   .layer { min-height: 40px; }
   .trays { width: 100%; margin: 0; padding-top: 26px; }
 }

@@ -4,6 +4,8 @@ import type { BodyRef, Sim } from './sim.ts';
 import { velocityAt } from './sim.ts';
 
 const STIFFNESS = 14; // rad/s: how eagerly a freely held body follows the hand
+const CALM = 12; // 1/s: how fast a freely held body stops turning
+const PALM = 0.1; // metres: the hand turns a body with at most `maxForce` at this distance
 
 interface Grip { state: GrabState; bodies: Map<string, BodyRef>; maxForce: number }
 
@@ -13,6 +15,7 @@ export class Grabber {
   private readonly grips: Grip[] = [];
   private readonly vel = new Vector3();
   private readonly quat = new Quaternion();
+  private readonly torque = new Vector3();
 
   constructor(sim: Sim, controls: ControlSet) {
     this.sim = sim;
@@ -43,6 +46,19 @@ export class Grabber {
         .addScaledVector(this.vel, -2 * mass * STIFFNESS)
         .clampLength(0, maxForce);
       body.push(state.force, state.point);
+      this.calm(body, maxForce);
     }
+  }
+
+  /** The spring damps the held point only, so a free body would go on turning around it. */
+  private calm(body: BodyRef, maxForce: number): void {
+    const { model, data } = this.sim, { spin, id } = body, joint = model.body_jntadr[id];
+    if (joint < 0 || model.jnt_type[joint] !== 0) return;
+    this.torque.set(0, 0, 0);
+    for (let k = 0; k < 3; k++) { // one principal axis of its inertia at a time
+      const axis = this.vel.set(data.ximat[9 * id + k], data.ximat[9 * id + 3 + k], data.ximat[9 * id + 6 + k]);
+      this.torque.addScaledVector(axis, -CALM * model.body_inertia[3 * id + k] * axis.dot(spin));
+    }
+    body.twist(this.torque.clampLength(0, maxForce * PALM));
   }
 }

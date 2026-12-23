@@ -7,6 +7,8 @@ import { ContactReader } from './contacts.ts';
 import type { Contact } from './contacts.ts';
 
 export type Vec3 = Readonly<{ x: number; y: number; z: number }>;
+/** A body or a geom, also the read-only ones of a solution. */
+type Solid = Pick<BodyRef | GeomRef, 'owns'>;
 type Obj = 'BODY' | 'JOINT' | 'GEOM' | 'SITE' | 'ACTUATOR' | 'SENSOR' | 'TENDON' | 'EQUALITY';
 type DoubleBuffer = InstanceType<MainModule['DoubleBuffer']>;
 
@@ -152,23 +154,20 @@ export class Sim {
     return out.divideScalar(mass);
   }
 
-  /** Total normal force in newtons between two geoms or bodies; with one argument, on everything it touches. */
-  contactForce(a: BodyRef | GeomRef, b?: BodyRef | GeomRef): number {
+  /**
+   * Total normal force in newtons between two geoms or bodies; with one argument, on everything else it touches.
+   * A body counts with everything attached below it.
+   */
+  contactForce(a: Solid, b?: Solid): number {
     const { contacts } = this;
     let sum = 0;
-    for (let i = 0; i < contacts.length; i++) {
-      const c = contacts[i];
-      if ((a.owns(c.geom1) && (!b || b.owns(c.geom2))) || (a.owns(c.geom2) && (!b || b.owns(c.geom1)))) sum += c.normalForce;
-    }
+    for (let i = 0; i < contacts.length; i++) if (joins(contacts[i], a, b)) sum += contacts[i].normalForce;
     return sum;
   }
 
-  touching(a: BodyRef | GeomRef, b?: BodyRef | GeomRef): boolean {
+  touching(a: Solid, b?: Solid): boolean {
     const { contacts } = this;
-    for (let i = 0; i < contacts.length; i++) {
-      const c = contacts[i];
-      if ((a.owns(c.geom1) && (!b || b.owns(c.geom2))) || (a.owns(c.geom2) && (!b || b.owns(c.geom1)))) return true;
-    }
+    for (let i = 0; i < contacts.length; i++) if (joins(contacts[i], a, b)) return true;
     return false;
   }
 
@@ -286,8 +285,12 @@ export class BodyRef extends Ref {
     }
   }
 
+  /** The geom belongs to this body or to one attached below it. */
   owns(geom: number): boolean {
-    return this.sim.model.geom_bodyid[geom] === this.id;
+    const { geom_bodyid, body_parentid } = this.sim.model;
+    let b = geom_bodyid[geom];
+    while (b > this.id) b = body_parentid[b]; // a parent always has the lower number
+    return b === this.id;
   }
 }
 
@@ -343,7 +346,29 @@ export class TendonRef extends Ref {
 
 export class EqualityRef extends Ref {
   get active(): boolean { return this.sim.data.eq_active[this.id] === 1; }
-  set active(on: boolean) { this.sim.data.eq_active[this.id] = on ? 1 : 0; }
+  /** A weld between bodies holds them as they are at the moment it is switched on. */
+  set active(on: boolean) {
+    if (on && !this.active) this.holdPose();
+    this.sim.data.eq_active[this.id] = on ? 1 : 0;
+  }
+
+  private holdPose(): void {
+    const { mj, model, data, rawModel, rawData } = this.sim, { id } = this;
+    if (model.eq_type[id] !== mj.mjtEq.mjEQ_WELD.value || model.eq_objtype[id] !== mj.mjtObj.mjOBJ_BODY.value) return;
+    mj.mj_kinematics(rawModel, rawData); // xpos and xquat are one step old, or older after `place`
+    const a = model.eq_obj1id[id], b = model.eq_obj2id[id], at = 11 * id; // eq_data: anchor in b, its place in a, turn from a to b
+    const back = quatFrom(new Quaternion(), data.xquat, 4 * a).invert(), turn = quatFrom(new Quaternion(), data.xquat, 4 * b);
+    const anchor = new Vector3().fromArray(model.eq_data, at).applyQuaternion(turn);
+    for (let k = 0; k < 3; k++) anchor.setComponent(k, anchor.getComponent(k) + data.xpos[3 * b + k] - data.xpos[3 * a + k]);
+    pos3(model.eq_data, at + 3, anchor.applyQuaternion(back));
+    quat4(model.eq_data, at + 6, turn.premultiply(back));
+  }
+}
+
+/** The contact is between `a` and `b`, or between `a` and anything that is not part of it. */
+function joins(c: Contact, a: Solid, b: Solid | undefined): boolean {
+  const first = a.owns(c.geom1), second = a.owns(c.geom2);
+  return b ? (first && b.owns(c.geom2)) || (second && b.owns(c.geom1)) : first !== second;
 }
 
 function pos3(out: Float64Array, i: number, v: Vec3): void {

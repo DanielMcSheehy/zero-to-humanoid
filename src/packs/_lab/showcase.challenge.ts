@@ -112,12 +112,16 @@ export default defineChallenge({
     const load = hud.gauge({ label: 'Scale', unit: 'N', min: 0, max: 15, digits: 1, color: 'force', goal: [9, 11] });
 
     // 3. Vectors that are reused, so that nothing is created while playing.
-    const at = trolley.pos.clone(), push = v(0, 0, 0), top = v(0, 0, 0), foot = v(0, 0, 0.02), torque = v(0, 0, 0), held = hold(1);
-    const scaleTop = v(-0.3, 0.35, 0.3), puffAt = v(0, 0, 0), breeze = v(1.5, 0, 0), gustOf = { count: 4, size: 0.028 };
+    const at = trolley.pos.clone(), push = v(0, 0, 0), top = v(0, 0, 0), foot = v(0, 0, 0), torque = v(0, 0, 0), held = hold(1);
+    const scaleTop = v(-0.3, 0.35, 0.3), spot = v(0, 0, 0), recoil = v(-0.2, 0, 0.1), breeze = v(1.5, 0, 0), gustOf = { count: 4, size: 0.028 };
     let puffIn = 0, warned = false, margin = 0, done = 0;
 
     return {
       step(dt) {
+        // What the rules need comes first: `frame` only draws.
+        feet.update(sim, towerFeet, tower.com);
+        margin = Math.max(-0.02, feet.margin);
+
         // The trolley follows the knob at a walking pace, so the rope is not whipped about.
         const dx = hook.value.x - at.x, dz = hook.value.z - at.z, far = Math.hypot(dx, dz), k = Math.min(1, (0.4 * dt) / (far || 1));
         at.x += dx * k;
@@ -140,26 +144,18 @@ export default defineChallenge({
         driveY.ctrl = drive.value.y * pace;
         if (kick.value) {
           kicker.vel = 2;
-          viz.puff(springB.pos, v(-0.2, 0, 0.1), { count: 10, spread: 0.3 });
-          viz.pop('Kick!', v(springB.pos.x, springB.pos.y, 0.2), 'player');
+          viz.puff(springB.pos, recoil, { count: 10, spread: 0.3 });
+          viz.pop('Kick!', spot.copy(springB.pos).setZ(0.2), 'player');
           sfx('pop');
           plot.mark();
         }
 
-        push.x = wind.value;
-        push.z = 0;
-        top.x = tower.pos.x - 0.05;
-        top.y = tower.pos.y;
-        top.z = tower.pos.z + height.value - 0.035;
-        tower.push(push, top);
+        top.set(tower.pos.x - 0.05, tower.pos.y, tower.pos.z + height.value - 0.035);
+        tower.push(push.set(wind.value, 0, 0), top);
         if (wind.value > 0 && (puffIn -= dt) <= 0) {
           puffIn = 0.24;
-          puffAt.x = top.x - 0.25;
-          puffAt.y = top.y;
-          puffAt.z = top.z;
-          viz.puff(puffAt, breeze, gustOf);
+          viz.puff(spot.set(top.x - 0.25, top.y, top.z), breeze, gustOf);
         }
-        margin = Math.max(-0.02, feet.margin);
         if (tower.com.z < height.value * 0.25) fail('The tower fell over. Less wind, or a shorter tower.');
 
         trail.add(ball.pos, dt);
@@ -179,30 +175,19 @@ export default defineChallenge({
       frame() {
         const force = sim.contactForce(scale);
         load.set(force);
-        push.x = 0;
-        push.z = -force;
-        weight.set(scaleTop, push);
-        push.x = wind.value;
-        push.z = 0;
-        puffAt.x = tower.pos.x + 0.06;
-        puffAt.y = top.y;
-        puffAt.z = top.z;
-        gust.set(puffAt, push);
-        foot.x = tower.pos.x;
-        foot.y = tower.pos.y - 0.08;
-        torque.y = wind.value * height.value;
-        tipping.set(foot, torque);
+        weight.set(scaleTop, push.set(0, 0, -force));
+        gust.set(spot.set(tower.pos.x + 0.06, top.y, top.z), push.set(wind.value, 0, 0));
+        tipping.set(foot.set(tower.pos.x, tower.pos.y - 0.08, 0.02), torque.set(0, wind.value * height.value, 0));
         speed.set(rover.pos, rover.vel);
         toCup.set(ball.pos, inCup.pos);
         toCup.visible = !inCup.contains(ball.pos);
         hoistTop.x = trolley.pos.x;
         hoist.set(hoistTop, trolley.pos);
         coil.set(springA.pos, springB.pos);
-        const safe = feet.update(sim, towerFeet, tower.com);
-        com.set(tower.com, 0, safe);
+        com.set(tower.com, 0, margin >= 0);
         name.at(tower.pos, height.value + 0.1);
         name.visible = margin < 0.035;
-        eyes.mood = !safe ? 'dizzy' : margin < 0.035 ? 'worried' : 'calm';
+        eyes.mood = margin < 0 ? 'dizzy' : margin < 0.035 ? 'worried' : 'calm';
         roverEyes.mood = done === 3 ? 'happy' : 'calm';
         ghost.visible = onScale.fill === 0;
         viz.tint('lamp', grip.active ? 0x1fae63 : magnet.value ? 0xffc21a : 0x8d93a3, magnet.value ? 1 : 0);

@@ -1,5 +1,5 @@
 import { InstancedMesh, Matrix4, MeshBasicMaterial, SphereGeometry } from 'three';
-import { bench, defineChallenge, QUANTITY, Quaternion, v, V3 } from '@kit';
+import { bench, defineChallenge, QUANTITY, Quaternion, v } from '@kit';
 
 const RAYS = 36, RANGE_MAX = 1.5;
 const WHEEL = 0.035, TRACK = 0.15; // metres: wheel radius, distance between the wheels
@@ -66,7 +66,7 @@ export default defineChallenge({
     odom.msg.header.frame_id = 'odom';
     odom.msg.child_frame_id = 'base_link';
     const moved = base.transform('odom', 'base_link');
-    const UP = new V3(0, 0, 1), at = new V3(), facing = new Quaternion();
+    const UP = v(0, 0, 1), at = v(0, 0, 0), facing = new Quaternion();
     let yaw = 0, powered = false, lastCommand = -1;
     const cmdVel = base.subscribe('/cmd_vel', 'geometry_msgs/msg/Twist', () => { lastCommand = ros.time; });
     base.service('/set_motor_power', 'std_srvs/srv/SetBool', (request, response) => {
@@ -128,16 +128,16 @@ export default defineChallenge({
       nav.active!.result.error_msg = reason;
       nav.active!.abort();
     };
-    const FORWARD = new V3();
+    const forwards = v(0, 0, 0), whereAmI = navigator.tf;
     navigator.timer(0.05, () => {
       const { linear, angular } = command.msg;
       linear.x = angular.z = 0;
-      const pose = ros.tf.lookup('map', 'base_link');
+      const pose = whereAmI.lookup('map', 'base_link');
       if (nav.active && pose) {
         const { goal: { pose: { pose: { position: to } } }, feedback } = nav.active;
         const dx = to.x - pose.pos.x, dy = to.y - pose.pos.y, distance = Math.hypot(dx, dy);
-        FORWARD.set(1, 0, 0).applyQuaternion(pose.quat);
-        const off = Math.atan2(FORWARD.x * dy - FORWARD.y * dx, FORWARD.x * dx + FORWARD.y * dy);
+        forwards.set(1, 0, 0).applyQuaternion(pose.quat);
+        const off = Math.atan2(forwards.x * dy - forwards.y * dx, forwards.x * dx + forwards.y * dy);
         const lined = Math.abs(off) < 0.3;
         if (lined && distance < closest - 0.02 || !lined && powered) {
           closest = Math.min(closest, distance);
@@ -195,20 +195,21 @@ export default defineChallenge({
     const route = viz.line('goal', { width: 0.004 });
     const status = viz.label('Motors off', 'signal');
     const remaining = hud.plot({
-      label: 'Distance to goal', unit: 'm', min: 0, max: 2, seconds: 10, lines: [{ label: 'feedback', color: 'goal' }],
+      label: 'Distance to goal', unit: 'm', min: 0, max: 2, seconds: 10, lines: [{ label: 'Distance', color: 'goal' }],
     });
     const dots = viz.add(new InstancedMesh(
       new SphereGeometry(0.009, 10, 8), new MeshBasicMaterial({ color: QUANTITY.danger, depthTest: false, transparent: true }), RAYS));
     dots.frustumCulled = false;
     dots.renderOrder = 4; // seen through the wall that they lie on
-    const dot = new V3(), place = new Matrix4(), target = new V3(), nose = new V3(), arrow = new V3(), ground = new V3();
+    const dot = v(0, 0, 0), place = new Matrix4(), target = v(0, 0, 0), nose = v(0, 0, 0), arrow = v(0, 0, 0), ground = v(0, 0, 0);
     const parkedFor = hold(1);
     let held = 0;
     const stay = sim.body('rover').pos.distanceTo(BAY);
 
     // Dots go where the robot thinks the walls are. When its wheels slip, they drift off the real walls.
+    const frames = player.tf;
     player.subscribe('/scan', 'sensor_msgs/msg/LaserScan', ({ ranges, angle_increment }) => {
-      const laser = ros.tf.lookup('map', 'laser');
+      const laser = frames.lookup('map', 'laser');
       if (!laser) return;
       for (let i = 0; i < RAYS; i++) {
         const hit = Number.isFinite(ranges[i]);
@@ -229,7 +230,8 @@ export default defineChallenge({
         driveBase(dt);
         trail.add(ground.copy(rover.pos).setZ(0.008), dt);
         held = parkedFor(parked);
-        remaining.push(sent && !sent.done ? sent.feedback.distance_remaining : 0);
+        const goal = sent && !sent.done ? target : controls.goal.value; // with no goal under way: to where the knob is
+        remaining.push(Math.hypot(goal.x - rover.pos.x, goal.y - rover.pos.y));
       },
       frame() {
         bay.fill = held;

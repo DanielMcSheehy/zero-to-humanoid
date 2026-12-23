@@ -200,6 +200,69 @@ test('com joins a robot, the parts below it and a free body it carries', () => {
   near(out, new Vector3(0.35, 0.1, 7 / 6), 1e-12); // a vector of your own is left alone
 });
 
+test('a body touches with all its parts, but not with what it carries', () => {
+  const leg = (name: string, x: number) => `<body name="${name}" pos="${x} 0 0"><joint type="slide" axis="1 0 0" stiffness="500" damping="20"/>
+    <geom type="box" size=".05 .05 .1" pos="0 0 -.12" mass="1"/></body>`;
+  const sim = make(bench(`<worldbody>
+    <body name="robot" pos="0 0 .22"><freejoint/><geom type="box" size=".1 .1 .02" mass="2"/>${leg('left', -0.049)}${leg('right', 0.049)}</body>
+    <body name="crate" pos="0 0 .29"><freejoint/><geom name="crate" type="box" size=".05 .05 .05" mass="3"/></body>
+  </worldbody>`));
+  run(sim, 3);
+  const robot = sim.body('robot'), crate = sim.body('crate'), floor = sim.geom('floor');
+  expect(sim.touching(sim.body('left'), sim.body('right')), 'the legs must rub, or this test proves less').toBe(true);
+  expect(sim.touching(robot, floor)).toBe(true);
+  expect(robot.owns(sim.geom('crate').id)).toBe(false);
+  expect(sim.touching(crate, floor)).toBe(false);
+  expect(sim.contactForce(robot, crate)).toBeCloseTo(3 * 9.81, 1);
+  expect(sim.contactForce(robot, floor)).toBeCloseTo((robot.mass + 3) * 9.81, 1);
+  expect(sim.contactForce(robot), 'floor and crate, not leg against leg').toBeCloseTo((robot.mass + 6) * 9.81, 1);
+});
+
+test('a weld holds two bodies as they are when it is switched on', () => {
+  const sim = make(bench(`<worldbody>
+      <body name="arm" pos="0 0 1"><joint name="arm" axis="0 1 0" damping=".1"/><geom type="capsule" fromto="0 0 0 .3 0 0" size=".02" mass="1"/></body>
+      <body name="part" pos="1 0 .1"><freejoint/><geom size=".05" mass=".2"/></body>
+    </worldbody>
+    <equality><weld name="grip" body1="arm" body2="part" active="false"/></equality>`));
+  const arm = sim.body('arm'), part = sim.body('part'), grip = sim.equality('grip');
+  const pose = () => {
+    const back = arm.quat.clone().invert();
+    return { pos: part.pos.clone().sub(arm.pos).applyQuaternion(back), quat: back.clone().multiply(part.quat) };
+  };
+  const holds = (was: ReturnType<typeof pose>) => {
+    near(pose().pos, was.pos, 0.004);
+    expect(pose().quat.angleTo(was.quat)).toBeLessThan(0.02);
+  };
+  sim.joint('arm').pos = 0.5;
+  part.place({ x: 0.3, y: 0.1, z: 0.7 }, new Quaternion().setFromAxisAngle(new Vector3(1, 2, 3).normalize(), 1));
+  grip.active = true; // right after placing, with no step in between
+  const first = pose();
+  near(part.pos, new Vector3(0.3, 0.1, 0.7), 1e-9);
+  run(sim, 1);
+  expect(Math.abs(sim.joint('arm').pos - 0.5), 'the arm swings with its load').toBeGreaterThan(0.2);
+  holds(first);
+  grip.active = false;
+  run(sim, 0.1);
+  grip.active = true;
+  const second = pose();
+  expect(second.pos.distanceTo(first.pos)).toBeGreaterThan(0.02);
+  run(sim, 1);
+  grip.active = true; // already on: must not take a new pose
+  holds(second);
+});
+
+test('a weld with an anchor takes the same pose as MuJoCo itself would', () => {
+  const sim = make(bench(`<worldbody>
+      <body name="arm" pos="0 0 1" euler="0 28 0"/><body name="part" pos=".3 .1 .7" euler="20 30 40"><freejoint/><geom size=".05"/></body>
+    </worldbody>
+    <equality><weld name="grip" body1="arm" body2="part" anchor=".1 .02 0"/></equality>`));
+  const grip = sim.equality('grip'), compiled = [...sim.model.eq_data];
+  sim.model.eq_data.fill(9, 3, 10);
+  grip.active = false;
+  grip.active = true;
+  sim.model.eq_data.forEach((x, i) => expect(x).toBeCloseTo(compiled[i], 9));
+});
+
 test('place moves free and mocap bodies and explains itself otherwise', () => {
   const sim = make(bench(`<worldbody><body name="fixed"/><body name="ghost" mocap="true"><geom size=".01" contype="0"/></body>
     <body name="ball"><freejoint/><geom size=".02"/></body></worldbody>`));

@@ -1,4 +1,4 @@
-import { bench, defineChallenge, QUANTITY, V3, v } from '@kit';
+import { bench, defineChallenge, QUANTITY, v } from '@kit';
 
 const TOP = 1.2; // height of the beam
 const SHORT = 0.55, LONG = 1; // rope lengths in metres
@@ -81,10 +81,9 @@ export default defineChallenge({
     const face = viz.face(robot, v(0.04, -0.072, 0.225), 0.056);
     const zone = viz.zone('ball', v(0.1, 0, 0), marks[0].pos);
     const speed = viz.arrow('velocity', { scale: 0.22 }), thrust = viz.arrow('force', { scale: 0.1 });
-    const plot = hud.plot({ label: 'Angle', unit: '°', min: -60, max: 60, seconds: 8, lines: [{ label: 'Angle', color: 'signal' }], goal: [BELL, 60] });
-    const gauge = hud.gauge({ label: 'Swing', unit: '°', min: 0, max: 60, color: 'signal', goal: [BELL, 60] });
+    const plot = hud.plot({ label: 'Swing', unit: '°', min: -60, max: 60, seconds: 8, lines: [{ label: 'Angle', color: 'signal' }], goal: [BELL, 60] });
 
-    const ahead = new V3(), up = new V3(), force = new V3(), jet = new V3(), at = new V3();
+    const ahead = v(0, 0, 0), up = v(0, 0, 0), force = v(0, 0, 0), jet = v(0, 0, 0), at = v(0, 0, 0);
     let rung = 0, left = 0, work = 0, against = 0, height = 0, before = 0;
 
     return {
@@ -140,7 +139,6 @@ export default defineChallenge({
         thrust.visible = left > 0;
         at.copy(nozzle.pos).y = -0.16;
         if (left > 0) thrust.set(at, force);
-        gauge.set(Math.max(height, Math.abs(swing.pos) * DEG));
         zone.visible = rung < 2;
         if (rung < 2) zone.pos.copy(marks[rung].pos);
       },

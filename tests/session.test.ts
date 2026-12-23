@@ -156,6 +156,36 @@ describe('grab', () => {
     expect(body.pos.z).toBeCloseTo(0.1, 2);
   });
 
+  const bar = (joint: string) => defineChallenge({
+    ...words,
+    mjcf: bench(`<worldbody><body name="bar" pos="0 0 .5">${joint}<geom type="capsule" fromto="-.15 0 0 .15 0 0" size=".006" mass=".5"/></body></worldbody>`),
+    controls: { hand: { type: 'grab', label: 'Pull', bodies: { bar: 'Bar' }, maxForce: 30 } },
+    start: () => ({ progress: () => 0 }),
+    * solution() {},
+  });
+
+  test.each([0, 0.05, 0.14])('a free bar held %d m from its middle comes to rest', (x) => {
+    const { controls, sim } = play(bar('<freejoint/>')), { spin } = sim.body('bar');
+    sim.data.qvel.set([3, 4, 5], 3);
+    controls.grab('hand', 'bar', { x, y: 0, z: 0.006 }, { x: 0, y: 0, z: 0.6 });
+    steps(open.at(-1)!, 2000);
+    expect(sim.body('bar').spin).toBe(spin);
+    expect(spin.length()).toBeLessThan(0.1);
+  });
+
+  test('a hinged bar gets the pull of the hand and nothing else', () => {
+    const session = play(bar('<joint axis="0 1 0"/>')), { controls, sim } = session;
+    controls.grab('hand', 'bar', { x: 0.1, y: 0, z: 0 }, { x: 0, y: 0, z: 0.9 });
+    const { point, force } = controls.get('hand').value as { point: Vector3; force: Vector3 };
+    const applied = new Vector3(), arm = new Vector3(), middle = new Vector3();
+    for (let i = 0; i < 100; i++) {
+      middle.fromArray(sim.data.xipos, 3 * sim.body('bar').id);
+      session.step();
+      applied.fromArray(sim.data.xfrc_applied, 6 * sim.body('bar').id + 3);
+      expect(applied.distanceTo(arm.copy(point).sub(middle).cross(force))).toBeLessThan(1e-9);
+    }
+  });
+
   test('a solution drags through the same spring', () => {
     const session = play(crate(0.5));
     session.startSolution();

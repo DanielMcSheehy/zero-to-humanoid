@@ -1,4 +1,4 @@
-import { Box3, BufferGeometry, Color, InstancedMesh, Material, Matrix4, Mesh, Raycaster, Vector3 } from 'three';
+import { Box3, BufferGeometry, Color, DataTexture, InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial, Raycaster, ShaderMaterial, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { Contact } from '../src/core/contacts.ts';
@@ -181,10 +181,12 @@ const area = (g: BufferGeometry) => corners(g, (a, b, c) => b.sub(a).cross(c.sub
 const volume = (g: BufferGeometry) => corners(g, (a, b, c) => a.dot(b.cross(c)) / 6);
 
 describe('support patch', () => {
-  const foot = { owns: (geom: number) => geom === 1 } as unknown as BodyRef;
+  const foot = { owns: (geom: number) => geom === 1 } as unknown as BodyRef, up = new Vector3(0, 0, 1);
   function patch(points: [number, number][], com: [number, number]): { ok: boolean; margin: number; hull: Vector3[] } {
-    const contacts = points.map(([x, y]) => ({ geom1: 0, geom2: 1, pos: new Vector3(x, y, 0) }) as Contact);
-    contacts.push({ geom1: 0, geom2: 2, pos: new Vector3(50, 50, 0) } as Contact); // not a foot
+    const contacts = points.map(([x, y]) => ({ geom1: 0, geom2: 1, pos: new Vector3(x, y, 0), normal: up }) as Contact);
+    contacts.push({ geom1: 0, geom2: 2, pos: new Vector3(50, 50, 0), normal: up } as Contact); // not a foot
+    contacts.push({ geom1: 1, geom2: 2, pos: new Vector3(9, 9, 1), normal: up } as Contact); // a load on the foot
+    contacts.push({ geom1: 1, geom2: 1, pos: new Vector3(9, 9, 1), normal: up } as Contact); // inside the foot
     const p = new SupportPatch();
     const ok = p.update({ contacts } as unknown as Sim, [foot], { x: com[0], y: com[1], z: 1 });
     const n = p.object.geometry.drawRange.count ? p.object.geometry.drawRange.count / 3 + 2 : 0;
@@ -374,12 +376,13 @@ describe('visual helpers', () => {
     expect(viz.labels).toEqual([]);
   });
 
-  test('dispose frees every geometry, material and instance buffer that was ever shown', () => {
+  test('dispose frees every geometry, material, texture and instance buffer that was ever shown', () => {
     const { sim, viz } = make(xml);
     const alive = new Set<object>();
+    const textures = [new DataTexture(new Uint8Array(4), 1, 1), new DataTexture(new Uint8Array(4), 1, 1)];
     const watch = () => viz.root.traverse((o) => {
       const { geometry, material } = o as Mesh;
-      for (const thing of [geometry, material as Material, o instanceof InstancedMesh ? o : undefined]) {
+      for (const thing of [geometry, material as Material, o instanceof InstancedMesh ? o : undefined, ...textures]) {
         if (!thing || alive.has(thing)) continue;
         alive.add(thing);
         (thing as Material).addEventListener('dispose', () => alive.delete(thing));
@@ -398,6 +401,8 @@ describe('visual helpers', () => {
     viz.ghost(sim.body('box'));
     viz.contacts({ scale: 1 });
     viz.tint('box', 0xff0000);
+    viz.add(new Mesh(new BufferGeometry(), new MeshBasicMaterial({ map: textures[0] })));
+    viz.add(new Mesh(new BufferGeometry(), new ShaderMaterial({ uniforms: { heat: { value: textures[1] } } })));
     for (const id of viz.scene.geomsOf(sim.body('lid').id)) sim.nameOf('GEOM', id);
     show(viz);
     watch();

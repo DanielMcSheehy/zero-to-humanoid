@@ -6,22 +6,11 @@ import { isBuilt } from '../packs/registry.ts';
 import { LEVEL_COLOR, css } from '../viz/palette.ts';
 import { h, reducedMotion } from './dom.ts';
 import type { Mounted } from './dom.ts';
+import { LAYERS } from './layers.ts';
 import type { RobotView } from './robot.ts';
 import { saves } from './saves.ts';
+import { playSound } from './sound.ts';
 import type { Stage } from './stage.ts';
-
-/** What each level adds to the robot, and what to say when it is on. */
-const LAYERS = [
-  ['Frame and stand', 'Every robot starts with something that holds.'],
-  ['Skeleton', 'Bones and joints. Now it has a shape you can calculate.'],
-  ['Motors', 'Every joint can push and pull now.'],
-  ['Wiring and battery', 'Power reaches every motor.'],
-  ['Head and sensors', 'Eyes, ears and an antenna. Still asleep, though.'],
-  ['Control core', 'A steady core that keeps it in balance.'],
-  ['Legs', 'Feet on the ground, ready to go places.'],
-  ['Arms and hands', 'Now it can reach out and hold things.'],
-  ['Outer shell and power', 'It is awake. Say hello!'],
-] as const;
 
 type State = 'coming' | 'ready' | 'passed' | 'helped';
 const STATE_TEXT: Record<State, string> = {
@@ -61,7 +50,7 @@ const stateOf = (id: string): State => {
 const suggested = () => lessons.find((l) => stateOf(l.id) === 'ready') ?? lessons.find((l) => stateOf(l.id) === 'helped' && isBuilt(l.id));
 
 /** The parts tray. `focusId` is a challenge to return to, or the number of a level. */
-export function mountMenu(host: HTMLElement, stage: Stage, focusId?: string): Mounted {
+export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, focusId?: string): Mounted {
   const quit = new AbortController(), { signal } = quit;
   const updates: (() => void)[] = [];
   const tiles = new Map<string, HTMLElement>();
@@ -302,11 +291,11 @@ export function mountMenu(host: HTMLElement, stage: Stage, focusId?: string): Mo
   // The parts are on screen before the robot and three.js load.
   const later = window.setTimeout(async () => {
     try {
-      const { mountRobot } = await import('./robot.ts');
+      const [{ mountRobot }, stage] = await Promise.all([import('./robot.ts'), openStage()]);
       if (!signal.aborted) robot = mountRobot(robotHost, stage, layersOn());
     } catch (error) {
-      console.error(error);
-      robotHost.append(h('p', { class: 'robot-missing' }, 'The robot could not be drawn here. Everything else works.'));
+      console.warn(error);
+      robotHost.append(h('p', { class: 'robot-missing' }, 'The robot could not be drawn here. Your progress is safe.'));
     }
   }, 50);
 
@@ -349,32 +338,39 @@ function neighbour(all: HTMLElement[], from: HTMLElement, key: string): HTMLElem
 }
 
 /** Covers the screen, clicks the new layer onto the robot, and calls `done` once when the player goes on. Takes the canvas. */
-export function mountLevelReward(host: HTMLElement, stage: Stage, level: number, done: () => void): Mounted {
+export function mountLevelReward(host: HTMLElement, openStage: () => Promise<Stage>, level: number, done: () => void): Mounted {
   const [layer, line] = LAYERS[level - 1];
-  const on = layersOn().add(level);
+  const on = layersOn(), complete = on.size === levels.length;
   const robotHost = h('div', { class: 'robot' });
   const news = h('div', { class: 'reward-news', role: 'status' });
   const dialog = h('dialog', { class: 'reward', style: colorOf(level), 'aria-labelledby': 'reward-title' },
     h('div', { class: 'reward-text' },
       h('p', { class: 'reward-level' }, `Level ${level}: ${levels[level - 1].name}`),
-      h('h2', { id: 'reward-title' }, on.size === levels.length ? 'Your humanoid is complete!' : 'Level complete!'),
+      h('h2', { id: 'reward-title' }, complete ? 'Your humanoid is complete!' : 'Level complete!'),
       news),
     robotHost,
     h('button', { class: 'next-button', type: 'button', autofocus: true, onclick: () => dialog.close() }, 'Keep going'));
   let live = true, robot: RobotView | undefined;
   const announce = () => {
     if (!live) return;
-    news.replaceChildren(h('p', { class: 'reward-layer' }, icon('check'), layer), h('p', {}, line), h('p', { class: 'reward-count' }, `${on.size} of ${levels.length} layers on`));
+    saves.markRewarded(level);
+    news.replaceChildren(h('p', { class: 'reward-layer' }, icon('check'), layer), h('p', {}, complete ? 'Every part is on, and it is awake. Say hello!' : line), h('p', { class: 'reward-count' }, `${on.size} of ${levels.length} layers on`));
     news.classList.add('is-in');
   };
-  dialog.addEventListener('close', () => { if (live) done(); live = false; });
+  dialog.addEventListener('close', () => {
+    if (!live) return;
+    live = false;
+    saves.markRewarded(level);
+    done();
+  });
   host.append(dialog);
   dialog.showModal();
+  playSound('level');
   // Loaded late like in the menu, so that opening the menu never waits for it.
-  void import('./robot.ts').then(({ mountRobot }) => {
+  void Promise.all([import('./robot.ts'), openStage()]).then(([{ mountRobot }, stage]) => {
     if (live) robot = mountRobot(robotHost, stage, on, { snap: level, landed: announce });
   }).catch((error: unknown) => {
-    console.error(error);
+    console.warn(error);
     announce();
   });
   return {

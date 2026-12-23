@@ -90,20 +90,46 @@ describe('saves', () => {
     expect(storage.getItem(`${KEY}.backup`)).toBe(text);
   });
 
-  it('report a completed level once, on the last pass, in any order', () => {
-    const s = new Saves(memory());
+  it('keep the reward of a level waiting from its last pass until it is seen, also after a reload', () => {
+    const storage = memory();
+    const s = new Saves(storage);
     const ids = lessonsOf(levels[2]).map((l) => l.id).reverse();
-    const results = ids.map((id, i) => s.markPassed(id, i % 2 ? 'self' : 'solution').levelCompleted);
-    expect(ids).toHaveLength(30);
-    expect(results.slice(0, -1).every((r) => r === undefined)).toBe(true);
-    expect(results.at(-1)).toBe(3);
-    expect(s.levelDone(3)).toBe(true);
-    expect(ids.map((id) => s.markPassed(id, 'self').levelCompleted).every((r) => r === undefined)).toBe(true);
+    const waits = ids.map((id, i) => {
+      s.markPassed(id, i % 2 ? 'self' : 'solution');
+      return s.rewardWaits(3);
+    });
+    expect(waits).toEqual(ids.map((_, i) => i === ids.length - 1));
+    expect([s.levelDone(3), new Saves(storage).rewardWaits(3), s.rewardWaits(1)]).toEqual([true, true, false]);
+    s.markRewarded(3);
+    for (const id of ids) s.markPassed(id, 'self');
+    for (const x of [s, new Saves(storage)]) expect([x.levelDone(3), x.rewardWaits(3)]).toEqual([true, false]);
+  });
+
+  const levelOne = Object.fromEntries(lessonsOf(levels[0]).map((l) => [l.id, 'self']));
+
+  it.each([
+    ['is missing', undefined, true],
+    ['is not a list', { 1: true }, true],
+    ['has odd entries', ['1', null, 99, 2], true],
+    ['has the level', [null, 1], false],
+  ])('read a save where the list of seen rewards %s', (_, rewarded, waits) => {
+    const storage = memory(JSON.stringify({ version: 1, muted: false, passed: levelOne, rewarded }));
+    const s = new Saves(storage);
+    expect([s.passed('torque'), s.levelDone(1), s.rewardWaits(1)]).toEqual(['self', true, waits]);
+    s.muted = true;
+    expect([storage.getItem(`${KEY}.backup`), new Saves(storage).rewardWaits(1)]).toEqual([null, waits]);
+  });
+
+  it('give the reward again to a player who starts over', () => {
+    const s = new Saves(memory(JSON.stringify({ version: 1, muted: false, passed: levelOne, rewarded: [1] })));
+    s.reset();
+    for (const id of Object.keys(levelOne)) s.markPassed(id, 'self');
+    expect(s.rewardWaits(1)).toBe(true);
   });
 
   it('accept challenges that are not in the curriculum', () => {
     const s = new Saves(memory());
-    expect(s.markPassed('showcase', 'self')).toEqual({});
+    s.markPassed('showcase', 'self');
     expect(s.passed('showcase')).toBe('self');
   });
 

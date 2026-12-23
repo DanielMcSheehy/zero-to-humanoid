@@ -41,11 +41,11 @@ One headless test covers every registered challenge, with fixed seeds:
 - the shown solution **does** pass, through the same controls as the player;
 - repeated enter and exit does not leak MuJoCo objects.
 
-Each pack also has browser screenshots, which its reviewer looks at.
+Each batch also has browser screenshots, which its builder looks at.
 
 ## Work packs
 
-A pack is done when its pull request is open with checks green, **a different agent has reviewed it by playing it**, and every finding is resolved.
+A batch merges when its checks are green. A level is done only when **a different agent has reviewed all of it by playing it**, once all of it is built, and every finding is resolved.
 
 | Pack | Contents | Challenges | Needs |
 | --- | --- | --- | --- |
@@ -66,7 +66,7 @@ A pack is done when its pull request is open with checks green, **a different ag
 | L9 | Humanoid | 15 | KH |
 | Z | Whole-game pass: difficulty curve, consistency, performance, accessibility | all 179 | all |
 
-Order: F first, with KA and KH started alongside. After that a rolling queue instead of waves: batches of about five related challenges, each with one builder, one pull request and one reviewer. Only the challenges that really use a kit wait for it.
+Order: F first, with KA and KH started alongside. After that a rolling queue instead of waves: batches of about five related challenges, each with one builder and one pull request that merges when its checks are green. Each level is reviewed once, when all of it is built. Only the challenges that really use a kit wait for it.
 
 ### Steps in each content pack
 
@@ -75,4 +75,4 @@ Order: F first, with KA and KH started alongside. After that a rolling queue ins
 3. Run the automated proof for the pack.
 4. Play each one in a browser, take screenshots, fix what is unclear or ugly.
 5. Open the pull request with the design table and screenshots.
-6. A reviewer agent plays every challenge and checks concept accuracy, fun, clarity, visuals, performance and code. The builder fixes; the reviewer confirms.
+6. Merge when the checks are green. Once a whole level is built, a reviewer agent who built none of it plays every challenge and checks concept accuracy, fun, clarity, visuals, performance and code. The findings are fixed and the reviewer confirms; only then is the level done.
