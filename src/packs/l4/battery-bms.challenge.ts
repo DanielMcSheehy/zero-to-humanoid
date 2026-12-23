@@ -107,7 +107,7 @@ export default defineChallenge({
           }
         }
         warned -= dt;
-        if (!over && charging && high > 0.98 && warned <= 0) {
+        if (!over && charging && high > 0.94 && warned <= 0) {
           warned = 3;
           tell(low > 0.9 ? 'All full. Now drive.' : 'One cell is full: stop charging and drain it.');
           sfx('tap');
