@@ -90,7 +90,7 @@ export default defineChallenge({
           }
           const why = air > AIR ? (controls.frame.value === 'both' ? 'The wheels bounced too long. Drive slower over the rocks.' : 'Wheels hung in the air too long. This frame cannot bend enough.')
             : time > DAY ? 'Sunset. Drive a little faster.'
-              : x > END + 0.2 ? 'It drove past the green zone. Slow down in time.'
+              : x > END + 0.12 ? 'It drove past the green zone. Slow down in time.'
                 : Math.abs(y) > 0.35 || rover.pos.z < 0 ? 'The rover slid off the track.' : '';
           if (why) {
             over = true;
