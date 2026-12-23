@@ -11,7 +11,7 @@ const WRIST = -0.068, LOW = 0.205; // m: x of the hand, and its height when it h
 const Z = [LOW, 0.48] as const;
 const PULL = 26; // N: the strongest pull on one finger cable
 const CRUSH = 35; // N: a tighter grip squeezes the pressure out
-const PUSH = 0.008; // m: a full stroke of the pump
+const PUSH = 0.0065; // m: a full stroke of the pump
 const STROKE = 0.4; // rad: the trigger sprays here, and is ready again below half of it
 
 export default defineChallenge({
@@ -91,9 +91,9 @@ export default defineChallenge({
         sad -= dt;
         // One push of the thumb, one squirt.
         stuck = (controls.thumb.value && !pushed) || (controls.index.value && ready) ? stuck + dt : 0;
-        if (stuck > 0.9 && out < 3) {
+        if (stuck > 0.5 && out < 3) {
           stuck = -3;
-          tell('The grip is too loose: the bottle gives way when you push.');
+          tell(controls.thumb.value && controls.index.value ? 'One at a time: first the thumb on the pump, then the index finger.' : 'The grip is too loose: the bottle turns away. Open the hand, then grip harder.');
         }
         // The grip of the three fingers: read while the other two rest.
         quiet = controls.thumb.value || controls.index.value ? 0 : quiet + dt;
@@ -147,6 +147,11 @@ export default defineChallenge({
           }
         }
         // Fallen over, or the hand left without it: a new bottle once the hand is open and low again.
+        // Pushed without a grip, the bottle turned in the open hand. Straighten it, or no later grip fits.
+        if (controls.three.value < 5 && quiet > 0.25 && crane.z < LOW + 0.01 && Math.abs(dir.y) > 0.06 && lost === 0) {
+          bottle.place(a.set(0, 0, 0.002), flat);
+          viz.puff(a, undefined, { count: 8 });
+        }
         const fallen = lean > 50 || Math.hypot(pos.x, pos.y) > 0.06;
         if (fallen && lost === 0) {
           sad = 2;

@@ -25,7 +25,7 @@ export default defineChallenge({
   camera: { from: [0.35, -1.32, 0.55], look: [0.02, 0, 0.24] },
   mat: { size: [0.84, 0.4] },
   controls: {
-    pad: { type: 'handle', label: 'Move the pad', at: [-0.3 + KNOB, 0, 0.18], x: [-0.36 + KNOB, BAY - THIN + 0.01 + KNOB], z: [0.1, 0.5], geoms: ['wrist'] },
+    pad: { type: 'handle', label: 'Move the pad', at: [-0.3 + KNOB, 0, 0.18], x: [-0.36 + KNOB, BAY - THIN - 0.002 + KNOB], z: [0.1, 0.5], geoms: ['wrist'] },
   },
   mjcf: bench(`${CLASSES}<worldbody>
     ${crane(-0.3, 0.18, `<geom name="pad" class="tool" type="box" size=".006 .07 .064" pos="-.006 0 0" mass=".5" material="rubber" friction=".05" priority="2"/>
@@ -43,7 +43,7 @@ export default defineChallenge({
   </worldbody><actuator>${craneMotors(40, 90)}</actuator>`),
 
   start({ sim, controls, viz, hud, tell, sfx }) {
-    const arm = new Crane(sim, 8, 0.6, 6), panes = PANES.map((p, i) => ({ ...p, load: new Load(sim, `pane_${i}`) }));
+    const arm = new Crane(sim, 8, 0.6, 6), push = sim.actuator('tool_x'), START = arm.body.pos.x, panes = PANES.map((p, i) => ({ ...p, load: new Load(sim, `pane_${i}`) }));
     const rows = ROWS.map((z) => ({ z, stuck: false, dusty: false, anchor: 0, last: 0, rest: 0, along: 0, away: 0 }));
     const face = viz.face(arm.body, v(-0.036, -0.062, 0.012), 0.026);
     viz.zone('box', v(0.05, 0.12, 0.2), v(BAY, 0, FLOOR + 0.2));
@@ -70,6 +70,7 @@ export default defineChallenge({
         // The robot feels the glass: against the back of a rack it presses with a few newtons only.
         const pressing = turn < panes.length && touching > 0 && panes[turn].load.body.pos.z < HALF + BACK;
         arm.step(pressing ? Math.min(knob.x - KNOB, x + 0.0004) : knob.x - KNOB, knob.z, dt);
+        if (pressing) push.ctrl = Math.min(push.ctrl, x - START + 0.0003); // the servo makes 6 N of that
         told -= dt;
         along = away = touching = 0;
         if (turn === panes.length) return;
@@ -115,7 +116,7 @@ export default defineChallenge({
         }
         const { pos } = load.body, inAir = pos.z - HALF > FLOOR + 0.012;
         if (inAir && touching > 2) held = true;
-        if ((held || along > 6) && told < 0 && (slipped || (peeled && inAir && touching === 0))) {
+        if ((held || along > 6 || dirty > 1) && told < 0 && (slipped || (peeled && inAir && touching === 0))) {
           told = 3;
           tell(slipped ? (dirty > 1 ? 'Slipping: dusty rows hold almost nothing. Find clean glass.' : 'Slipping: that jerk was too strong for the hairs.') : 'Peeled off: you pulled away from the glass.');
           sfx('whoosh', 0.5);

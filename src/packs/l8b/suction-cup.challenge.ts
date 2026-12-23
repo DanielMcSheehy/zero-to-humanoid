@@ -36,7 +36,7 @@ export default defineChallenge({
   why: 'Most warehouse robots pick with suction. They look for a flat, smooth, airtight spot near the middle.',
   simplified: 'Pressure times cup area gives the pull. Leaks follow a simple rule, no airflow is simulated.',
   hints: ['The whole lip must lie on a flat, smooth top. A red lip leaks.', 'A big cup holds more. A small cup fits on small flat spots.', 'Big cup, small cup, big cup. Lift the slab in the middle, and slowly.'],
-  camera: { from: [0, -1.75, 0.72], look: [0, 0, 0.17] },
+  camera: { from: [0, -1.4, 0.6], look: [0, 0, 0.2] },
   mat: { size: [1.04, 0.5] },
   controls: {
     tool: { type: 'handle', label: 'Move the cup', at: [-0.05, 0, 0.3 + TOP], x: [-0.46, 0.42], z: [0.04 + TOP, 0.4 + TOP], geoms: ['housing'] },
@@ -65,13 +65,12 @@ export default defineChallenge({
     const from = v(0, 0, 0), arrow = v(0, 0, 0);
     const lipAt = Array.from({ length: LIPS }, (_, i) => Math.cos((2 * Math.PI * (i + 0.5)) / LIPS));
     const open = Array.from({ length: LIPS }, () => false);
-    let turn = 0, kPa = 0, share = 0, still = 0, carried = false, near = false, holding = false;
+    let turn = 0, kPa = 0, share = 0, still = 0, leaking = 0, near = false, holding = false;
     const bring = () => {
       if (turn === loads.length) return;
       const { load, h, text } = loads[turn];
       load.place(HOME, h + 0.013);
       if (turn > 0) tell(text);
-      carried = false;
       still = 0;
     };
     bring();
@@ -87,7 +86,7 @@ export default defineChallenge({
         for (const c of cups) c.motor.ctrl = c === active ? 0 : LIFT;
         if (turn === loads.length) return;
 
-        const { load, w, h, smooth } = loads[turn], { x, z } = active.site.pos;
+        const { load, kg, w, h, smooth } = loads[turn], { x, z } = active.site.pos;
         let sealed = 0;
         near = Math.abs(load.find(x, z).lx) < w && Math.abs(load.lz - h) < 0.02;
         for (let i = 0; i < LIPS; i++) {
@@ -103,12 +102,13 @@ export default defineChallenge({
 
         const was = holding, { pos } = load.body;
         holding = sealed === LIPS && kPa > 0.8 * VACUUM;
-        if (holding && pos.z > h + 0.03) carried = true;
-        if (was && !holding && on && carried) {
-          tell(share > 0.6 || leak > 0.5 ? 'Torn off: the load pulled harder than the vacuum.' : 'The lip opened and air rushed in.');
+        if (was && !holding && on) {
+          tell(VACUUM * 1000 * area(active.r) < 9.81 * kg ? 'Torn off: this small cup pulls less than the load weighs.' : share > 0.6 || leak > 0.5 ? 'Torn off: the load pulled harder than the vacuum.' : 'The lip opened and air rushed in.');
           sfx('whoosh');
         }
-        if (on && near && !holding && kPa < 0.8 * VACUUM && still > 0.8 && still < 0.8 + 1.5 * dt) tell('Air leaks in: part of the lip is not on a flat spot.');
+        const leaked = leaking;
+        leaking = on && !holding && sim.touching(active.body, load.body) ? leaking + dt : 0;
+        if (leaked < 0.35 && (leaking >= 0.35 || (leaked > 0.08 && leaking === 0 && on && !holding))) tell('Air leaks in: part of the lip is not on a flat spot.');
 
         const resting = load.speed < 0.02 && !holding;
         still = resting ? still + dt : 0;
