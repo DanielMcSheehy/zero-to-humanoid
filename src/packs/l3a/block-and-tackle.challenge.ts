@@ -2,7 +2,7 @@ import { bench, defineChallenge, v } from '@kit';
 
 /** Robots to lift: kilograms, the height to reach in metres, half the size. One number of strands fits each. */
 const LOADS = [
-  { kg: 8, up: 0.33, half: 0.06, x: -0.3 },
+  { kg: 8, up: 0.3, half: 0.06, x: -0.3 },
   { kg: 18, up: 0.165, half: 0.08, x: 0 },
   { kg: 29, up: 0.105, half: 0.1, x: 0.32 },
 ] as const;
@@ -30,7 +30,7 @@ export default defineChallenge({
   why: 'Cable robots use the same trick: a small motor lifts a big load, but must wind in more rope.',
   hints: ['Every strand on the basket pulls up as hard as your hand pulls down.', 'Too heavy: more strands. Rope runs out: fewer strands.', 'Two strands, then four, then six.'],
   simplified: 'The rope has no weight and the wheels no friction. Real pulleys lose a little force at every wheel.',
-  camera: { from: [0.03, -2.05, 0.8], look: [0.03, 0, 0.52] },
+  camera: { from: [0.03, -1.8, 0.77], look: [0.03, 0, 0.52] },
   mat: { size: [1.1, 0.9] },
   controls: {
     hand: { type: 'grab', label: 'Pull the rope', bodies: { grip: 'Rope' }, maxForce: HAND, arrowScale: SCALE },
@@ -75,7 +75,7 @@ export default defineChallenge({
     const ropes = range.map((n) => sim.tendon(`rope${n}`)), tight = ropes.map((r) => r.length), pull = range.map((n) => sim.sensor(`pull${n}`));
     const lines = Array.from({ length: MOST + 1 }, () => viz.line('signal', { width: 0.0045 }));
     const ups = range.map(() => viz.arrow('force', { scale: SCALE })), up = v(0, 0, 0);
-    const weight = viz.arrow('force', { scale: SCALE, unit: 'N' }), down = v(0, 0, 0), from = v(-0.225, -0.05, 0);
+    const weight = viz.arrow('force', { scale: SCALE, unit: 'N', labelAt: 'tail' }), down = v(0, 0, 0), from = v(-0.225, -0.05, 0);
     const goal = viz.zone('box', v(0.3, 0.02, 0.006), v(0, 0, 0)), steady = hold(1);
     const paid = viz.line('signal', { measure: true, width: 0.003 }), won = viz.line('signal', { measure: true, width: 0.003 });
     const gauge = hud.gauge({ label: 'Pull in the rope', unit: 'N', min: 0, max: 70, digits: 0, color: 'force' });
@@ -160,12 +160,12 @@ export default defineChallenge({
         from.y = -0.05;
         gauge.set(tension);
 
-        a.x = b.x = GRIP + 0.09;
+        a.x = b.x = GRIP + 0.14;
         a.z = START;
         b.z = grip.pos.z;
         paid.visible = pulled.pos > 0.02;
         if (paid.visible) paid.set(a, b);
-        a.x = b.x = -0.32;
+        a.x = b.x = -0.42;
         a.z = FLOOR;
         b.z = FLOOR + lift.pos;
         won.visible = lift.pos > 0.02;
