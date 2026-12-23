@@ -11,7 +11,7 @@ const BACKUP = `${KEY}.backup`;
 
 /**
  * Entry i turns a version i + 1 save into version i + 2; the current version follows from the length.
- * Never edit an entry that has shipped. Version 1: { version, muted, passed: { [id]: 'self' | 'solution' } }
+ * Never edit an entry that has shipped. Version 1: { version, muted, passed: { [id]: 'self' | 'solution' }, rewarded?: level[] }
  */
 const UPGRADES: readonly Upgrade[] = [];
 
@@ -31,6 +31,8 @@ export class Saves {
   private readonly storage: Storage | undefined;
   private readonly upgrades: readonly Upgrade[];
   private readonly passes = new Map<string, PassedBy>();
+  /** Levels whose reward the player has seen. */
+  private readonly rewarded = new Set<number>();
   private readonly listeners = new Set<() => void>();
   private quiet = false;
   private unread: string | undefined;
@@ -47,19 +49,25 @@ export class Saves {
 
   passed(id: string): PassedBy | undefined { return this.passes.get(id); }
 
-  /** `levelCompleted` is set only by the pass that finishes a level. */
-  markPassed(id: string, by: PassedBy): { levelCompleted?: number } {
+  markPassed(id: string, by: PassedBy): void {
     const before = this.passes.get(id);
-    if (before === 'self' || before === by) return {};
+    if (before === 'self' || before === by) return;
     this.passes.set(id, by);
     this.save();
-    const level = lessonById.get(id)?.level;
-    return !before && level && this.levelDone(level.n) ? { levelCompleted: level.n } : {};
   }
 
   levelDone(n: number): boolean {
     const level = levelByNumber.get(n);
     return level !== undefined && lessonsOf(level).every((l) => this.passes.has(l.id));
+  }
+
+  /** The level is done, but the player has not seen its layer go onto the robot. */
+  rewardWaits(n: number): boolean { return !this.rewarded.has(n) && this.levelDone(n); }
+
+  markRewarded(n: number): void {
+    if (this.rewarded.has(n)) return;
+    this.rewarded.add(n);
+    this.save();
   }
 
   get muted(): boolean { return this.quiet; }
@@ -72,6 +80,7 @@ export class Saves {
   /** Forgets all progress. Settings stay. */
   reset(): void {
     this.passes.clear();
+    this.rewarded.clear();
     this.unread = undefined;
     try {
       this.storage?.removeItem(BACKUP);
@@ -93,6 +102,7 @@ export class Saves {
 
   private load(): void {
     this.passes.clear();
+    this.rewarded.clear();
     this.quiet = false;
     this.unread = undefined;
     let text: string | null = null;
@@ -105,6 +115,7 @@ export class Saves {
     const data = this.parse(text);
     if (!data) return;
     this.quiet = data.muted === true;
+    if (Array.isArray(data.rewarded)) for (const n of data.rewarded) if (levelByNumber.has(n)) this.rewarded.add(n);
     if (!isObject(data.passed)) return;
     for (const [id, by] of Object.entries(data.passed)) if (by === 'self' || by === 'solution') this.passes.set(id, by);
   }
@@ -129,7 +140,7 @@ export class Saves {
     try {
       if (this.unread !== undefined) this.storage?.setItem(BACKUP, this.unread);
       this.unread = undefined;
-      this.storage?.setItem(KEY, JSON.stringify({ version: this.upgrades.length + 1, muted: this.quiet, passed: Object.fromEntries(this.passes) }));
+      this.storage?.setItem(KEY, JSON.stringify({ version: this.upgrades.length + 1, muted: this.quiet, passed: Object.fromEntries(this.passes), rewarded: [...this.rewarded] }));
       this.written = true;
     } catch {
       this.written = false;

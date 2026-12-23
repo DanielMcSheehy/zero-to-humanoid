@@ -27,7 +27,7 @@ export interface Insets { top: number; right: number; bottom: number; left: numb
 const WHITE = new Color(0xffffff);
 const MAT_THICKNESS = 0.014;
 /** The framing of a challenge holds down to this shape; narrower screens zoom out instead of cropping. */
-export const MIN_ASPECT = 1.45;
+const MIN_ASPECT = 1.45;
 const SLOW_MS = 21, WATCH_MS = 1000, LEAST_RATIO = 0.6;
 
 /** Owns the only WebGL context of the app. Screens borrow the canvas with `show` and give it back with `clear`. */
@@ -43,7 +43,6 @@ export class Stage {
   height = 1;
 
   private readonly sun = new DirectionalLight(0xfff4e6, 2.1);
-  private readonly environment: Texture;
   private readonly tint = new Color();
   private readonly resizer: ResizeObserver;
   private readonly insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -56,6 +55,7 @@ export class Stage {
   private lastFrame = 0;
   private readonly speed = { ms: 0, frames: 0, warmup: true, settled: false, mean: 0, ratio: 1 };
   private readonly kept = new Set<object>();
+  private readonly corner = new Vector3();
 
   constructor() {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -66,11 +66,7 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
 
-    const pmrem = new PMREMGenerator(this.renderer), room = new RoomEnvironment();
-    this.environment = pmrem.fromScene(room, 0.03).texture;
-    room.dispose();
-    pmrem.dispose();
-    this.scene.environment = this.environment;
+    this.lightRoom();
     this.scene.environmentRotation.x = Math.PI / 2; // the room is y-up, the world is z-up
     this.scene.environmentIntensity = 0.46;
 
@@ -86,7 +82,20 @@ export class Stage {
       this.resize();
       if (this.view) this.render();
     });
+
+    // Registered after those of three.js, which gets its own things back first.
+    this.canvas.addEventListener('webglcontextlost', () => { this.canvas.style.opacity = '0'; }); // else a white box with a broken picture
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      this.canvas.style.opacity = '';
+      this.kept.clear();
+      this.speed.warmup = true;
+      this.lightRoom();
+      if (this.view) this.render();
+    });
   }
+
+  /** The browser has taken the graphics away, for now or for good. */
+  get lost(): boolean { return this.renderer.getContext().isContextLost(); }
 
   /** Moves the canvas into `host` (which must be positioned) and draws `view` from now on. */
   show(host: HTMLElement, view: StageView): void {
@@ -154,6 +163,17 @@ export class Stage {
     camera.position.set(Math.sin(down) * Math.cos(around), Math.sin(down) * Math.sin(around), Math.cos(down)).multiplyScalar(r).add(orbit.target);
   }
 
+  /** Pixels from the top of the host to the front edge of the mat, once the view has settled in its insets. */
+  matBottom(): number {
+    const { view, camera, corner } = this, [w, d] = view?.mat?.size ?? [0, 0];
+    this.frame(this.insets);
+    camera.updateMatrixWorld();
+    let bottom = 0;
+    for (const x of [-w / 2, w / 2]) for (const y of [-d / 2, d / 2]) bottom = Math.max(bottom, this.project(corner.set(x, y, 0), corner).y);
+    this.frame();
+    return bottom;
+  }
+
   setInsets(top: number, right: number, bottom: number, left: number): void {
     const { insets } = this;
     insets.top = top;
@@ -187,7 +207,7 @@ export class Stage {
     this.orbit.enabled = false;
     this.canvas.remove();
     this.canvas.style.cursor = '';
-    this.canvas.removeAttribute('tabindex');
+    for (const name of ['tabindex', 'role', 'aria-label']) this.canvas.removeAttribute(name);
     this.view = undefined;
   }
 
@@ -215,14 +235,22 @@ export class Stage {
     this.frame();
   }
 
+  /** The light that everything reflects. It lives on the graphics card only. */
+  private lightRoom(): void {
+    const pmrem = new PMREMGenerator(this.renderer), room = new RoomEnvironment();
+    this.scene.environment = pmrem.fromScene(room, 0.03).texture;
+    room.dispose();
+    pmrem.dispose();
+  }
+
   /** Points the lens so that the designed picture fills the part of the canvas that no panel covers. */
-  private frame(): void {
-    const { width, height, camera, shown } = this;
-    const freeW = Math.max(80, width - shown.left - shown.right), freeH = Math.max(80, height - shown.top - shown.bottom);
+  private frame({ top, right, bottom, left } = this.shown): void {
+    const { width, height, camera } = this;
+    const freeW = Math.max(80, width - left - right), freeH = Math.max(80, height - top - bottom);
     const zoomOut = Math.max(1, MIN_ASPECT / (freeW / freeH));
     camera.fov = (2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) * zoomOut * (height / freeH)) * 180) / Math.PI;
     camera.aspect = width / height;
-    camera.setViewOffset(width, height, (shown.right - shown.left) / 2, (shown.bottom - shown.top) / 2, width, height);
+    camera.setViewOffset(width, height, (right - left) / 2, (bottom - top) / 2, width, height);
   }
 
   private easeInsets(): void {

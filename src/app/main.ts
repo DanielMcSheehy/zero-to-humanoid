@@ -3,7 +3,8 @@ import { lessonById, levels } from '../curriculum/index.ts';
 import { isBuilt } from '../packs/registry.ts';
 import { h } from './dom.ts';
 import type { Mounted } from './dom.ts';
-import { Stage } from './stage.ts';
+import { saves } from './saves.ts';
+import type { Stage } from './stage.ts';
 
 const app = document.getElementById('app')!;
 let stage: Stage | undefined;
@@ -19,7 +20,7 @@ function notice(title: string, text: string, ...actions: HTMLElement[]): Mounted
   app.replaceChildren(h('main', { class: 'notice' }, h('h1', {}, title), h('p', {}, text), h('div', {}, ...actions)));
   return { dispose() {} };
 }
-const toMenu = (text = 'Back to the menu') => h('a', { href: '#/' }, text);
+const menuLink = (text = 'Back to the menu') => h('a', { href: '#/' }, text);
 
 /** `#/`, `#/level/3`, `#/play/torque`. Anything after `?` is for the page, not the route. */
 const route = () => location.hash.replace(/^#?\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeSafely);
@@ -31,6 +32,19 @@ function decodeSafely(part: string): string {
   }
 }
 
+/** Brings three.js along, so only the robot and the challenges ask for it. Throws without WebGL. */
+async function openStage(): Promise<Stage> {
+  const { Stage } = await import('./stage.ts');
+  return (stage ??= new Stage());
+}
+
+/** The level to celebrate before the next screen: the one just played or, on the way to the menu, any other. */
+function waitingReward(toMenu: boolean): number | undefined {
+  const played = lastPlayed === undefined ? undefined : lessonById.get(lastPlayed)?.level.n;
+  if (played !== undefined && saves.rewardWaits(played)) return played;
+  return toMenu ? levels.find((l) => saves.rewardWaits(l.n))?.n : undefined;
+}
+
 async function open(attempt = 0): Promise<void> {
   const mine = ++visit;
   screen?.dispose();
@@ -38,35 +52,49 @@ async function open(attempt = 0): Promise<void> {
   app.replaceChildren();
   delete document.documentElement.dataset.ready;
 
-  try {
-    stage ??= new Stage();
-  } catch (error) {
-    console.warn(error);
-    screen = notice('This game needs 3D graphics', 'Your browser could not start WebGL. Turn on hardware acceleration, or try another browser.');
-    return;
-  }
-
   const [place, name] = route();
+  const toMenu = place === undefined || (place === 'level' && levels.some((l) => String(l.n) === name));
   try {
+    const level = waitingReward(toMenu);
+    if (level !== undefined) {
+      const { mountLevelReward } = await import('./menu.ts');
+      if (mine !== visit) return;
+      document.title = 'Zero to Humanoid';
+      document.documentElement.dataset.ready = 'reward';
+      await new Promise<void>((goOn) => {
+        const reward = (screen = mountLevelReward(app, openStage, level, () => {
+          reward.dispose();
+          screen = undefined;
+          goOn();
+        }));
+      });
+      delete document.documentElement.dataset.ready;
+    }
+
     if (place === 'play' && name) {
       if (!isBuilt(name)) {
         const lesson = lessonById.get(name);
         screen = lesson
-          ? notice(`${lesson.name} is not built yet`, `It will teach you this: ${lesson.lesson}.`, toMenu('Pick another one'))
-          : notice('That part is not in the box', 'There is no challenge with this name.', toMenu());
+          ? notice(`${lesson.name} is not built yet`, `It will teach you this: ${lesson.lesson}.`, menuLink('Pick another one'))
+          : notice('That part is not in the box', 'There is no challenge with this name.', menuLink());
         return;
       }
       lastPlayed = name;
-      const { mountPlay } = await import('./play.ts');
-      if (mine === visit) screen = mountPlay(app, stage, name);
-    } else if (place === undefined || (place === 'level' && levels.some((l) => String(l.n) === name))) {
+      const [{ mountPlay }] = await Promise.all([import('./play.ts'), import('./stage.ts')]);
+      // Both files are here now, so only WebGL itself can still fail.
+      const opened = await openStage().catch((error: unknown) => { console.warn(error); });
+      if (mine !== visit) return;
+      screen = opened
+        ? mountPlay(app, opened, name)
+        : notice('This game needs 3D graphics', 'Your browser could not start WebGL. Turn on hardware acceleration, or try another browser.', menuLink());
+    } else if (toMenu) {
       const { mountMenu } = await import('./menu.ts');
       if (mine !== visit) return;
       document.title = 'Zero to Humanoid';
-      screen = mountMenu(app, stage, name ?? lastPlayed);
+      screen = mountMenu(app, openStage, name ?? lastPlayed);
       document.documentElement.dataset.ready = 'menu';
     } else {
-      screen = notice('That page is not in the box', 'The link may be old or mistyped.', toMenu());
+      screen = notice('That page is not in the box', 'The link may be old or mistyped.', menuLink());
     }
   } catch (error) {
     if (mine !== visit) return;
