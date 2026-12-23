@@ -200,6 +200,15 @@ export default defineChallenge({
         }
       },
       progress: () => Math.min(1, Math.max(0, cam.pos) / LAP),
+      live(n) {
+        n.h = Math.max(0, lift.pos);
+        n.r_0 = ROUND;
+        n.r = ROUND + n.h;
+        n.left = GATES.length - passed;
+        n.a = a.value;
+        n.b = b.value;
+        n.c = c.value;
+      },
       frame() {
         if (changed(drawn)) plate.draw(outline);
         plate.mesh.position.copy(wheel.pos);

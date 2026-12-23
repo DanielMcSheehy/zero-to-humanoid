@@ -117,6 +117,14 @@ export default defineChallenge({
           stuck = -4;
         }
       },
+      live(numbers) {
+        const { kg } = robots[Math.min(turn, robots.length - 1)];
+        numbers.n = n;
+        numbers.W = 9.81 * (BASKET + kg);
+        numbers.F = numbers.W / n;
+        numbers.h = lift.pos;
+        numbers.s = n * lift.pos;
+      },
       progress() {
         if (turn === robots.length) return 1;
         const { up: height, kg, body, half, x } = robots[turn];

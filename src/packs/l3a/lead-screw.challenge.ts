@@ -139,6 +139,11 @@ export default defineChallenge({
         }
       },
       progress: () => done / HOLES.length,
+      live(n) {
+        n.L = (click * CLICKS) / 1000;
+        n.n = turned.pos / 2 / Math.PI;
+        n.x = n.L * n.n;
+      },
       frame() {
         for (const { mesh } of threads) mesh.quaternion.copy(screw.quat);
         const by = off(), busy = done < HOLES.length;
