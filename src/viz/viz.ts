@@ -510,6 +510,7 @@ class Puffs {
       mesh.setMatrixAt(i, this.m.makeScale(s, s, s).setPosition(p[o], p[o + 1], p[o + 2]));
     }
     if (alive) mesh.instanceMatrix.needsUpdate = fade.needsUpdate = true;
+    mesh.visible = alive;
   }
 }
 
