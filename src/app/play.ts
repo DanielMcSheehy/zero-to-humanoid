@@ -328,8 +328,9 @@ class Game implements Mounted {
       }
       this.pointer.frame();
       const { followed } = session;
-      // The view rests while something is dragged, or a dragged robot would run away from its own camera.
-      if (followed && !this.pointer.holding) stage.follow(followed.pos.x - this.home.x, followed.pos.y - this.home.y, real);
+      // The view rests while something is dragged: its target must not slide away, nor a dragged robot run away from its own camera.
+      stage.still = this.pointer.holding;
+      if (followed && !stage.still) stage.follow(followed.pos.x - this.home.x, followed.pos.y - this.home.y, real);
       const t2 = performance.now();
       stage.render();
       const t3 = performance.now();

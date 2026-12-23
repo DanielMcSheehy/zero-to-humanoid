@@ -50,6 +50,8 @@ export class Stage {
   private readonly sun = new DirectionalLight(0xfff4e6, 2.1);
   private readonly tint = new Color();
   private readonly resizer: ResizeObserver;
+  /** Keeps the framing as it is, while the player drags towards something. */
+  still = false;
   private readonly insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   private readonly shown: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   private view: StageView | undefined;
@@ -112,6 +114,7 @@ export class Stage {
   show(host: HTMLElement, view: StageView): void {
     this.clear();
     this.view = view;
+    this.still = false;
     host.prepend(this.canvas);
     this.resizer.observe(host);
 
@@ -309,6 +312,7 @@ export class Stage {
   }
 
   private easeInsets(): void {
+    if (this.still) return;
     const { insets, shown } = this;
     const dt = Math.abs(insets.top - shown.top) + Math.abs(insets.right - shown.right) + Math.abs(insets.bottom - shown.bottom) + Math.abs(insets.left - shown.left);
     if (dt === 0) return;
