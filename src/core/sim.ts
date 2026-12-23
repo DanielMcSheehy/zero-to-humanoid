@@ -345,6 +345,11 @@ export class TendonRef extends Ref {
 }
 
 export class EqualityRef extends Ref {
+  /** Where the numbers of this constraint start in `sim.model.eq_data`. */
+  get address(): number {
+    const { eq_data, eq_type } = this.sim.model;
+    return (eq_data.length / eq_type.length) * this.id;
+  }
   get active(): boolean { return this.sim.data.eq_active[this.id] === 1; }
   /** A weld between bodies holds them as they are at the moment it is switched on. */
   set active(on: boolean) {
@@ -353,10 +358,10 @@ export class EqualityRef extends Ref {
   }
 
   private holdPose(): void {
-    const { mj, model, data, rawModel, rawData } = this.sim, { id } = this;
+    const { mj, model, data, rawModel, rawData } = this.sim, { id, address: at } = this;
     if (model.eq_type[id] !== mj.mjtEq.mjEQ_WELD.value || model.eq_objtype[id] !== mj.mjtObj.mjOBJ_BODY.value) return;
     mj.mj_kinematics(rawModel, rawData); // xpos and xquat are one step old, or older after `place`
-    const a = model.eq_obj1id[id], b = model.eq_obj2id[id], at = 11 * id; // eq_data: anchor in b, its place in a, turn from a to b
+    const a = model.eq_obj1id[id], b = model.eq_obj2id[id]; // eq_data: anchor in b, its place in a, turn from a to b
     const back = quatFrom(new Quaternion(), data.xquat, 4 * a).invert(), turn = quatFrom(new Quaternion(), data.xquat, 4 * b);
     const anchor = new Vector3().fromArray(model.eq_data, at).applyQuaternion(turn);
     for (let k = 0; k < 3; k++) anchor.setComponent(k, anchor.getComponent(k) + data.xpos[3 * b + k] - data.xpos[3 * a + k]);
