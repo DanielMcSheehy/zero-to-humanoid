@@ -24,7 +24,7 @@ export default defineChallenge({
   camera: { from: [-0.02, -2, 0.9], look: [0, 0, 0.55] },
   mat: { size: [1.2, 0.7] },
   controls: {
-    hand: { type: 'grab', label: 'Guide', bodies: { arm_mount: 'Robot hand' }, maxForce: 6, arrowScale: 0.02 },
+    hand: { type: 'grab', label: 'Guide', bodies: { arm_mount: 'Robot hand' }, maxForce: 6, arrowScale: 0.05 },
     motors: { type: 'choice', label: 'Motor torque', options: { off: 'Off', fixed: 'Fixed', angles: 'From joint angles' }, value: 'off' },
     base: { type: 'slider', label: 'Base angle in model', min: -60, max: 60, value: 0, step: 1, unit: '°', keys: ['ArrowLeft', 'ArrowRight'] },
   },
