@@ -1,3 +1,4 @@
+import { Quaternion } from 'three';
 import { bench, defineChallenge, v } from '@kit';
 import { add, bar, DEG, GHOST, text } from './l8a-parallel-parts.ts';
 import type { Triple } from './l8a-parallel-parts.ts';
@@ -11,7 +12,7 @@ const LOW = BELT + 2 * SWEET.h + 0.002 + CUP, HOME = 0.34; // platform heights: 
 const PACE = 1.7; // m/s, top speed of the hand
 const LANES = [-0.09, 0, 0.09], BIN = { x: 0.29, half: 0.072, wall: 0.115 };
 const POOL = 10, GOAL = 8, GAP = 0.19; // sweets in the scene, sweets to sort, metres between them on the belt
-const SLOW = 0.095, QUICK = 0.16; // m/s of the belt, first half and second half
+const SLOW = 0.09, QUICK = 0.13; // m/s of the belt, first half and second half
 const PITCH = 0.09; // of the stripes on the belt
 
 /** Angle of one motor, down from level, for a hand at x, y, z. */
@@ -42,7 +43,7 @@ export default defineChallenge({
   why: 'The heavy motors never travel, only thin rods do. So real delta robots can make over 100 picks a minute.',
   hints: ['Drag the hand down onto a sweet. The suction works by itself.', 'Wait low in the right lane: the sweet comes to you.', 'Pink goes left, mint goes right. You need not lift much.'],
   simplified: 'The suction is simply on when the cup meets a sweet, and off above the right bin.',
-  camera: { from: [0, -2.05, 0.95], look: [0, 0, 0.45] },
+  camera: { from: [0, -1.76, 0.88], look: [0, 0, 0.45] },
   mat: { size: [0.9, 0.7] },
   controls: {
     hand: { type: 'handle', label: 'Hand', at: [0, -0.06, HOME], x: [-0.31, 0.31], z: [LOW, 0.46], geoms: ['plate', 'cup'] },
@@ -96,8 +97,8 @@ export default defineChallenge({
     const zones = [-1, 1].map((s) => viz.zone('box', v(0.055, 0.06, 0.05), v(s * BIN.x, 0, 0.19)));
     const rate = hud.gauge({ label: 'Your picks per minute', min: 0, max: 100, color: 'velocity' });
     const labels = SIDES.map(() => viz.label('', 'signal')), places = SIDES.map(({ c, s }) => v(1.6 * BASE_R * c, 1.6 * BASE_R * s, TOP + (s > 0 ? 0.17 : -0.03)));
-    const want = v(0, 0, HOME), at = v(0, 0, 0);
-    let score = 0, held = -1, travelled = GAP, last = -1, pace = 0, mood = 0;
+    const want = v(0, 0, HOME), at = v(0, 0, 0), upright = new Quaternion(); // from a bin they come on their rim, and would roll off the belt
+    let score = 0, held = -1, travelled = 0, last = -1, pace = 0, mood = 0, missed = 0, warned = -10;
 
     const spawn = (y: number) => {
       const side = rng.next() < 0.5 ? -1 : 1;
@@ -112,14 +113,18 @@ export default defineChallenge({
       last = lane;
       sweets[best].state = 'belt';
       sweets[best].since = sim.time;
-      sweets[best].body.place(at.set(LANES[lane], y, BELT + SWEET.h + 0.001));
+      sweets[best].body.place(at.set(LANES[lane], y, BELT + SWEET.h + 0.001), upright);
     };
     const miss = (i: number) => {
       sweets[i].state = 'parked';
       sweets[i].since = sim.time;
-      sweets[i].body.place(at.set(...parked(i)));
+      sweets[i].body.place(at.set(...parked(i)), upright);
       mood = -1;
-      if (score === 0 || score === GOAL) return;
+      if (score === GOAL) return;
+      if (score === 0) {
+        if (missed++ % 3 === 0) tell('Missed one. Wait low in its lane: the sweet comes to you.');
+        return;
+      }
       score--;
       sfx('pop', 0.6);
       tell('Missed one: minus 1.');
@@ -145,7 +150,7 @@ export default defineChallenge({
         travelled += speed * dt;
         if (travelled > GAP) {
           travelled -= GAP;
-          spawn(0.45);
+          spawn(0.37); // the belt ends here when it is about to jump back
         }
 
         const { pos } = hand;
@@ -164,7 +169,8 @@ export default defineChallenge({
               s.state = 'falling';
               s.since = sim.time;
               held = -1;
-            } else if (zones[s.side > 0 ? 0 : 1].contains(p) && mood !== -1) {
+            } else if (zones[s.side > 0 ? 0 : 1].contains(p) && sim.time - warned > 5) {
+              warned = sim.time;
               mood = -1;
               tell('Wrong colour for this bin.');
             }

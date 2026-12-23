@@ -68,9 +68,9 @@ export default defineChallenge({
         motors[1].ctrl += Math.max(-rate, Math.min(rate, controls.second.value * RAD - motors[1].ctrl));
         feed.ctrl += Math.max(-0.16 * dt, Math.min(0.16 * dt, controls.feed.value / 100 - feed.ctrl));
         if (turn === SPOTS.length) return;
-        stuck = turn === 0 && tip.pos.x < POST && sim.touching(post, arm) ? stuck + dt : 0;
+        stuck = sim.touching(post, arm) && !zone.contains(tip.pos) ? stuck + dt : 0;
         if (stuck > 0.6) {
-          tell('The post is in the way. Go round it: bend one way, then the other.');
+          tell(turn === 0 && tip.pos.x < POST ? 'The post is in the way. Go round it: bend one way, then the other.' : 'The arm leans on the post. Pull back first, then bend, then push in.');
           sfx('thud', 0.4);
           stuck = -6;
         }
