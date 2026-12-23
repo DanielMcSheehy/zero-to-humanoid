@@ -2,10 +2,9 @@ import './lesson.css';
 import { loadMujoco } from '../core/mujoco.ts';
 import { parse } from '../lesson/formula.ts';
 import type { Drag, Lesson, Numbers, Step } from '../lesson/lesson.ts';
-import { numbersOf, secondsOf, shownAs, stillOf } from '../lesson/lesson.ts';
+import { numbersOf, reachable, secondsOf, shownAs, stillOf } from '../lesson/lesson.ts';
 import { Pen } from '../lesson/pen.ts';
 import { ScenePicture } from '../lesson/scene.ts';
-import { clamp } from '../lesson/time.ts';
 import { css } from '../viz/palette.ts';
 import { h, reducedMotion } from './dom.ts';
 import type { Mounted } from './dom.ts';
@@ -197,8 +196,7 @@ class Viewer implements Mounted {
     }
   }
   private drag(key: string, value: number): void {
-    const { min, max, step } = this.step.drag![key];
-    this.dragged[key] = clamp(step ? min + Math.round((value - min) / step) * step : value, min, max);
+    this.dragged[key] = reachable(this.step.drag![key], value);
     this.touched = true;
     this.draw();
   }

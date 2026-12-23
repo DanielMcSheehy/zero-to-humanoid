@@ -201,9 +201,9 @@ export default defineLesson({
 
   live: {
     formula: 'T = c * w',
-    say: ({ kg, own, flashed, missed, turning, left }) => (left === 0 ? 'Three sharp photos.' : own ? 'The robot turns back with its own brakes.' : flashed ? `At the flash: ${num(missed)}° off, turning {w:${num(turning, 1)} rad/s}.` : `This camera weighs ${num(kg, kg % 1 ? 1 : 0)} kg.`),
+    say: ({ kg, shutter, own, flashed, missed, turning, left }) => (left === 0 ? 'Three sharp photos.' : own ? 'The robot turns back with its own brakes.' : flashed ? `At the flash: ${num(missed)}° off, turning {w:${num(turning, 1)} rad/s}.` : `Camera: ${kg} kg. Flash after ${shutter} s.`),
   },
-  won: ({ heavy, light }) => `The heavy camera stopped with damping ${num(heavy, 1)}, the light one with ${num(light, 1)}. More mass is harder to stop, so it needs a stronger {T:brake} to be still at the flash.`,
+  won: ({ heavy, light }) => `Heavy camera: damping ${num(heavy, 1)}. Light one: ${num(light, 1)}. More mass needs a stronger {T:brake}. With ${num(heavy, 1)}, the light arm would still have been creeping at the flash.`,
 });
 
 /** The arm of the fourth step: moved by hand, to and fro in four seconds. */
