@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import type { EqualityRef, Point, Sim } from '@kit';
+import type { Point } from '@kit';
 
 const RAD = Math.PI / 180;
 
@@ -22,14 +22,4 @@ export function tube(name: string, pos: Point, open: Vector3, inner: number, dep
   return `<body name="${name}" pos="${pos.join(' ')}" quat="${quatText(quat)}">
     <geom name="${name}_lamp" type="cylinder" size="${r + 0.012} .008" pos="0 0 -.008" material="graphite"/>${walls}
   </body>`;
-}
-
-const EQ_DATA = 12; // numbers per constraint in this MuJoCo build
-
-/** Switches a weld on with its two bodies held exactly as they are now. Correct for any weld, not only the model's first. */
-export function weldNow(sim: Sim, weld: EqualityRef, a: Vector3, aQuat: Quaternion, b: Vector3, bQuat: Quaternion): void {
-  const { eq_data } = sim.model, at = EQ_DATA * weld.id, back = aQuat.clone().invert();
-  const place = b.clone().sub(a).applyQuaternion(back), turn = back.multiply(bQuat);
-  [0, 0, 0, place.x, place.y, place.z, turn.w, turn.x, turn.y, turn.z].forEach((x, i) => { eq_data[at + i] = x; });
-  sim.data.eq_active[weld.id] = 1;
 }

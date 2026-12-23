@@ -1,6 +1,5 @@
 import { bench, defineChallenge, QUANTITY, v } from '@kit';
 import { openArm } from '../../kits/arm/index.ts';
-import { weldNow } from './l8a-serial-parts.ts';
 
 const BASE = { x: 0, y: 0.22 }, L1 = 0.25, L2 = 0.22;
 const FEEDER = v(0, -0.2, 0.025), SOCKETS = [v(0, -0.07, 0.03), v(0.14, -0.08, 0.03), v(-0.14, -0.08, 0.03)];
@@ -118,7 +117,7 @@ export default defineChallenge({
         if (!holding) {
           if (sim.touching(cupGeom, body) && cup.pos.z > body.pos.z) {
             holding = true;
-            weldNow(sim, vacuum[turn], cup.pos, cup.quat, body.pos, body.quat);
+            vacuum[turn].active = true;
             sfx('pop');
           }
           return;
