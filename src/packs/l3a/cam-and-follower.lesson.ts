@@ -182,5 +182,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'h = r - r_0', say: ({ left }) => (left > 0 ? 'The edge under the roller is what counts.' : 'All gates passed.') },
-  won: ({ a, b, c }) => `Past the 11 cm of the {r_0:round part}, your corners stuck out ${num(a, 1)}, ${num(b, 1)} and ${num(c, 1)} cm. That is how far they {h:lifted} the robot, one after the other.`,
+  won: ({ a, b, c }) => `Past the 11 cm of the {r_0:round part}, your corners stuck out ${a}, ${b} and ${c} cm. That is how far they {h:lifted} the robot, one after the other.`,
 });
