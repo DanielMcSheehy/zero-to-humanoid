@@ -1,5 +1,4 @@
-import { Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
-import type { BufferGeometry } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import type { Sim } from '../core/sim.ts';
 import { MATERIALS } from './palette.ts';
 import type { MaterialName } from './palette.ts';
@@ -17,15 +16,20 @@ export function between(a: Vector3, b: Vector3, width: number, out: Matrix4, dir
   return out.compose(a, quat, scale.set(width, width, Math.max(length, 1e-6)));
 }
 
+/** MuJoCo's default colour means "no colour chosen". */
+const isDefaultGrey = (rgba: Float32Array, at: number) =>
+  rgba[at] === 0.5 && rgba[at + 1] === 0.5 && rgba[at + 2] === 0.5 && rgba[at + 3] === 1;
+
 /** Draws a compiled model: geoms in groups 0-2, spatial tendons and soft bodies. Sites are never drawn. */
 export class SceneSync {
   readonly root = new Group();
   /** Meshes by geom id; undefined for hidden ones. */
   readonly meshes: (Mesh<BufferGeometry, MeshStandardMaterial> | undefined)[] = [];
   private readonly sim: Sim;
-  private readonly materials = new Map<string, MeshStandardMaterial>();
+  /** Shared between geoms. `Viz.tint` may have replaced every use of one, so they are freed from here. */
+  readonly materials = new Map<string, MeshStandardMaterial>();
   private readonly tendons: { id: number; mesh: InstancedMesh }[] = [];
-  private readonly soft: { vert: number; index: Int32Array; mesh: Mesh<BufferGeometry> }[] = [];
+  private readonly soft: { vert: number; mesh: Mesh<BufferGeometry> }[] = [];
   private readonly a = new Vector3();
   private readonly b = new Vector3();
   private readonly dir = new Vector3();
@@ -62,12 +66,12 @@ export class SceneSync {
     });
   }
 
+  /** Like MuJoCo's own viewer: an `rgba` on the object wins over its material. */
   private material(matid: number, rgba: Float32Array, at: number): MeshStandardMaterial {
-    const name = matid >= 0 ? this.sim.mj.mj_id2name(this.sim.rawModel, this.sim.mj.mjtObj.mjOBJ_MATERIAL.value, matid) : '';
-    // MuJoCo's default grey means "no colour chosen".
-    const plain = matid < 0 && rgba[at] === 0.5 && rgba[at + 1] === 0.5 && rgba[at + 2] === 0.5;
-    const known = name in MATERIALS ? (name as MaterialName) : plain ? 'shell' : undefined;
-    const color = matid >= 0 ? this.sim.model.mat_rgba.subarray(4 * matid, 4 * matid + 4) : rgba.subarray(at, at + 4);
+    const plain = isDefaultGrey(rgba, at);
+    const name = plain && matid >= 0 ? this.sim.mj.mj_id2name(this.sim.rawModel, this.sim.mj.mjtObj.mjOBJ_MATERIAL.value, matid) : '';
+    const known = name in MATERIALS ? (name as MaterialName) : plain && matid < 0 ? 'shell' : undefined;
+    const color = plain && matid >= 0 ? this.sim.model.mat_rgba.subarray(4 * matid, 4 * matid + 4) : rgba.subarray(at, at + 4);
     const key = known ?? color.join();
     let material = this.materials.get(key);
     if (!material) {
@@ -85,7 +89,7 @@ export class SceneSync {
     const { model } = this.sim;
     const type = model.geom_type[id];
     const matid = model.geom_matid[id];
-    const alpha = matid >= 0 ? model.mat_rgba[4 * matid + 3] : model.geom_rgba[4 * id + 3];
+    const alpha = matid >= 0 && isDefaultGrey(model.geom_rgba, 4 * id) ? model.mat_rgba[4 * matid + 3] : model.geom_rgba[4 * id + 3];
     const isMat = type === Geom.Plane && this.sim.nameOf('GEOM', id) === 'floor';
     this.meshes[id] = undefined;
     if (model.geom_group[id] > 2 || alpha === 0 || isMat) return;
@@ -136,7 +140,10 @@ export class SceneSync {
         normal[3 * i + c] = m.mesh_normal[k + c];
       }
     }
-    return triangles(position, normal);
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(position, 3));
+    g.setAttribute('normal', new BufferAttribute(normal, 3));
+    return g;
   }
 
   private heightfield(id: number): BufferGeometry {
@@ -148,13 +155,10 @@ export class SceneSync {
       for (let c = 0; c < cols; c++) {
         const k = r * cols + c;
         position.set([((2 * c) / (cols - 1) - 1) * sx, ((2 * r) / (rows - 1) - 1) * sy, m.hfield_data[adr + k] * sz], 3 * k);
-        if (r < rows - 1 && c < cols - 1) index.push(k, k + 1, k + cols, k + 1, k + cols + 1, k + cols);
+        if (r < rows - 1 && c < cols - 1) index.push(k, k + 1, k + cols + 1, k, k + cols + 1, k + cols); // split along the same diagonal as MuJoCo
       }
     }
-    const g = triangles(position);
-    g.setIndex(index);
-    g.computeVertexNormals();
-    return g;
+    return triangles(position, index);
   }
 
   private addTendon(id: number): void {
@@ -188,25 +192,20 @@ export class SceneSync {
     const dim = m.flex_dim[id];
     if (dim < 2) return; // cables are capsules already
     const [src, adr, n] = dim === 2 ? [m.flex_elem, m.flex_elemdataadr[id], m.flex_elemnum[id]] : [m.flex_shell, m.flex_shelldataadr[id], m.flex_shellnum[id]];
-    const index = src.slice(adr, adr + 3 * n);
-    const mesh = new Mesh(triangles(new Float32Array(9 * n)), this.material(m.flex_matid[id], m.flex_rgba, 4 * id).clone());
+    const geometry = triangles(new Float32Array(3 * m.flex_vertnum[id]), Array.from(src.subarray(adr, adr + 3 * n)));
+    const mesh = new Mesh(geometry, this.material(m.flex_matid[id], m.flex_rgba, 4 * id).clone());
     (mesh.material as MeshStandardMaterial).side = 2;
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.frustumCulled = false;
-    this.soft.push({ vert: m.flex_vertadr[id], index, mesh });
+    this.soft.push({ vert: m.flex_vertadr[id], mesh });
     this.root.add(mesh);
   }
 
-  private syncSoft({ vert, index, mesh }: { vert: number; index: Int32Array; mesh: Mesh<BufferGeometry> }): void {
+  private syncSoft({ vert, mesh }: { vert: number; mesh: Mesh<BufferGeometry> }): void {
     const x = this.sim.data.flexvert_xpos;
     const position = mesh.geometry.attributes.position;
     const out = position.array as Float32Array;
-    for (let i = 0; i < index.length; i++) {
-      const v = 3 * (vert + index[i]);
-      out[3 * i] = x[v];
-      out[3 * i + 1] = x[v + 1];
-      out[3 * i + 2] = x[v + 2];
-    }
+    for (let i = 0; i < out.length; i++) out[i] = x[3 * vert + i];
     position.needsUpdate = true;
     mesh.geometry.computeVertexNormals();
   }

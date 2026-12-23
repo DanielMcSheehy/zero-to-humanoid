@@ -18,23 +18,22 @@ export function softCylinder(r: number, h: number, segments = 40): BufferGeometr
 export const capsule = (r: number, h: number) => new CapsuleGeometry(r, 2 * h, 8, 28).rotateX(Math.PI / 2);
 export const ellipsoid = (x: number, y: number, z: number) => new SphereGeometry(1, 40, 28).rotateX(Math.PI / 2).scale(x, y, z);
 
-export function triangles(position: Float32Array, normal?: Float32Array): BufferGeometry {
+export function triangles(position: Float32Array, index: number[]): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(position, 3));
-  if (normal) g.setAttribute('normal', new BufferAttribute(normal, 3));
-  else g.computeVertexNormals();
+  g.setIndex(index);
+  g.computeVertexNormals();
   return g;
 }
 
 /** A coil of unit length along z, to stretch between two points. */
 export function coil(turns: number, radius: number, wire: number): BufferGeometry {
   const steps = turns * 14, sides = 6;
-  const position = new Float32Array((steps + 1) * sides * 3), normal = new Float32Array(position.length), index: number[] = [];
+  const position = new Float32Array((steps + 1) * sides * 3), index: number[] = [];
   for (let i = 0; i <= steps; i++) {
     const t = i / steps, a = t * turns * 2 * Math.PI, r = radius * Math.min(1, 12 * t, 12 * (1 - t));
     for (let j = 0; j < sides; j++) {
       const b = (j / sides) * 2 * Math.PI, k = 3 * (i * sides + j);
-      normal.set([Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)], k);
       position.set([(r + wire * Math.cos(b)) * Math.cos(a), (r + wire * Math.cos(b)) * Math.sin(a), t + wire * Math.sin(b)], k);
       if (i < steps) {
         const p = i * sides + j, q = i * sides + ((j + 1) % sides);
@@ -42,7 +41,5 @@ export function coil(turns: number, radius: number, wire: number): BufferGeometr
       }
     }
   }
-  const g = triangles(position, normal);
-  g.setIndex(index);
-  return g;
+  return triangles(position, index);
 }

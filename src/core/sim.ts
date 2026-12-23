@@ -14,6 +14,8 @@ const COUNT: Record<Obj, keyof MjModel> = {
   BODY: 'nbody', JOINT: 'njnt', GEOM: 'ngeom', SITE: 'nsite', ACTUATOR: 'nu', SENSOR: 'nsensor', TENDON: 'ntendon', EQUALITY: 'neq',
 };
 
+const KINDS_OF_WARNING = ['INERTIA', 'CONTACTFULL', 'CNSTRFULL', 'BADQPOS', 'BADQVEL', 'BADQACC', 'BADCTRL'] as const;
+
 /**
  * One compiled model and its state. World units are metres, kilograms, seconds, newtons; z is up.
  *
@@ -32,7 +34,9 @@ export class Sim {
   dt = 0.002;
 
   private readonly wrench: DoubleBuffer;
-  private readonly refs = new Map<string, Ref>();
+  private readonly refs: Record<Obj, Map<string, Ref>> = {
+    BODY: new Map(), JOINT: new Map(), GEOM: new Map(), SITE: new Map(), ACTUATOR: new Map(), SENSOR: new Map(), TENDON: new Map(), EQUALITY: new Map(),
+  };
   private contactReader: ContactReader;
   private loaded = false;
 
@@ -69,7 +73,9 @@ export class Sim {
     this.model = modelViews(model);
     this.data = dataViews(this.rawData);
     this.dt = model.opt.timestep;
-    for (const [key, ref] of this.refs) if (!ref.resolve(false)) this.refs.delete(key);
+    for (const known of Object.values(this.refs)) {
+      for (const ref of known.values()) if (!ref.resolve(false)) known.delete(ref.name);
+    }
     this.forward();
   }
 
@@ -97,22 +103,34 @@ export class Sim {
 
   /** MuJoCo silently resets itself after a blow-up, so finite numbers alone do not prove a healthy run. */
   healthy(previousTime: number): boolean {
-    if (this.time <= previousTime) return false;
+    // A reset during the very first step leaves no mark on the clock.
+    if (this.time <= previousTime || (previousTime === 0 && this.warnings().some((w) => w.startsWith('BADQ')))) return false;
     const { qpos, qvel } = this.data;
     for (let i = 0; i < qpos.length; i++) if (!Number.isFinite(qpos[i])) return false;
     for (let i = 0; i < qvel.length; i++) if (!Number.isFinite(qvel[i])) return false;
     return true;
   }
 
-  body(name: string): BodyRef { return this.ref(new BodyRef(this, 'BODY', name)); }
-  joint(name: string): JointRef { return this.ref(new JointRef(this, 'JOINT', name)); }
-  geom(name: string): GeomRef { return this.ref(new GeomRef(this, 'GEOM', name)); }
-  site(name: string): SiteRef { return this.ref(new SiteRef(this, 'SITE', name)); }
-  actuator(name: string): ActuatorRef { return this.ref(new ActuatorRef(this, 'ACTUATOR', name)); }
-  sensor(name: string): SensorRef { return this.ref(new SensorRef(this, 'SENSOR', name)); }
-  tendon(name: string): TendonRef { return this.ref(new TendonRef(this, 'TENDON', name)); }
+  /** MuJoCo's warnings since the start, such as CONTACTFULL (raise `memory`) or BADCTRL. For tests and debugging. */
+  warnings(): string[] {
+    const { mjtWarning } = this.mj, list = this.rawData.warning, names: string[] = [];
+    for (const kind of KINDS_OF_WARNING) {
+      const w = list.get(mjtWarning[`mjWARN_${kind}`].value)!;
+      if (w.number > 0) names.push(kind);
+      w.delete(); // a copy; the list itself is part of the data and must not be deleted
+    }
+    return names;
+  }
+
+  body(name: string): BodyRef { return this.ref('BODY', name, BodyRef); }
+  joint(name: string): JointRef { return this.ref('JOINT', name, JointRef); }
+  geom(name: string): GeomRef { return this.ref('GEOM', name, GeomRef); }
+  site(name: string): SiteRef { return this.ref('SITE', name, SiteRef); }
+  actuator(name: string): ActuatorRef { return this.ref('ACTUATOR', name, ActuatorRef); }
+  sensor(name: string): SensorRef { return this.ref('SENSOR', name, SensorRef); }
+  tendon(name: string): TendonRef { return this.ref('TENDON', name, TendonRef); }
   /** A named `<weld>`, `<connect>` or `<joint>` constraint, to switch on and off: grippers, magnets, clamps. */
-  equality(name: string): EqualityRef { return this.ref(new EqualityRef(this, 'EQUALITY', name)); }
+  equality(name: string): EqualityRef { return this.ref('EQUALITY', name, EqualityRef); }
 
   /** Current contacts with their forces. The array and its items are reused every step. */
   get contacts(): readonly Contact[] {
@@ -158,12 +176,12 @@ export class Sim {
   }
 
   /** One handle per name, so restarting over and over does not pile them up. */
-  private ref<T extends Ref>(fresh: T): T {
-    const key = `${fresh.kind} ${fresh.name}`;
-    const known = this.refs.get(key);
+  private ref<T extends Ref>(kind: Obj, name: string, Type: new (sim: Sim, kind: Obj, name: string) => T): T {
+    const known = this.refs[kind].get(name);
     if (known) return known as T;
+    const fresh = new Type(this, kind, name);
     fresh.resolve(true);
-    this.refs.set(key, fresh);
+    this.refs[kind].set(name, fresh);
     return fresh;
   }
 }

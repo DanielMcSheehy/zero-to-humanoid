@@ -16,8 +16,9 @@ export class Grabber {
 
   constructor(sim: Sim, controls: ControlSet) {
     this.sim = sim;
-    for (const { spec, value } of Object.values(controls.live)) {
+    for (const [name, { spec, value }] of Object.entries(controls.live)) {
       if (spec.type !== 'grab') continue;
+      controls.letGo(name); // after a rebuild everything stands somewhere else: do not yank it back to the hand
       this.grips.push({
         state: value as GrabState,
         bodies: new Map(Object.keys(spec.bodies).map((name) => [name, sim.body(name)])),

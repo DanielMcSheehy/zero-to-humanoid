@@ -118,8 +118,8 @@ export class ControlSet {
 
   set(name: string, input: unknown): void {
     const c = this.get(name);
-    if (!c.enabled) return;
     const { spec } = c;
+    if (!c.enabled && !isRelease(spec, input)) return;
     const before = c.value;
     switch (spec.type) {
       case 'slider': {
@@ -199,6 +199,16 @@ export class ControlSet {
     for (const c of this.taps) c.value = false;
     this.taps.length = 0;
     this.version++;
+  }
+}
+
+/** Letting go must work on a greyed-out control as well, or it stays pressed for ever. */
+function isRelease(spec: ControlSpec, input: unknown): boolean {
+  switch (spec.type) {
+    case 'hold': return !input;
+    case 'pad': return (input as Vec3).x === 0 && (input as Vec3).y === 0;
+    case 'slider': return spec.spring === true && input === spec.value;
+    default: return false;
   }
 }
 

@@ -46,16 +46,21 @@ export class Label {
 /** Anything with a three.js object that can be hidden. */
 class Visual<T extends Object3D = Group> {
   readonly object: T;
-  constructor(object: T) {
+  readonly label: Label | undefined;
+  constructor(object: T, label?: Label) {
     this.object = object;
+    this.label = label;
   }
   get visible(): boolean { return this.object.visible; }
-  set visible(on: boolean) { this.object.visible = on; }
+  set visible(on: boolean) {
+    this.object.visible = on;
+    if (this.label) this.label.visible = on;
+  }
+  hide(): void { this.visible = false; }
 }
 
 /** A straight arrow for a vector quantity. */
 export class Arrow extends Visual {
-  readonly label: Label | undefined;
   private readonly shaft: Mesh;
   private readonly head: Mesh;
   private readonly scale: number;
@@ -64,12 +69,11 @@ export class Arrow extends Visual {
   private readonly dir = new Vector3();
 
   constructor(color: Quantity, options: ArrowOptions, label: Label | undefined) {
-    super(new Group());
+    super(new Group(), label);
     const { scale, width = 0.011, unit = '', digits = 0 } = options;
     this.scale = scale;
     this.unit = unit;
     this.digits = digits;
-    this.label = label;
     const material = paint(color);
     this.shaft = new Mesh(new CylinderGeometry(width, width, 1, 20).rotateX(Math.PI / 2).translate(0, 0, 0.5), material);
     this.head = new Mesh(new ConeGeometry(width * 2.4, width * 5, 24).rotateX(Math.PI / 2).translate(0, 0, width * 2.5), material);
@@ -88,7 +92,6 @@ export class Arrow extends Visual {
     const length = size * this.scale;
     const head = (this.head.geometry as ConeGeometry).parameters.height;
     this.visible = length > 0.004;
-    if (this.label) this.label.visible = this.visible;
     if (!this.visible) return;
     this.dir.set(vector.x / size, vector.y / size, vector.z / size);
     this.object.position.set(from.x, from.y, from.z);
@@ -98,10 +101,6 @@ export class Arrow extends Visual {
     this.head.scale.setScalar(k);
     this.head.position.z = Math.max(0, length - head * k);
     this.label?.number(size, this.unit, this.digits).at(this.dir.multiplyScalar(length + 0.05).add(this.object.position));
-  }
-  hide(): void {
-    this.visible = false;
-    if (this.label) this.label.visible = false;
   }
 }
 export interface ArrowOptions {
@@ -120,6 +119,7 @@ export class Twist extends Visual {
   private readonly full: number;
   private readonly radius: number;
   private readonly dir = new Vector3();
+  private readonly turn = new Quaternion();
   private static readonly SEGMENTS = 60;
   private static readonly SWEEP = 1.7 * Math.PI;
 
@@ -148,11 +148,14 @@ export class Twist extends Visual {
     this.object.position.set(center.x, center.y, center.z);
     this.object.quaternion.setFromUnitVectors(Z, this.dir.set(axis.x / size, axis.y / size, axis.z / size));
     const rings = Math.max(1, Math.round(share * Twist.SEGMENTS)), angle = (rings / Twist.SEGMENTS) * Twist.SWEEP;
+    // The middle of the arc is on top, or in front when the axis is upright, so floor and body do not hide it.
+    const up = Math.abs(this.dir.z) < 0.9;
+    this.dir.set(0, up ? 0 : -1, up ? 1 : 0).applyQuaternion(this.turn.copy(this.object.quaternion).invert());
+    this.object.quaternion.multiply(this.turn.setFromAxisAngle(Z, Math.atan2(this.dir.y, this.dir.x) - angle / 2));
     this.arc.geometry.setDrawRange(0, rings * 10 * 6);
     this.head.position.set(Math.cos(angle) * this.radius, Math.sin(angle) * this.radius, 0);
     this.head.rotation.z = angle;
   }
-  hide(): void { this.visible = false; }
 }
 export interface TwistOptions {
   /** The amount that draws a full sweep. */
@@ -213,7 +216,7 @@ export class Zone extends Visual<Mesh<BufferGeometry, ShaderMaterial>> {
       : new CylinderGeometry(x, x, 2 * z, 48, 1, true).rotateX(Math.PI / 2);
     super(new Mesh(geometry, new ShaderMaterial({
       transparent: true, depthWrite: false, side: DoubleSide,
-      uniforms: { color: { value: new Color(QUANTITY.goal) }, time: { value: 0 }, fill: { value: 0 }, halfZ: { value: z } },
+      uniforms: { color: { value: new Color(QUANTITY.goal) }, time: { value: 0 }, fill: { value: 0 }, halfZ: { value: shape === 'ball' ? x : z } },
       vertexShader: `varying vec3 p; varying vec3 n; varying vec3 v;
         void main() { p = position; n = normalize(normalMatrix * normal); vec4 e = modelViewMatrix * vec4(position, 1.); v = normalize(-e.xyz); gl_Position = projectionMatrix * e; }`,
       fragmentShader: `uniform vec3 color; uniform float time, fill, halfZ; varying vec3 p; varying vec3 n; varying vec3 v;
@@ -247,16 +250,14 @@ export type ZoneShape = 'box' | 'ball' | 'disc';
 
 /** A straight bar between two points: a string, a beam of light, a measured distance. */
 export class Line extends Visual<Mesh> {
-  readonly label: Label | undefined;
   private readonly width: number;
   private readonly a = new Vector3();
   private readonly b = new Vector3();
   private readonly dir = new Vector3();
   private readonly scale = new Vector3();
   constructor(geometry: BufferGeometry, material: Material, width: number, label?: Label) {
-    super(new Mesh(geometry, material));
+    super(new Mesh(geometry, material), label);
     this.width = width;
-    this.label = label;
     this.object.matrixAutoUpdate = false;
     this.object.frustumCulled = false;
     this.object.castShadow = true;
@@ -268,14 +269,7 @@ export class Line extends Visual<Mesh> {
     this.b.set(to.x, to.y, to.z);
     between(this.a, this.b, this.width, this.object.matrix, this.dir, this.object.quaternion, this.scale);
     this.object.matrixWorldNeedsUpdate = true;
-    if (this.label) {
-      this.label.visible = true;
-      this.label.number(this.a.distanceTo(this.b), 'm', 2).at(this.a.lerp(this.b, 0.5));
-    }
-  }
-  hide(): void {
-    this.visible = false;
-    if (this.label) this.label.visible = false;
+    this.label?.number(this.a.distanceTo(this.b), 'm', 2).at(this.a.lerp(this.b, 0.5));
   }
 }
 
@@ -310,11 +304,17 @@ export class ComMarker extends Visual {
   }
 }
 
+function ownsAny(bodies: readonly BodyRef[], geom: number): boolean {
+  for (const body of bodies) if (body.owns(geom)) return true;
+  return false;
+}
+
+const MICRON = 1e6;
 /** The patch of floor a robot stands on. The centre of mass must stay above it. */
 export class SupportPatch extends Visual<Mesh<BufferGeometry, MeshBasicMaterial>> {
   /** Metres from the last tested point to the nearest edge; negative when outside. */
   margin = 0;
-  private readonly hull = new Float64Array(2 * 34);
+  private readonly hull = new Float64Array(2 * 34); // one spare point: the walk ends where it began
   private n = 0;
   private readonly pts: { x: number; y: number }[] = Array.from({ length: 32 }, () => ({ x: 0, y: 0 }));
   constructor() {
@@ -331,9 +331,9 @@ export class SupportPatch extends Visual<Mesh<BufferGeometry, MeshBasicMaterial>
   update(sim: Sim, feet: readonly BodyRef[], com: Vec3): boolean {
     let k = 0, z = 0;
     for (const c of sim.contacts) {
-      if (k === this.pts.length || !feet.some((f) => f.owns(c.geom1) || f.owns(c.geom2))) continue;
-      this.pts[k].x = c.pos.x;
-      this.pts[k++].y = c.pos.y;
+      if (k === this.pts.length || !(ownsAny(feet, c.geom1) || ownsAny(feet, c.geom2))) continue;
+      this.pts[k].x = Math.round(c.pos.x * MICRON);
+      this.pts[k++].y = Math.round(c.pos.y * MICRON);
       z = Math.max(z, c.pos.z);
     }
     this.wrap(k);
@@ -350,32 +350,43 @@ export class SupportPatch extends Visual<Mesh<BufferGeometry, MeshBasicMaterial>
     this.object.material.color.setHex(this.margin >= 0 ? QUANTITY.goal : QUANTITY.danger);
     return this.margin >= 0;
   }
-  /** Convex hull, counter-clockwise, by gift wrapping: few points, no garbage. */
+  /** Convex hull, counter-clockwise (monotone chain). Whole microns make the arithmetic exact, so flat feet cannot confuse it. */
   private wrap(k: number): void {
-    const { pts, hull } = this;
+    const { pts } = this;
     this.n = 0;
     if (k < 3) return;
-    let start = 0;
-    for (let i = 1; i < k; i++) if (pts[i].x < pts[start].x || (pts[i].x === pts[start].x && pts[i].y < pts[start].y)) start = i;
-    let at = start;
-    do {
-      hull[2 * this.n] = pts[at].x;
-      hull[2 * this.n++ + 1] = pts[at].y;
-      let next = -1;
-      for (let i = 0; i < k; i++) {
-        const dx = pts[i].x - pts[at].x, dy = pts[i].y - pts[at].y, d = dx * dx + dy * dy;
-        if (d < 1e-10) continue;
-        if (next < 0) { next = i; continue; }
-        const nx = pts[next].x - pts[at].x, ny = pts[next].y - pts[at].y, cross = nx * dy - ny * dx;
-        if (cross < -1e-9 || (cross <= 1e-9 && d > nx * nx + ny * ny)) next = i;
-      }
-      if (next < 0) break;
-      at = next;
-    } while (this.n < 32 && Math.hypot(pts[at].x - pts[start].x, pts[at].y - pts[start].y) > 1e-5);
+    for (let i = 1; i < k; i++) {
+      const p = pts[i];
+      let j = i - 1;
+      for (; j >= 0 && (pts[j].x > p.x || (pts[j].x === p.x && pts[j].y > p.y)); j--) pts[j + 1] = pts[j];
+      pts[j + 1] = p;
+    }
+    for (let i = 0; i < k; i++) this.addToHull(pts[i], 2);
+    const lower = this.n + 1;
+    for (let i = k - 2; i >= 0; i--) this.addToHull(pts[i], lower);
+    this.n--; // the last point is the first one again
+    for (let i = 0; i < 2 * this.n; i++) this.hull[i] /= MICRON;
+  }
+  private addToHull(p: { x: number; y: number }, keep: number): void {
+    const { hull } = this;
+    while (this.n >= keep) {
+      const a = 2 * this.n - 4, b = 2 * this.n - 2;
+      if ((hull[b] - hull[a]) * (p.y - hull[a + 1]) - (hull[b + 1] - hull[a + 1]) * (p.x - hull[a]) > 0) break;
+      this.n--;
+    }
+    hull[2 * this.n] = p.x;
+    hull[2 * this.n++ + 1] = p.y;
   }
 }
 
 export type Mood = 'happy' | 'calm' | 'worried' | 'dizzy';
+const MOODS: Record<Mood, { wide: number; high: number; turn: number; up: number }> = {
+  happy: { wide: 1.5, high: 0.45, turn: 0.35, up: 0.06 },
+  calm: { wide: 1, high: 1, turn: 0, up: 0 },
+  worried: { wide: 0.8, high: 0.75, turn: -0.5, up: 0 },
+  dizzy: { wide: 0.6, high: 1.25, turn: 0, up: 0 },
+};
+
 /** A visor with two glowing eyes. Give one to every robot: it shows how things are going. */
 export class Face extends Visual {
   mood: Mood = 'calm';
@@ -409,13 +420,13 @@ export class Face extends Visual {
     this.object.position.y += xpos[3 * b + 1];
     this.object.position.z += xpos[3 * b + 2];
     const blink = this.t % 3.7 < 0.12 ? 0.1 : 1;
-    this.eyes.forEach((eye, i) => {
-      const side = i ? 1 : -1;
-      const [w, h, turn] = this.mood === 'happy' ? [1.5, 0.45, side * 0.35] : this.mood === 'worried' ? [0.8, 0.75, -side * 0.5] : this.mood === 'dizzy' ? [0.6, 1.25, this.t * 6] : [1, 1, 0];
-      eye.scale.set(w, 1, h * blink);
-      eye.rotation.y = turn;
-      eye.position.z = this.mood === 'happy' ? this.size * 0.06 : 0;
-    });
+    const look = MOODS[this.mood];
+    for (let i = 0; i < 2; i++) {
+      const eye = this.eyes[i];
+      eye.scale.set(look.wide, 1, look.high * blink);
+      eye.rotation.y = this.mood === 'dizzy' ? this.t * 6 : (i ? 1 : -1) * look.turn;
+      eye.position.z = look.up * this.size;
+    }
   }
 }
 
@@ -475,7 +486,7 @@ export class Viz {
   private readonly controls: ControlSet;
   private readonly zones: Zone[] = [];
   private readonly faces: Face[] = [];
-  private readonly contactArrows: { arrows: Arrow[]; bodies: readonly BodyRef[] | undefined; scale: number }[] = [];
+  private readonly contactArrows: { arrows: Arrow[]; bodies: readonly BodyRef[] | undefined }[] = [];
   private readonly springs: { grab: GrabState; line: Line; arrow: Arrow; ball: Mesh }[] = [];
   private readonly puffs = new Puffs();
   private readonly mats = new Map<number, MeshStandardMaterial>();
@@ -524,7 +535,7 @@ export class Viz {
   /** Force arrows at every contact, or only at contacts of the given bodies. */
   contacts({ scale, bodies, max = 16 }: { scale: number; bodies?: readonly BodyRef[]; max?: number }): void {
     const arrows = Array.from({ length: max }, () => this.show(new Arrow('force', { scale, width: 0.006 }, undefined)));
-    this.contactArrows.push({ arrows, bodies, scale });
+    this.contactArrows.push({ arrows, bodies });
   }
   com(radius = 0.035): ComMarker { return this.show(new ComMarker(radius)); }
   support(): SupportPatch { return this.show(new SupportPatch()); }
@@ -612,7 +623,7 @@ export class Viz {
   }
 
   dispose(): void {
-    const seen = new Set<{ dispose(): void }>();
+    const seen = new Set<{ dispose(): void }>(this.scene.materials.values());
     this.root.traverse((o) => {
       const { geometry, material } = o as Partial<Mesh>;
       if (o instanceof InstancedMesh) seen.add(o);
@@ -634,8 +645,8 @@ export class Viz {
     let n = 0;
     for (const c of this.sim.contacts) {
       if (n === arrows.length) break;
-      const second = !bodies || bodies.some((b) => b.owns(c.geom2));
-      if (!second && !bodies.some((b) => b.owns(c.geom1))) continue;
+      const second = !bodies || ownsAny(bodies, c.geom2);
+      if (!second && !ownsAny(bodies, c.geom1)) continue;
       arrows[n++].set(c.pos, this.tmp.copy(c.force).multiplyScalar(second ? 1 : -1));
     }
     for (; n < arrows.length; n++) arrows[n].hide();

@@ -110,12 +110,14 @@ export class Solver<C extends ControlSpecs, R> {
   /** Holds a button down for some seconds, or until something happens. */
   hold(name: Names<C, HoldSpec>, how: number | (() => boolean)): Action {
     const wait = typeof how === 'number' ? this.wait(how) : this.until(how);
+    let done = false;
     return {
       tick: (dt) => {
-        this.set_.set(name, true);
-        if (!wait.tick(dt)) return false;
-        this.set_.set(name, false);
-        return true;
+        // Let go one tick after the wait is over: the physics step of this tick has not run yet.
+        this.set_.set(name, !done);
+        if (done) return true;
+        done = wait.tick(dt);
+        return false;
       },
     };
   }

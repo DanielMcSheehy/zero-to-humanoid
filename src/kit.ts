@@ -11,3 +11,6 @@ export type { Arrow, Face, Label, Line, Trail, Twist, Zone } from './viz/viz.ts'
 export { Vector3 as V3, Quaternion } from 'three';
 /** A vector literal: `v(0, 0, 1)`. */
 export const v = (x: number, y: number, z: number) => ({ x, y, z });
+export { QOS } from './ros/graph.ts';
+export type { Parameter, Publisher, Ros, RosNode, Subscription } from './ros/graph.ts';
+export { defineAction, defineMessage, defineService } from './ros/messages.ts';

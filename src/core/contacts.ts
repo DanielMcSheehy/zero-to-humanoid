@@ -44,8 +44,11 @@ export class ContactReader {
     this.stale = false;
     const { sim, active, pool } = this;
     const n = sim.rawData.ncon;
-    active.length = 0;
-    if (n === 0) return active;
+    // Setting the length to 0 would drop the array's storage, and refilling it would allocate on every step.
+    if (n === 0) {
+      if (active.length > 0) active.length = 0;
+      return active;
+    }
     const at = (layout ??= measure(sim.mj));
     const base = sim.data.arena.byteOffset;
     if (this.f64.length === 0) {
@@ -74,8 +77,9 @@ export class ContactReader {
         fn * f64[f + 1] + f1 * f64[f + 4] + f2 * f64[f + 7],
         fn * f64[f + 2] + f1 * f64[f + 5] + f2 * f64[f + 8],
       );
-      active.push(contact);
+      active[i] = contact;
     }
+    if (active.length > n) active.length = n;
     return active;
   }
 }
@@ -99,7 +103,7 @@ function measure(mj: MainModule): Layout {
     const arena = data.arena as Uint8Array;
     const f64 = new Float64Array(arena.buffer);
     const x = (at: number) => f64[(arena.byteOffset + at + pos) >> 3];
-    for (let stride = geom + 8; stride < 2048; stride += 8) {
+    for (let stride = Math.ceil((geom + 8) / 8) * 8; stride < 2048; stride += 8) { // doubles inside: a multiple of 8
       if (x(0) === (first.pos as Float64Array)[0] && x(stride) === (second.pos as Float64Array)[0]) return { stride, pos, frame, geom };
     }
     throw new Error('Unknown MuJoCo contact layout: check src/core/contacts.ts against this version');
