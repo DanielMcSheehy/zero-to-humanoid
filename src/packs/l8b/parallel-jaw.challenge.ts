@@ -8,7 +8,7 @@ const BOXES = [
   { name: 'narrow', half: 0.02, x: 0.05, kg: 0.25, material: 'mint' },
 ] as const;
 const HIGH = 0.06, STACK = 0.28; // m
-const HOME = [-0.12, 0.3] as const;
+const HOME = [-0.12, 0.3] as const, X = [-0.36, 0.34] as const;
 const TILT = 180 / Math.PI;
 
 export default defineChallenge({
@@ -19,12 +19,12 @@ export default defineChallenge({
   camera: { from: [0, -1.12, 0.46], look: [0, 0, 0.19] },
   mat: { size: [0.98, 0.4] },
   controls: {
-    hand: { type: 'handle', label: 'Hand', at: [HOME[0], -0.05, HOME[1]], x: [-0.36, 0.34], z: [0.151, 0.37], knob: false, geoms: ['wrist', 'stem'] },
+    hand: { type: 'handle', label: 'Hand', at: [HOME[0], -0.05, HOME[1]], x: X, z: [0.151, 0.37], knob: false, geoms: ['wrist', 'stem'] },
     grip: { type: 'toggle', label: 'Close', key: 'Space' },
     jaws: { type: 'choice', label: 'Fingers', options: { swing: 'Swinging', slide: 'Sliding' }, value: 'swing', rebuild: true },
   },
   mjcf: ({ jaws }) => {
-    const crane = hoist(jaws.value === 'slide' ? parallelJaw({ width: 0.13 }) : swingJaw({ fit: 0.03, pad: 0.04 }), { x: [-0.36, 0.34], z: [0.151, 0.37], at: HOME });
+    const crane = hoist(jaws.value === 'slide' ? parallelJaw({ width: 0.13 }) : swingJaw({ fit: 0.03, pad: 0.04 }), { x: X, z: [0.151, 0.37], at: HOME });
     return bench(`${HAND_SETUP}
       <worldbody>${crane.body}
         ${BOXES.map(({ name, half, x, kg, material }) => `<body name="${name}" pos="${x} 0 ${HIGH / 2}"><freejoint/>
@@ -41,7 +41,8 @@ ${roundBox(half, 0.035, HIGH / 2, kg, `friction=".3 .005 .0001" priority="2" sol
     const force = hud.gauge({ label: 'Grip on the box', unit: 'N', min: 0, max: 30, color: 'force' });
     viz.contacts({ scale: 0.004, bodies: [sim.body('jaw_left'), sim.body('jaw_right')] });
     const done = hold(1);
-    let levels = 0, share = 0, squeeze = 0, lost = 0;
+    const seat = v(0, 0, 0), upright = hand.quat.clone().identity(), axis = v(0, 0, 0), away = [0, 0, 0];
+    let levels = 0, seen = 0, calm = 0, share = 0, squeeze = 0, lost = 0, low = false;
     const holds = () => { // a box between both pads
       for (let i = 0; i < boxes.length; i++) if (sim.touching(boxes[i], pads[0]) && sim.touching(boxes[i], pads[1])) return true;
       return false;
@@ -65,14 +66,34 @@ ${roundBox(half, 0.035, HIGH / 2, kg, `friction=".3 .005 .0001" priority="2" sol
             break;
           }
         }
-        if (count > levels) { sfx('ding'); viz.pop(`${count} high`, spot.pos, 'goal'); }
-        levels = count;
+        // Pads that open brush the box for a moment: count only what stays.
+        calm = count === seen ? calm + dt : 0;
+        seen = count;
+        if (calm > 0.2) {
+          if (count > levels) { sfx('ding'); viz.pop(`${count} high`, spot.pos, 'goal'); }
+          levels = count;
+        }
         const complete = done(count === 3 && still);
-        share = (Math.min(count, 2) + (count === 3 ? 0.5 + complete / 2 : 0)) / 3;
+        share = (Math.min(levels, 2) + (levels === 3 ? 0.5 + complete / 2 : 0)) / 3;
         spot.fill = share;
-        // Closed on nothing although a box is right below: it was squeezed out.
-        lost = swing && controls.grip.value && motor.ctrl > 17 && !holds() && crane.z < 0.24 ? lost + dt : Math.min(0, lost + dt);
-        if (lost > 0.3) { lost = -5; tell('The tilted pads push the box down and out.'); }
+        // Closed around a box down there, and now there is nothing between the pads: it was squeezed out.
+        if (!controls.grip.value) low = false;
+        else if (crane.z < 0.24) low = true;
+        lost = swing && low && motor.ctrl > 17 && !holds() ? lost + dt : Math.min(0, lost + dt);
+        if (lost > 0.3) { lost = -5; low = false; tell('The tilted pads push the box down and out.'); }
+        // A box that fell over, or was pushed where the hand cannot reach, goes back to its place.
+        for (let i = 0; i < boxes.length; i++) {
+          const { pos, quat, vel } = boxes[i];
+          const gone = pos.x < X[0] - 0.03 || pos.x > X[1] + 0.03 || Math.abs(pos.y) > 0.03 || axis.set(0, 0, 1).applyQuaternion(quat).z < 0.9;
+          away[i] = gone && vel.length() < 0.05 && !sim.touching(boxes[i], hand) ? away[i] + dt : 0;
+          if (away[i] < 1) continue;
+          away[i] = 0;
+          let z = HIGH / 2 + 0.002;
+          for (const other of boxes) if (other !== boxes[i] && Math.abs(other.pos.x - BOXES[i].x) < 0.11) z = Math.max(z, other.pos.z + HIGH + 0.002);
+          boxes[i].place(seat.set(BOXES[i].x, 0, z), upright);
+          viz.puff(seat, undefined, { count: 6 });
+          tell('That box was out of reach. Here it is again.');
+        }
       },
       progress: () => share,
       frame() {

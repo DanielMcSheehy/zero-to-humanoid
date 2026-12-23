@@ -17,7 +17,7 @@ export interface Context<C extends ControlSpecs> {
   viz: Viz;
   /** Plots and gauges next to the scene. */
   hud: Hud;
-  /** Seeded: the same every time the challenge starts. */
+  /** Seeded. The first attempt and the solution always get the same numbers, every other try its own. */
   rng: Rng;
   /** The in-browser ROS 2 graph. Touching it adds the inspector button. */
   readonly ros: Ros;

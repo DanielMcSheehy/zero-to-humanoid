@@ -75,7 +75,7 @@ Meshes: `files: { 'hand.stl': () => import('./hand.stl?inline') }`; text files u
 - **Reset** and "Try again": controls go back to their start values, the model is compiled again and `start` runs again. Keep all state inside `start`, never at the top of the file.
 - **Rebuild**: a control with `rebuild: true` changed. The same as a reset, but the controls keep their values. Give such a slider a `step`: each new value compiles the model (about 10 ms).
 - `step` and `frame` go on after a pass or a fail, so `balls[turn]` must not run past the end.
-- Create nothing in `step` and `frame`: no `new`, `v()`, arrays or closures. Reuse vectors made in `start`. Use `rng`: the proof rejects `Math.random()`.
+- Create nothing in `step` and `frame`: no `new`, `v()`, arrays or closures. Reuse vectors made in `start`. Use `rng`: the proof rejects `Math.random()`. The first attempt and the solution always get the same random numbers, and every new try gets others. Draw orders, places and weights from `rng`, so that nobody wins by learning them by heart, and try your solution with a few other values of `seed`.
 - Also in the context: `tell(text)` shows a line for a few seconds, `fail(reason)` ends the attempt, `hold(seconds)` makes a meter that fills while its argument is true and empties when it is not (call it once per step), `sfx('tap' | 'pop' | 'thud' | 'ding' | 'whoosh')`. The page plays the win and fail sounds.
 - `camera: { ..., follow: 'torso' }` slides the view along with that body, for a robot that walks or drives away. Frame its start place, and make the mat as long as its way.
 
@@ -131,7 +131,7 @@ Everything else uses quiet materials, `material="steel"` in the MJCF: `shell gra
 | `viz.ghost(body)` | `.position`, `.quaternion`: a green copy that shows a target pose |
 | `viz.add(object)` | any three.js object; freed for you, textures too |
 | `hud.plot({ label, unit?, min, max, lines: [{ label, color }], seconds?, goal? })` | `.push(a, b?)` in `step`; `.mark('danger')` draws a vertical line now |
-| `hud.gauge({ label, unit?, min, max, color, digits?, goal? })` | `.set(value)` |
+| `hud.gauge({ label, unit?, min, max, color, digits?, goal? })` | `.set(value)`; `Infinity` shows a dash, for "nothing measured" |
 
 At any moment: `viz.pop('+0.4 J', point, 'goal')`, `viz.puff(point, velocity?, { size?, spread?, count? })` (air stops the cloud after about velocity x 0.14 s; 48 balls at most), `viz.tint('geomName', heat(0.7), glow?)`. Hide a visual with `.visible = false`.
 

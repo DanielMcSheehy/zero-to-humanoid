@@ -76,7 +76,7 @@ export default defineChallenge({
     const face = viz.face(robot, v(0, -RADIUS, 0.035), 0.036);
     const bay = viz.zone('disc', v(0.12, 0, 0.05), BAYS[0]);
     const nearest = hud.gauge({ label: 'Nearest thing', unit: 'm', min: 0, max: 0.6, digits: 2, color: 'signal' });
-    // The lights go on at the end: these stand exactly where MuJoCo has had its walls all along.
+    // The lights go on when both bays are done: these stand exactly where MuJoCo has had its walls all along.
     const wood = new MeshStandardMaterial({ color: 0xdcb98a, roughness: 0.7 });
     const reveal = [...HIDDEN, [CART.x, 0, ...CART.half] as const].map(([x, y, w, d]) => {
       const wall = viz.add(new Mesh(softBox(w, d, WALL), wood));
@@ -139,13 +139,13 @@ export default defineChallenge({
       },
       progress: () => (visited + held) / BAYS.length,
       frame() {
-        const over = crashed || visited === BAYS.length;
+        const done = visited === BAYS.length; // after a crash it stays dark: the next try must find the walls too
         bay.fill = held;
         bay.visible = visited < BAYS.length;
         beam.set(head, hit);
         nearest.set(shown);
-        face.mood = crashed ? 'dizzy' : over ? 'happy' : shown < 0.05 ? 'worried' : 'calm';
-        for (const wall of reveal) wall.visible = over;
+        face.mood = crashed ? 'dizzy' : done ? 'happy' : shown < 0.05 ? 'worried' : 'calm';
+        for (const wall of reveal) wall.visible = done;
         reveal[reveal.length - 1].position.copy(cartBody.pos);
       },
     };

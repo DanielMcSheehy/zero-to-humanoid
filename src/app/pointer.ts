@@ -26,6 +26,8 @@ export class Pointer {
   private session: Session | undefined;
   private movables: Movable[] = [];
   private solid: Mesh[] = [];
+  /** The solid things that can be moved. */
+  private grips: Mesh[] = [];
   private readonly owner = new Map<Mesh, Movable>();
   private hasFloor = false;
 
@@ -84,6 +86,7 @@ export class Pointer {
         this.add({ control, knob: viz.knobs.find((k) => k.name === control), meshes: parts, outlines: [] });
       }
     }
+    this.grips = [...this.owner.keys()];
     this.solid = meshes.filter((m): m is NonNullable<typeof m> => m !== undefined && (!m.material.transparent || this.owner.has(m)));
   }
 
@@ -270,9 +273,14 @@ export class Pointer {
 
   private cast(x: number, y: number): Movable | undefined {
     this.aim(x, y);
-    const first = this.caster.intersectObjects(this.solid, false)[0];
+    const { caster } = this, first = caster.intersectObjects(this.grips, false)[0];
     const movable = first && this.owner.get(first.object as Mesh);
     if (!movable || !this.session!.controls.live[movable.control].enabled) return undefined;
+    // Only now look at everything else, for what hides it: most rays of a moving mouse end above.
+    caster.far = first.distance;
+    const hidden = caster.intersectObjects(this.solid, false).some((other) => other.distance < first.distance);
+    caster.far = Infinity;
+    if (hidden) return undefined;
     this.hit.copy(first.point);
     return movable;
   }

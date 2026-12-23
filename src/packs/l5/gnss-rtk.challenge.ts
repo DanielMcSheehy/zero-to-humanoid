@@ -34,10 +34,10 @@ const lengths = WAY.slice(1).map(([x, y], i) => Math.hypot(x - WAY[i][0], y - WA
 const total = lengths.reduce((a, b) => a + b);
 
 export default defineChallenge({
-  hook: 'Satellites tell this tractor where it is, give or take two metres.',
-  goal: 'Give the tractor an RTK fix and sow both lanes. Spare the plants.',
-  why: 'A base station sees the same satellite errors as the robot. Subtracting them turns metres into centimetres.',
-  hints: ['Plain GNSS is metres off. Drag the yellow base station first, then sow.', 'The base needs 6 of 7 satellites. A red line is blocked by a roof or a tree.', 'First lane: base on the far right. Then the satellites move: go in front of the silo.'],
+  hook: 'GPS tells this tractor where it is, give or take two metres.',
+  goal: 'Move the base station until the label says RTK fix. Then sow both lanes.',
+  why: 'GNSS is GPS and its sisters. A base station sees the same errors as the robot: subtracting them turns metres into centimetres.',
+  hints: ['Plain GPS is metres off: the seeds would land on the plants. Drag the yellow base first.', 'The base needs 6 of 7 satellites. A red line is blocked by a roof or a tree.', 'First lane: base on the far right. Then the satellites move: go in front of the silo.'],
   simplified: 'A 1:20 model: the 10 cm error here is 2 m outside. Satellites are drawn close, and error sizes are set by the game.',
   camera: { from: [0, -2.05, 1.45], look: [0, 0.13, 0.17] },
   mat: { size: [1.75, 1.35] },
@@ -99,7 +99,7 @@ export default defineChallenge({
     const views = SKY[0].map(() => ({ free: viz.line('goal', { width: 0.0025, shadow: false }), blocked: viz.line('danger', { width: 0.0025, shadow: false }) }));
     const shared = hud.gauge({ label: 'Satellites', unit: `of ${COUNT}`, min: 0, max: COUNT, digits: 0, color: 'signal', goal: [NEEDED, COUNT] });
     const accuracy = hud.gauge({ label: 'Real error', unit: 'm', min: 0, max: 2.5, digits: 2, color: 'danger' });
-    const state = viz.label('GNSS ± 2 m', 'danger'), count = viz.label('', 'signal');
+    const state = viz.label('GPS ± 2 m', 'danger'), count = viz.label('', 'signal');
     const dots = new Dots(60, 0.006);
     viz.add(dots.mesh);
 
@@ -208,7 +208,7 @@ export default defineChallenge({
         accuracy.set(off);
         count.number(seen, `of ${COUNT}`).at(controls.base.value, 0.19);
         count.color = seen >= NEEDED ? 'goal' : 'danger';
-        const text = fixed ? 'RTK fix ± 2 cm' : seen >= NEEDED ? 'Averaging...' : 'GNSS ± 2 m';
+        const text = fixed ? 'RTK fix ± 2 cm' : seen >= NEEDED ? 'Averaging...' : 'GPS ± 2 m';
         state.text = text;
         state.color = fixed ? 'goal' : 'danger';
         state.at(tractor.pos, 0.14);

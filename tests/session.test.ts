@@ -285,6 +285,21 @@ describe('attempts', () => {
     expect(failing.state).toBe('playing');
   });
 
+  test('every try has its own luck, the solution always that of the first', () => {
+    const seen: number[] = [];
+    const session = play(defineChallenge({
+      ...words, mjcf: bench(''), controls: {},
+      start: ({ rng }) => (seen.push(rng.next()), { progress: () => 0 }),
+      * solution(s) { yield s.wait(1); },
+    }));
+    session.reset();
+    session.startSolution();
+    session.reset();
+    const [first, second, solution, third] = seen;
+    expect(new Set([first, second, third]).size).toBe(3);
+    expect(solution).toBe(first);
+  });
+
   test('NaN progress, a stuck solution and a blow-up are errors, not silence', () => {
     expect(() => play(outcome(() => NaN)).step()).toThrow(/NaN/);
     const stuck = play(outcome(() => 0));

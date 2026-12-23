@@ -69,7 +69,7 @@ export default defineChallenge({
         <geom name="to" type="cylinder" size=".085 ${TABLE / 2}" pos="${TO} 0 ${TABLE / 2}" material="mint"/>
         ${SETS.flatMap((set, turn) => set.map(({ name, x, y, high, material, geoms }) => `
         <body name="${name}" pos="${turn ? x : FROM + x} ${turn ? 0.13 + y : y} ${(turn ? 0 : TABLE) + high + 0.0005}"><freejoint/>
-          ${geoms.map((g) => `<geom ${g} material="${material}" friction=".7 .01 .001" condim="4" priority="1" solref=".006 1"/>`).join('')}</body>`)).join('')}
+          ${geoms.map((g) => `<geom ${g} material="${material}" friction=".7 .01 .002" condim="6" priority="1" solref=".006 1"/>`).join('')}</body>`)).join('')}
       </worldbody>${crane.sections}`, { memory: '8M', timestep: 0.004 });
   },
 
@@ -86,7 +86,7 @@ export default defineChallenge({
     const skin = new Skin();
     viz.add(skin.mesh);
     const at = v(0, 0, 0);
-    let turn = 0, air = 0, locked = false, spots = 0, calm = 0, sad = 0, pressed = false, carried = false, lost = 0;
+    let turn = 0, air = 0, locked = false, spots = 0, calm = 0, sad = 0, pressed = false, soft = false, carried = false, lost = 0;
     const lay = (): void => {
       for (const { body, x, y, high } of sets[turn]) body.place(at.set(FROM + x, y, TABLE + high + 0.002), still);
       viz.puff(at.set(FROM, 0, TABLE + 0.02), undefined, { count: 8 });
@@ -150,6 +150,10 @@ export default defineChallenge({
           pressed = true;
           if (spots === 0) { sad = 2; tell('The bag was already hard. Let the air in, press, then pump.'); }
         } else if (crane.z > Z[0] + 0.06) pressed = air > 0.9 && up > 0;
+        // Pressed down and lifted again, all without the pump.
+        if (air > 0.1 || up + home > 0) soft = false;
+        else if (spots > 0 && crane.z < Z[0] + 0.03) soft = true;
+        else if (soft && lifted) { soft = false; sad = 2; tell('A soft bag holds nothing. Press down, pump the air out, then lift.'); }
         calm = clear && home === set.length && carried ? calm + dt : 0;
         // Lost some, or left some behind: the set goes back for another grab.
         lost = clear && lifted && !controls.pump.value && (down > 0 || (home > 0 && home < set.length)) ? lost + dt : 0;

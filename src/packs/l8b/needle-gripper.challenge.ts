@@ -75,7 +75,7 @@ export default defineChallenge({
       return { mesh, x: s * 0.03, y };
     }));
     const from = v(0, 0, 0), to = v(0, 0, 0), force = v(0, 0, 0), speed = v(0, 0, 0), arm = v(0, 0, 0), turn = v(0, 0, 0), flat = hand.quat.clone().identity();
-    let out = 0, count = 0, lost = 0, sad = 0, spoiled = false, strength = 0, load = 0;
+    let out = 0, count = 0, lost = 0, sad = 0, spoiled = false, missed = false, reached = false, strength = 0, load = 0;
     /** The next layers go back on the pile, flat. */
     const restack = (): void => {
       for (const l of layers) {
@@ -106,7 +106,9 @@ export default defineChallenge({
           else if (Math.abs(l.body.pos.x - hand.pos.x) < 0.12) top = Math.max(top, l.body.pos.z + l.thick / 2);
         }
         const over = Math.abs(Math.abs(hand.pos.x) - TO) < 0.12 ? top : TABLE + 0.03;
-        crane.to(goal.x, Math.max(goal.z, over + carried + PLATE + 0.0005), dt);
+        // A few millimetres too high is as good as on the cloth: the needles then go in as deep as the slider says.
+        const lowest = over + carried + PLATE + 0.0005;
+        crane.to(goal.x, goal.z < lowest + 0.008 ? lowest : goal.z, dt);
         const bottom = hand.pos.z - PLATE, tip = bottom - out, near = bottom - top - carried < 0.004;
         strength = load = 0;
         for (const l of layers) {
@@ -146,6 +148,12 @@ export default defineChallenge({
         }
         sad -= dt;
         if (count === 3) return;
+        // Needles out in plain air, and up again.
+        if (out < 0.0005 || near || held > 0) missed = false;
+        if (out < 0.0005) reached = false;
+        else if (near) reached = true;
+        else if (!reached && Math.abs(hand.pos.x - FROM) < 0.06 && bottom - top < 0.04) missed = true;
+        if (missed && bottom - top > 0.06) { missed = false; tell('The needles never reached it. Lower the plate onto the pile first.'); }
         if (held > 1 && bottom - top - carried > 0.004 && !spoiled) {
           spoiled = true; // even if it slips off later, it was pulled out of place
           sad = 2;

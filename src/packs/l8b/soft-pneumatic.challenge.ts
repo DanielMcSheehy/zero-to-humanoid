@@ -7,11 +7,11 @@ import { AIR, SOFT, softHand } from './l8b-soft-hands.ts';
 const FISH = [
   { name: 'small', r: 0.028, kg: 0.07, speed: 0.03, lane: -0.035, material: 'brass' },
   { name: 'big', r: 0.048, kg: 0.2, speed: 0.03, lane: 0.05, material: 'mint' },
-  { name: 'quick', r: 0.032, kg: 0.09, speed: 0.045, lane: 0, material: 'sky' },
+  { name: 'quick', r: 0.032, kg: 0.09, speed: 0.036, lane: 0, material: 'sky' },
 ] as const;
 const OLD = -0.175, CLEAN = 0.175, HALF = 0.15, DEEP = 0.105; // m: the tanks
 const WATER = 0.15, SWIM = 0.075; // m: water level, and the height where fish swim
-const HURT = 3; // N on one spot
+const HURT = 4.2; // N on one spot
 const HOME = [OLD, 0.37] as const;
 const X = [OLD - 0.09, CLEAN + 0.09] as const, Z = [0.182, 0.38] as const;
 const DOWN = 0.186; // m: hand height with the fingers around a fish
@@ -26,7 +26,7 @@ export default defineChallenge({
   hook: 'Rubber fingers full of air: soft enough to carry a live fish.',
   goal: 'Move three pufferfish to the clean tank. Hurt none.',
   why: 'Soft fingers follow a shape by themselves, so one hand can lift fish, fruit and bread without damage.',
-  simplified: 'Each finger is a chain of joints with rubber springs; water only carries and slows a fish. Over 3 N on a spot hurts it.',
+  simplified: 'Each finger is a chain of joints with rubber springs; water only carries and slows a fish. Over 4.2 N on a spot hurts it.',
   hints: [
     'Air makes the fingers curl. Suction bends them outwards.',
     'Lower the open hand around the fish, blow in some air, then lift.',
@@ -77,7 +77,7 @@ export default defineChallenge({
       viz.add(water);
     }
     const push = v(0, 0, 0), turn = v(0, 0, 0), nose = v(0, 0, 0), up = v(0, 0, 0), at = v(0, 0, 0);
-    let now = 0, air = 0, back = 0, sad = 0, free = 0, high = HOME[1] as number;
+    let now = 0, air = 0, back = 0, sad = 0, free = 0, high = HOME[1] as number, dipped = false;
     return {
       now: () => now,
       hardest: () => (now < fish.length ? fish[now].press : 0),
@@ -125,7 +125,7 @@ export default defineChallenge({
           sad = 2;
           sfx('thud', 0.6);
           viz.pop(scared ? 'Eek!' : 'Ouch!', body.pos, 'danger');
-          tell(scared ? 'Fingertips on its back scare it. Suck them wide open first.' : 'Too much air: the fingers squeeze too hard. Let it go.');
+          tell(scared ? 'Fingertips on its back scare it. Suck them wide open first.' : Math.abs(body.pos.x - crane.x) > 0.015 ? 'One finger pokes its side. Wait until the fish is right below the hand.' : 'Too much air: the fingers squeeze too hard. Let it go.');
         } else if (back === 0 && free > 0.25 && body.vel.length() < 0.2 && body.pos.z < 0.2) {
           if (zone.contains(body.pos)) {
             sfx('ding');
@@ -154,6 +154,10 @@ export default defineChallenge({
           viz.puff(at, undefined, { count: 6 });
           back = f.press = f.sore = 0;
         }
+        // Down among the fish and up again with nothing.
+        if (held || back > 0 || goal.x > 0) dipped = false;
+        else if (crane.z < DOWN + 0.02) dipped = true;
+        else if (dipped && crane.z > DOWN + 0.09) { dipped = false; tell('The hand is empty. Get the fish between the fingers, then blow in more air.'); }
         zone.fill = now / 3;
       },
       progress: () => now / 3,
