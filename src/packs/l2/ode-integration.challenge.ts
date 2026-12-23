@@ -6,13 +6,12 @@ const TOP = 0.12; // height of the air table
 const START = -0.62, GATE = 0.6; // x of the launcher and of the glove
 const SPEED = 0.8; // m/s
 const SOFT = 0.05; // metres: rounds off the pull right above a magnet
-const LOOK = 0.02; // seconds that the robot needs for one look at the force
 const MOST = 80; // slices that can be drawn
-/** Where each puck starts (y) and the magnets under the table: x, y, strength in m³/s². */
+/** Where each puck starts (y), the magnets under the table (x, y, strength in m³/s²), and the seconds that one look at the force takes. */
 const ROUNDS = [
-  { y: -0.2, magnets: [[0, 0.06, 0.046]], say: '' },
-  { y: 0.26, magnets: [[0.09, 0.02, 0.074]], say: 'A stronger magnet: a sharper bend.' },
-  { y: -0.23, magnets: [[-0.09, -0.04, 0.063], [0.32, -0.09, 0.027]], say: 'Two magnets now.' },
+  { y: -0.2, magnets: [[0, 0.06, 0.046]], look: 0.02, say: '' },
+  { y: 0.26, magnets: [[0.09, 0.03, 0.08]], look: 0.02, say: 'A stronger magnet: a sharper bend.' },
+  { y: -0.24, magnets: [[-0.05, 0.02, 0.05]], look: 0.055, say: 'A gentle bend, but the robot is busy: each look takes 55 ms.' },
 ] as const;
 interface State { x: number; y: number; vx: number; vy: number }
 
@@ -23,9 +22,9 @@ export default defineChallenge({
   hints: [
     'Big slices cut the corners. Tiny slices are true, but take too long to think through.',
     'Slices near 30 ms catch the first puck, but not the second.',
-    'Peek halfway looks twice per slice, and is far more exact. Try it with 70 ms.',
+    'Peek halfway is far more exact: 60 ms for the sharp bend, 150 ms when looks are slow.',
   ],
-  simplified: 'The magnets pull with a simple distance law, and the robot needs 20 ms for each look at the force.',
+  simplified: 'The magnets pull with a simple distance law, and each look at the force takes the robot a fixed time.',
   camera: { from: [0, -1.45, 1.75], look: [0.02, -0.02, 0.1] },
   mat: { size: [1.9, 1.2] },
   controls: {
@@ -64,13 +63,13 @@ export default defineChallenge({
       <position name="launcher" joint="launcher" kp="60" dampratio="1"/>
     </actuator>`),
 
-  start({ sim, controls, viz, tell, sfx }) {
+  start({ sim, controls, viz, hud, tell, sfx }) {
     const px = sim.joint('px'), py = sim.joint('py'), puck = sim.body('puck'), puckGeom = sim.geom('puck'), pocket = sim.geom('pocket');
     const glove = sim.actuator('glove'), gloveBody = sim.body('glove'), launcher = sim.actuator('launcher');
     const magnets = [sim.body('magnet_0'), sim.body('magnet_1')];
     const face = viz.face(gloveBody, v(0.105, -0.053, 0.06), 0.042);
     const trail = viz.trail('velocity', { beads: 60, every: 0.03, size: 0.008 });
-    const force = viz.arrow('force', { scale: 0.3 }), looks = viz.label('', 'signal');
+    const force = viz.arrow('force', { scale: 0.3 }), price = hud.gauge({ label: 'One look takes', unit: 'ms', min: 0, max: 60, color: 'signal', digits: 0 }), looks = viz.label('', 'signal');
     const path = viz.add(new Path(MOST, 0.0035, QUANTITY.signal));
     const beads = viz.add(new InstancedMesh(new SphereGeometry(0.0095, 12, 8), new MeshStandardMaterial({ color: QUANTITY.signal, roughness: 0.4 }), MOST + 1));
     beads.count = 0;
@@ -143,7 +142,7 @@ export default defineChallenge({
       t = 0;
       face.mood = 'dizzy';
       sfx('thud');
-      tell(thinking ? 'Too late: with so many looks the robot was still thinking.'
+      tell(thinking ? 'Too late: with so many looks the robot was still thinking. Bigger slices need fewer.'
         : 'Wrong place: the forecast cuts the corner. Compare the dark line with the blue one.');
       caught = 0;
     };
@@ -182,8 +181,8 @@ export default defineChallenge({
           }
           return;
         }
-        const cost = peek ? 2 : 1;
-        while (thinking && (used + cost) * LOOK <= t) {
+        const cost = peek ? 2 : 1, { look } = ROUNDS[Math.min(caught, 2)];
+        while (thinking && (used + cost) * look <= t) {
           used += cost;
           advance();
         }
@@ -204,6 +203,7 @@ export default defineChallenge({
       },
       progress: () => caught / 3,
       frame() {
+        price.set(1000 * ROUNDS[Math.min(caught, 2)].look);
         looks.visible = state !== 'ready';
         looks.number(used, 'looks').at(gloveBody.pos, 0.17);
         const { pos } = puck;
@@ -226,12 +226,13 @@ export default defineChallenge({
     s.say('Sharper bend. Even finer would be too slow, so peek halfway instead.');
     yield s.until(() => s.run.ready());
     yield s.set('method', 'midpoint');
-    yield s.set('slice', 70, 0.8);
+    yield s.set('slice', 60, 0.8);
     yield s.tap('launch');
     yield s.until(() => s.run.caught() === 2, 4);
-    s.say('Two looks per slice, few slices: exact and in time.');
+    s.say('Now every look is slow, but the bend is gentle: bigger slices.');
     yield s.until(() => s.run.ready());
-    yield s.wait(0.5);
+    yield s.set('slice', 150, 0.8);
+    yield s.wait(0.3);
     yield s.tap('launch');
     yield s.until(() => s.run.caught() === 3, 4);
   },
