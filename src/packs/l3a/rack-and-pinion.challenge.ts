@@ -78,7 +78,7 @@ export default defineChallenge({
     function fit(which: number): void {
       size = which;
       const perRad = PINIONS[size].turn / TAU;
-      sim.model.eq_data[11 * mesh.id + 1] = -perRad;
+      sim.model.eq_data[mesh.address + 1] = -perRad;
       pinion.pos = motor.ctrl = -slide.pos / perRad;
       pinion.vel = -slide.vel / perRad;
     }
