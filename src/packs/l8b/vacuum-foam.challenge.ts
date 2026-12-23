@@ -25,7 +25,7 @@ export default defineChallenge({
   why: 'Warehouse robots clear whole layers of mixed boxes with one foam pad. Zones without a box are shut off.',
   simplified: 'Each closed row of holes pulls with pressure times area. Each open row lowers the pressure by a simple rule.',
   hints: ['Press the foam down until it also touches the lowest box.', 'Red rows suck in plain air and weaken the rest. Use only the zone above the boxes.', 'All zones, then the right zone at the right, then the left zone at the left.'],
-  camera: { from: [0, -1.6, 0.68], look: [0, 0, 0.2] },
+  camera: { from: [0, -1.3, 0.58], look: [0, 0, 0.22] },
   mat: { size: [0.86, 0.5] },
   controls: {
     pad: { type: 'handle', label: 'Move the pad', at: [0, 0, 0.3 + TOP], x: [-0.2, 0.2], z: [0.08 + TOP, 0.44 + TOP], geoms: ['housing'] },

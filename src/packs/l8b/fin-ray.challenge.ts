@@ -54,7 +54,7 @@ export default defineChallenge({
     const pull = hud.gauge({ label: 'Pull on the roots', unit: 'N', min: 0, max: 8, color: 'force', digits: 1 });
     viz.contacts({ scale: 0.006, bodies: caps.map((c) => c.body), max: 14 });
     const zone = viz.zone('box', v(LONG - 0.006, 0.064, 0.055), v(BASKET, 0, 0.06)), at = v(0, 0, 0), jaws = [sim.body('jaw_left'), sim.body('jaw_right')];
-    let count = 0, worst = 0, spots = 0, tug = 0, sad = 0;
+    let falling = 0, lastZ = HOME[1] as number, gripped = -1, count = 0, worst = 0, spots = 0, tug = 0, sad = 0;
     return {
       count: () => count,
       worst: () => worst,
@@ -67,6 +67,9 @@ export default defineChallenge({
         const { contacts } = sim;
         worst = spots = tug = 0;
         sad -= dt;
+        // The hand was on its way down with fingers that are not open.
+        falling = controls.squeeze.value > 0 && crane.z < lastZ - 0.02 * dt ? 0.3 : falling - dt;
+        lastZ = crane.z;
         for (let i = 0; i < caps.length; i++) {
           const cap = caps[i], { body } = cap;
           let most = 0, held = false;
@@ -78,6 +81,7 @@ export default defineChallenge({
             if (c.normalForce > 0.05) spots++;
             most = Math.max(most, c.normalForce);
           }
+          if (held && crane.z < Z[0] + 0.04) gripped = cap.weld.active && cap.away === 0 ? i : -1;
           cap.worst += (most - cap.worst) * Math.min(1, 15 * dt);
           worst = Math.max(worst, cap.worst);
           if (cap.weld.active) {
@@ -92,7 +96,7 @@ export default defineChallenge({
             viz.pop('Bruised', body.pos, 'danger');
             sfx('thud', 0.6);
             sad = 2;
-            tell(flat ? 'One spot carries all the force: bruised. Let go for a new one.' : 'Too hard, even for fin rays. Let go for a new one.');
+            tell(falling > 0 ? 'Bruised from above: open the fingers (0 N) before you go down.' : flat ? 'One spot carries all the force: bruised. Let go for a new one.' : 'Too hard, even for fin rays. Let go for a new one.');
           }
           const lost = !cap.weld.active && !cap.done && !zone.contains(body.pos) && body.vel.length() < 0.02 && !held;
           // A bruised or dropped one is replaced once the hand has let go.
@@ -110,6 +114,11 @@ export default defineChallenge({
             sfx('ding');
             viz.pop(`${count} of 3`, zone.pos, 'goal');
           }
+        }
+        // Up again, and the mushroom still stands: the squeeze was too light.
+        if (gripped >= 0 && crane.z > Z[0] + 0.06) {
+          if (controls.squeeze.value > 0) tell(flat ? 'It slipped off: each flat plate holds the round cap at one spot only.' : 'It slipped off. Squeeze a little harder.');
+          gripped = -1;
         }
         zone.fill = count / 3;
       },

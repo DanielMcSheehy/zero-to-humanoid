@@ -4,7 +4,7 @@ import { ADAPTIVE, adaptiveHand, HAND_SETUP, hoist, Hoist } from './l8b-fingers-
 /** Odd things, each as geoms around its middle, with the height of that middle on the stand and the force (N) on one spot that crushes it. */
 const THINGS = [
   { name: 'pear', crush: 8, high: 0.03, material: 'mint', geoms: ['type="sphere" size=".03" mass=".28"', 'type="sphere" size=".019" pos=".006 0 .026" mass=".07"'] },
-  { name: 'bone', crush: 22, high: 0.018, material: 'shell', geoms: ['type="capsule" size=".016" fromto="-.004 -.026 0 .004 .026 0" mass=".16"', 'type="sphere" size=".022" pos="-.006 -.036 .003" mass=".09"', 'type="sphere" size=".022" pos=".006 .036 .003" mass=".09"'] },
+  { name: 'bone', crush: 21, high: 0.018, material: 'shell', geoms: ['type="capsule" size=".016" fromto="-.004 -.026 0 .004 .026 0" mass=".16"', 'type="sphere" size=".022" pos="-.006 -.036 .003" mass=".09"', 'type="sphere" size=".022" pos=".006 .036 .003" mass=".09"'] },
   { name: 'rock', crush: 30, high: 0.026, material: 'stone', geoms: ['type="ellipsoid" size=".038 .026 .026" euler="0 -14 20" mass=".95"', 'type="sphere" size=".021" pos=".012 .004 .022" mass=".06"'] },
 ] as const;
 const STAND = 0.1, WORK = [0, STAND + 0.112] as const, UP = 0.12; // m
@@ -14,7 +14,7 @@ export default defineChallenge({
   hook: 'One motor, nine joints, and no idea what shape comes next.',
   goal: 'Lift three odd things and keep each one through the shaking. Crush none.',
   why: 'Fingers that give way at each joint fit unknown shapes with one motor and no planning.',
-  simplified: 'Springs and one cable move the joints as on a real hand; the pear, bone and rock crush at 8, 22 and 30 N on one spot.',
+  simplified: 'Springs and one cable move the joints as on a real hand; the pear, bone and rock crush at 8, 21 and 30 N on one spot.',
   hints: ['Locked fingers only pinch the sides. Nothing holds from below.', 'Free the joints: a part that touches stops, the others go on closing.', 'Free joints. About 30 N for the pear, 36 N for the bone, 54 N for the rock.'],
   camera: { from: [0, -0.8, 0.42], look: [0, 0, 0.2] },
   mat: { size: [0.6, 0.4] },
@@ -40,7 +40,7 @@ export default defineChallenge({
     const parts = names(locked).map(({ geom }) => ({ name: geom, ref: sim.geom(geom), touch: 0, shown: -1 }));
     const things = THINGS.map((thing) => ({ high: thing.high, crush: thing.crush, body: sim.body(thing.name) }));
     const face = viz.face(hand, v(0, -0.032, 0.026), 0.032);
-    const spots = hud.gauge({ label: 'Finger parts touching', min: 0, max: 9, color: 'signal' });
+    const spots = hud.gauge({ label: 'Finger parts touching', min: 0, max: 9, digits: 0, color: 'signal' });
     const press = hud.gauge({ label: 'Hardest spot', unit: 'N', min: 0, max: 25, color: 'force', digits: 1 });
     viz.contacts({ scale: 0.005, bodies: things.map((t) => t.body), max: 12 });
     const kept = hold(3), seat = v(0, 0, 0);
@@ -84,6 +84,9 @@ export default defineChallenge({
           if (root.pos > 0.1) wait = 0;
           else if (wait > 0.4) { wait = 0; show(turn); }
           return;
+        }
+        if (t > 0.3 && t - dt <= 0.3 && count === 0 && body.pos.z > STAND - 0.02) {
+          tell(pull < 5 ? 'The hand is empty. Pull the cable to close the fingers, then lift.' : 'It stayed on the stand. Pull the cable harder.');
         }
         if (crushed > 0.15) {
           viz.puff(body.pos, undefined, { count: 14, size: 0.02, spread: 0.3 });

@@ -52,7 +52,7 @@ export default defineChallenge({
     const free = hud.gauge({ label: 'Room under the fingers', unit: 'mm', min: 0, max: 120, color: 'signal', goal: [100, 120] });
     const force = hud.gauge({ label: 'Grip', unit: 'N', min: 0, max: 16, color: 'force' });
     const lane = viz.zone('box', v(0.026, 0.026, 0.002), v(0, -RING, TOP + 0.001));
-    let caught = 0, t = -1, told = 0, held = -1, room = 0;
+    let caught = 0, t = -1, told = 0, quiet = 0, held = -1, room = 0;
     const start = angle(5);
     turn.pos = -Math.PI / 2 - start; // a good bottle comes first
     sim.forward();
@@ -94,7 +94,8 @@ export default defineChallenge({
               sfx('ding');
               if (caught < 3) tell('The table turns faster now.');
             }
-            t = -1;
+            t = held = -1;
+            quiet = 5; // the next bottle often gets a knock: no reproach after a good catch
           }
         }
         motor.ctrl += Math.max(-120 * dt, Math.min(120 * dt, (close ? 12 : -5) - motor.ctrl));
@@ -107,10 +108,11 @@ export default defineChallenge({
           const off = Math.hypot(bx - RING * Math.cos(slot), by - RING * Math.sin(slot)) > 0.02 || Math.abs(bz - TOP - BOTTLE.half) > 0.01;
           if (!off) { b.away = 0; continue; }
           b.away += dt;
-          if (told <= 0 && (t < 0 || t > 1.2)) { told = 5; tell(swing ? 'The closing fingers hit it. Time the snap.' : 'The open fingers stand in the road.'); sfx('thud', 0.5); }
+          if (told <= 0 && quiet <= 0 && held < 0 && (t < 0 || t > 1.2)) { told = 5; tell(swing ? 'The closing fingers hit it. Time the snap.' : 'The open fingers stand in the road.'); sfx('thud', 0.5); }
           if (b.away > 1 && Math.sin(slot) > 0.7) { b.body.place(seat.set(RING * Math.cos(slot), RING * Math.sin(slot), TOP + BOTTLE.half), upright); b.away = 0; }
         }
         told -= dt;
+        quiet -= dt;
         room = pads[0].pos.z - TOP - (swing ? HANGS.swing : HANGS.slide);
       },
       progress: () => caught / 3,
