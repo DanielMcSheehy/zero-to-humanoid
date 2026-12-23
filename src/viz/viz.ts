@@ -1,7 +1,9 @@
+import type { ShaderMaterial } from 'three';
 import {
   BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Material, Matrix4,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3,
 } from 'three';
+import type { Contact } from '../core/contacts.ts';
 import type { ControlSet, GrabState, HandleSpec } from '../core/controls.ts';
 import type { BodyRef, Sim, Vec3 } from '../core/sim.ts';
 import { QUANTITY } from './palette.ts';
@@ -318,9 +320,13 @@ export class ComMarker extends Visual {
   }
 }
 
-function ownsAny(bodies: readonly BodyRef[], geom: number): boolean {
-  for (let i = 0; i < bodies.length; i++) if (bodies[i].owns(geom)) return true;
-  return false;
+/** 1 when the contact pushes one of the bodies from geom1, -1 from geom2, 0 when it is not theirs or inside one of them. */
+function sideOf(bodies: readonly BodyRef[], c: Contact): number {
+  for (let i = 0; i < bodies.length; i++) {
+    const second = bodies[i].owns(c.geom2);
+    if (second !== bodies[i].owns(c.geom1)) return second ? 1 : -1;
+  }
+  return 0;
 }
 
 const MICRON = 1e6;
@@ -342,13 +348,13 @@ export class SupportPatch extends Visual<Mesh<BufferGeometry, MeshBasicMaterial>
     this.object.frustumCulled = false;
     this.object.renderOrder = 1;
   }
-  /** Takes the outline of all contacts of `feet` and tests `com` against it. Returns true when it is above the patch. */
+  /** Takes the outline of all contacts that `feet` stand on and tests `com` against it. Returns true when it is above the patch. */
   update(sim: Sim, feet: readonly BodyRef[], com: Vec3): boolean {
     const { contacts } = sim;
     let k = 0, z = 0;
     for (let i = 0; i < contacts.length; i++) {
       const c = contacts[i];
-      if (k === this.pts.length || !(ownsAny(feet, c.geom1) || ownsAny(feet, c.geom2))) continue;
+      if (k === this.pts.length || sideOf(feet, c) * c.normal.z < 0.5) continue; // not theirs, a wall, or a load on top
       this.pts[k].x = Math.round(c.pos.x * MICRON);
       this.pts[k++].y = Math.round(c.pos.y * MICRON);
       z = Math.max(z, c.pos.z);
@@ -668,7 +674,12 @@ export class Viz {
       const { geometry, material } = o as Partial<Mesh>;
       if (o instanceof InstancedMesh) seen.add(o);
       if (geometry) seen.add(geometry);
-      for (const m of Array.isArray(material) ? material : [material]) if (m) seen.add(m);
+      for (const m of Array.isArray(material) ? material : [material]) {
+        if (!m) continue;
+        seen.add(m);
+        const { uniforms = {} } = m as Partial<ShaderMaterial>;
+        for (const v of [...Object.values(m), ...Object.values(uniforms).map((u) => u.value)]) if (v?.isTexture) seen.add(v);
+      }
     });
     for (const thing of seen) thing.dispose();
     this.root.removeFromParent();
@@ -686,9 +697,8 @@ export class Viz {
     let n = 0;
     for (let i = 0; i < contacts.length && n < arrows.length; i++) {
       const c = contacts[i];
-      const second = !bodies || ownsAny(bodies, c.geom2);
-      if (!second && !ownsAny(bodies, c.geom1)) continue;
-      arrows[n++].set(c.pos, this.tmp.copy(c.force).multiplyScalar(second ? 1 : -1));
+      const side = bodies ? sideOf(bodies, c) : 1;
+      if (side !== 0) arrows[n++].set(c.pos, this.tmp.copy(c.force).multiplyScalar(side));
     }
     for (; n < arrows.length; n++) arrows[n].hide();
   }

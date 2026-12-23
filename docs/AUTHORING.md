@@ -75,7 +75,7 @@ Meshes: `files: { 'hand.stl': () => import('./hand.stl?inline') }`; text files u
 - **Reset** and "Try again": controls go back to their start values, the model is compiled again and `start` runs again. Keep all state inside `start`, never at the top of the file.
 - **Rebuild**: a control with `rebuild: true` changed. The same as a reset, but the controls keep their values. Give such a slider a `step`: each new value compiles the model (about 10 ms).
 - `step` and `frame` go on after a pass or a fail, so `balls[turn]` must not run past the end.
-- Create nothing in `step` and `frame`: no `new`, `v()`, arrays or closures. Reuse vectors made in `start`. Use `rng`, never `Math.random()`, or the solution will not replay.
+- Create nothing in `step` and `frame`: no `new`, `v()`, arrays or closures. Reuse vectors made in `start`. Use `rng`: the proof rejects `Math.random()`.
 - Also in the context: `tell(text)` shows a line for a few seconds, `fail(reason)` ends the attempt, `hold(seconds)` makes a meter that fills while its argument is true and empties when it is not (call it once per step), `sfx('tap' | 'pop' | 'thud' | 'ding' | 'whoosh')`. The page plays the win and fail sounds.
 
 ## Controls
@@ -106,9 +106,9 @@ Look up once in `start` by MJCF name: `const arm = sim.body('arm')`. A wrong nam
 | `sim.actuator` | `ctrl`, `force` (what it really delivers) | `ctrl =`, stays until changed |
 | `sim.geom`, `sim.site` | `pos quat`, site also `vel` | |
 | `sim.sensor`, `sim.tendon` | sensor: `value`, `at(i)`, `size`; tendon: `length vel` | |
-| `sim.equality` | `active` | `active =`, for magnets, grippers, clamps |
+| `sim.equality` | `active` | `active =`, for magnets, grippers, clamps. A `<weld>` holds two bodies as they are then |
 
-Whole scene: `sim.time`, `sim.dt`, `sim.touching(a, b?)`, `sim.contactForce(a, b?)`, `sim.contacts`, `sim.com([robot, crate])`. For anything else: `sim.data.qpos[i]`, `sim.model...`; index these arrays, do not store them.
+Whole scene: `sim.time`, `sim.dt`, `sim.touching(a, b?)`, `sim.contactForce(a, b?)`, `sim.contacts`, `sim.com([robot, crate])`. Touching counts parts attached below a body, not what it carries. For anything else: `sim.data.qpos[i]`, `sim.model...`; index these arrays, do not store them.
 Getters return the same vector each time. Write `pos.clone()` in `start` or `mine.copy(body.pos)` in `step` to remember a value.
 
 ## What the player sees
@@ -128,7 +128,7 @@ Everything else uses quiet materials, `material="steel"` in the MJCF: `shell gra
 | `viz.com()`, `viz.support()` | `safe = patch.update(sim, feet, point)`, then `marker.set(point, 0, safe)`; `patch.margin` in metres, `-Infinity` with fewer than 3 contact points |
 | `viz.contacts({ scale, bodies? })` | nothing: draws contact forces by itself |
 | `viz.ghost(body)` | `.position`, `.quaternion`: a green copy that shows a target pose |
-| `viz.add(object)` | any three.js object; freed for you |
+| `viz.add(object)` | any three.js object; freed for you, textures too |
 | `hud.plot({ label, unit?, min, max, lines: [{ label, color }], seconds?, goal? })` | `.push(a, b?)` in `step`; `.mark('danger')` draws a vertical line now |
 | `hud.gauge({ label, unit?, min, max, color, digits?, goal? })` | `.set(value)` |
 
@@ -138,13 +138,13 @@ At any moment: `viz.pop('+0.4 J', point, 'goal')`, `viz.puff(point, velocity?, {
 
 - `yield` every action: `set`, `hold`, `tap`, `drag`, `drop`, `wait(seconds)`, `until(() => condition, timeout?)`. Without `yield` nothing happens. Several at once: `yield s.all(s.set(...), s.set(...))`.
 - `s.say('...')` is the caption. It needs no `yield`. Say why, not what: "A heavier ball: shorten its arm."
-- Look, do not cheat: `s.sim` handles can be read but not changed. Extra fields returned by `start`, such as `landed: () => turn`, are at `s.run.landed()`.
+- Look, do not cheat: read `s.sim`, and extra fields of `start` such as `landed: () => turn` as `s.run.landed()`. Change things only through the controls.
 - Prefer `until` over exact timing. End with a `wait` if the goal must be held. Limit: 120 simulated seconds; about 20 is pleasant.
 
 ## The proof
 
-`npx vitest run tests/proof.test.ts -t l1/lever` runs one challenge, `-t l1/` a whole pack.
-It checks that texts and controls are complete, that 20 s of doing nothing and 30 s of random input (three times) do not pass, that the solution passes, and that 40 visits leak nothing. A failure names the challenge, the simulated time and a `Fix:`.
+`npm run proof -- -t l1/lever` runs one challenge, `-t l1/` a whole pack.
+It checks that texts and controls are complete, that 20 s of doing nothing and 30 s of random input (three times) do not pass, and that 40 visits leak nothing. The solution must pass, then its inputs without the script, at 20 frames a second and 2 s past the win. A failure names the challenge, the time and a `Fix:`.
 
 - `passed by itself`: `progress` is true at the start, or something falls into place.
 - `random input passed it`: the goal is too wide or too short. `hold` longer, or ask for the skill twice.
@@ -169,7 +169,7 @@ Keys of the game: Esc, H hint, L slow, M mute, N next, P pause, R reset, S solut
 Touch `ros` in `start` to get an in-browser graph with real ROS 2 names and message shapes, plus an inspector button. Copy from `src/packs/_lab/ros.challenge.ts`: it has topics, a service, an action, a parameter, tf and timers.
 
 - `const odom = node.publisher('/odom', 'nav_msgs/msg/Odometry')`: fill `odom.msg`, then `odom.publish()`, which copies and stamps it. Services and actions answer by callback.
-- `subscription.latest` and `ros.tf.lookup()` reuse one object: copy what you keep. Touch `ros.tf` in `start`, or early moving frames are missed.
+- `subscription.latest` and `node.tf.lookup()` reuse one object: copy what you keep. Touch `node.tf` in `start`, or early moving frames are missed.
 - The player can also call services and set parameters in the inspector. That alone must not pass the goal.
 
 ## MuJoCo pitfalls we hit
@@ -181,13 +181,12 @@ Touch `ros` in `start` to get an in-browser graph with real ROS 2 names and mess
 | A light part between a strong hand and a heavy load shakes | `armature` on its joint and a stiffer contact, `solref=".004 1"` |
 | A robot falls when a servo target jumps | move `ctrl` towards the target with a speed limit |
 | A load is thrown or topples things when released | release it a few millimetres above its place and leave a margin; sums for standing still are not enough |
-| Switching on a `<weld>` pulls the part to its start pose | `<connect site1="..." site2="...">` with `active="false"` |
-| A `grab` body hangs 5 cm below the hand and swings | the hand is a soft spring: wait before you drop. It cannot go below the floor, so keep handles of light parts higher up |
+| A `grab` body hangs 5 cm below the hand | the hand is a soft spring: wait before you drop. It stops at the floor, so keep handles of light parts higher up |
 | Pulling a hinged part wastes force sideways | in `step`, copy `hand.point` to `hand.target` on the axes that cannot help, see `lever` |
 | Keyboard and solution grab at a strange place | they hold the body's origin: put the origin where a hand would |
 | A hinged thing swings by itself at the start | put its centre of mass under the pivot |
 | A cylinder rests badly on a box, wide wheels scrub in turns | use a sphere contact; use thin cylinders as wheels |
-| `body.pos` is one step old after `place()` or `joint.pos =` | normal. Call `sim.forward()` only if you need the new value at once |
+| `body.pos` is one step old after `place()` or `joint.pos =` | call `sim.forward()` if you need the new value at once |
 | Memory grows in the proof | you called MuJoCo directly. `.delete()` what you create with `new sim.mj...`, never `rawData.warning`; use `sim.contacts`, not `rawData.contact` |
 
 ## Look at it and play it
@@ -195,7 +194,7 @@ Touch `ros` in `start` to get an in-browser graph with real ROS 2 names and mess
 ```sh
 npm run shot -- lever --solution --at 4,14,end --out /tmp/shots
 ```
-Add `--size 390x844 --touch` for a phone. `--at` counts simulated seconds; `end` waits for the result card. It starts its own server and exits with 1 on a page error or a failed solution. Open the pictures and look.
+Add `--size 390x844 --touch` for a phone. `--at` counts simulated seconds; `end` waits for the result card. It starts its own server and exits with 1 on a page error or a failed solution. Look at the pictures.
 
 To play: `npm run dev -- --port 5196 --strictPort`, then `http://localhost:5196/#/play/lever`. With `/?debug#/play/lever` the page shows frame times, and `zth.session` is there for scripts.
 Vite refuses a second dev server in one folder. When others work in your tree, use your own port and cache, without reloads on their edits. A half-written challenge file fails their full test run too, so keep it short-lived:

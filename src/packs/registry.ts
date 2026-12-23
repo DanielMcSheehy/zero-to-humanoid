@@ -1,4 +1,5 @@
 import type { AnyChallenge } from '../core/challenge.ts';
+import { lessonById } from '../curriculum/index.ts';
 
 export interface Entry {
   id: string;
@@ -8,12 +9,14 @@ export interface Entry {
   lab: boolean;
 }
 
-const files = import.meta.glob<{ default: AnyChallenge }>('./*/*.challenge.ts');
+const files = import.meta.glob<{ default: AnyChallenge }>('/src/**/*.challenge.ts');
 
 const loaders = new Map<string, () => Promise<{ default: AnyChallenge }>>();
 const entries: Entry[] = [];
 for (const [path, load] of Object.entries(files)) {
-  const [, pack, id] = /^\.\/([^/]+)\/([^/]+)\.challenge\.ts$/.exec(path)!;
+  const id = path.slice(path.lastIndexOf('/') + 1, -'.challenge.ts'.length);
+  const pack = /^\/src\/packs\/([^/]+)\/[^/]+$/.exec(path)?.[1];
+  if (!pack) throw new Error(`${path.slice(1)} is in the wrong place. Move it to src/packs/${lessonById.get(id)?.section.pack ?? '<pack>'}/${id}.challenge.ts`);
   if (loaders.has(id)) throw new Error(`Two challenge files are named "${id}"`);
   loaders.set(id, load);
   entries.push({ id, pack, lab: pack.startsWith('_') });

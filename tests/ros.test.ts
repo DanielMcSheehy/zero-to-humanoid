@@ -270,7 +270,8 @@ test('tf finds transforms through several frames, up and down the tree', () => {
   a.staticTransform('base_link', 'camera', new Vector3(0, 0, 0.5), quarter);
   a.staticTransform('map', 'odom', new Vector3(10, 0, 0));
   spin();
-  const { tf } = ros; // late: static frames are latched, moving ones are not
+  const { tf } = b; // late: static frames are latched, moving ones are not
+  expect(ros.topics.get('/tf_static')!.subscriptions.map((s) => s.node)).toEqual([b]); // the inspector shows who listens
   expect(tf.lookup('map', 'laser')).toBeNull();
   b.transform('odom', 'base_link').send(new Vector3(1, 2, 0), quarter);
   spin();
@@ -286,12 +287,12 @@ test('tf finds transforms through several frames, up and down the tree', () => {
 });
 
 test('a loop in the frames is not a hang', () => {
-  const { ros, a, spin } = graph();
+  const { a, b, spin } = graph();
   a.staticTransform('p', 'q', new Vector3());
   a.staticTransform('q', 'p', new Vector3());
-  void ros.tf;
+  const { tf } = b;
   spin();
-  expect(ros.tf.lookup('map', 'p')).toBeNull();
+  expect(tf.lookup('map', 'p')).toBeNull();
 });
 
 test('parameters check range and type, and tell the node', () => {

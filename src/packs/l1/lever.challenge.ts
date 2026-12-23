@@ -1,6 +1,6 @@
 import { bench, defineChallenge, v } from '@kit';
 
-/** Steel balls in the order they come, each with the height (m) of the robot's tray for it. */
+/** Steel balls in the order they come, each with the height (m) of the robot's tray for it. With the lift: 31, 75 and 144 N. */
 const BALLS = [
   { name: 'light', kg: 1.5, r: 0.036, tray: 0.46 },
   { name: 'medium', kg: 6, r: 0.057, tray: 0.36 },
@@ -15,7 +15,7 @@ const START = 0.7; // from the lift to the pivot at the start: easy to pull, but
 const TRAY = LOAD - 0.305; // x of the robot
 
 export default defineChallenge({
-  hook: 'You can pull with 60 N. The biggest ball weighs 128 N.',
+  hook: 'You can pull with 60 N. The heaviest ball and its lift weigh 144 N.',
   goal: 'Pull the plank down to lift each ball into the green tray.',
   why: 'A robot arm is a lever too: a longer one reaches further and moves faster, but its motors must work harder.',
   hints: ['Drag the yellow pivot, then pull again.', 'Too low? Move the pivot away from the ball. Too heavy? Move it closer.', 'Pivot to ball: about 0.9 m, then 0.6 m, then 0.35 m.'],
@@ -26,11 +26,15 @@ export default defineChallenge({
     pivot: { type: 'handle', label: 'Pivot', at: [LOAD + START, -0.2, 0.03], x: [LOAD + 0.28, LOAD + 1.1], geoms: ['wedge', 'axle'] },
   },
   // The plank turns on the pivot and slides through it, so that it stays under the lift when the pivot moves.
-  // Armature (inertia without weight) keeps the light plank calm between a strong hand and a heavy ball.
+  // Force times arm must be true for the numbers on the screen. So the plank weighs next to nothing (armature, inertia
+  // without weight, keeps it calm), and its round tip pushes a flat plate, which sends the force straight down.
   mjcf: bench(`
     <default>
       <default class="ghost"><geom contype="0" conaffinity="0"/></default>
-      <default class="slick"><geom condim="1" priority="1"/></default>
+      <default class="slick">
+        <geom condim="1" priority="1"/>
+        <default class="push"><geom contype="2" conaffinity="2" solref=".004 1"/></default>
+      </default>
     </default>
     <worldbody>
       <body name="pivot" pos="${LOAD + START} 0 0">
@@ -42,14 +46,15 @@ export default defineChallenge({
         <body name="plank" pos="${SPAN - START} 0 ${PIVOT}">
           <joint name="tilt" axis="0 1 0" pos="${START - SPAN} 0 0" armature="2" damping="1"/>
           <joint name="along" type="slide" axis="1 0 0" armature="10"/>
-          <geom name="plank" class="slick" type="box" size="${SPAN / 2 + 0.06} .045 .012" pos="${-SPAN / 2 - 0.02} 0 0" mass=".3" material="wood" contype="3" conaffinity="3" solref=".004 1"/>
-          <geom name="foot" type="cylinder" size=".03 .02" pos="0 0 -.03" mass=".02" material="rubber"/>
-          <geom class="ghost" type="sphere" size=".035" pos="0 0 .04" mass=".02" material="player"/>
+          <geom class="slick" type="box" size="${SPAN / 2 + 0.02} .045 .012" pos="${0.02 - SPAN / 2} 0 0" mass=".05" material="wood"/>
+          <geom name="tip" class="push" type="sphere" size=".03" pos="${-SPAN} 0 0" mass=".005" material="steel"/>
+          <geom name="foot" type="cylinder" size=".03 .02" pos="0 0 -.03" mass=".005" material="rubber"/>
+          <geom class="ghost" type="sphere" size=".035" pos="0 0 .04" mass=".005" material="player"/>
         </body>
       </body>
       <body name="lift" pos="${LOAD} 0 .11">
         <joint name="lift" type="slide" axis="0 0 1" range="0 .5" damping="40"/>
-        <geom class="slick" type="sphere" size=".03" mass=".3" material="steel" contype="2" conaffinity="2" solref=".004 1"/>
+        <geom class="push" type="box" size=".045 .04 .005" pos=".015 0 -.007" mass=".35" material="steel"/>
         <geom type="box" size=".092 .085 .008" pos="0 0 .044" euler="0 -5 0" mass="1" material="sky"/>
         <geom type="box" size=".092 .005 .014" pos="0 -.085 .056" mass=".1" material="sky"/>
         <geom type="box" size=".092 .005 .014" pos="0 .085 .056" mass=".1" material="sky"/>
@@ -57,6 +62,7 @@ export default defineChallenge({
         <geom class="ghost" type="box" size=".03 .022 .03" pos="0 .11 .044" mass=".05" material="iron"/>
       </body>
       <geom class="ghost" type="box" size=".014 .01 .31" pos="${LOAD} .11 .31" material="steel"/>
+      <geom class="push" type="box" size=".04 .05 .019" pos="${LOAD} 0 .019" material="stone"/>
       <body name="robot" mocap="true" pos="${TRAY} 0 ${BALLS[0].tray}">
         <geom class="slick" type="box" size=".2 .12 .14" pos="0 0 -.16" material="shell"/>
         <geom class="slick" type="box" size=".005 .12 .15" pos=".2 0 -.15" material="mint"/>
@@ -78,19 +84,19 @@ export default defineChallenge({
 
   start({ sim, controls, viz, tell, sfx }) {
     const hand = controls.hand.value, knob = controls.pivot.value;
-    const pivot = sim.body('pivot'), servo = sim.actuator('pivot'), plank = sim.body('plank'), foot = sim.geom('foot');
-    const lift = sim.joint('lift'), robot = sim.body('robot'), floor = sim.geom('floor');
+    const pivot = sim.body('pivot'), servo = sim.actuator('pivot'), plank = sim.body('plank'), foot = sim.geom('foot'), tip = sim.geom('tip');
+    const lift = sim.joint('lift'), carriage = sim.body('lift'), robot = sim.body('robot'), floor = sim.geom('floor');
     const balls = BALLS.map((ball) => ({ ...ball, body: sim.body(ball.name) }));
 
     const face = viz.face(robot, v(0, -0.122, -0.1), 0.07);
     const zone = viz.zone('box', v(0.18, 0.11, 0.055), v(TRAY, 0, 0));
-    const weight = viz.arrow('force', { scale: SCALE, unit: 'N', labelAt: 'tail' });
+    const weight = viz.arrow('force', { scale: SCALE, unit: 'N with lift', labelAt: 'tail' });
     const height = viz.line('goal', { width: 0.005 });
     const loadArm = viz.line('signal', { measure: true }), handArm = viz.line('signal', { measure: true });
 
-    sim.joint('tilt').pos = -Math.atan((PIVOT - 0.07) / START); // starts with the lift on its end
+    sim.joint('tilt').pos = -Math.asin((PIVOT - 0.068) / START); // starts with the lift on its tip
     const seat = v(LOAD, 0, 0), tray = v(TRAY, 0, BALLS[0].tray), down = v(0, 0, 0), top = v(0, 0, 0);
-    const a = v(LOAD, -0.2, 0.012), p = v(0, -0.2, 0.012), b = v(0, -0.2, 0.012);
+    const a = v(0, -0.2, 0.012), p = v(0, -0.2, 0.012), b = v(0, -0.2, 0.012);
     const near = v(LOAD - 0.1, -0.1, 0), far = v(LOAD + 0.1, -0.1, 0);
     let turn = 0, loaded = false, stuck = 0;
 
@@ -118,7 +124,7 @@ export default defineChallenge({
           loaded = true;
         }
 
-        const stalled = hand.force.length() > 0.97 * HAND && plank.vel.length() < 0.02;
+        const stalled = hand.force.length() > 0.97 * HAND && plank.vel.length() < 0.005;
         const trouble = !loaded ? drop === 0 && 'Let go: the next ball is waiting.'
           : sim.touching(foot, floor) ? 'All the way down, but the ball is still too low.'
           : stalled && `Stuck: ${HAND} N is not enough here.`;
@@ -138,6 +144,7 @@ export default defineChallenge({
       progress: () => turn / balls.length,
       frame() {
         face.mood = !loaded ? 'happy' : stuck !== 0 ? 'worried' : 'calm';
+        a.x = tip.pos.x;
         p.x = pivot.pos.x;
         b.x = hand.body ? hand.point.x : plank.pos.x;
         loadArm.set(a, p);
@@ -146,12 +153,9 @@ export default defineChallenge({
         height.set(near, far);
         weight.visible = loaded;
         if (!loaded) return;
-        const { body, r, kg } = balls[turn];
-        down.z = -9.81 * kg;
-        top.x = body.pos.x;
-        top.y = body.pos.y;
-        top.z = body.pos.z + r - down.z * SCALE;
-        weight.set(top, down);
+        const { body, r } = balls[turn];
+        down.z = -9.81 * (body.mass + carriage.mass);
+        weight.set(top.copy(body.pos).setZ(body.pos.z + r - down.z * SCALE), down);
       },
     };
   },

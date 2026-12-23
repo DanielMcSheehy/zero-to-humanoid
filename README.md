@@ -42,3 +42,5 @@ To see it, open the example `#/play/ros`.
 - [MuJoCo](https://github.com/google-deepmind/mujoco) and its WebAssembly build, Google DeepMind: Apache-2.0
 - [three.js](https://threejs.org): MIT
 - [Fredoka](https://github.com/hafontia/Fredoka-One) and [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) fonts: SIL Open Font License 1.1
+
+Every build carries the full licence texts in `licenses.txt`.

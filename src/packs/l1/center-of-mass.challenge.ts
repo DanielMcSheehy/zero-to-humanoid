@@ -1,5 +1,5 @@
 import { BoxGeometry, MathUtils, Mesh, MeshStandardMaterial } from 'three';
-import { bench, defineChallenge, V3, v } from '@kit';
+import { bench, defineChallenge, v } from '@kit';
 
 /** Crates in the order they come. Each waits at `x`, on the side of the tray it goes to. */
 const CRATES = [
@@ -87,13 +87,15 @@ export default defineChallenge({
     const patch = viz.support(), com = viz.com(), face = viz.face(robot, v(0, -0.072, 0.34), 0.06);
     const rope = viz.line('signal', { width: 0.004, shadow: false }), tag = viz.label('', 'force');
     const gauge = hud.gauge({ label: 'Center of mass', unit: 'cm', min: -20, max: 20, digits: 1, color: 'signal', goal: [-EDGE * 100, EDGE * 100] });
-    const at = new V3(), top = new V3(), all = new V3(), steady = hold(3);
+    const at = v(0, 0, 0), top = v(0, 0, 0), all = v(0, 0, 0), steady = hold(3);
     const load = [robot]; // the robot and every crate it carries
     let turn = 0, t = 0, lean = 0;
 
     return {
       landed: () => turn,
       step(dt) {
+        patch.update(sim, feet, sim.com(load, all));
+
         // Servos have a top speed: balance is a matter of being early, not of being quick.
         lean += clamp(3 * (controls.hips.value / 100 - lean), -0.1, 0.1) * dt;
         const angle = Math.asin(lean / LEG);
@@ -130,7 +132,7 @@ export default defineChallenge({
       },
       progress: () => (turn + steady(turn === crates.length && patch.margin > 0)) / (crates.length + 1),
       frame() {
-        const safe = patch.update(sim, feet, sim.com(load, all));
+        const safe = patch.margin >= 0;
         com.set(all, 0, safe);
         gauge.set(all.x * 100);
         face.mood = !safe ? 'dizzy' : patch.margin < 0.03 ? 'worried' : turn === crates.length ? 'happy' : 'calm';

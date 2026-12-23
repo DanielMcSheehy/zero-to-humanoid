@@ -59,7 +59,6 @@ export class Ros {
   readonly topics = new Map<string, Topic>();
   readonly services = new Map<string, ServiceServer>();
   readonly actions = new Map<string, ActionServer>();
-  private tf_: TfBuffer | undefined;
   private timers: readonly Timer[] = [];
   private queue: Deliverable[] = [];
   private spare: Deliverable[] = [];
@@ -73,11 +72,6 @@ export class Ros {
     this.nodes.set(full, node);
     this.changed(node);
     return node;
-  }
-
-  /** Looks up transforms between frames. It starts listening on first use, so use it once in `start`. */
-  get tf(): TfBuffer {
-    return this.tf_ ??= new TfBuffer(this.node('_tf_buffer'));
   }
 
   /** Engine: delivers queued messages. Called once per physics step with the simulated time in seconds. */
@@ -141,6 +135,7 @@ export class RosNode {
   readonly hidden: boolean;
   readonly parameters = new Map<string, Parameter>();
   private readonly owned = new Set<Owned>();
+  private tfIn: TfBuffer | undefined;
   private tfOut: Publisher<Messages['tf2_msgs/msg/TFMessage']> | undefined;
   private tfStaticOut: Publisher<Messages['tf2_msgs/msg/TFMessage']> | undefined;
 
@@ -214,6 +209,11 @@ export class RosNode {
     this.parameters.set(name, parameter as unknown as Parameter);
     this.ros.changed(this);
     return parameter;
+  }
+
+  /** Looks up transforms between frames. The node starts listening on first use, so use it once in `start`. */
+  get tf(): TfBuffer {
+    return this.tfIn ??= new TfBuffer(this);
   }
 
   /** A frame that moves: call `send(pos, quat)` on the result whenever it did. */

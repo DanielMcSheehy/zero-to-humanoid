@@ -11,7 +11,7 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "proof": "vitest run tests/proof.test.ts",
+    "proof": "vitest run tests/proof",
     "build": "vite build",
     "preview": "vite preview",
     "shot": "node scripts/shot.ts",

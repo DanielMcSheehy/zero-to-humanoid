@@ -20,9 +20,27 @@ function curriculum(): Plugin {
   };
 }
 
+/** The licence texts of everything we ship go into the build as licenses.txt. */
+function licenses(): Plugin {
+  const read = (path: string) => readFileSync(at(path), 'utf8');
+  return {
+    name: 'licenses',
+    apply: 'build',
+    generateBundle() {
+      const { dependencies } = JSON.parse(read('./package.json')) as { dependencies: Record<string, string> };
+      const texts = Object.keys(dependencies).map((name) => {
+        const { version, license } = JSON.parse(read(`./node_modules/${name}/package.json`)) as { version: string; license: string };
+        const text = read(name === '@mujoco/mujoco' ? './third-party/mujoco.txt' : `./node_modules/${name}/LICENSE`);
+        return `===== ${name} ${version} (${license}) =====\n\n${text.trim()}\n`;
+      });
+      this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: texts.join('\n\n') });
+    },
+  };
+}
+
 export default defineConfig({
   base: './', // relative URLs: the same build works at a domain root or under any sub-path
-  plugins: [curriculum()],
+  plugins: [curriculum(), licenses()],
   resolve: { alias: { '@kit': at('./src/kit.ts') } },
   optimizeDeps: { exclude: ['@mujoco/mujoco'] }, // pre-bundling breaks its .wasm lookup
   build: { target: 'es2023', chunkSizeWarningLimit: 900 },
