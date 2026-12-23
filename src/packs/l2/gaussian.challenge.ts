@@ -21,7 +21,6 @@ function overPeg(x: number, rows: number): number {
   const shift = rows % 2 ? DX / 2 : 0;
   return Math.round((x - shift) / DX) * DX + shift;
 }
-const rowsBelow = (z: number) => Math.min(ROWS, Math.max(1, Math.round((z - LOW) / DZ + 0.5)));
 const dropHeight = (rows: number) => LOW + (rows - 0.5) * DZ;
 
 export default defineChallenge({
@@ -33,7 +32,8 @@ export default defineChallenge({
   camera: { from: [0, -1.9, 0.7], look: [0, 0, 0.5] },
   mat: { size: [1.3, 0.7] },
   controls: {
-    spout: { type: 'handle', label: 'Spout', at: [0, -0.1, dropHeight(6)], x: [-0.3, 0.3], z: [dropHeight(1), dropHeight(ROWS)], geoms: ['spout'], knob: false },
+    rows: { type: 'slider', label: 'Rows of pegs', min: 1, max: ROWS, value: 6, step: 1, keys: ['ArrowDown', 'ArrowUp'] },
+    middle: { type: 'slider', label: 'Middle', min: -20, max: 20, value: 0, step: 1, unit: 'cm', keys: ['ArrowLeft', 'ArrowRight'] },
     pour: { type: 'tap', label: 'Pour', key: 'Space' },
   },
   // The even rows end one peg early, or balls get stuck between the last peg and the wall.
@@ -73,7 +73,7 @@ export default defineChallenge({
     }
     rounds.forEach((round, i) => (round.mid = overPeg(side * [0.09, -0.12, 0.06][i], round.to)));
     const piles = rounds.map(() => ({ rows: 0, wide: 0 })), level = new Int8Array(BALLS); // rows of pegs still below each ball
-    let turn = 0, poured = 0, pouring = false, rows = 6, wait = 0, settle = 0, mean = 0, spread = 0, landed = 0;
+    let turn = 0, poured = 0, pouring = false, rows = 6, x0 = 0, wait = 0, settle = 0, mean = 0, spread = 0, landed = 0;
 
     const park = () => {
       for (let i = 0; i < BALLS; i++) {
@@ -102,10 +102,13 @@ export default defineChallenge({
       turn: () => turn,
       round: () => rounds[turn],
       step(dt) {
-        const { spout, pour } = controls, k = Math.min(1, 12 * dt);
-        spout.enabled = pour.enabled = !pouring;
-        if (!pouring) rows = rowsBelow(spout.value.z);
-        at.x += (overPeg(spout.value.x, rows) - at.x) * k;
+        const { pour } = controls, k = Math.min(1, 12 * dt);
+        controls.rows.enabled = controls.middle.enabled = pour.enabled = !pouring;
+        if (!pouring) {
+          rows = controls.rows.value;
+          x0 = overPeg(controls.middle.value / 100, rows);
+        }
+        at.x += (x0 - at.x) * k;
         at.z += (dropHeight(rows) - at.z) * k;
         robot.place(at);
         wait -= dt;
@@ -196,7 +199,7 @@ export default defineChallenge({
       const { from, to, mid } = s.run.round();
       const factor = Math.sqrt(to / from);
       s.say(factor > 2.5 ? 'Three times as wide: that takes 9 times the rows.' : factor > 1 ? 'Twice as wide: that takes 4 times the rows.' : factor < 0.6 ? 'Half as wide: a quarter of the rows.' : 'Two thirds as wide: 2/3 times 2/3 of the rows, 4 of 9.');
-      yield s.set('spout', [mid, -0.1, dropHeight(to)], 1.5);
+      yield s.all(s.set('rows', to, 1.2), s.set('middle', Math.round(mid * 100), 1.2));
       yield s.wait(0.5);
       yield s.tap('pour');
       yield s.until(() => s.run.turn() > turn);
