@@ -69,7 +69,8 @@ export default defineChallenge({
     const battery = hud.gauge({ label: 'Fan battery', unit: '%', min: 0, max: 100, color: 'energy' });
     const push = new Vector3(), at = new Vector3(), arrow = new Vector3(), jet = new Vector3();
     const steady = hold(1.5);
-    let charge = 1, grips = 0, lift = 0, best = 0, puff = 0, slip = 0, patch = 0, high = 0;
+    let charge = 1, grips = 0, lift = 0, best = 0, puff = 0, slip = 0, patch = 0, high = 0, normal = 0;
+    const wet = { press: 0, time: 0 }, brick = { press: 0, time: 0 }; // while climbing there
 
     return {
       step(dt) {
@@ -81,11 +82,12 @@ export default defineChallenge({
         const drive = controls.climb.value ? (SPEED / WHEEL) * Math.max(0, Math.min(1, (TOP + 0.04 - robot.pos.z) / 0.04)) : 0;
         for (const m of motors) m.ctrl = drive;
 
-        grips = lift = 0;
+        grips = lift = normal = 0;
         const { contacts } = sim;
         for (let i = 0; i < contacts.length; i++) {
           const c = contacts[i];
           if (floor.owns(c.geom1) || floor.owns(c.geom2)) continue;
+          normal += c.normalForce;
           grips += c.normalForce * grip(c.pos.z);
           lift += Math.abs(c.force.z);
         }
@@ -96,6 +98,11 @@ export default defineChallenge({
           tell('Slipping: too little grip. Press harder.');
           sfx('whoosh', 0.4);
         }
+        const mu = grip(z), here = mu === 1 ? brick : mu === WALL[3].mu ? wet : undefined;
+        if (here && robot.vel.z > 0.02) {
+          here.press += force * dt;
+          here.time += dt;
+        }
         const now = WALL.findIndex((w) => z + HALF < w.top);
         if (now > patch) tell(`${WALL[now].name}: ${WALL[now].mu < WALL[patch].mu ? 'less' : 'more'} grip for the same press.`);
         patch = now;
@@ -105,6 +112,14 @@ export default defineChallenge({
           puff = 0.07;
           viz.puff(fan.pos, jet.set(-0.4 - force / 25, 0, 0), { size: 0.012 + force / 4000, spread: 0.1 });
         }
+      },
+      live(n) {
+        n.N = normal;
+        n.mu = normal > 0.01 ? grips / normal : grip(robot.pos.z); // the wheels may stand on two materials
+        n.f_max = n.mu * normal;
+        n.wet = wet.time > 0 ? wet.press / wet.time : 0;
+        n.brick = brick.time > 0 ? brick.press / brick.time : 0;
+        n.left = charge;
       },
       progress: () => (high === 1 ? 1 : Math.min(0.9, best * 0.8 + high * 0.1)),
       frame() {

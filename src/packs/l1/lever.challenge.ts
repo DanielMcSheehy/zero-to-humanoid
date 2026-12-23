@@ -99,6 +99,7 @@ export default defineChallenge({
     const a = v(0, -0.2, 0.012), p = v(0, -0.2, 0.012), b = v(0, -0.2, 0.012);
     const near = v(LOAD - 0.1, -0.1, 0), far = v(LOAD + 0.1, -0.1, 0);
     let turn = 0, loaded = false, stuck = 0;
+    const last = { a: 0, b: 0, W: 0 }; // the lever when the last ball reached its tray
 
     return {
       step(dt) {
@@ -138,10 +139,23 @@ export default defineChallenge({
           viz.pop(`${kg} kg!`, body.pos, 'goal');
           sfx('ding');
           loaded = false;
+          last.a = pivot.pos.x - tip.pos.x;
+          last.b = (hand.body ? hand.point.x : plank.pos.x) - pivot.pos.x;
+          last.W = 9.81 * (body.mass + carriage.mass);
           turn++;
         }
       },
       progress: () => turn / balls.length,
+      live(n) {
+        n.a = pivot.pos.x - tip.pos.x;
+        n.b = (hand.body ? hand.point.x : plank.pos.x) - pivot.pos.x;
+        n.W = 9.81 * (balls[Math.min(turn, balls.length - 1)].body.mass + carriage.mass);
+        n.ratio = n.a / n.b;
+        n.F = n.W * n.ratio; // the pull that it needs, straight down
+        n.last_a = last.a;
+        n.last_b = last.b;
+        n.last_W = last.W;
+      },
       frame() {
         face.mood = !loaded ? 'happy' : stuck !== 0 ? 'worried' : 'calm';
         a.x = tip.pos.x;

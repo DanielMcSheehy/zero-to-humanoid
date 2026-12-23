@@ -130,6 +130,23 @@ export default defineChallenge({
         if (++turn === crates.length) tell('All on board. Now stand still for 3 seconds.');
         sfx('ding');
       },
+      live(n) {
+        n.M = robot.mass;
+        n.r = robot.com.x;
+        n.m = n.c = 0;
+        for (let i = 1; i < load.length; i++) {
+          n.m += load[i].mass;
+          n.c += load[i].mass * load[i].com.x;
+        }
+        if (n.m > 0) n.c /= n.m;
+        // The same sum as in the lesson, in two parts.
+        n.R = (n.M * n.r) / (n.M + n.m);
+        n.C = (n.m * n.c) / (n.M + n.m);
+        n.x = n.R + n.C;
+        const next = CRATES[load.length - 1];
+        n.next = next?.kg ?? 0;
+        n.side = next?.x ?? 0;
+      },
       progress: () => (turn + steady(turn === crates.length && patch.margin > 0)) / (crates.length + 1),
       frame() {
         const safe = patch.margin >= 0;
