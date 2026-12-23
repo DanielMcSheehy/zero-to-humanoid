@@ -42,18 +42,23 @@ export type ModelViews = Fields<(typeof MODEL_F64)[number], (typeof MODEL_F32)[n
 type View = Float64Array | Float32Array | Int32Array | Uint8Array;
 
 function cachedViews(source: object, fields: readonly string[], sentinel: () => View): object {
-  let cache: Record<string, View> = {};
-  let alive = sentinel();
+  let alive = sentinel(), age = 0;
   const out = {};
   for (const field of fields) {
+    // One closure per field: these are read hundreds of times in every step.
+    let view: View | undefined, viewAge = -1;
     Object.defineProperty(out, field, {
       enumerable: true,
       get() {
         if (alive.length === 0) {
           alive = sentinel();
-          cache = {};
+          age++;
         }
-        return (cache[field] ??= (source as Record<string, View>)[field]);
+        if (viewAge !== age) {
+          view = (source as Record<string, View>)[field];
+          viewAge = age;
+        }
+        return view;
       },
     });
   }

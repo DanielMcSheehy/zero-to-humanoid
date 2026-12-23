@@ -362,7 +362,7 @@ const TALL = 1.12, WIDE = 0.78;
  */
 export function mountRobot(host: HTMLElement, stage: Stage, done: ReadonlySet<number>, { snap, landed }: { snap?: number; landed?: () => void } = {}): RobotView {
   const robot = new Robot(), still = reducedMotion();
-  let target = 0.42, frame = 0, last = 0, seen = true, aspect = 0;
+  let target = 0.42, frame = 0, last = 0, seen = true, ready = false, aspect = 0;
   let resized = true;
   let dragging: number | undefined, dragX = 0, speed = 0, movedAt = 0;
   let waiting = snap !== undefined;
@@ -379,6 +379,7 @@ export function mountRobot(host: HTMLElement, stage: Stage, done: ReadonlySet<nu
     });
     stage.orbit.enabled = false;
     stage.canvas.style.touchAction = 'pan-y'; // a finger can still scroll the page
+    if (!ready) void stage.prepare().then(() => { ready = true; draw(); });
   };
 
   const draw = () => { if (!frame && seen) frame = requestAnimationFrame(tick); };
@@ -388,6 +389,7 @@ export function mountRobot(host: HTMLElement, stage: Stage, done: ReadonlySet<nu
     frame = 0;
     if (resized) place();
     resized = false;
+    if (!ready) { last = 0; return; }
     if (!still) robot.update(dt);
     if (waiting && !robot.snapping) {
       waiting = false;
@@ -468,6 +470,7 @@ export function mountRobot(host: HTMLElement, stage: Stage, done: ReadonlySet<nu
   return {
     show,
     dispose() {
+      seen = false;
       cancelAnimationFrame(frame);
       resizer.disconnect();
       watcher.disconnect();

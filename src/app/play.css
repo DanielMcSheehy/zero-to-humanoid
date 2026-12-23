@@ -211,6 +211,8 @@
 
 .play > .debug { position: absolute; z-index: 4; top: 8px; left: 50%; margin: 0; padding: 7px 10px; translate: -50%; border-radius: 9px; background: rgb(16 21 41 / 0.85); color: #d7f5e3; font: 11px/1.45 ui-monospace, monospace; }
 
+/* A challenge is laid out under its loading screen while its shaders compile. */
+.loading ~ .play { position: absolute; inset: 0; visibility: hidden; }
 .loading .spinner { width: 46px; height: 46px; border: 7px solid color-mix(in srgb, var(--level) 25%, #fff); border-top-color: var(--level); border-radius: 50%; animation: spin 0.9s linear infinite; }
 @keyframes spin { to { rotate: 1turn; } }
 

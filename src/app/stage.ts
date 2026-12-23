@@ -55,6 +55,7 @@ export class Stage {
   private readonly insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   private readonly shown: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   private view: StageView | undefined;
+  private preparing: StageView | undefined;
   private props: Object3D[] = [];
   private fov = 40;
   private minAspect = MIN_ASPECT;
@@ -76,6 +77,8 @@ export class Stage {
     this.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;outline-offset:-4px';
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.toneMappingExposure = 1;
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // the answer takes a tenth of a second per shader
+    this.renderer.capabilities.getMaxAnisotropy(); // three.js remembers it; asked later, it waits for all drawing to end
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
 
@@ -240,8 +243,25 @@ export class Stage {
     insets.left = left;
   }
 
+  /**
+   * Compiles the shaders of everything in the view, also of what is still hidden, all at once and without blocking the page.
+   * Drawing without this compiles them one after another, while the page is frozen. Until it is done, nothing is drawn.
+   */
+  async prepare(): Promise<void> {
+    const { view } = this;
+    this.preparing = view;
+    await this.renderer.compileAsync(this.scene, this.camera);
+    if (this.view !== view) return;
+    // Ask for all inputs before the first drawing: after it, every question waits until the graphics driver is done.
+    for (const program of this.renderer.info.programs!) {
+      program.getUniforms();
+      program.getAttributes();
+    }
+    this.preparing = undefined;
+  }
+
   render(): void {
-    if (!this.view) return;
+    if (!this.view || this.preparing === this.view) return;
     this.watchSpeed();
     this.easeInsets();
     this.orbit.update();

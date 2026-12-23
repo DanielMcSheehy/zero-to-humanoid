@@ -28,6 +28,8 @@ export class SceneSync {
   private readonly sim: Sim;
   /** Shared between geoms. `Viz.tint` may have replaced every use of one, so they are freed from here. */
   readonly materials = new Map<string, MeshStandardMaterial>();
+  /** Geoms of the same shape and size share one geometry. */
+  private readonly shapes = new Map<string, BufferGeometry | undefined>();
   private readonly tendons: { id: number; mesh: InstancedMesh }[] = [];
   private readonly soft: { vert: number; mesh: Mesh<BufferGeometry> }[] = [];
   private readonly a = new Vector3();
@@ -93,7 +95,9 @@ export class SceneSync {
     const isMat = type === Geom.Plane && this.sim.nameOf('GEOM', id) === 'floor';
     this.meshes[id] = undefined;
     if (model.geom_group[id] > 2 || alpha === 0 || isMat) return;
-    const geometry = this.geometry(id, type);
+    const key = `${type} ${model.geom_dataid[id]} ${model.geom_size.subarray(3 * id, 3 * id + 3).join()}`;
+    if (!this.shapes.has(key)) this.shapes.set(key, this.geometry(id, type));
+    const geometry = this.shapes.get(key);
     if (!geometry) return;
     const mesh = new Mesh(geometry, this.material(matid, model.geom_rgba, 4 * id));
     mesh.castShadow = !mesh.material.transparent;

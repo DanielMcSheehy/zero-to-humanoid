@@ -38,6 +38,15 @@ async function openStage(): Promise<Stage> {
   return (stage ??= new Stage());
 }
 
+/** Fetches the physics engine while the player looks at the menu, so that the first challenge opens quickly. */
+function warmUp(): void {
+  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  setTimeout(() => {
+    // A failure does not matter here: opening a challenge tries again and tells the player.
+    void Promise.all([import('./play.ts'), import('../core/mujoco.ts').then(({ loadMujoco }) => loadMujoco())]).catch(() => undefined);
+  }, 1000);
+}
+
 /** The level to celebrate before the next screen: the one just played or, on the way to the menu, any other. */
 function waitingReward(toMenu: boolean): number | undefined {
   const played = lastPlayed === undefined ? undefined : lessonById.get(lastPlayed)?.level.n;
@@ -92,6 +101,7 @@ async function open(attempt = 0): Promise<void> {
       if (mine !== visit) return;
       document.title = 'Zero to Humanoid';
       screen = mountMenu(app, openStage, name ?? lastPlayed);
+      warmUp();
       document.documentElement.dataset.ready = 'menu';
     } else {
       screen = notice('That page is not in the box', 'The link may be old or mistyped.', menuLink());

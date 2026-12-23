@@ -197,6 +197,8 @@ npm run shot -- lever --solution --at 4,14,end --out /tmp/shots
 ```
 Add `--size 390x844 --touch` for a phone. `--at` skips to simulated seconds, `end` to the result card; `--realtime` plays at normal speed. It exits with 1 on an error or a failed solution. Look at the pictures.
 
+`npm run perf -- lever` plays the most expensive seconds and shows what a frame costs on a computer four times slower than yours. `p95` must stay below 16.7 ms. Without a name it measures all challenges, which takes most of an hour.
+
 To play: `npm run dev -- --port 5196 --strictPort`, then `http://localhost:5196/#/play/lever`. With `/?debug#/play/lever` the page shows frame times, and `zth.session` is there for scripts.
 Vite refuses a second dev server in one folder. When others work in your tree, use your own port and cache, without reloads on their edits. A half-written challenge file fails their full test run too, so keep it short-lived:
 
