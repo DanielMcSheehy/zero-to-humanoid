@@ -1,21 +1,44 @@
 name: CI
-
 on:
   pull_request:
   push:
     branches: [main]
-
 permissions:
   contents: read
-
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
-  check:
+  # A pull request that only touches packs proves those packs. Everything else proves all challenges, shared out over jobs.
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
+    outputs:
+      packs: ${{ steps.plan.outputs.packs }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: plan
+        run: |
+          packs=
+          shards='["1/3", "2/3", "3/3"]'
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            if ! grep -qvE '^src/packs/[a-z0-9_-]+/' <<< "$files"; then
+              packs=$(cut -d/ -f3 <<< "$files" | sort -u | paste -sd' ')
+              shards='["1/1"]'
+            fi
+          fi
+          echo "Proving: ${packs:-everything}"
+          echo "packs=$packs" >> "$GITHUB_OUTPUT"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -26,5 +49,36 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      - run: npm test -- --exclude 'tests/proof-*'
       - run: npm run build
+
+  proof:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run proof
+        env:
+          PACKS: ${{ needs.plan.outputs.packs }}
+          SHARD: ${{ matrix.shard }}
+
+  check:
+    if: always()
+    needs: [plan, code, proof]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: '[ "$RESULTS" = "success success success" ] || { echo "plan, code, proof: $RESULTS"; exit 1; }'
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
