@@ -1,4 +1,4 @@
-import { CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Quaternion, TorusGeometry, Vector3 } from 'three';
+import { CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, TorusGeometry, Vector3 } from 'three';
 import { DEG, axes, bench, defineLesson, ease, num, track } from '@lesson';
 import type { P, Pen, Scene } from '@lesson';
 import { table } from './learn-l2-arm.ts';
@@ -162,7 +162,13 @@ export default defineLesson({
         start({ sim, viz }) {
           const eye = sim.body('ball'), lens = sim.site('lens'), beam = viz.line('energy', { width: 0.012, shadow: false }), end = new Vector3(), at = new Vector3(0, 0, MIDDLE);
           const axis = viz.arrow('signal', { scale: 1, width: 0.013 }), arc = viz.twist('signal', { full: 2 * Math.PI, radius: 0.2 }), n = new Vector3(), tail = new Vector3(), long = new Vector3(), q = new Quaternion();
-          const names = [viz.label('x'), viz.label('y'), viz.label('z')], needles = names.map(() => viz.line('signal', { width: 0.004 }));
+          const names = [viz.label('x'), viz.label('y'), viz.label('z')];
+          // Red, green and blue rods, as in the game.
+          for (const [i, dir] of [X, Y, Z].entries()) {
+            const rod = viz.add(new Mesh(new CylinderGeometry(0.0055, 0.0055, 0.28, 10).translate(0, 0.14, 0), new MeshBasicMaterial({ color: [0xd9858c, 0x74bd9b, 0x7ba9dc][i] })));
+            rod.position.copy(at);
+            rod.quaternion.setFromUnitVectors(Y, dir);
+          }
           return (_, { w, x, y, z }) => {
             q.set(x, y, z, w);
             eye.place(at, q);
@@ -170,16 +176,13 @@ export default defineLesson({
             n.set(x, y, z).normalize();
             axis.set(tail.copy(n).multiplyScalar(-0.28).add(at), long.copy(n).multiplyScalar(0.62));
             arc.set(tail.copy(n).multiplyScalar(0.21).add(at), long.copy(n).multiplyScalar(120 * DEG));
-            for (const [i, dir] of [X, Y, Z].entries()) {
-              needles[i].set(at, tail.copy(dir).multiplyScalar(0.27).add(at));
-              names[i].at(tail.copy(dir).multiplyScalar(0.32).add(at));
-            }
+            for (const [i, dir] of [X, Y, Z].entries()) names[i].at(tail.copy(dir).multiplyScalar(0.32).add(at));
           };
         },
       },
     },
     {
-      say: 'Right over the top, two of three angles {danger:jump} half a turn. Four numbers glide. In the game, watch the {player:arrows} up there.',
+      say: 'Right over the top, two of three angles {danger:jump} half a turn. Four numbers glide. In the game, read them: which axle, and how far?',
       alt: 'An eye follows a drone from the front over the top to the back. In the upper graph the angle lines jump at the top. In the lower graph the lines of w and x stay smooth.',
       seconds: 9, still: 6.4,
       draw(p, t) {
@@ -203,11 +206,11 @@ export default defineLesson({
       },
     },
   ],
-  live: {
-    formula: 'w = cos(a / 2)',
-    say: ({ angles, up }) => (angles ? `Eye ${num(up)}° up. At 90° two rings line up.` : 'One turn about the dark axle, from the start pose.'),
-  },
-  won: ({ angles, up, a }) => angles
-    ? 'With three angles you had to spin half round at the top, fast. Four numbers describe one turn about one axle: no direction is special.'
-    : `You changed to four numbers at ${num(up)}° up. At the end the pose was one turn of {a:${num(a / DEG)}°} about one axle: that works in every direction, also straight up.`,
+  live: { formula: 'w = cos(a / 2)', say: ({ asks, w1, x1, y1, z1 }) => (asks ? `Next: w ${short(w1)}, x ${short(x1)}, y ${short(y1)}, z ${short(z1)}. Which lamp?` : 'One axle, one turn, no stop on the way.') },
+  won: ({ a1, axis }) => `The last turn was {a:${num(a1)}°} about ${['x', 'y', 'z'][axis]}. Half of it is ${num(Math.abs(a1) / 2)}°, and its cosine is {w:${num(Math.cos((a1 * DEG) / 2), 2)}}: that was your w. The other number named the rod.`,
 });
+
+/** A number of the board, without the zeros that say nothing. */
+function short(value: number): string {
+  return Math.abs(value) < 0.005 ? '0' : num(value, 2);
+}
