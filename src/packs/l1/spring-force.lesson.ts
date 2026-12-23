@@ -76,7 +76,7 @@ export default defineLesson({
     {
       say: 'Pull the cup. {x:Stretch} and {F:force} grow in step, so the line is straight.',
       alt: 'A cup on a spring, and a graph right below it. The further the cup is pulled, the longer the orange arrow and the higher the point on a straight line.',
-      drag: { x: { label: 'Stretch', min: 0, max: 0.4, value: 0.06, step: 0.01, unit: 'm', digits: 2, at: ({ x }) => [FREE + x * WIDE, 2.3] } },
+      drag: { x: { label: 'Stretch', min: 0, max: 0.4, value: 0.06, step: 0.01, at: ({ x }) => [FREE + x * WIDE, 2.3] } },
       numbers: ({ x }) => ({ k: SOFT, F: SOFT * x }),
       draw(p, t, { x, F }) {
         p.floor(1.45);

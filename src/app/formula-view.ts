@@ -1,5 +1,5 @@
 import type { Node } from '../lesson/formula.ts';
-import { RELATIONS } from '../lesson/formula.ts';
+import { RELATIONS, isTall } from '../lesson/formula.ts';
 import type { Numbers, Sign, Symbols } from '../lesson/lesson.ts';
 import { words } from '../lesson/lesson.ts';
 import { num } from '../lesson/time.ts';
@@ -20,9 +20,29 @@ function between(sign: string): Element {
   return el;
 }
 
+/**
+ * A root, or brackets around something high. Browsers can only draw these with a special mathematical font, which
+ * most machines do not have, so the CSS draws them. The sign itself stays in the text, without a size, for screen readers.
+ */
+function drawn(kind: 'root' | 'round' | 'square' | 'bars', open: string, inside: Element[], close = ''): Element {
+  const sign = (text: string) => {
+    const el = m('mo', text);
+    for (const [key, value] of [['stretchy', 'false'], ['lspace', '0'], ['rspace', '0'], ['class', 'sign']]) el.setAttribute(key, value);
+    return el;
+  };
+  const el = m('mrow', sign(open), ...inside, ...(close ? [sign(close)] : []));
+  el.classList.add('drawn', kind);
+  return el;
+}
+/** Plain brackets around one line, drawn ones around more. */
+const fence = (kind: 'round' | 'bars', high: boolean, inside: Element[]): Element => {
+  const [open, close] = kind === 'round' ? ['(', ')'] : ['|', '|'];
+  return high ? drawn(kind, open, inside, close) : m('mrow', m('mo', open), ...inside, m('mo', close));
+};
+
 export const signOf = (key: string, symbols: Symbols) => symbols[key].sign ?? key;
-export const unitOf = ({ unit }: Sign) => (unit === undefined ? '' : unit === '°' ? unit : `\u00a0${unit}`);
-export const show = (value: number, { digits = 0, times = 1 }: Sign) => (Number.isFinite(value) ? num(value * times, digits) : '–');
+export const unitOf = ({ unit }: Pick<Sign, 'unit'>) => (!unit ? '' : unit === '°' ? unit : `\u00a0${unit}`);
+export const show = (value: number, { digits = 0, times = 1 }: Pick<Sign, 'digits' | 'times'>) => (Number.isFinite(value) ? num(value * times, digits) : '–');
 
 /** Words in a formula. Not `mtext`: MathML takes that for empty space and moves the signs next to it. */
 const named = (text: string): Element => {
@@ -76,17 +96,17 @@ export class FormulaView {
       case 'word': return named(node.text);
       case 'symbol': return this.symbol(node.key, guard, power);
       case 'minus': return m('mrow', m('mo', '\u2212'), this.draw(node.of, true));
-      case 'brackets': return m('mrow', m('mo', '('), this.draw(node.of), m('mo', ')'));
+      case 'brackets': return fence('round', isTall(node.of), [this.draw(node.of)]);
       case 'over': return m('mfrac', this.draw(node.top), this.draw(node.bottom));
       case 'power': return m('msup', this.draw(node.base, true, true), this.draw(node.to));
-      case 'matrix': return m('mrow', m('mo', '['), m('mtable', ...node.rows.map((row) => m('mtr', ...row.map((x) => m('mtd', this.draw(x)))))), m('mo', ']'));
+      case 'matrix': return drawn('square', '[', [m('mtable', ...node.rows.map((row) => m('mtr', ...row.map((x) => m('mtd', this.draw(x))))))], ']');
       case 'call': {
-        if (node.name === 'sqrt') return m('msqrt', ...all(node.of));
+        if (node.name === 'sqrt') return drawn('root', '√', all(node.of));
         if (node.name === 'sum') return m('mrow', m('mo', 'Σ'), ...all(node.of));
         if (node.name === 'change') return m('mrow', m('mo', 'Δ'), ...all(node.of));
-        if (node.name === 'abs') return m('mrow', m('mo', '|'), ...all(node.of), m('mo', '|'));
+        if (node.name === 'abs') return fence('bars', isTall(node), all(node.of));
         const inside = node.of.flatMap((x, i) => (i === 0 ? [this.draw(x)] : [m('mo', ','), this.draw(x)]));
-        return m('mrow', m('mi', node.name), m('mo', '('), ...inside, m('mo', ')'));
+        return m('mrow', m('mi', node.name), fence('round', isTall(node), inside));
       }
       case 'chain': {
         const parts: Element[] = [];
