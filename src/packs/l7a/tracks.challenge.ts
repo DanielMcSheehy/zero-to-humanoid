@@ -24,7 +24,7 @@ export default defineChallenge({
   why: 'Tracks spread the weight, so the ground carries more of it. The price: they scrape and lose power in every turn.',
   simplified: 'The mud is 144 blocks on springs. The belt is drawn; under it a row of driven rollers carries the robot.',
   hints: ['Wheels press all the weight on four small spots. Look how red the mud gets.', 'More belt on the ground, less pressure. Wide tracks sink the least.', 'Take wide tracks. The gate is narrow, so line up in the mud: one side faster turns you.'],
-  camera: { from: [0.06, -1.5, 1.25], look: [0.06, 0.02, 0] },
+  camera: { from: [0.06, -1.47, 1.3], look: [0.06, 0.1, 0] },
   mat: { size: [2, 1.1] },
   controls: {
     gear: { type: 'choice', label: 'Drive on', options: { wheels: 'Wheels', narrow: 'Narrow tracks', wide: 'Wide tracks' }, value: 'wheels', rebuild: true },
@@ -71,7 +71,7 @@ export default defineChallenge({
     if (belts) belts.frustumCulled = belts.castShadow = false;
     const m = new Matrix4(), base = new Matrix4(), one = v(1, 1, 1), up = v(0, 1, 0), at = v(0, 0, 0), tilt = new Quaternion();
     const posts = [sim.geom('post-1'), sim.geom('post1')];
-    let deep = 0, held = 0, stuck = 0, told = false;
+    let deep = 0, held = 0, stuck = 0, before = START;
 
     return {
       deep: () => deep,
@@ -88,11 +88,15 @@ export default defineChallenge({
         }
         const p = robot.pos, inside = p.x > X0 && p.x < X1;
         stuck = inside && y > 0.5 && robot.vel.length() < 0.03 ? stuck + dt : 0;
-        if (stuck > 1 && !told) {
-          told = true;
+        if (stuck > 1) {
+          stuck = -6;
           sfx('whoosh', 0.4);
-          tell(sim.touching(robot, posts[0]) || sim.touching(robot, posts[1]) ? 'A gate post is in the way. Back up and line up.' : gear.belt ? 'Stuck. The mud still sinks too much under this track.' : 'Stuck. The wheels dig four deep holes and cannot climb out.');
+          const wide = gear === GEARS.wide, post = sim.touching(robot, posts[0]) || sim.touching(robot, posts[1]) || (wide && p.x > X1 - 0.25);
+          tell(post ? 'A gate post is in the way. Back up and line up.' : wide ? 'Tracks scrape sideways in a turn. Drive straight to get going again.'
+            : gear.belt ? 'Stuck. The mud still sinks too much under this track.' : 'Stuck. The wheels dig four deep holes and cannot climb out.');
         }
+        if (before < POST && p.x >= POST && Math.abs(p.y) > GATE) fail('It went around the gate. Drive between the two posts.');
+        before = p.x;
         held = arrived(zone.contains(p) && robot.vel.length() < 0.25);
         if (held < 1 && (Math.abs(p.y) > 0.62 || Math.abs(p.x) > 1.1)) fail('It drove off the ground.');
       },

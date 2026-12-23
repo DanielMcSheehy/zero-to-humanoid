@@ -83,7 +83,7 @@ export default defineChallenge({
     const gauge = hud.gauge({ label: 'Battery', unit: '%', min: 0, max: 100, color: 'electric' });
     const push = hud.plot({ label: 'Weight on each pair', unit: 'N', min: 0, max: 80, lines: [{ label: 'Front', color: 'force' }, { label: 'Middle', color: 'signal' }, { label: 'Rear', color: 'velocity' }], seconds: 5 });
     const a = v(0, 0, 0), f = v(0, 0, 0), arrived = hold(0.6), weights = [0, 0, 0], shown = [0, 0, 0];
-    let height = STAND, shift = 0, battery = 100, blocked = 0, lifted: string = 'none', done = 0, best = START, over = false, told = false;
+    let height = STAND, shift = 0, battery = 100, pace = 0, blocked = 0, lifted: string = 'none', done = 0, best = START, over = false, told = false;
 
     const reach = (l: (typeof legs)[number], teleport: boolean) => {
       const down = Math.max(0.05, height - R - l.ground - l.up), d = Math.min(1.98 * BONE, Math.hypot(shift, down));
@@ -144,11 +144,12 @@ export default defineChallenge({
           l.motor.ctrl = speed / R;
         }
         push.push(shown[0], shown[1], shown[2]);
-        const { x } = robot.pos, moving = Math.abs(robot.vel.x);
-        battery -= METRE_COST * moving * dt;
+        const { x } = robot.pos;
+        pace += (robot.vel.x - pace) * Math.min(1, dt / 0.25); // wheels that push against the step shake the robot
+        battery -= METRE_COST * Math.abs(robot.vel.x) * dt;
         best = Math.max(best, x);
         if (over || done >= 1) return;
-        blocked = speed > 0.1 && moving < 0.02 ? blocked + dt : 0;
+        blocked = speed > 0.1 && pace < 0.02 ? blocked + dt : 0;
         if (blocked > 0.7) {
           tell('Blocked: this step is as high as the whole wheel.');
           blocked = -5;

@@ -4,8 +4,8 @@ import { SHOW } from './l7a-wheels-parts.ts';
 const KG = 1, PARCEL = 0.08, G = 9.81;
 const ARM = 0.15, DEEP = 0.1; // metres from the middle to a rotor, along x and y
 const IDLE = 0.96, BOOST = 1; // share of its own weight that it carries by itself, N more from a boosted pair
-const LEVEL = 0.6, STEADY = 0.13; // flight computer: N·m per rad of tilt, N·m·s
-const DRAG = 2.5, LAG = 0.05; // air: N per m/s; seconds until a rotor follows
+const LEVEL = 1.2, STEADY = 0.19; // flight computer: N·m per rad of tilt, N·m·s
+const DRAG = 3.2, LAG = 0.05; // air: N per m/s; seconds until a rotor follows
 const LEG = 0.1; // from the middle to the ground when it stands
 const RING = v(-0.35, 0, 0.72), PICK = 0.72, DROP = -0.78, WALL = 0.42;
 
@@ -14,7 +14,7 @@ export default defineChallenge({
   goal: 'Hover 1 s in the green ball, fetch the parcel, bring it to the pad.',
   why: 'A drone steers with rotor speed alone: tilt to move, tilt back to stop, and add thrust, because tilting costs lift.',
   simplified: 'Rotor thrust and air drag are a small force model. The drone can only fly in one plane, left, right, up and down.',
-  hints: ['Boost the left rotors: that side rises, and the drone slides to the right.', 'To stop, let go or tap the other side. Both together climb over the wall.', 'With the parcel it sinks faster: hold both, and let go of one for short moments to move.'],
+  hints: ['Left rotors faster, right ones slower: that side rises, and it slides to the right.', 'To stop, let go or tap the other side. Both together climb over the wall.', 'With the parcel it sinks faster: hold both, and let go of one for short moments to move.'],
   camera: { from: [0, -2.75, 1.0], look: [0, 0, 0.42] },
   mat: { size: [2.4, 0.8] },
   controls: {
@@ -63,8 +63,10 @@ export default defineChallenge({
         const fix = -(LEVEL * a + STEADY * tilt.vel) / (4 * ARM);
         up.set(Math.sin(a), 0, Math.cos(a));
         sum = 0;
+        // Both sides together climb. One side alone tilts it with little extra lift: the other side slows down.
+        const l = Number(controls.left.value), lean = l - Number(controls.right.value), rise = l && !lean ? 0.5 : 0.175 * Math.abs(lean);
         for (const r of rotors) {
-          const boost = (r.sx < 0 ? controls.left.value : controls.right.value) ? BOOST / 2 : 0;
+          const boost = BOOST * (rise - 0.25 * r.sx * lean);
           const want = flying * Math.max(0, (IDLE * KG * G) / 4 + boost - r.sx * fix);
           r.thrust += (want - r.thrust) * Math.min(1, dt / LAG);
           sum += r.thrust;
@@ -77,8 +79,9 @@ export default defineChallenge({
         const { x, z } = drone.pos;
         if (over || phase === 3) return;
         const why = sim.touching(drone, wall) ? 'It hit the wall. Boost both sides to climb over it.'
-          : Math.abs(x) > 1.35 || z > 1.4 ? 'It flew away. Tap the other side earlier to stop.'
-            : Math.abs(a) > 1.2 ? 'It turned over.' : '';
+          : z > 1.4 ? 'Too high. Let go of both sides, and it sinks.'
+            : Math.abs(x) > 1.35 ? 'It flew away. Tap the other side earlier to stop.'
+              : Math.abs(a) > 1.2 ? 'It turned over.' : '';
         if (why) {
           over = true;
           sfx('thud');

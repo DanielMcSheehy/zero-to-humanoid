@@ -5,6 +5,7 @@ const R = 0.075, SIDE = 0.1; // metres: wheel radius, middle to wheel
 const EDGE = 1.05, SHIFT = 0.13; // where the floor ends, how far the parcel slides on its shelf
 const KP = 25, KD = 2, TORQUE = 6, TOP = 18; // balance gains, N·m of both motors, rad/s where they give none
 const SHAKE = 0.008, TICK = 0.005; // noise of the tilt sensor in rad, seconds between two corrections
+const STILL = 0.06; // m/s: slower than this counts as standing
 const DRAG = 3; // N per m/s
 const DEG = 180 / Math.PI;
 
@@ -17,7 +18,7 @@ const ROUNDS = [
 
 export default defineChallenge({
   hook: 'It always falls. The wheels just roll under it in time.',
-  goal: 'Park in the green bay for 2 s, three times. The parcel shifts in between.',
+  goal: 'Stand still in the green bay for 2 s, three times. The parcel shifts.',
   why: 'Balancing robots need little floor and can be tall. They brake by leaning back, and never stand quite still.',
   simplified: 'The robot is guided so that it only rolls forward and back. Rolling drag is a simple force.',
   hints: ['Lean forward and the wheels chase the fall. Upright, it just rolls on.', 'To brake, lean back early. It stands still when the dot is right above the axle.', 'Parcel in front: about -4° stands still. Parcel at the back: about 4°.'],
@@ -59,7 +60,7 @@ export default defineChallenge({
     const push = viz.arrow('force', { scale: 0.03 }), speed = viz.arrow('velocity', { scale: 0.35 });
     const plot = hud.plot({ label: 'Dot ahead of the axle', unit: 'cm', min: -3, max: 3, seconds: 6, lines: [{ label: 'Dot', color: 'signal' }] });
     const at = v(0, 0, 0), com = v(0, 0, 0), arrow = v(0, 0, 0), drag = v(0, 0, 0), foot = v(0, -0.13, 0);
-    let ref = 0, tick = 0, torque = 0, turn = 0, held = 0, over = false, warned = 0;
+    let ref = 0, tick = 0, torque = 0, turn = 0, held = 0, over = false, warned = 0, pace = 0;
     return {
       turn: () => turn,
       /** Metres from the axle to a point right below the centre of mass. */
@@ -82,7 +83,7 @@ export default defineChallenge({
         plot.push((sim.com([robot], com).x - x) * 100);
         if ((warned -= dt) <= 0 && Math.abs(wheel.vel) > 0.65 * TOP) {
           warned = 4;
-          tell('Very fast! Near top speed the wheels cannot catch the fall. Lean back.');
+          tell('Very fast! Near top speed the wheels cannot catch the fall. Lean the other way.');
         }
         if (turn === ROUNDS.length || over) return;
         const why = Math.abs(pitch.pos) > 0.6 ? 'It fell over: the wheels could not roll fast enough to get under it.'
@@ -92,7 +93,8 @@ export default defineChallenge({
           fail(why);
           return;
         }
-        held = parked(Math.abs(x - zone.pos.x) < 0.15);
+        pace += (robot.vel.x - pace) * Math.min(1, dt / 0.3);
+        held = parked(Math.abs(x - zone.pos.x) < 0.15 && Math.abs(pace) < STILL);
         if (held < 1) return;
         viz.pop('Parked!', at.copy(robot.pos).setZ(0.65), 'goal');
         sfx('ding');

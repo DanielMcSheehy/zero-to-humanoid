@@ -1,12 +1,12 @@
 import { bench, defineChallenge, v } from '@kit';
-import { SHOW, towards, wheel } from './l7a-wheels-parts.ts';
+import { SHOW, towards, wheel, wrap, yawOf } from './l7a-wheels-parts.ts';
 
 const N = 10, LINK = 0.085, R = 0.022, HALF = 0.032; // links, metres: length, wheel radius, middle to wheel
 const DELAY = 0.28; // seconds until a joint copies the one in front of it
 const BEND = 48, SWING = 220; // degrees that the head turns at full stick, degrees per second
 const HEAD = -0.28; // x of the head at the start
-const SPOTS = [v(0.1, 0, 0.03), v(0.72, -0.32, 0.03)], NEAR = 0.15; // where the head must go, and how close
-const DEG = 180 / Math.PI;
+const SPOTS = [v(0.2, 0.26, 0.03), v(0.76, -0.3, 0.03)], NEAR = 0.15; // where the head must go, and how close
+const DEG = 180 / Math.PI, TRY = 15; // seconds of waving on the smooth belly
 
 const link = (i: number, wheels: boolean): string => i === N ? '' : `<body name="link${i}" pos="${i ? -LINK : HEAD} 0 ${i ? 0 : R}">
   ${i ? `<joint name="bend${i}" axis="0 0 1" pos="${LINK / 2} 0 0" range="-60 60" damping=".01" armature=".0005"/>` : '<joint name="x" type="slide" axis="1 0 0"/><joint name="y" type="slide" axis="0 1 0"/><joint name="z" type="slide" axis="0 0 1"/><joint name="yaw" axis="0 0 1"/>'}
@@ -21,7 +21,7 @@ export default defineChallenge({
   hook: 'No legs, and nothing drives it. Yet this snake can crawl.',
   goal: 'Wave the head and crawl to both green spots.',
   why: 'Snake robots crawl into pipes and rubble. They need a skin or wheels that grip sideways and glide lengthwise.',
-  hints: ['Swing the head left and right. Each joint copies the one before it, a moment later.', 'On the smooth belly the wave slips. It needs something that grips sideways.', 'Wheels, then left and right, about 0.8 s each. Stay longer on one side to turn there.'],
+  hints: ['Swing the head left and right. Each joint copies the one before it, a moment later.', 'On the smooth belly the wave slips. It needs something that grips sideways.', 'Free wheels. Then swing the head to both sides of the spot, again and again.'],
   camera: { from: [0.05, -1.35, 1.35], look: [0.05, -0.04, 0] },
   mat: { size: [2.2, 1.2] },
   controls: {
@@ -44,14 +44,11 @@ export default defineChallenge({
     const trail = viz.trail('velocity', { beads: 90, every: 0.1, size: 0.006 });
     const pace = hud.gauge({ label: 'Middle of the body', unit: 'cm/s', min: 0, max: 30, digits: 0, color: 'velocity' });
     const past = new Float32Array(Math.ceil((DELAY * N) / sim.dt));
-    const at = v(0, 0, 0), force = v(0, 0, 0), com = v(0, 0, 0), before = v(0, 0, 0), way = v(0.1, 0, 0);
-    let now = 0, head = 0, over = false, side = 0, same = 0, waves = 0, told = 0, speed = 0, turn = 0;
+    const at = v(0, 0, 0), force = v(0, 0, 0), com = v(0, 0, 0), before = v(0, 0, 0);
+    let now = 0, head = 0, over = false, side = 0, same = 0, waves = 0, told = 0, speed = 0, turn = 0, waved = 0;
     before.copy(top.com);
     return {
       turn: () => turn,
-      /** The middle of the body, and the way it went lately. */
-      middle: () => top.com,
-      course: () => Math.atan2(way.y, way.x),
       step(dt) {
         const wish = Number(controls.left.value) - Number(controls.right.value);
         head = towards(head, (-wish * BEND) / DEG, (SWING / DEG) * dt);
@@ -61,7 +58,6 @@ export default defineChallenge({
 
         com.copy(top.com);
         speed += (Math.hypot(com.x - before.x, com.y - before.y) / dt - speed) * Math.min(1, dt / 0.6);
-        way.lerp(top.com.sub(before).divideScalar(dt), dt / 1.2);
         before.copy(com);
         trail.add(com, dt);
         for (const l of links) l.nx = l.ny = 0;
@@ -92,10 +88,15 @@ export default defineChallenge({
           told = 2;
           tell('Held to one side it only curls up. Swing the head to the other side.');
         }
+        if (waves > 0) waved += dt;
+        if (!wheels && waved > TRY) {
+          over = true;
+          fail('The smooth belly slips, so the wave hardly moves it. Give it a grip sideways.');
+        }
         const { x, y } = top.pos;
         if (Math.abs(x) > 1.12 || Math.abs(y) > 0.64) {
           over = true;
-          fail('It crawled off the ground. To turn left, hold left a little longer than right.');
+          fail(y > zone.pos.y ? 'It crawled off to the left. Hold right a little longer than left.' : 'It crawled off to the right. Hold left a little longer than right.');
         }
         if (over || Math.hypot(x - zone.pos.x, y - zone.pos.y) > NEAR) return;
         sfx('ding');
@@ -117,7 +118,6 @@ export default defineChallenge({
     };
   },
   *solution(s) {
-    const { run } = s;
     const swing = function* (left: number, right: number) {
       yield s.hold('left', left);
       yield s.hold('right', right);
@@ -126,14 +126,16 @@ export default defineChallenge({
     for (let i = 0; i < 3; i++) yield* swing(0.8, 0.8);
     s.say('Free wheels roll lengthwise and grip sideways. Now each bend pushes it on.');
     yield s.set('belly', 'wheels', 0.5);
-    yield s.hold('left', 0.4);
-    while (run.turn() < SPOTS.length) {
-      if (run.turn() === 1) s.say('Longer on the right side: it turns right.');
-      const m = run.middle(), { x, y } = SPOTS[run.turn()];
-      const off = Math.atan2(y - m.y, x - m.x) - run.course();
-      const most = run.turn() ? 0.25 : 0.05, more = Math.max(-most, Math.min(most, 0.5 * off));
-      yield s.hold('right', 0.8 - more);
-      yield s.hold('left', 0.8 + more);
+    /** How far the head points to the left of the spot, in degrees. */
+    const off = () => {
+      const face = s.sim.body('face'); // each belly is another model
+      const { x, y } = SPOTS[Math.min(s.run.turn(), SPOTS.length - 1)];
+      return wrap(yawOf(face.quat) - Math.atan2(y - face.pos.y, x - face.pos.x)) * DEG;
+    };
+    while (s.run.turn() < SPOTS.length) {
+      if (s.run.turn() === 1) s.say('Longer on the right side: it turns right.');
+      yield s.hold('left', () => off() > 40);
+      yield s.hold('right', () => off() < -40);
     }
   },
 });
