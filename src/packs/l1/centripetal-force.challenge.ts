@@ -60,6 +60,7 @@ export default defineChallenge({
     const gauge = hud.gauge({ label: 'Distance to the pole', unit: 'm', min: 0, max: 1, digits: 2, color: 'signal', goal: [RING - WIDE, RING + WIDE] });
     const pole = v(0, 0, LIFT), hook = v(0, 0, LIFT), force = v(0, 0, 0), at = v(0, 0, 0.1);
     let task = 0, lap = 0, held = true, wait = 0.5, out = false;
+    const pulls = [0, 0]; // N, at the end of the slow and of the fast lap
 
     /** Back to the start, at the bottom of the ring and skating to the right. */
     const again = () => {
@@ -132,10 +133,23 @@ export default defineChallenge({
         viz.pop('One lap!', robot.pos, 'goal');
         sfx('ding');
         lap = 0;
+        pulls[task] = controls.pull.value;
         task++;
         tell(TASKS[task].gate ? 'Now find the ring again, and let go at the right moment.' : 'Twice as fast now. Is the pull still enough?');
       },
       progress: () => (task + Math.min(0.99, lap / (2 * Math.PI))) / TASKS.length,
+      live(n) {
+        const pull = held ? controls.pull.value : 0;
+        n.m = MASS;
+        n.v = TASKS[Math.min(task, 2)].speed;
+        // The circle that this pull makes. Without a pull it is endless: 200 m is as good as straight.
+        n.r = pull > 0 ? (MASS * n.v ** 2) / pull : 200;
+        n.F = (MASS * n.v ** 2) / n.r;
+        n.pull = pull;
+        n.gate = task < TASKS.length && !TASKS[task].gate ? 0 : 1;
+        n.slow = pulls[0];
+        n.fast = pulls[1];
+      },
       frame() {
         const { pos, vel } = robot;
         at.x = hook.x = pos.x;

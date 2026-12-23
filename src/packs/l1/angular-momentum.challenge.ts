@@ -12,6 +12,7 @@ const AIR = 2.04; // seconds in the air
 const KICK = 0.1; // seconds that the springboard pushes
 const REACH = 0.2; // m that each arm and leg pulls in
 const FOOT = 0.03, STAND = 0.36; // from the middle of the robot down to its soles
+const STRETCHED = 0.29; // kg·m²: moment of inertia with arms and legs out
 const DEG = 180 / Math.PI;
 
 /** A telescopic arm or leg along (x, z). */
@@ -76,6 +77,7 @@ export default defineChallenge({
     const steady = hold(0.4);
     let shown = -1, jump = 0, side = -1, t = 0, start = 0, contact = 0;
     let phase: 'ready' | 'air' | 'landed' = 'ready';
+    let inertia = STRETCHED, slowest = 0, fastest = 0; // of this jump, for the lesson
 
     /** Back to the pad of this jump, standing. */
     const ready = () => {
@@ -113,6 +115,8 @@ export default defineChallenge({
           phase = 'air';
           t = 0;
           start = turn.pos;
+          inertia = STRETCHED;
+          slowest = fastest = 0;
           sfx('whoosh');
           viz.puff(robot.pos, undefined, { count: 8, spread: 0.6 });
           return;
@@ -128,7 +132,13 @@ export default defineChallenge({
             turn.push(-side * (kick / KICK) * 0.36);
             return;
           }
-          if (t < 0.4 || (!sim.touching(robot) && !sim.touching(feet[0]) && !sim.touching(feet[1]))) return;
+          if (t < 0.4 || (!sim.touching(robot) && !sim.touching(feet[0]) && !sim.touching(feet[1]))) {
+            const now = Math.abs(turn.vel);
+            slowest = slowest > 0 ? Math.min(slowest, now) : now;
+            fastest = Math.max(fastest, now);
+            if (now > 0.1) inertia = Math.abs(momentum.at(1)) / now;
+            return;
+          }
           phase = 'landed';
           contact = Math.abs(turn.pos - start) * DEG;
           t = 0;
@@ -151,6 +161,13 @@ export default defineChallenge({
         ready();
       },
       progress: () => jump / JUMPS.length,
+      live(n) {
+        n.I = inertia;
+        n.w = Math.abs(turn.vel);
+        n.L = n.I * n.w;
+        n.slowest = slowest;
+        n.fastest = fastest;
+      },
       frame() {
         spinNow.y = turn.vel;
         at.x = robot.pos.x;
