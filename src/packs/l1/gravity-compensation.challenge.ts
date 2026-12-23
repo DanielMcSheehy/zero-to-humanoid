@@ -89,6 +89,7 @@ export default defineChallenge({
         held = 0;
         if (turn === bags.length) return;
         const bag = bags[turn];
+        zone.pos.copy(bag.at);
         if (!loaded) {
           if ((wait -= dt) > 0) return;
           bag.body.place(hook.pos);
@@ -120,7 +121,6 @@ export default defineChallenge({
       frame() {
         zone.visible = turn < bags.length;
         zone.fill = held;
-        if (turn < bags.length) zone.pos.copy(BAGS[turn].at);
         face.mood = held > 0 || turn === bags.length ? 'happy' : hand.vel.length() > 0.25 ? 'dizzy' : 'calm';
         gauge.set(Math.abs(t1));
         twists[0].set(at.copy(upper.pos).setY(-0.07), axis.set(0, -t1, 0));
