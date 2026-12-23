@@ -89,6 +89,7 @@ export default defineChallenge({
     const push = new Vector3(), at = new Vector3(), along = new Vector3();
     const steady = hold(0.7);
     let battery = FULL, lost = 0, warm = 0, leg = 0, held = 0, told = false, kg = KG;
+    let motion = 0, height = 0, back = 0; // J: back is what braking with the motor returned
     x.pos = -END;
     const loaded = viz.scene.meshes[sim.geom('crate').id]!; // on the robot, but not seen until it is picked up
     loaded.visible = false;
@@ -113,9 +114,12 @@ export default defineChallenge({
         const speed = x.vel * run, f = battery > 0 && leg < 2 ? controls.motor.value : 0;
         robot.push(push.copy(along).multiplyScalar(f - DRAG * speed - 0.25 * Math.tanh(speed / 0.02)));
         const hot = LOSS * f * f;
+        const before = battery;
         battery = Math.max(0, Math.min(FULL, battery - (f * speed + hot) * dt));
+        back += Math.max(0, battery - before);
         warm += (hot / 5 - warm) * dt * 2;
-        const motion = 0.5 * (kg * speed * speed + ROTOR * x.vel * x.vel), height = kg * G * here.h;
+        motion = 0.5 * (kg * speed * speed + ROTOR * x.vel * x.vel);
+        height = kg * G * here.h;
         lost = Math.max(lost, FULL - battery - motion - height);
         plot.push(battery, motion, height, lost);
 
@@ -140,6 +144,13 @@ export default defineChallenge({
         tell('Crate on board: every hill costs more now. Go home!');
       },
       progress: () => (leg + 0.99 * held) / 2,
+      live(n) {
+        n.B = battery;
+        n.M = motion;
+        n.H = height;
+        n.Q = lost;
+        n.back = back;
+      },
       frame() {
         goal.pos.x = leg === 0 ? END : -END;
         goal.fill = held;

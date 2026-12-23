@@ -123,6 +123,15 @@ export default defineChallenge({
         ready();
       },
       progress: () => round / CARTS.length,
+      live(n) {
+        const { kg, speed } = CARTS[Math.min(round, CARTS.length - 1)];
+        n.m = controls.load.value;
+        n.v = controls.speed.value;
+        n.p = n.m * n.v;
+        n.kg = kg;
+        n.speed = speed;
+        n.need = kg * speed;
+      },
       frame() {
         const last = Math.min(round, CARTS.length - 1), { kg, speed } = CARTS[last];
         for (let i = 0; i < 4; i++) ramBlocks[i].visible = i < controls.load.value;

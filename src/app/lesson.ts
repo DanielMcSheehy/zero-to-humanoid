@@ -2,14 +2,14 @@ import './lesson.css';
 import { loadMujoco } from '../core/mujoco.ts';
 import { parse } from '../lesson/formula.ts';
 import type { Drag, Lesson, Numbers, Step } from '../lesson/lesson.ts';
-import { numbersOf, secondsOf, stillOf } from '../lesson/lesson.ts';
+import { numbersOf, secondsOf, shownAs, stillOf } from '../lesson/lesson.ts';
 import { Pen } from '../lesson/pen.ts';
 import { ScenePicture } from '../lesson/scene.ts';
-import { clamp, num } from '../lesson/time.ts';
+import { clamp } from '../lesson/time.ts';
 import { css } from '../viz/palette.ts';
 import { h, reducedMotion } from './dom.ts';
 import type { Mounted } from './dom.ts';
-import { FormulaView, sentence } from './formula-view.ts';
+import { FormulaView, sentence, show, unitOf } from './formula-view.ts';
 import { Labels } from './hud.ts';
 import { Text, icon } from './hud-parts.ts';
 import { saves } from './saves.ts';
@@ -238,10 +238,10 @@ class Viewer implements Mounted {
     const { step, pen, ctx, scene } = this, n = numbersOf(step, this.t, this.dragged);
     for (const f of this.formulas) f.set(n);
     for (const { key, input, value } of this.sliders) {
-      const { digits = 0, unit = '', min, max } = step.drag![key];
+      const drag = step.drag![key], { min, max } = drag, look = shownAs(key, drag, this.lesson.symbols);
       if (document.activeElement !== input || Number(input.value) !== n[key]) input.value = String(n[key]);
       input.style.setProperty('--k', String((n[key] - min) / (max - min)));
-      const text = `${num(n[key], digits)}${unit && ` ${unit}`}`;
+      const text = show(n[key], look) + unitOf(look);
       value.set(text);
       input.setAttribute('aria-valuetext', text);
     }

@@ -29,8 +29,10 @@ export interface Drag {
   max: number;
   value: number;
   step?: number;
+  /** How the slider shows its value. Left out, it is shown like the symbol with the same name. */
   unit?: string;
   digits?: number;
+  times?: number;
   at?(n: Numbers): readonly [x: number, y: number];
 }
 
@@ -88,6 +90,12 @@ export const defineLesson = (lesson: Lesson): Lesson => lesson;
 export const SECONDS = 6;
 export const secondsOf = (step: Step) => step.seconds ?? SECONDS;
 export const stillOf = (step: Step) => step.still ?? secondsOf(step) / 2;
+
+/** How a drag shows its value: with a unit of its own, or like its symbol, so that slider, picture and formula agree. */
+export function shownAs(key: string, drag: Drag, symbols: Symbols): Pick<Sign, 'unit' | 'digits' | 'times'> {
+  const own = drag.unit !== undefined || drag.times !== undefined, like = own ? undefined : symbols[key];
+  return { unit: drag.unit ?? like?.unit, digits: drag.digits ?? like?.digits, times: drag.times ?? like?.times };
+}
 
 /** All numbers of a step at one moment. `dragged` holds what the player has moved so far. */
 export function numbersOf(step: Step, t: number, dragged: Numbers = {}): Numbers {

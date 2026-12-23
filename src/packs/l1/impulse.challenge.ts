@@ -63,6 +63,7 @@ export default defineChallenge({
     const a = v(0, 0, 0), b = v(0, 0, 0), c = v(0, 0, 0), up = v(0, 0, 0), at = v(0, 0, 0), tubeAt = v(0, 0, EGGS[0]);
     const zero = EGGS[0] + 0.07; // height of the egg when its joint reads 0
     let turn = 0, t = 0, force = 0, given = 0, calm = 0, caught = false, peak = 0, landed = 0;
+    let stopping = 0, took = 0; // seconds and N·s until the egg stood still, for the lesson
     let phase: 'ready' | 'count' | 'fall' | 'broken' | 'saved' = 'ready';
 
     servo.ctrl = trayJoint.pos = knob.value.z;
@@ -90,7 +91,7 @@ export default defineChallenge({
             phase = 'count';
             face.mood = 'worried';
             t = 0;
-            given = calm = peak = 0;
+            given = calm = peak = stopping = took = 0;
             caught = false;
           } else if (t > DELAY) {
             phase = 'fall';
@@ -105,6 +106,10 @@ export default defineChallenge({
             caught = true;
             landed = t;
             sfx('tap');
+          }
+          if (caught && calm === 0) {
+            stopping += dt;
+            took = given;
           }
           if (force > LIMIT || eggBody.pos.z < 0.07) {
             phase = 'broken';
@@ -137,6 +142,12 @@ export default defineChallenge({
         face.mood = 'calm';
       },
       progress: () => turn / EGGS.length,
+      live(n) {
+        n.t = stopping;
+        n.J = took;
+        n.F = stopping > 0 ? took / stopping : 0;
+        n.peak = peak;
+      },
       frame() {
         const { pos, vel } = eggBody;
         at.x = 0.02;

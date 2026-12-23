@@ -69,6 +69,8 @@ export default defineChallenge({
     const speed = hud.gauge({ label: 'Speed', unit: 'm/s', min: 0, max: 3, digits: 1, color: 'velocity' });
     const at = new Vector3(), push = new Vector3(), shown = new Vector3(), jet = new Vector3();
     let round = 0, state: 'ready' | 'run' | 'through' | 'late' = 'ready', t = 0, a = 0, before = 0, puff = 0, kg = EMPTY;
+    let pushed = 0, first = 0; // N·s in this run, and the speed when its clock started
+    const pushes = [0, 0, 0], accels = [0, 0, 0]; // the average of each cart that got through
 
     /** Puts the cart back at the start with the load of this round. */
     const load = () => {
@@ -107,13 +109,17 @@ export default defineChallenge({
         if (state === 'ready') {
           if (cart.pos < 0.003) return;
           state = 'run';
-          t = 0;
+          t = pushed = 0;
+          first = cart.vel;
           sfx('whoosh', 0.5);
         }
         if (state === 'run') {
+          pushed += f * dt;
           gate.place(at.set(GATE + 0.24, 0, 0.7 - 0.55 * Math.min(1, t / CLOSE)));
           if (body.pos.x > GATE) {
             state = 'through';
+            pushes[round] = pushed / t;
+            accels[round] = (cart.vel - first) / t;
             t = 0;
             viz.pop('Through!', at.set(GATE, 0, 0.55), 'goal');
             sfx('ding');
@@ -136,6 +142,16 @@ export default defineChallenge({
         }
       },
       progress: () => round / ROUNDS.length,
+      live(n) {
+        const pushing = state === 'ready' || state === 'run';
+        n.F = pushing ? controls.push.value : 0;
+        n.m = kg;
+        n.a = pushing ? Math.max(0, a) : 0;
+        n.F_light = pushes[0];
+        n.a_light = accels[0];
+        n.F_heavy = pushes[1];
+        n.a_heavy = accels[1];
+      },
       frame() {
         const pushing = state === 'ready' || state === 'run';
         const f = pushing ? controls.push.value : 0;
