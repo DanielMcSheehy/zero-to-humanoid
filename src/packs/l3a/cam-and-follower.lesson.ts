@@ -181,6 +181,9 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'h = r - r_0', say: ({ left }) => (left > 0 ? 'The edge under the roller is what counts.' : 'All gates passed.') },
-  won: ({ a, b, c }) => `Past the 11 cm of the {r_0:round part}, your corners stuck out ${a}, ${b} and ${c} cm. That is how far they {h:lifted} the robot, one after the other.`,
+  live: { formula: 'h = r - r_0', say: ({ spin }) => `This cam turns {velocity:${spin > 0 ? 'counter-clockwise' : 'clockwise'}}.` },
+  won: ({ r_0, first, second }) => {
+    const round = Math.round(100 * r_0);
+    return `The last {r_0:round part} was ${round} cm. The side that came first reached ${first} cm, the other one ${second} cm: ${first - round} and ${second - round} cm of {h:lift}, as the gates asked.`;
+  },
 });
