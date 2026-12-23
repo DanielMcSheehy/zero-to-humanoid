@@ -3,7 +3,7 @@ import { bench, defineChallenge, QUANTITY, v } from '@kit';
 
 const TOP = 0.17, THICK = 0.01, CELL = 0.005, NEAR = 0.0065;
 const FAST = 0.16; // m/s of each motor
-const SPOIL = 0.05; // metres of wrong cut that ruin the plate
+const SPOIL = 0.08; // metres of wrong cut that ruin the plate
 type Corner = readonly [x: number, y: number];
 /** The outlines of the two parts, corner by corner, in metres. */
 const PARTS: readonly (readonly Corner[])[] = [
@@ -31,7 +31,7 @@ export default defineChallenge({
     'Lift z above 30 to cross the clamp. Left part: x from -200 to -80, y from -80 to 80.',
   ],
   simplified: 'The bit cuts without resistance. The rails, the clamp and the falling parts are simulated.',
-  camera: { from: [0.12, -0.98, 0.98], look: [0, -0.01, 0.15] },
+  camera: { from: [0.48, -0.86, 0.98], look: [0, -0.01, 0.15] },
   mat: { size: [0.9, 0.65] },
   controls: {
     x: { type: 'slider', label: 'x: left - right', min: -240, max: 240, value: START.x, step: 5, unit: 'mm', keys: ['ArrowLeft', 'ArrowRight'] },
@@ -94,7 +94,7 @@ export default defineChallenge({
           sfx('thud');
           tell('The clamp is in the way. Lift z above 30 first.');
         }
-        if (z > TOP - 0.002 || done === CELLS.length) return;
+        if (z > TOP - 0.002 || done === CELLS.length || bad > SPOIL) return;
         let near = 1, fresh = false;
         for (let i = 0; i < CELLS.length; i++) {
           const c = CELLS[i], d = Math.abs(x - c.x) + Math.abs(y - c.y);
@@ -123,7 +123,7 @@ export default defineChallenge({
           told = sim.time;
           tell('Off the line! Lift z, or move one slider at a time.');
         }
-        if (bad > SPOIL) fail('Too much wrong cut: the plate is spoiled.');
+        if (bad > SPOIL) fail('Too much wrong cut. Go above a corner first, then lower z and move one slider at a time.');
       },
       progress: () => done / CELLS.length,
       frame() {
