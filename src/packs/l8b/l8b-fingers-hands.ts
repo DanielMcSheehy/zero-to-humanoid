@@ -23,16 +23,6 @@ const n = (x: number) => String(Math.round(x * 1e5) / 1e5);
 const STIFF = 'solref=".004 1" solimp=".99 .999 .001"';
 const SIDES = [['left', -1], ['right', 1]] as const;
 
-/**
- * A box (half sizes) with rounded long edges. Against a sharp edge MuJoCo may pick the box's own side as the contact
- * direction; on a round edge a tilted pad pushes the way it faces.
- */
-export function roundBox(x: number, y: number, z: number, kg: number, look: string, r = 0.006): string {
-  return `<geom type="box" size="${n(x - 0.002)} ${y} ${n(z - 0.002)}" mass="${kg * 0.8}" ${look}/>
-    ${[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => `<geom type="capsule" size="${r}" mass="${kg * 0.05}" ${look}
-      fromto="${n(a * (x - r))} ${n(r - y)} ${n(b * (z - r))} ${n(a * (x - r))} ${n(y - r)} ${n(b * (z - r))}"/>`).join('')}`;
-}
-
 /** Makes the other joints copy the first one, and one motor pull them all. */
 function oneMotor(joints: readonly string[], gear = 1): string {
   return `<equality>${joints.slice(1).map((j) => `<joint joint1="${j}" joint2="${joints[0]}" ${STIFF}/>`).join('')}</equality>
