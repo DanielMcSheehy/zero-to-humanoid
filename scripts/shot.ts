@@ -133,14 +133,13 @@ try {
       const hold = () => { session.step = () => {}; };
       zth.seconds = 0;
       zth.skipTo = (moment) => {
-        const from = zth.seconds;
-        for (let frame = from; zth.seconds < moment && zth.ended === undefined;) {
+        for (let frame = zth.seconds; zth.seconds < moment && zth.ended === undefined;) {
           step();
+          window.skippedMs += session.sim.dt * 1000;
           if (zth.seconds - frame < 1 / 60) continue;
           frame = zth.seconds;
           session.frame();
         }
-        window.skippedMs += (zth.seconds - from) * 1000;
         if (zth.ended === undefined) hold();
         else session.step = step; // what follows a result runs on timers
       };
