@@ -77,6 +77,7 @@ export default defineChallenge({
     const path = Array.from({ length: 6 }, () => viz.line('velocity', { width: 0.004 }));
     const battery = hud.gauge({ label: 'Hops left', min: 0, max: 6, digits: 0, color: 'energy' });
     const plot = hud.plot({ label: 'Error = height', unit: 'cm', min: 0, max: 26, seconds: 12, lines: [{ label: 'Error', color: 'signal' }] });
+    const used = [0, 0]; // step size that reached the bottom of each land, for the lesson
     const grad = { x: 0, y: 0 }, last = new Vector3(), here = new Vector3(), there = new Vector3(), down = new Vector3();
     let round = 0, hops = 0, state: 'ready' | 'air' | 'landing' | 'swap' | 'lost' = 'ready', clock = 0, before = 0;
 
@@ -157,6 +158,7 @@ export default defineChallenge({
           state = 'ready';
           const { pos } = robot, { at } = field(), now = above();
           if (Math.hypot(pos.x - at.x, pos.y - at.y) < GOAL) {
+            used[run().land] = controls.rate.value;
             round++;
             sfx('ding');
             viz.pop('Lowest point!', pos, 'goal');
@@ -172,6 +174,14 @@ export default defineChallenge({
             lose('Battery empty. Another step size gets there in fewer hops.');
           }
         }
+      },
+      live(n) {
+        if (state === 'ready') next(); // measures the slope under the foot
+        n.r = controls.rate.value;
+        n.g = Math.hypot(grad.x, grad.y);
+        n.hop = n.r * n.g;
+        n.wide = used[0];
+        n.steep = used[1];
       },
       progress: () => round / 3,
       frame() {

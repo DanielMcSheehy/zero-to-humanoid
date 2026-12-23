@@ -75,7 +75,8 @@ export default defineChallenge({
     const samples = new Float32Array(KEEP), times = new Float64Array(KEEP), heard = new Float32Array(BINS);
     const m = new Matrix4(), dark = new Color(QUANTITY.signal), good = new Color(QUANTITY.goal), dir = new Vector3(), a = v(0, 0, 0), b = v(0, 0, 0), spot = new Vector3();
     let head = 0, count = 0, wait = 0, fixed = 0, wrong = 0, bin = 0, fresh = 0;
-    const sum = { x: 0, z: 0 };
+    const sum = { x: 0, z: 0 }, found = [0, 0, 0]; // found: rhythms of the balanced fans, for the lesson
+    let last = 0; // bar of the last one, mm
     const paint = (i: number) => {
       const tall = Math.max(0.002, Math.min(0.28, heard[i] * 0.033));
       bars.setMatrixAt(i, m.makeScale(1, 1, tall).setPosition(xOf(LOW + i * STEP), 0, tall / 2));
@@ -116,6 +117,8 @@ export default defineChallenge({
           const fan = fans[i];
           if (!fan.loose || Math.abs(fan.hz - hz) > NEAR) continue;
           fan.loose = false;
+          found[fixed] = fan.hz;
+          last = heard[bin];
           fan.weight.ctrl = 0;
           fixed++;
           fresh = 3.6;
@@ -129,6 +132,15 @@ export default defineChallenge({
         face.mood = 'dizzy';
         if (++wrong === 2) fail('Opened a good fan again. Only a tall bar means a loose fan.');
         else tell('No loose fan turns at that speed. Look for a tall bar. One more mistake ends it.');
+      },
+      live(n) {
+        n.f = controls.listen.value;
+        n.A = heard[bin] / 1000;
+        n.m = n.A / 2;
+        n.first = found[0];
+        n.second = found[1];
+        n.third = found[2];
+        n.last = last;
       },
       progress: () => fixed / 3,
       frame() {
