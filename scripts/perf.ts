@@ -1,13 +1,14 @@
 /**
  * Measures what every challenge costs in Chrome, worst first.
  *
- *   npm run perf -- [challenge id | pack ...] [--out file.json] [--seconds 4] [--throttle 4]
+ *   npm run perf -- [challenge id | pack ...] [--out file.json] [--seconds 4] [--throttle 4] [--mouse] [--port 5233]
  *
  * It plays the solution fast to find its most expensive seconds, then plays those in real time.
  * Times are CPU time of the main thread at full speed, multiplied by `throttle`: a laptop so many times slower.
  * Other programs hardly change them. "Per frame" means one sixtieth of a second of play, however fast this screen is.
  * "slowed" is the same with Chrome's own CPU throttling, for the expensive ones. On a busy machine that reads too high,
  * up to twice, because Chrome also stretches the time in which other programs ran.
+ * With --mouse the mouse moves over the scene meanwhile, so the page keeps looking for what is under it.
  * A challenge that costs too much is measured three times and keeps its cheapest result.
  * All challenges run in one page, so whatever one of them leaves behind adds up in the last columns.
  * Graphics cards differ too much to time: judge them by draw calls and triangles (shadows included) and by pixel ratio.
@@ -57,7 +58,7 @@ interface Row extends Cost {
 const root = fileURLToPath(new URL('..', import.meta.url));
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { out: { type: 'string' }, seconds: { type: 'string', default: '4' }, throttle: { type: 'string', default: '4' } },
+  options: { out: { type: 'string' }, seconds: { type: 'string', default: '4' }, throttle: { type: 'string', default: '4' }, mouse: { type: 'boolean' }, port: { type: 'string', default: '5233' } },
 });
 const seconds = Number(values.seconds), throttle = Number(values.throttle);
 
@@ -246,7 +247,11 @@ async function play(page: Page, from: number, slowdown = 1): Promise<Cost> {
   await new Promise((done) => setTimeout(done, 500));
   await page.tracing.start({ categories: ['blink.user_timing', 'toplevel'] });
   const dt = await page.evaluate(() => { window.perf.marking = true; return window.zth!.session.sim.dt; });
-  await new Promise((done) => setTimeout(done, seconds * 1000));
+  const end = performance.now() + seconds * 1000;
+  for (let i = 0; performance.now() < end; i++) {
+    if (values.mouse) await page.mouse.move(SCREEN.width * (0.5 + 0.2 * Math.cos(i / 20)), SCREEN.height * (0.5 + 0.2 * Math.sin(i / 13)));
+    await new Promise((done) => setTimeout(done, values.mouse ? 15 : seconds * 1000));
+  }
   await page.evaluate(() => { window.perf.marking = false; performance.clearMarks(); });
   const trace = new TextDecoder().decode(await page.tracing.stop());
   await page.emulateCPUThrottling(1);
@@ -282,7 +287,7 @@ const outDir = join(tmpdir(), `zero-to-humanoid-perf-${process.pid}`);
 await build({ root, logLevel: 'error', build: { outDir, emptyOutDir: true } });
 // Isolated pages get a clock of 5 microseconds instead of 100.
 const headers = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
-const server = await preview({ root, logLevel: 'error', build: { outDir }, preview: { port: 5233, strictPort: true, headers, open: false } });
+const server = await preview({ root, logLevel: 'error', build: { outDir }, preview: { port: Number(values.port), strictPort: true, headers, open: false } });
 const browser = await launch(), base = server.resolvedUrls!.local[0], rows: Row[] = [];
 let failed = false, game: Game | undefined;
 for (const { pack, id } of chosen) {
