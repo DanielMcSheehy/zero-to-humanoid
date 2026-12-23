@@ -6,7 +6,7 @@ import { bench, defineChallenge, v } from '@kit';
  * `at` the lowest point.
  */
 const FIELDS = [
-  { a: 0.9, b: 0.62, turn: 0.4, at: v(0.18, 0.02, 0), start: v(-0.42, -0.2, 0), hops: 5 },
+  { a: 0.9, b: 0.62, turn: 0.4, at: v(0.18, 0.02, 0), start: v(-0.42, -0.2, 0), hops: 3 },
   { a: 3, b: 0.6, turn: 0.5, at: v(-0.08, 0.03, 0), start: v(0.32, 0.02, 0), hops: 6 },
 ] as const;
 type Field = (typeof FIELDS)[number];
