@@ -57,7 +57,7 @@ export default defineChallenge({
     <actuator>${WHEELS.map(({ name }) => `<velocity name="${name}" joint="${name}" kv=".2" forcerange="-.3 .3"/>`).join('')}</actuator>`),
 
   start({ sim, controls, viz, hud, sfx, tell, hold }) {
-    const robot = sim.body('robot'), hull = sim.geom('hull');
+    const robot = sim.body('robot');
     const wheels = WHEELS.map(({ name, lean }) => ({ lean, body: sim.body(name), motor: sim.actuator(name), ahead: controls[name], arrow: viz.arrow('velocity', { scale: 0.65, width: 0.008 }) }));
     const zones = BAYS.map(({ x, side }) => viz.zone('box', v(0.08, 0.05, 0.04), v(x, side * (AISLE + DEEP - 0.03 - SIDE - 0.01), 0.05)));
     const face = viz.face(robot, v(-0.02, -0.048, 0.056), 0.032), heading = viz.arrow('velocity', { scale: 0.7 });
@@ -71,15 +71,16 @@ export default defineChallenge({
         const go = controls.go.value;
         for (let i = 0; i < 4; i++) wheels[i].motor.ctrl = go ? ((wheels[i].ahead.value ? 1 : -1) * SPEED) / R : 0;
         const yaw = yawOf(robot.quat), { vel } = robot;
-        move.lerp(vel, dt / 0.08);
+        move.lerp(vel, dt / 0.08); // the rollers rattle while the robot pushes against a wall
         slide = Math.abs(-move.x * Math.sin(yaw) + move.y * Math.cos(yaw));
-        stuck = go && vel.length() < 0.02 && sim.touching(hull) ? stuck + dt : 0;
+        if (round === BAYS.length) return;
+        const still = move.length() < 0.03, docked = still && zones[round].contains(robot.pos);
+        stuck = go && still && !docked ? stuck + dt : 0;
         if (stuck > 1.2) {
           stuck = -4;
-          tell('Blocked. Look which way the four wheel arrows add up.');
+          tell('It gets nowhere. Look which way the four wheel arrows add up.');
         }
-        if (round === BAYS.length) return;
-        held = meters[round](zones[round].contains(robot.pos) && vel.length() < 0.03);
+        held = meters[round](docked);
         if (held === 1) {
           sfx('ding');
           viz.pop('Docked', at.copy(robot.pos).setZ(0.12), 'goal');

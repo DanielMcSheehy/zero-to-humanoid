@@ -52,7 +52,7 @@ export default defineChallenge({
       <velocity name="right" joint="right" kv=".05" forcerange="-.12 .12"/>
     </actuator>`),
 
-  start({ sim, controls, viz, hud, ros, sfx, tell, hold }) {
+  start({ sim, controls, viz, hud, ros, sfx, tell, fail, hold }) {
     const robot = sim.body('robot'), hull = sim.geom('hull'), floor = sim.geom('floor');
     const joints = [sim.joint('left'), sim.joint('right')], motors = [sim.actuator('left'), sim.actuator('right')];
     const graph = driveGraph(ros, robot.pos);
@@ -98,6 +98,7 @@ export default defineChallenge({
           bumped = 1.5;
           sfx('thud', 0.4);
         }
+        if (Math.abs(x) > 1.05 || Math.abs(y) > 0.65) fail('It drove off the floor. It always curves towards the slower wheel.');
         const home = dock.contains(robot.pos);
         if (home && left > 0 && !told) {
           told = true;

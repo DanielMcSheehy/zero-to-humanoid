@@ -3,7 +3,7 @@ import { SHOW, towards } from './l7a-wheels-parts.ts';
 
 const R = 0.055, GAP = 0.18, SIDE = 0.13; // metres: wheel radius, between axles, middle to wheel
 const START = -0.85, LEDGE = 0.46, STEP = 0.06, END = 0.76; // the ledge is higher than an axle
-const AIR = 2.5, DAY = 20; // seconds that wheels may hang in the air (added up), and until sunset
+const AIR = 2.9, DAY = 20; // seconds that wheels may hang in the air (added up), and until sunset
 const KEEP = 0.04; // seconds without contact before a wheel counts as hanging
 
 /** Half-buried rocks: x, side (1 is the far one), height. Left and right never match. */
@@ -24,12 +24,12 @@ export default defineChallenge({
   hook: 'Mars has no road. Six wheels only help if all six touch the ground.',
   goal: 'Reach the green zone before sunset. Keep all six wheels on the ground.',
   why: 'With all wheels pushing, a Mars rover climbs rocks taller than its axles, with no springs at all.',
-  hints: ['Red wheels hang in the air and push nothing. Which frame lets them reach down?', 'Free both pivots. Hurry on flat ground, slow down on the rocks.', 'Rocker and bogie: about 35 cm/s on the flat, 9 cm/s on rocks and at the ledge.'],
-  camera: { from: [0.02, -1.75, 0.95], look: [0.02, 0.02, 0.06] },
+  hints: ['Red wheels hang in the air and push nothing. Which frame lets them reach down?', 'Free both pivots. Then not too fast, or the wheels bounce off the rocks.', 'Rocker + bogie, about 13 cm/s all the way, and stop in the green zone.'],
+  camera: { from: [-0.02, -2.0, 1.12], look: [-0.02, 0.02, 0.14] },
   mat: { size: [2.3, 1] },
   controls: {
     frame: { type: 'choice', label: 'Frame', options: { stiff: 'Stiff frame', rocker: 'One pivot', both: 'Rocker + bogie' }, value: 'stiff', rebuild: true },
-    speed: { type: 'slider', label: 'Speed', min: 0, max: 40, step: 1, value: 0, unit: 'cm/s', keys: ['ArrowLeft', 'ArrowRight'] },
+    speed: { type: 'slider', label: 'Speed', min: 0, max: 30, step: 1, value: 0, unit: 'cm/s', keys: ['ArrowLeft', 'ArrowRight'] },
   },
   // The two rockers are geared to turn against each other, so the hull tilts by the average of both sides.
   mjcf: ({ frame }) => {
@@ -83,13 +83,13 @@ export default defineChallenge({
         if (live) {
           time += dt;
           air += hanging * dt;
-          if (air > AIR * 0.4 && !told) {
+          if (air > AIR * 0.4 && !told && (controls.frame.value !== 'both' || speed > 0.165)) {
             told = true;
             sfx('tap');
             tell(controls.frame.value === 'both' ? 'Too fast: the wheels bounce off the rocks.' : 'Look at the red wheels: this frame holds them up in the air.');
           }
           const why = air > AIR ? (controls.frame.value === 'both' ? 'The wheels bounced too long. Drive slower over the rocks.' : 'Wheels hung in the air too long. This frame cannot bend enough.')
-            : time > DAY ? 'Sunset. Drive faster where the ground is flat.'
+            : time > DAY ? 'Sunset. Drive a little faster.'
               : x > END + 0.2 ? 'It drove past the green zone. Slow down in time.'
                 : Math.abs(y) > 0.35 || rover.pos.z < 0 ? 'The rover slid off the track.' : '';
           if (why) {
@@ -126,10 +126,8 @@ export default defineChallenge({
     s.say('Free both pivots. Now every wheel can reach down.');
     yield s.set('speed', 0, 0.2);
     yield s.set('frame', 'both', 0.6);
-    yield s.set('speed', 35, 0.4);
-    yield s.until(() => rover.pos.x > -0.62);
-    s.say('Slowly over the rocks, so that nothing bounces.');
-    yield s.set('speed', 9, 0.4);
+    s.say('Not too fast over the rocks, so that nothing bounces.');
+    yield s.set('speed', 13, 0.4);
     yield s.until(() => rover.pos.x > END - 0.03, 20);
     yield s.set('speed', 0, 0.2);
     yield s.wait(1);
