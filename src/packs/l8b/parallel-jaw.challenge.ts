@@ -24,7 +24,7 @@ export default defineChallenge({
     jaws: { type: 'choice', label: 'Fingers', options: { swing: 'Swinging', slide: 'Sliding' }, value: 'swing', rebuild: true },
   },
   mjcf: ({ jaws }) => {
-    const crane = hoist(jaws.value === 'slide' ? parallelJaw({ width: 0.13 }) : swingJaw({ fit: 0.03 }), { x: [-0.36, 0.34], z: [0.151, 0.37], at: HOME });
+    const crane = hoist(jaws.value === 'slide' ? parallelJaw({ width: 0.13 }) : swingJaw({ fit: 0.03, pad: 0.04 }), { x: [-0.36, 0.34], z: [0.151, 0.37], at: HOME });
     return bench(`${HAND_SETUP}
       <worldbody>${crane.body}
         ${BOXES.map(({ name, half, x, kg, material }) => `<body name="${name}" pos="${x} 0 ${HIGH / 2}"><freejoint/>

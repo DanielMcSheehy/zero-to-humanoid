@@ -53,7 +53,7 @@ export default defineChallenge({
     const spread = hud.gauge({ label: 'Spots touching', min: 0, max: SPOTS, color: 'signal' });
     const pull = hud.gauge({ label: 'Pull on the roots', unit: 'N', min: 0, max: 8, color: 'force', digits: 1 });
     viz.contacts({ scale: 0.006, bodies: caps.map((c) => c.body), max: 14 });
-    const zone = viz.zone('box', v(LONG - 0.006, 0.064, 0.04), v(BASKET, 0, 0.045)), at = v(0, 0, 0), jaws = [sim.body('jaw_left'), sim.body('jaw_right')];
+    const zone = viz.zone('box', v(LONG - 0.006, 0.064, 0.055), v(BASKET, 0, 0.06)), at = v(0, 0, 0), jaws = [sim.body('jaw_left'), sim.body('jaw_right')];
     let count = 0, worst = 0, spots = 0, tug = 0, sad = 0;
     return {
       count: () => count,
