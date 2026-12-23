@@ -3,8 +3,8 @@ import { bench, defineChallenge, v } from '@kit';
 import { Dots, SHOW, towards, wheel, wrap, yawOf } from './l7a-wheels-parts.ts';
 
 const R = 0.03, BASE = 0.14, HALF = 0.05, ARM = 0.034; // metres: wheel radius, axle to axle, half the car's width, steering arms
-const DEG = Math.PI / 180, SPEED = 0.3, WEAR = 10; // cm of rubbing until the tyres are worn
-const BEND = 0.2, EDGE = 0.1; // radius of both hairpins, half the width of the road
+const DEG = Math.PI / 180, SPEED = 0.2, WEAR = 10; // cm of rubbing until the tyres are worn
+const BEND = 0.2, EDGE = 0.13; // radius of both hairpins, half the width of the road
 
 // The road: left along y = -0.4, a hairpin to the right, back along y = 0, a hairpin to the left, and the garage at the end.
 const LEGS = [1.05, Math.PI * BEND, 1, Math.PI * BEND, 0.62], LENGTH = LEGS.reduce((a, b) => a + b);
@@ -88,7 +88,7 @@ export default defineChallenge({
     viz.add(strip(EDGE - 0.007, EDGE, 0.0025, 0xf5f6fa));
 
     const face = viz.face(sim.body('head'), v(0, -0.06, 0), 0.026);
-    const garage = viz.zone('box', v(0.13, 0.09, 0.05), v(0.03, 0.4, 0.05)), parked = hold(0.6);
+    const garage = viz.zone('box', v(0.13, 0.12, 0.05), v(0.03, 0.4, 0.05)), parked = hold(0.6);
     const marks = fronts.map(() => viz.trail('danger', { beads: 90, every: 0.04, size: 0.009 }));
     const beams = [viz.line('signal', { width: 0.003 }), viz.line('signal', { width: 0.003 })], rear = viz.line('signal', { width: 0.002 });
     const rods = [0, 1, 2].map(() => viz.line('player', { width: 0.004 }));
@@ -114,7 +114,7 @@ export default defineChallenge({
         // Rubbing: how fast each front tyre really slides along its own axle.
         for (let i = 0; i < 2; i++) {
           const { hub } = fronts[i], slip = Math.abs(side.set(0, 1, 0).applyQuaternion(hub.quat).dot(hub.vel));
-          if (slip < 0.012) continue;
+          if (slip < 0.008) continue;
           wear += slip * dt * 100;
           marks[i].add(spot.copy(hub.pos).setZ(0.004), dt);
         }
@@ -154,9 +154,9 @@ export default defineChallenge({
         sign.visible = rear.visible = curve;
         if (curve) {
           rear.set(world(0, 0, z, a), world(0, far, z, b));
-          sign.text = gap < 0.02 ? 'One point: rolls clean' : 'Two points: rubs';
+          sign.text = gap < 0.02 ? 'One point' : 'Two points';
           sign.color = gap < 0.02 ? 'goal' : 'danger';
-          sign.at(b, -0.09);
+          sign.at(b, -0.12);
         }
         world(BASE - ARM * Math.cos(angles[0] + lean), HALF - ARM * Math.sin(angles[0] + lean), z, c);
         world(BASE - ARM * Math.cos(angles[1] - lean), -HALF - ARM * Math.sin(angles[1] - lean), z, d);
