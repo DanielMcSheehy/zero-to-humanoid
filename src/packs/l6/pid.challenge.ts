@@ -122,7 +122,7 @@ export default defineChallenge({
       lines: [{ label: 'P', color: 'signal' }, { label: 'I', color: 'energy' }, { label: 'D', color: 'velocity' }],
     });
     const still = hold(NEED), a = v(0, 0, 0), b = v(0, 0, 0);
-    let held = 0, x = -0.3, rolling = 0, beside = 0;
+    let held = 0, x = -0.3, rolling = 0, beside = 0, shaking = 0;
     const known = { p: controls.p.value, i: controls.i.value, d: controls.d.value };
     return {
       round: () => round,
@@ -146,6 +146,12 @@ export default defineChallenge({
         if (beside > 1.5 && controls.i.value === 0) {
           tell('It rests beside the mark: P only just balances the crooked floor.');
           beside = -8;
+        }
+        // Much D: the beam flips to and fro at every tremble of the ball.
+        shaking += shaking < 0 || (controls.d.value > 0.4 && Math.abs(tilt.vel) > 1.5) ? dt : -Math.min(shaking, 0.2 * dt);
+        if (shaking > 1) {
+          tell('Too much D: the brake answers every small tremble, and the beam shakes.');
+          shaking = -7;
         }
         if (held < 1) return;
         round++;

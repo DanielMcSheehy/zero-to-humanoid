@@ -1,11 +1,11 @@
 import type { Rng } from '../../core/rng.ts';
 
-export const FUTURES = 128, POINTS = 24; // futures per plan, moments per future
+export const FUTURES = 512, POINTS = 24; // futures per plan, moments per future
 const KNOTS = 4; // pushes in one future
 const G_UP = 4, SIDE = 2.5; // m/s², the hardest push the planner may ask for
 
 const LAG = 0.07; // seconds until the drone has tilted, so until a push sideways works
-const WIDE = 0.15, TALL = 0.14; // the room it keeps to each side of the drone's middle, and above and below
+const WIDE = 0.17, TALL = 0.155; // the room it keeps to each side of the drone's middle, and above and below
 
 /** The wall with a gap as the planner sees it: standing still where it is now. */
 export interface Gate { x: number; half: number; low: number; high: number }
