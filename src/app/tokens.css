@@ -2,6 +2,9 @@
 @import '@fontsource-variable/fredoka/wght.css';
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 
+/* In a game and in a lesson, a finger drags. Without this, a drag to the right on a card or on the loading screen leaves the page. */
+:root:has(.loading, .play, .lesson) { overscroll-behavior-x: none; }
+
 :root {
   --ink: #1f2743;
   --ink-soft: #566080;

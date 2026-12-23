@@ -2,7 +2,7 @@ import { clamp, DEG, defineLesson, motor, num, TAU, track } from '@lesson';
 import type { P, Pen } from '@lesson';
 
 const TWIST = 0.45; // N·m, both motors of the game
-const ARM = 0.012; // kg·m², the arm of the game without a weight
+const ARM = 0.016; // kg·m², the arm of the game without a weight
 const polar = (from: P, r: number, a: number): [number, number] => [from[0] + r * Math.cos(a), from[1] + r * Math.sin(a)];
 
 /** A hammer from above. The hand is at 0, 0 and holds it `grip` units below its head. */
@@ -125,7 +125,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So robots keep heavy motors close to the body. In the game the partner has two weights: each brings its own square.',
+      say: 'So robots keep heavy motors close to the body. In the game, work out the partner’s {I:inertia} before you swing.',
       alt: 'Two robot legs swing with the same twist. The one with its motor at the hip swings far and fast. The one with its motor at the foot hardly moves.',
       seconds: 5,
       still: 0.65,
@@ -151,7 +151,7 @@ export default defineLesson({
 
   live: {
     formula: 'I = I_arm + m * r^2',
-    say: ({ tried, partner, left }) => (left === 0 ? 'Three matches.' : tried ? `Partner: {I:${num(partner, 3)} kg·m²}.` : 'Which arm is harder to spin up?'),
+    say: ({ kg_a, a, kg_b, b, left }) => (left ? `Partner: ${kg_a} kg at ${num(a * 100)} cm${kg_b ? `, ${kg_b} kg at ${num(b * 100)} cm` : ''}.` : 'Three matches.'),
   },
-  won: ({ mine, a, b }) => `Your weight at ${num(mine * 100)} cm matched two at ${num(a * 100)} and ${num(b * 100)} cm: ${num(mine, 2)}² = ${num(mine * mine, 3)}, and ${num(a, 2)}² + ${num(b, 2)}² = ${num(a * a + b * b, 3)}. About the same {I:inertia}, so the same turn.`,
+  won: ({ m, mine, kg_a, a }) => `The partner’s ${kg_a} kg at ${num(a * 100)} cm: ${kg_a} × ${num(a, 2)}² = ${num(kg_a * a * a, 3)}. Your ${m} kg at ${num(mine * 100)} cm: ${m} × ${num(mine, 2)}² = ${num(m * mine * mine, 3)}. About the same {I:inertia}, so both arms turned alike.`,
 });

@@ -89,7 +89,10 @@ export class FormulaView {
   /** Gives a long formula smaller letters, so that it stays within `room` pixels. The size is in the CSS as `--fit`. */
   fit(room: number, onlySmaller = false): void {
     const style = (this.el as MathMLElement).style, before = onlySmaller ? Number(style.getPropertyValue('--fit') || 1) : 1;
-    if (!onlySmaller) style.removeProperty('--fit');
+    if (!onlySmaller) {
+      style.removeProperty('--fit');
+      this.el.classList.remove('stacked');
+    }
     const split = this.el.classList.contains('split'), width = () => (split ? this.el : this.el.firstElementChild!).getBoundingClientRect().width;
     let wide = width();
     if (split && room > 0 && (before * room) / wide < LEAST) {
@@ -124,9 +127,14 @@ export class FormulaView {
         const parts: Element[] = [];
         node.of.forEach((x, i) => {
           const op = node.ops[i - 1];
-          // Numbers side by side would run together: 2 pi f becomes 2 × π × 3.
-          if (i > 0) parts.push(op === '' && this.mode === 'signs' ? m('mspace') : between(op === '*' || op === '' ? TIMES : op === '-' ? '\u2212' : RELATIONS[op] ?? op));
-          parts.push(this.draw(x, i > 0 && !(op in RELATIONS)));
+          const spoken = op === '' && (x.is === 'word' || node.of[i - 1].is === 'word');
+          // Words get a space. Numbers side by side would run together: 2 pi f becomes 2 × π × 3.
+          if (spoken) {
+            const space = m('mspace');
+            space.setAttribute('width', '0.3em');
+            parts.push(space);
+          } else if (i > 0) parts.push(op === '' && this.mode === 'signs' ? m('mspace') : between(op === '*' || op === '' ? TIMES : op === '-' ? '\u2212' : RELATIONS[op] ?? op));
+          parts.push(this.draw(x, i > 0 && !spoken && !(op in RELATIONS)));
         });
         return m('mrow', ...parts);
       }
