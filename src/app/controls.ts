@@ -77,7 +77,9 @@ const slider: Build<SliderSpec> = (name, spec, { hands, keys }) => {
 
   const mover = new SliderMover(hands, name, spec), less = mover.key(-1), more = mover.key(1);
   let left = 0, width = 1, off = 0, thumbAt = 0;
-  let tapAt: number | undefined; // a finger that has not moved yet: a tap makes one step, as it cannot aim at one
+  // A finger that has not moved yet: a tap makes one step, as it cannot aim at one. Once it moves, the thumb catches up
+  // with it, so that it ends where the finger does and not short by the first few pixels.
+  let tapAt: number | undefined;
   const at = (x: number) => hands.set(name, min + ((x - off - left) / width) * span);
   followPointer(track, {
     down(e) {
@@ -94,7 +96,6 @@ const slider: Build<SliderSpec> = (name, spec, { hands, keys }) => {
     move(e) {
       if (tapAt !== undefined) {
         if (Math.abs(e.clientX - tapAt) <= 6) return;
-        if (off !== 0) off += e.clientX - tapAt;
         tapAt = undefined;
       }
       at(e.clientX);

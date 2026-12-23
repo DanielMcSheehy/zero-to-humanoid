@@ -60,6 +60,8 @@ export class Session {
   private luck = 0;
   private ros_: Ros | undefined;
   private live: Record<string, number> = {};
+  private starting = false;
+  private readonly early: (() => void)[] = [];
   private grabber!: Grabber;
   private script: SolutionScript | undefined;
   private action: Action | undefined;
@@ -123,6 +125,7 @@ export class Session {
       controls.rebuildNeeded = false;
       this.restart();
     }
+    if (this.early.length > 0) for (const event of this.early.splice(0)) event();
     const before = sim.time;
     sim.clearPushes();
     this.grabber.apply();
@@ -170,6 +173,11 @@ export class Session {
     this.begin();
   }
 
+  /** Passes on what the challenge says. What it says in `start` waits for the first step: before that, nobody can see it. */
+  private report(event: () => void): void {
+    if (this.starting) this.early.push(event);
+    else event();
+  }
   private begin(): void {
     this.state = 'playing';
     this.progress = 0;
@@ -188,13 +196,13 @@ export class Session {
       get ros() {
         return (session.ros_ ??= new Ros());
       },
-      tell: (text) => this.events.onTell?.(text),
+      tell: (text) => this.report(() => this.events.onTell?.(text)),
       fail: (reason) => {
         if (this.state !== 'playing') return;
         this.state = 'failed';
-        this.events.onFail?.(reason);
+        this.report(() => this.events.onFail?.(reason));
       },
-      sfx: (name, volume = 1) => this.events.onSfx?.(name, volume),
+      sfx: (name, volume = 1) => this.report(() => this.events.onSfx?.(name, volume)),
       hold: (seconds) => {
         let held = 0;
         return (ok) => {
@@ -205,7 +213,10 @@ export class Session {
     };
     const { follow } = this.challenge.camera;
     this.followed = follow === undefined ? undefined : this.sim.body(follow);
+    this.early.length = 0;
+    this.starting = true;
     this.run = this.challenge.start(ctx);
+    this.starting = false;
     this.sim.forward(); // `start` may have moved things
     this.events.onStart?.();
   }

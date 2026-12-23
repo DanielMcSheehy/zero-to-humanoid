@@ -176,7 +176,10 @@ const prove = (entries: Entry[]) => describe.each(entries.map((e) => ({ id: e.id
     challenge ??= await loadChallenge(id);
     files ??= await loadFiles(challenge);
     try {
-      return new Session(mj, challenge, files);
+      // Listens like the page, which has no session yet while `start` runs for the first time.
+      let session: Session | undefined;
+      const heard = () => { if (!session) throw new Error('an event came before the page can show it'); };
+      return (session = new Session(mj, challenge, files, { onTell: heard, onSfx: heard, onPass: heard, onFail: heard, onSolutionEnd: heard }));
     } catch (error) {
       return failWith(`${name} does not start: ${(error as Error).message}`, 'the MJCF or the `start` function.');
     }
