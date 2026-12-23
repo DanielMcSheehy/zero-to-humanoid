@@ -71,6 +71,9 @@ export default defineChallenge({
     const stand = sim.body('stand'), hook = sim.body('hook'), hang = sim.equality('hang'), carry = sim.equality('carry'), far = v(0, -AWAY, 0), home = v(0, 0, 0);
     const pivots = [sim.body('arm_shoulder'), sim.body('arm_link2')], load = [0, 0];
     const end = viz.zone('ball', v(0.032, 0, 0), v(D[0], FRONT, D[1])), there = hold(0.4);
+    // Wide enough that folding a little too far or too short still brings the weight there.
+    const shelf = viz.zone('ball', v(0.05, 0, 0), v(D[0], FRONT, D[1]));
+    shelf.visible = false;
     const pen = sim.geom('pen'), track = sim.body('track');
     const want = arm.goal.slice(), saved = arm.goal.slice(), move = new Vector3(), at = new Vector3();
     let share = 0;
@@ -115,7 +118,7 @@ export default defineChallenge({
           viz.pop('Checkpoint', pos, 'goal');
           tell('New direction: the same stick now gives a different motion. Look at the arrows.');
         }
-        share = there(corner === 4 ? Math.hypot(pos.x - B[0], pos.z - B[1]) < 0.03 : (corner === 3 || corner === 5) && end.contains(pos));
+        share = there(corner === 4 ? Math.hypot(pos.x - B[0], pos.z - B[1]) < 0.03 : corner === 3 ? end.contains(pos) : corner === 5 && shelf.contains(pos));
         if (share === 1) {
           corner++;
           sfx('ding');
@@ -130,7 +133,8 @@ export default defineChallenge({
             hang.active = false;
             carry.active = true;
             arm.payload = WEIGHT;
-            end.pos.set(D[0], FRONT, D[1]);
+            end.visible = false;
+            shelf.visible = true;
             tell('Now lift it to the green ball. Watch the motors.');
           }
         }
@@ -152,7 +156,7 @@ export default defineChallenge({
         // The yellow arrow is the table times the two joint speeds.
         move.set(J[0] * x + J[1] * y, 0, J[4] * x + J[5] * y).multiplyScalar(FULL);
         sum.set(arm.tip.pos, move);
-        end.fill = share;
+        end.fill = shelf.fill = share;
         pull.visible = corner === 5;
         if (corner === 5) pull.set(arm.tip.pos, down);
         for (let i = 0; i < 2; i++) {
@@ -203,8 +207,8 @@ export default defineChallenge({
     yield s.until(() => Math.hypot(tip.pos.x - SHOULDER[0], tip.pos.z - SHOULDER[1]) < reach);
     s.say('Now motor 1 can lift it.');
     yield s.set('joints', { x: 1, y: 0 });
-    yield s.until(() => Math.hypot(tip.pos.x - D[0], tip.pos.z - D[1]) < 0.02);
-    yield s.set('joints', { x: 0, y: 0 });
+    yield s.until(() => tip.pos.z > D[1] - 0.1);
+    yield* go(D[0], D[1], 0.01);
     yield s.until(() => s.run.corner() === 6);
   },
 });
