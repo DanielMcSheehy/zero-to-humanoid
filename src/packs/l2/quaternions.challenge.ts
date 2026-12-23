@@ -3,27 +3,28 @@ import { bench, defineChallenge, QUANTITY, v } from '@kit';
 import { Digits } from './l2-signals-digits.ts';
 
 const MIDDLE = 0.44, DOME = 0.48; // height of the robot, how far away the drone flies
-const RATE = 1.1; // rad/s at full stick
+const RATE = 0.9; // rad/s at full stick
 const SPEED = 0.36; // rad/s of the drone
 const WIDTH = 0.1; // how far the beam may miss the drone, in metres on the dome
 const PATIENCE = 1.1; // seconds that the drone flies without power
 const STIFF = 3, DAMP = 0.22; // the motors: N·m per rad and per rad/s
 const RAD = Math.PI / 180;
 const side = (elevation: number, sign: number) => new Vector3(sign * Math.cos(elevation * RAD), 0, Math.sin(elevation * RAD));
-/** Directions the drone flies through: up the front, over the top to the right, back over the top to the left. */
-const ROUTE = [new Vector3(0, -Math.cos(0.3), Math.sin(0.3)), new Vector3(0, -0.02, 1).normalize(), side(35, 1), new Vector3(0, 0, 1), side(35, -1)];
+/** Directions the drone flies through: up the front, over the top to the back, round to the right, back over the top to the left. */
+const ROUTE = [new Vector3(0, -Math.cos(0.45), Math.sin(0.45)), new Vector3(0, -0.02, 1).normalize(), new Vector3(0.15, 0.7, 0.75).normalize(), side(40, 1), new Vector3(0, 0, 1), side(35, -1)];
 const LEGS = ROUTE.slice(1).map((to, i) => to.angleTo(ROUTE[i]));
 const LENGTH = LEGS.reduce((a, b) => a + b);
 
 export default defineChallenge({
   hook: 'Three angles can point anywhere. Until you look straight up.',
-  goal: 'Keep the beam on the drone, over the top and down both sides.',
+  goal: 'Keep the beam on the drone: over the top, round the back, and over again.',
   why: 'Drones, phones and humanoids store their tilt as a quaternion, so no direction makes them lose their way.',
   hints: [
     'The yellow arrows show where the stick can move the beam. Watch them at the top.',
     'Straight up, two rings turn around the same line: one direction is gone.',
     'Switch to the 4 numbers before the drone is at the top.',
   ],
+  simplified: 'With 3 angles the robot tilts to straight up and no further, like a real pan and tilt head.',
   camera: { from: [0, -2.3, 1], look: [0, 0, 0.47] },
   mat: { size: [1.6, 1] },
   controls: {
@@ -74,7 +75,7 @@ export default defineChallenge({
     const want = new Quaternion(), about = new Quaternion(), now = new Quaternion(), error = new Quaternion();
     const Z = new Vector3(0, 0, 1), X = new Vector3(1, 0, 0);
     const forward = new Vector3(), dir = new Vector3(), at = new Vector3(), spot = new Vector3(), arrow = new Vector3(), spin = new Vector3();
-    let yaw = 0, pitch = -0.1, gone = 0, unlit = 0, lit = false, touched = false, before = 'angles', warned = false, power01 = 1;
+    let yaw = 0, pitch = 0.1, gone = 0, unlit = 0, lit = false, touched = false, before = 'angles', warned = false, power01 = 1;
 
     /** The route is a chain of arcs on the dome. */
     const locate = (s: number, out: Vector3) => {
@@ -189,7 +190,7 @@ export default defineChallenge({
   *solution(s) {
     const zero = { x: 0, y: 0 };
     s.say('Up the front: three angles do fine.');
-    while (s.run.gone() < 0.22) yield s.set('steer', s.run.aim());
+    while (s.run.gone() < 0.15) yield s.set('steer', s.run.aim());
     s.say('Near the top two rings line up. Switch to the 4 numbers now.');
     yield s.set('mode', 'quaternion');
     while (s.run.gone() < 0.4) yield s.set('steer', s.run.aim());
