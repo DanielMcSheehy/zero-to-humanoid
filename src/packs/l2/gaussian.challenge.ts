@@ -27,6 +27,7 @@ export default defineChallenge({
     spout: { type: 'handle', label: 'Spout', at: [0, -0.1, dropHeight(6)], x: [-0.3, 0.3], z: [dropHeight(1), dropHeight(ROWS)], geoms: ['spout'], knob: false },
     pour: { type: 'hold', label: 'Pour', key: 'Space' },
   },
+  // The even rows end one peg early, or balls get stuck between the last peg and the wall.
   // Balls move in the plane of the board only. Waiting balls lie far outside the picture.
   mjcf: bench(`<default><geom solref=".005 1" friction=".2"/>
     <default class="ball"><joint type="slide" damping=".03"/><geom type="sphere" size="${R}" mass=".003" material="brass"/></default></default>
@@ -35,7 +36,7 @@ export default defineChallenge({
     <geom type="box" size=".012 .03 .52" pos="-.428 .008 .52" material="wood"/><geom type="box" size=".012 .03 .52" pos=".428 .008 .52" material="wood"/>
     <geom type="box" size=".44 .035 .01" pos="0 .008 .01" material="wood"/>
     ${xs(BINS + 1).map((x) => `<geom type="box" size=".0018 .02 ${BIN / 2}" pos="${x} 0 ${BIN / 2 + 0.02}" material="glass"/>`).join('')}
-    ${each(ROWS, (row) => xs(row % 2 ? BINS : BINS + 1).map((x) => `<geom type="capsule" size=".007 .022" euler="90 0 0" pos="${x} .008 ${LOW + row * DZ}" material="steel"/>`).join(''))}
+    ${each(ROWS, (row) => xs(row % 2 ? BINS : BINS - 1).map((x) => `<geom type="capsule" size=".007 .022" euler="90 0 0" pos="${x} .008 ${LOW + row * DZ}" material="steel"/>`).join(''))}
     <body name="robot" mocap="true" pos="0 -.06 ${dropHeight(6)}">
       <geom name="spout" type="box" size=".05 .02 .035" pos="0 0 .075" material="player" contype="0" conaffinity="0"/>
       <geom type="cylinder" size=".018 .02" pos="0 .01 .028" material="graphite" contype="0" conaffinity="0"/>
@@ -94,7 +95,11 @@ export default defineChallenge({
         let sum = 0, squares = 0;
         landed = 0;
         for (let i = 0; i < poured; i++) {
-          if (z[i].pos > LOW - 0.02) continue;
+          if (z[i].pos > LOW - 0.02) {
+            // Two balls can balance on a peg for many seconds, and the pile waits for every ball.
+            if (Math.abs(x[i].vel) + Math.abs(z[i].vel) < 0.03) x[i].push(rng.range(-0.2, 0.2));
+            continue;
+          }
           landed++;
           sum += x[i].pos;
           squares += x[i].pos ** 2;
