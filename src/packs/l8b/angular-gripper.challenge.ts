@@ -6,7 +6,7 @@ const RING = 0.27, SLOTS = 8, BAD = [1, 4, 6]; // radius of the bottle ring; the
 const TOP = 0.1; // height of the turning table
 const BOTTLE = { r: 0.019, half: 0.045 };
 const HANGS = { slide: 0.022, swing: 0.012 }; // m, from the middle of an open pad to its lowest edge
-const SPEEDS = [0.42, 0.56, 0.7]; // rad/s, faster after every catch
+const SPEEDS = [0.42, 0.85, 1.25]; // rad/s, faster after every catch
 const WORK = [0, TOP + 0.185] as const, BIN = 0.36; // x and z of the waiting hand; x of the bin
 const SNAP = 0.45, LIFT = 0.12; // s from the tap to a firm grip; m
 const angle = (slot: number) => ((slot + 0.5) / SLOTS) * 2 * Math.PI;

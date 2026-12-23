@@ -1,22 +1,21 @@
 import { bench, defineChallenge, v } from '@kit';
 import { ADAPTIVE, adaptiveHand, HAND_SETUP, hoist, Hoist } from './l8b-fingers-hands.ts';
 
-/** Odd things, each as geoms around its middle, with the height of that middle on the stand. */
+/** Odd things, each as geoms around its middle, with the height of that middle on the stand and the force (N) on one spot that crushes it. */
 const THINGS = [
-  { name: 'pear', high: 0.03, material: 'mint', geoms: ['type="sphere" size=".03" mass=".28"', 'type="sphere" size=".019" pos=".006 0 .026" mass=".07"'] },
-  { name: 'bone', high: 0.018, material: 'shell', geoms: ['type="capsule" size=".016" fromto="-.004 -.026 0 .004 .026 0" mass=".16"', 'type="sphere" size=".022" pos="-.006 -.036 .003" mass=".09"', 'type="sphere" size=".022" pos=".006 .036 .003" mass=".09"'] },
-  { name: 'rock', high: 0.026, material: 'stone', geoms: ['type="ellipsoid" size=".038 .026 .026" euler="0 -14 20" mass=".3"', 'type="sphere" size=".021" pos=".012 .004 .022" mass=".06"'] },
+  { name: 'pear', crush: 8, high: 0.03, material: 'mint', geoms: ['type="sphere" size=".03" mass=".28"', 'type="sphere" size=".019" pos=".006 0 .026" mass=".07"'] },
+  { name: 'bone', crush: 22, high: 0.018, material: 'shell', geoms: ['type="capsule" size=".016" fromto="-.004 -.026 0 .004 .026 0" mass=".16"', 'type="sphere" size=".022" pos="-.006 -.036 .003" mass=".09"', 'type="sphere" size=".022" pos=".006 .036 .003" mass=".09"'] },
+  { name: 'rock', crush: 30, high: 0.026, material: 'stone', geoms: ['type="ellipsoid" size=".038 .026 .026" euler="0 -14 20" mass=".95"', 'type="sphere" size=".021" pos=".012 .004 .022" mass=".06"'] },
 ] as const;
 const STAND = 0.1, WORK = [0, STAND + 0.112] as const, UP = 0.12; // m
-const CRUSH = 15; // N on one spot
 const names = (locked: boolean) => ADAPTIVE.flatMap(({ name }) => [0, 1, 2].map((i) => ({ geom: `${name}_${i}`, moves: i === 0 || !locked })));
 
 export default defineChallenge({
   hook: 'One motor, nine joints, and no idea what shape comes next.',
   goal: 'Lift three odd things and keep each one through the shaking. Crush none.',
   why: 'Fingers that give way at each joint fit unknown shapes with one motor and no planning.',
-  simplified: 'Springs and one cable move the joints as on a real hand; a thing counts as crushed when one spot carries over 15 N.',
-  hints: ['Locked fingers only pinch the sides. Nothing holds from below.', 'Free the joints: a part that touches stops, the others go on closing.', 'Free joints, pull about 33 N, then hold Lift.'],
+  simplified: 'Springs and one cable move the joints as on a real hand; the pear, bone and rock crush at 8, 22 and 30 N on one spot.',
+  hints: ['Locked fingers only pinch the sides. Nothing holds from below.', 'Free the joints: a part that touches stops, the others go on closing.', 'Free joints. About 30 N for the pear, 36 N for the bone, 54 N for the rock.'],
   camera: { from: [0, -0.8, 0.42], look: [0, 0, 0.2] },
   mat: { size: [0.6, 0.4] },
   controls: {
@@ -39,10 +38,10 @@ export default defineChallenge({
     const locked = controls.joints.value === 'locked';
     const crane = new Hoist(sim, WORK, 0.6), motor = sim.actuator('grip'), hand = sim.body('hand'), root = sim.joint('thumb_0');
     const parts = names(locked).map(({ geom }) => ({ name: geom, ref: sim.geom(geom), touch: 0, shown: -1 }));
-    const things = THINGS.map((thing) => ({ high: thing.high, body: sim.body(thing.name) }));
+    const things = THINGS.map((thing) => ({ high: thing.high, crush: thing.crush, body: sim.body(thing.name) }));
     const face = viz.face(hand, v(0, -0.032, 0.026), 0.032);
     const spots = hud.gauge({ label: 'Finger parts touching', min: 0, max: 9, color: 'signal' });
-    const press = hud.gauge({ label: 'Hardest spot', unit: 'N', min: 0, max: 25, color: 'force', digits: 1, goal: [0, CRUSH] });
+    const press = hud.gauge({ label: 'Hardest spot', unit: 'N', min: 0, max: 25, color: 'force', digits: 1 });
     viz.contacts({ scale: 0.005, bodies: things.map((t) => t.body), max: 12 });
     const kept = hold(3), seat = v(0, 0, 0);
     let turn = 0, t = 0, meter = 0, count = 0, hardest = 0, crushed = 0, wait = 0, ready = true;
@@ -76,8 +75,8 @@ export default defineChallenge({
         }
         hardest += (most - hardest) * Math.min(1, 12 * dt);
         if (turn === things.length) return;
-        const { body } = things[turn];
-        crushed = hardest > CRUSH ? crushed + dt : 0;
+        const { body, crush } = things[turn];
+        crushed = hardest > crush ? crushed + dt : 0;
         meter = kept(ready && high && up && body.pos.z > STAND + 0.09 && count > 1);
         if (!ready) { // the next one, or the same one again, once the hand is open and down
           wait += dt;
@@ -105,15 +104,16 @@ export default defineChallenge({
           kept(false);
           meter = 0;
           ready = false;
-          if (turn < things.length) tell('Well held. Let go of Lift and open the hand.');
+          if (turn < things.length) tell(turn === 1 ? 'Well held. Open the hand. The bone is next: thin and slippery.' : 'Well held. Open the hand. The rock is next: heavy, but hard.');
         }
       },
       progress: () => Math.min(1, (turn + meter) / things.length),
       frame() {
         spots.set(count);
         press.set(hardest);
+        const limit = things[Math.min(turn, 2)].crush;
         for (let i = 0; i < parts.length; i++) {
-          const part = parts[i], shade = part.touch > CRUSH ? 2 : part.touch > 0.05 ? 1 : 0;
+          const part = parts[i], shade = part.touch > limit ? 2 : part.touch > 0.05 ? 1 : 0;
           if (shade === part.shown) continue;
           part.shown = shade;
           viz.tint(part.name, shade === 2 ? 0xd81f45 : shade === 1 ? 0xff6a13 : 0xf5f6fa, shade ? 0.25 : 0);
@@ -131,10 +131,10 @@ export default defineChallenge({
     yield s.set('joints', 'free', 0.6);
     yield s.set('pull', 0, 0.3);
     for (let i = 0; i < THINGS.length; i++) {
-      if (i === 1) s.say('Another shape, the same pull.');
+      if (i) s.say(i === 1 ? 'Thin and slippery: a little more pull.' : 'Heavy but hard: pull much more.');
       yield s.until(() => s.run.ready());
       yield s.wait(0.3);
-      yield s.set('pull', 33, 1.5);
+      yield s.set('pull', [30, 36, 54][i], 1.5);
       yield s.wait(0.5);
       yield s.hold('lift', () => s.run.turn() > i);
       yield s.wait(0.5);

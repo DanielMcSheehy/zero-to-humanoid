@@ -1,9 +1,10 @@
 import { Quaternion } from 'three';
 import { bench, defineChallenge, QUANTITY, v } from '@kit';
 import type { Point } from '@kit';
-import { openArm, sixAxisArm } from '../../kits/arm/index.ts';
+import { aim, openArm, sixAxisArm } from '../../kits/arm/index.ts';
 import { pointing, tube } from './l8a-serial-parts.ts';
 
+const TURN = 0.7, AIM = 60; // rad/s of a joint, degrees/s of the stick
 const DEEP = 0.055, BALL = 0.012;
 /** Floor of each socket, and the tilt and turn of the probe that fits. */
 const SOCKETS: { name: string; at: Point; tilt: number; turn: number }[] = [
@@ -22,21 +23,20 @@ const opening = (tilt: number, turn: number) => pointing(tilt, turn, v(0, 0, 0))
 const START = [0.05, 0, 0.29] as const;
 
 export default defineChallenge({
-  hook: 'The hand can touch this spot. But at the right angle?',
-  goal: 'Push the probe down into all three sockets.',
-  why: 'A spot is 3 numbers and an angle is 3 more. Six joints give a welder or a screwdriver both.',
+  hook: 'Six joints move one hand. Turn them one by one, then just drag.',
+  goal: 'Turn joints to match the green arm. Then drag the probe into 3 sockets.',
+  why: 'A spot is 3 numbers and an angle 3 more: six joints. The robot solves them so that you just say where.',
   hints: [
-    'With 3 joints the hand reaches the spot, but its angle is left to chance. Use 6.',
-    'Line the probe up with the green line first, then slide it in along the line.',
-    'Low socket: tilt 30, turn 90. Side: tilt 90, turn 30. Top: tilt 150, turn 0.',
+    'Pick a joint, then push the stick left or right. Begin at the base, end at the wrist.',
+    'By hand: line the probe up with the green line first, then slide it in along the line.',
+    'By hand, the stick aims the probe: up and down tilts it, left and right turns it.',
   ],
   camera: { from: [0.1, -1.75, 0.72], look: [0.07, 0, 0.35] },
   mat: { size: [1.2, 0.8] },
   controls: {
     hand: { type: 'handle', label: 'Probe tip', at: START, x: [-0.2, 0.5], y: [-0.3, 0.3], z: [0.05, 0.75] },
-    joints: { type: 'choice', label: 'Joints', options: { three: '3: wrist locked', six: 'All 6' }, value: 'three' },
-    tilt: { type: 'slider', label: 'Probe tilt', min: 0, max: 180, value: 0, step: 5, unit: '°', keys: ['KeyQ', 'KeyE'] },
-    turn: { type: 'slider', label: 'Probe turn', min: -90, max: 90, value: 0, step: 5, unit: '°', keys: ['KeyZ', 'KeyC'] },
+    joint: { type: 'choice', label: 'Joint', options: { j1: '1', j2: '2', j3: '3', j4: '4', j5: '5', j6: '6' }, value: 'j1' },
+    stick: { type: 'pad', label: 'Turn joint / aim', keys: 'arrows' },
   },
   mjcf: bench(`${model.xml}<worldbody>
     ${SOCKETS.map((s) => tube(s.name, s.at, opening(s.tilt, s.turn), 0.02, DEEP, 'mint')).join('')}
@@ -46,50 +46,68 @@ export default defineChallenge({
     <geom type="box" size=".014 .14 .014" pos=".16 .14 .71" material="shell"/><geom type="box" size=".03 .014 .014" pos=".18 .26 .71" material="shell"/>
   </worldbody>`),
   start({ sim, viz, hud, controls, tell, sfx, hold }) {
-    const short = openArm({ sim, viz }, { joints: model.joints.slice(0, 3), tip: model.tip, home: model.home.slice(0, 3) });
     const arm = openArm({ sim, viz }, model);
     arm.show.axes(0.07);
+    // Round one, forward kinematics: the green arm stands ready at the first socket, the probe in line with it.
+    const first = SOCKETS[0], ready = v(0, 0, 0), readyWay = pointing(first.tilt, first.turn, v(0, 0, 0));
+    ready.set(...first.at).addScaledVector(readyWay, -0.13);
+    const pose = arm.solve(ready, aim(readyWay)).q.slice(), ghost = arm.show.ghost(), want = arm.goal.slice();
+    pose[5] = 0; // the probe is round
+    ghost.pose(pose);
+    const trail = viz.trail('velocity', { beads: 70, every: 0.06, size: 0.005 }), pick = viz.twist('player', { full: 1, radius: 0.075 }), hub = v(0, 0, 0);
     const face = viz.face(sim.body('arm_base'), v(...model.face), 0.04);
     const off = hud.gauge({ label: 'Angle off', unit: '°', min: 0, max: 180, color: 'signal', goal: [0, 12] });
-    const spot = hud.gauge({ label: 'Distance to socket', unit: 'cm', min: 0, max: 40, color: 'signal', digits: 1 });
+    const spot = hud.gauge({ label: 'Distance to green', unit: 'cm', min: 0, max: 40, color: 'signal', digits: 1 });
     const goals = SOCKETS.map((s) => {
       const open = opening(s.tilt, s.turn), floor = v(...s.at);
       const line = viz.line('goal', { width: 0.005, shadow: false });
       line.set(floor.clone().addScaledVector(open, DEEP), floor.clone().addScaledVector(open, 0.19));
       return { ...s, open, line, seat: floor.addScaledVector(open, BALL), done: false };
     });
-    const need = viz.line('danger', { width: 0.003 }), along = v(0, 0, 0), way = v(0, 0, 0), quat = new Quaternion(), swing = new Quaternion(), Z = v(0, 0, 1), wrist = [0, 0, 0];
-    const settled = hold(0.4);
-    let six = false, plugged = 0, share = 0, angle = 0, far = 0, wrong = 0, near = goals[0], reach = 0;
+    const need = viz.line('danger', { width: 0.003 }), along = v(0, 0, 0), way = v(0, 0, 0), quat = new Quaternion(), swing = new Quaternion(), Z = v(0, 0, 1);
+    const settled = hold(0.4), matched = hold(0.4);
+    let six = false, tilt = 0, turn = 0, plugged = 0, share = 0, angle = 0, far = 0, wrong = 0, near = goals[0], reach = 0;
     return {
       plugged: () => plugged,
+      byHand: () => six,
+      /** Radians that a joint still has to turn, and degrees that the probe is away from an aim. For the solution. */
+      left: (i: number) => pose[i] - want[i],
+      aimLeft: (toTilt: number, toTurn: number) => ({ tilt: toTilt - tilt, turn: toTurn - turn }),
       step(dt) {
-        const wants = controls.joints.value === 'six';
-        controls.tilt.enabled = controls.turn.enabled = wants;
-        if (wants !== six) {
-          six = wants;
-          if (six) {
-            arm.float(); // forget where the arm stood when it last had the wrist
-            quat.copy(arm.tip.quat);
-          }
-          else {
-            short.float();
-            for (let i = 0; i < 3; i++) wrist[i] = arm.joints[i + 3].pos;
-          }
-          tell(six ? 'The wrist aims the probe now.' : 'Wrist locked: the angle follows the arm.');
-        } else if (!six && sim.time < dt * 1.5) for (let i = 0; i < 3; i++) wrist[i] = arm.joints[i + 3].pos;
-        if (six) {
-          // The probe is round: only its direction counts, so let joint 6 unwind instead of running into its limit.
-          pointing(controls.tilt.value, controls.turn.value, along);
-          quat.premultiply(swing.setFromUnitVectors(way.copy(Z).applyQuaternion(quat), along));
-          quat.multiply(swing.setFromAxisAngle(Z, -3 * dt * arm.joints[5].pos)).normalize();
-          arm.toHand(controls.hand.value, quat);
+        const { hand, joint, stick } = controls;
+        joint.enabled = !six;
+        hand.enabled = six;
+        if (!six) {
+          const i = Number(joint.value[1]) - 1, { min, max, pos: is } = arm.joints[i];
+          want[i] = Math.min(max, is + 0.15, Math.max(min, is - 0.15, want[i] + stick.value.x * TURN * dt));
+          arm.toJoints(want);
           arm.step();
-        } else {
-          short.toHand(controls.hand.value);
-          short.step();
-          for (let i = 0; i < 3; i++) arm.motors[i + 3].ctrl = wrist[i];
+          trail.add(arm.tip.pos, dt);
+          hand.value.copy(arm.tip.pos); // the knob rides along until it is its turn
+          far = arm.tip.pos.distanceTo(ready);
+          angle = (along.copy(Z).applyQuaternion(arm.tip.quat).angleTo(readyWay) * 180) / Math.PI;
+          share = matched(far < 0.02 && angle < 10);
+          if (share < 1) return;
+          share = 0;
+          six = true;
+          ghost.visible = false;
+          trail.clear();
+          quat.copy(arm.tip.quat);
+          tilt = (Math.acos(-along.z) * 180) / Math.PI;
+          turn = (Math.atan2(along.y, along.x) * 180) / Math.PI;
+          sfx('ding');
+          viz.pop('Matched!', arm.tip.pos, 'goal');
+          tell('Now drag the hand: the robot works out all six joints.');
+          return;
         }
+        tilt = Math.min(180, Math.max(0, tilt + stick.value.y * AIM * dt));
+        turn = Math.min(180, Math.max(-90, turn + stick.value.x * AIM * dt));
+        // The probe is round: only its direction counts, so let joint 6 unwind instead of running into its limit.
+        pointing(tilt, turn, along);
+        quat.premultiply(swing.setFromUnitVectors(way.copy(Z).applyQuaternion(quat), along));
+        quat.multiply(swing.setFromAxisAngle(Z, -3 * dt * arm.joints[5].pos)).normalize();
+        arm.toHand(hand.value, quat);
+        arm.step();
         const { pos } = arm.tip;
         along.copy(Z).applyQuaternion(arm.tip.quat);
         far = Infinity;
@@ -115,18 +133,23 @@ export default defineChallenge({
         wrong = stuck ? wrong + dt : 0;
         if (wrong > 1.2) {
           wrong = -6;
-          tell(six ? 'Right spot, wrong angle. Tilt and turn the probe.' : 'Wrong angle, and 3 joints cannot choose it.');
+          tell('Right spot, wrong angle. Aim with the stick.');
         }
-        const miss = six ? Math.max(arm.miss, arm.turnMiss * 0.1) : short.miss;
+        const miss = Math.max(arm.miss, arm.turnMiss * 0.1);
         reach = miss > 0.02 ? reach + dt : 0;
         if (reach > 1) {
           reach = -6;
           tell('No joint angles can put the probe there.');
         }
       },
-      progress: () => (plugged + share) / 3,
+      progress: () => ((six ? 1 : 0) + plugged + share) / 4,
       frame() {
         arm.frame();
+        if (six) pick.hide();
+        else {
+          const { xanchor, xaxis } = sim.data, at = 3 * arm.joints[Number(controls.joint.value[1]) - 1].id;
+          pick.set(hub.fromArray(xanchor, at), way.fromArray(xaxis, at).multiplyScalar(controls.stick.value.x < 0 ? -0.8 : 0.8));
+        }
         off.set(angle);
         spot.set(far === Infinity ? 0 : far * 100);
         way.copy(controls.hand.value);
@@ -138,16 +161,31 @@ export default defineChallenge({
   },
   *solution(s) {
     const tip = s.sim.site(model.tip);
-    s.say('Three joints find the spot, but the probe arrives crooked.');
-    yield s.set('hand', [0.12, -0.15, 0.2], 1.2);
-    yield s.wait(1.5);
-    s.say('Six joints: now the angle is free to choose as well.');
-    yield s.set('joints', 'six');
+    s.say('Each joint swings the hand on an arc.');
+    for (const i of [0, 1, 2, 3, 4]) {
+      if (Math.abs(s.run.left(i)) < 0.02) continue;
+      if (i === 3) s.say('The wrist joints set the angle of the probe.');
+      yield s.set('joint', (['j1', 'j2', 'j3', 'j4', 'j5'] as const)[i]);
+      for (let k = 0; k < 400 && !s.run.byHand() && Math.abs(s.run.left(i)) > 0.004; k++) {
+        yield s.set('stick', { x: Math.max(-1, Math.min(1, s.run.left(i) * 5)), y: 0 });
+        yield s.wait(0.03);
+      }
+      yield s.set('stick', { x: 0, y: 0 });
+    }
+    yield s.until(() => s.run.byHand());
+    s.say('Now by hand: one drag, and all six joints answer together.');
     for (const [i, { at, tilt, turn }] of SOCKETS.entries()) {
       const open = opening(tilt, turn), out = v(...at).addScaledVector(open, 0.13), inside = v(...at).addScaledVector(open, BALL - 0.004);
-      if (i === 1) s.say('Same hand, new angle. All six joints change.');
+      if (i === 1) s.say('A new spot and a new angle. Six joints can do any pair.');
       if (i === 2) s.say('Even from below.');
-      yield s.all(s.set('hand', out, 1.6), s.set('tilt', tilt, 1.6), s.set('turn', turn, 1.6));
+      yield s.set('hand', out, 1.4);
+      for (let k = 0; k < 200; k++) {
+        const left = s.run.aimLeft(tilt, turn);
+        if (Math.abs(left.tilt) + Math.abs(left.turn) < 1) break;
+        yield s.set('stick', { x: Math.max(-1, Math.min(1, left.turn / 12)), y: Math.max(-1, Math.min(1, left.tilt / 12)) });
+        yield s.wait(0.03);
+      }
+      yield s.set('stick', { x: 0, y: 0 });
       yield s.until(() => tip.pos.distanceTo(out) < 0.004 && tip.vel.length() < 0.02); // it may swing over to another pose first
       yield s.set('hand', inside, 1.2);
       yield s.until(() => s.run.plugged() > i, 5);

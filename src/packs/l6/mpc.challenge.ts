@@ -8,20 +8,21 @@ const HALF = 0.04, GAP = 0.25; // half the wall's thickness, half its gap
 const MASS = 0.5, ARM = 0.075, INERTIA = 0.0012, G = 9.81;
 /** The gap of the wall in each round: height of its middle, how far it moves up and down, and how fast. */
 const ROUNDS = [
-  { gap: 0.9, move: 0, seconds: 1, text: '' },
-  { gap: 0.52, move: 0.25, seconds: 2, text: 'Now the gap moves. Old plans go wrong quickly.' },
-  { gap: 0.83, move: 0.16, seconds: 1.9, text: 'High and moving: look far enough, but plan often.' },
+  { gap: 0.95, move: 0, seconds: 1, back: false, text: '' },
+  { gap: 0.55, move: 0.3, seconds: 2.8, back: true, text: 'Now the gap moves, and old plans go wrong quickly. Fly there and back.' },
+  { gap: 0.99, move: 0, seconds: 1, back: false, text: 'It stands still again, but higher than before.' },
 ] as const;
-const TOP = 1.36; // height of the posts
+const TOP = 1.5; // height of the posts
 const LIMIT = 7; // seconds for one flight
-/** Seconds for one plan. Longer futures have more steps, and more ways to go: the work grows faster than the look. */
-const thinking = (ahead: number) => 0.02 + 0.05 * ahead + 0.09 * ahead ** 2;
+/** Seconds for one plan. Longer futures have more steps, and more ways to go: the work grows much faster than the look.
+ * A plan is never followed for more than two thirds of its length. */
+const thinking = (ahead: number) => Math.min(0.02 + 0.3 * ahead ** 3, 0.65 * ahead);
 
 export default defineChallenge({
   hook: 'Before each move, this drone tries 128 futures in its head.',
   goal: 'Set how far ahead it looks, so that it flies through all three walls.',
   why: 'Walking robots and self-driving cars plan like this many times a second, and use only the first step.',
-  hints: ['The thin lines are futures. Red ones crash, the green one is the best.', 'Too short: it cannot see a way over. Too long: it thinks slowly, and the gap has moved.', 'High wall: 1.3 s. Fast gap: 0.6 s. High and moving: about 0.8 s.'],
+  hints: ['The thin lines are futures. Red ones crash, the green one is the best.', 'Too short: it cannot see a way over. Too long: it thinks slowly, and the gap has moved.', 'High gap: about 1.3 s. Moving gap: about 0.5 s. Then far again.'],
   simplified: 'The planner uses a simple model: a point that can be pushed. The thinking time is set by a rule, not measured.',
   camera: { from: [-0.95, -2.45, 1.1], look: [0, 0, 0.55] },
   mat: { size: [2, 1] },
@@ -33,8 +34,8 @@ export default defineChallenge({
     <default><default class="ghost"><geom contype="0" conaffinity="0"/></default></default>
     <worldbody>
       <geom type="cylinder" size=".13 .02" pos="${HOME.x} 0 .02" contype="2" conaffinity="2" material="graphite"/>
-      <geom class="ghost" type="box" size=".014 .014 .68" pos="0 .14 .68" material="steel"/>
-      <geom class="ghost" type="box" size=".014 .014 .68" pos="0 -.14 .68" material="steel"/>
+      <geom class="ghost" type="box" size=".014 .014 .75" pos="0 .14 .75" material="steel"/>
+      <geom class="ghost" type="box" size=".014 .014 .75" pos="0 -.14 .75" material="steel"/>
       <body name="wall" mocap="true" pos="0 0 ${ROUNDS[0].gap}">
         <geom name="low" type="box" size="${HALF} .12 .6" pos="0 0 ${-GAP - 0.6}" group="3"/>
         <geom name="high" type="box" size="${HALF} .12 .4" pos="0 0 ${GAP + 0.4}" group="3"/>
@@ -67,10 +68,10 @@ export default defineChallenge({
     const left = sim.actuator('left'), right = sim.actuator('right');
     const brain = new Futures(rng), gate = { x: 0, half: HALF, low: 0, high: 0 };
     const face = viz.face(drone, v(0, -0.048, 0), 0.04);
-    const zone = viz.zone('ball', v(0.15, 0, 0), v(GOAL.x, 0, GOAL.z));
+    const zone = viz.zone('ball', v(0.2, 0, 0), v(GOAL.x, 0, GOAL.z));
     const fan = viz.add(new Lines(FUTURES * 12));
     const trail = viz.trail('velocity', { beads: 80, every: 0.05, size: 0.007 });
-    const rate = hud.gauge({ label: 'New plans', unit: 'per s', min: 0, max: 16, digits: 1, color: 'signal' });
+    const rate = hud.gauge({ label: 'New plans', unit: 'per s', min: 0, max: 20, digits: 1, color: 'signal' });
     const plot = hud.plot({ label: 'Height', unit: 'm', min: 0, max: 1.3, seconds: 7, lines: [{ label: 'Drone', color: 'velocity' }, { label: 'Gap', color: 'goal' }] });
     // The wall is drawn here, from the floor to the gap and from the gap to the top, because its lower part would show under the mat.
     const slab = () => {
@@ -88,6 +89,7 @@ export default defineChallenge({
       brain.forget();
       trail.clear();
       phase = 'ready';
+      zone.pos.x = GOAL.x;
       age = wait = 0;
       sfx('pop', 0.5);
     };
@@ -95,9 +97,9 @@ export default defineChallenge({
       const p = drone.pos, look = ahead.value as number;
       gate.low = at.z - GAP;
       gate.high = at.z + GAP;
-      brain.think(p.x, p.z, jx.vel, jz.vel, G * Math.tan(tilt.pos), GOAL.x, GOAL.z, gate, look, age);
+      brain.think(p.x, p.z, jx.vel, jz.vel, G * Math.tan(tilt.pos), zone.pos.x, GOAL.z, gate, look, age);
       age = 0;
-      wait = thinking(look);
+      wait = phase === 'ready' ? 0.15 : thinking(look); // the preview on the ground is quicker
       drawn = false;
     };
     /** Tilts and lifts, so that the drone speeds up the way the plan wants. */
@@ -150,6 +152,12 @@ export default defineChallenge({
           fail(round.move > 0 && thinking(ahead.value as number) > 0.2 ? 'Crash: it was still thinking while the gap moved.' : 'Crash: it saw the wall too late.');
           phase = 'after';
           t = 0;
+        } else if (inside >= 1 && round.back && zone.pos.x > 0) {
+          viz.pop('Now back!', drone.pos, 'goal');
+          sfx('ding');
+          zone.pos.x = -GOAL.x;
+          inside = arrived(false);
+          t = 0;
         } else if (inside >= 1) {
           viz.pop('Through!', drone.pos, 'goal');
           sfx('ding');
@@ -158,7 +166,7 @@ export default defineChallenge({
           phase = 'after';
           t = 0;
         } else if (t > LIMIT) {
-          tell('Stuck: every way to the goal is longer than it can look ahead.');
+          tell('Stuck: no way through within its look-ahead, or its plans come too rarely.');
           home();
         }
       },
@@ -200,8 +208,8 @@ export default defineChallenge({
     yield s.until(() => s.run.ready());
     for (const [ahead, text] of [
       [1.3, 'Look further ahead: a future over the wall appears.'],
-      [0.6, 'A moving gap: look less far, so that it plans more often.'],
-      [0.8, 'High and moving: the middle.'],
+      [0.5, 'A moving gap: look less far, so that it plans more often.'],
+      [1.3, 'High and still: time to think, so look far again.'],
     ] as const) {
       s.say(text);
       yield s.wait(0.1);

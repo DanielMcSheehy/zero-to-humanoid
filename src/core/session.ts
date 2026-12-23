@@ -6,6 +6,7 @@ import { Hud } from './hud.ts';
 import type { MainModule } from './mujoco.ts';
 import { Rng } from './rng.ts';
 import { Sim } from './sim.ts';
+import type { BodyRef } from './sim.ts';
 import { Solver } from './solution.ts';
 import type { Action, SolutionScript } from './solution.ts';
 import { Ros } from '../ros/graph.ts';
@@ -48,6 +49,8 @@ export class Session {
   /** The solution was used since the last reset. */
   assisted = false;
   solver: Solver<ControlSpecs, Run> | undefined;
+  /** The body that the view follows. */
+  followed: BodyRef | undefined;
 
   private run!: Run;
   private rng!: Rng;
@@ -184,6 +187,8 @@ export class Session {
         };
       },
     };
+    const { follow } = this.challenge.camera;
+    this.followed = follow === undefined ? undefined : this.sim.body(follow);
     this.run = this.challenge.start(ctx);
     this.sim.forward(); // `start` may have moved things
     this.events.onStart?.();
