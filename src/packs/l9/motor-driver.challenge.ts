@@ -1,5 +1,6 @@
 import { bench, defineChallenge, QUANTITY, v } from '@kit';
 import { Humanoid, humanoid, RobotFace } from '../../kits/legged/index.ts';
+import { Cheer } from './l9-body-robot.ts';
 
 const START = -1.15, PADS = [0, 1] as const; // metres along x
 const SPEED = 0.5; // m/s
@@ -29,7 +30,7 @@ export default defineChallenge({
   mjcf: bench(humanoid({ x: START })),
 
   start({ sim, controls, viz, hud, tell, fail, sfx }) {
-    const robot = new Humanoid(sim), face = new RobotFace(viz, robot);
+    const robot = new Humanoid(sim), cheer = new Cheer(robot), face = new RobotFace(viz, robot);
     const { gain, walk } = controls;
     const drivers = robot.motors.filter((m) => /hip|knee|ankle/.test(m.name)).map((motor) => ({ motor, out: sim.actuator(motor.name), now: 0, volts: 0, drawn: sim.idOf('GEOM', motor.name) >= 0 }));
     const knee = drivers.find((d) => d.motor.name === 'right_knee')!;
@@ -54,6 +55,7 @@ export default defineChallenge({
           for (let i = 0; i < drivers.length; i++) drivers[i].now = drivers[i].out.ctrl / drivers[i].motor.fullLimit;
         }
         robot.command.forward = walk.value && !there && !brakes && !over ? SPEED : 0;
+        if (turn === PADS.length) cheer.step(dt);
         robot.step();
 
         const { R, L, E } = MOTORS[Math.min(turn, 1)], k = gain.value, pulse = clock % 0.9 < 0.45 ? 0.5 : 0;
@@ -108,8 +110,8 @@ export default defineChallenge({
         }
         says.visible = brakes && turn < PADS.length;
         says.text = 'Brakes on, testing';
-        above.copy(robot.head.pos).x += 0.42;
-        says.at(above, 0.08);
+        above.copy(robot.head.pos).x += 0.3;
+        says.at(above, 0.32);
         face.update();
         if (happy > 0 || turn === PADS.length) face.face.mood = 'happy';
         else if (burn > 0.3) face.face.mood = 'dizzy';

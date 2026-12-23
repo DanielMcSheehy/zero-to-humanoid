@@ -1,6 +1,7 @@
 import { Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
 import { bench, defineChallenge, QUANTITY, Quaternion, v } from '@kit';
 import { Humanoid, humanoid, RobotFace } from '../../kits/legged/index.ts';
+import { Cheer } from './l9-body-robot.ts';
 
 const Y = -0.2; // the cables are drawn on a pane in front of the robot
 const REACH = 0.09; // how near the plug must come to a socket, metres
@@ -43,7 +44,7 @@ export default defineChallenge({
     <equality><weld name="crane" body1="hook" body2="pelvis" active="false" solref=".02 1"/></equality>`),
 
   start({ sim, controls, viz, hud, tell, sfx, rng }) {
-    const robot = new Humanoid(sim), face = new RobotFace(viz, robot);
+    const robot = new Humanoid(sim), cheer = new Cheer(robot), face = new RobotFace(viz, robot);
     const { plug, undo } = controls;
     const hook = sim.body('hook'), crane = sim.equality('crane'), pelvis = sim.body('pelvis'), torso = sim.body('torso');
     const ball = new SphereGeometry(0.03, 20, 14);
@@ -161,6 +162,7 @@ export default defineChallenge({
 
         if (phase === 'stand' || phase === 'done' || phase === 'fall') {
           for (let i = 0; i < N; i++) for (let k = 0; k < nodes[i].motors.length; k++) nodes[i].motors[k].enabled = nodes[i].alive;
+          if (phase === 'done') cheer.step(dt);
           robot.step();
         } else {
           // The crane carries it: up while joints are dead, down to the floor when all are awake.
