@@ -241,6 +241,9 @@ b.q { font-weight: 700; }
   .play:has(> .side:not([hidden])) .readouts { display: none; }
 }
 @media (max-width: 420px) {
+  /* Learn, Hint, Show solution and ROS 2 in one row */
+  .helpers:has(> :nth-child(4):not([hidden])) .icon { display: none; }
+  .helpers:has(> :nth-child(4):not([hidden])) .helper { padding: 0 9px; }
   .play { --edge: 10px; }
   .tool { width: 40px; }
   .tool.back { padding: 0 11px 0 5px; }
