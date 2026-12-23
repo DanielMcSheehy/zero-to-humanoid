@@ -1,7 +1,7 @@
-import { DEG, arm, cross, defineLesson, ease, head, limb, mix, num, tick, track } from '@lesson';
+import { DEG, arm, cross, defineLesson, ease, head, limb, mix, num, tick } from '@lesson';
 import type { P, Pen } from '@lesson';
 
-const LINKS = [0.3, 0.26, 0.13] as const; // metres, as in the game: upper arm, forearm, hand with tray
+const LINKS = [0.3, 0.26, 0.13] as const; // metres: upper arm and forearm as in the game, and a hand
 
 /** The joints and the tip of an arm. Each angle counts from the link before it. `u` units are one metre. */
 function joints(base: P, u: number, angles: readonly number[]): [number, number][] {
@@ -31,8 +31,7 @@ export default defineLesson({
   symbols: {
     x: { name: 'hand', color: 'goal', unit: 'cm', times: 100 },
     L_1: { name: 'link 1', unit: 'cm', times: 100 }, L_2: { name: 'link 2', unit: 'cm', times: 100 },
-    a: { name: 'shoulder', color: 'player', unit: '°', times: 1 / DEG }, b: { name: 'elbow', color: 'signal', unit: '°', times: 1 / DEG }, c: { name: 'wrist', color: 'signal', unit: '°', times: 1 / DEG },
-    s: { name: 'tray', color: 'goal', unit: '°', times: 1 / DEG },
+    a: { name: 'shoulder', color: 'player', unit: '°', times: 1 / DEG }, b: { name: 'elbow', color: 'signal', unit: '°', times: 1 / DEG },
   },
   steps: [
     {
@@ -131,27 +130,27 @@ export default defineLesson({
       },
     },
     {
-      say: 'It works for any arm. In the game, the hand is a tray, and the sum of all three angles is its tilt: 0 carries the ball, a slope pours it.',
-      alt: 'An arm carries a ball on a tray through several poses. The wrist always makes the sum of the three angles zero, so the tray stays level. At the end it tips and the ball rolls off.',
-      seconds: 9, still: 3.4,
-      formula: 's = a + b + c',
-      numbers(_, t) {
-        const a = track(t, [[0, 95], [2, 60], [4, 120], [6, 80], [9, 95]]) * DEG, b = track(t, [[0, -120], [2, -60], [4, -90], [6, -100], [9, -120]]) * DEG, s = -55 * DEG * (ease(t, 6.6, 7.4) - ease(t, 8.3, 9));
-        return { a, b, c: s - a - b, s };
-      },
-      draw(p, t, { a, b, c, s }) {
-        const base: P = [-3, -2.2], q = joints(base, 13, [a, b, c]), tip = q[3], n: P = [-Math.sin(s), Math.cos(s)], drop = Math.max(0, t - 7);
-        p.floor(-4.2);
-        post(p, base[0], base[1] - 0.2, -4.2);
-        arm(p, q, { width: 0.48 });
-        p.bar([tip[0] - 0.9 * Math.cos(s), tip[1] - 0.9 * Math.sin(s)], [tip[0] + 0.55 * Math.cos(s), tip[1] + 0.55 * Math.sin(s)], 0.24, { fill: 'goal' });
-        const slide = 0.55 * drop + 1.6 * drop ** 2;
-        p.bleed(() => p.disc(tip[0] - 0.2 + 0.42 * n[0] + slide, tip[1] + 0.42 * n[1] - (drop > 0.2 ? 5 * (drop - 0.2) ** 2 * 1.6 + 0.6 * drop : 0.4 * drop), 0.3, { fill: 'brass' }));
-        for (const [i, angle] of [a, b, c].entries()) p.label(deg(angle), q[i][0], q[i][1] + (i === 1 ? 0.35 : -0.3), i ? 'signal' : 'player', i === 1 ? 'up' : 'down');
-        p.label(`tray ${deg(s)}`, tip[0], tip[1] + 0.7, 'goal', 'up');
+      say: 'Robots do this sum a thousand times a second. In the game it is yours: first the {a:shoulder} turns, then the {b:elbow}. Where is the hand?',
+      alt: 'A straight arm holds a ball. First the whole arm turns at the shoulder, then only the forearm turns at the elbow. The ball drops straight down from the hand.',
+      seconds: 10, still: 3.2,
+      draw(p, t) {
+        const second = t >= 5, s = t % 5, [a1, b1] = second ? [115, 40] : [70, -95], back = 1 - ease(s, 4.4, 5), a = a1 * DEG * ease(s, 0.8, 1.9) * back, b = b1 * DEG * ease(s, 2, 2.9) * back;
+        const base: P = [0, -1.4], u = 9.4, q = joints(base, u, [a, b]), fall = Math.max(0, s - 3.2), y = Math.max(-3.32, q[2][1] - 9 * fall ** 2);
+        p.floor(-3.6);
+        p.arc(...base, u * LINKS[0], 0, Math.PI, 'white', { width: 0.06 });
+        post(p, base[0], base[1] - 0.2, -3.6);
+        arm(p, q, { width: 0.5 });
+        p.disc(...q[2], 0.2, { fill: 'rose', thick: 0.05 });
+        if (s > 0.8 && s < 4.4) bend(p, q[0], 0, a, 0.95);
+        if (s > 2 && s < 4.4) bend(p, q[1], a, b, 0.95);
+        if (s < 4.5) p.disc(fall > 0 ? joints(base, u, [a1 * DEG, b1 * DEG])[2][0] : q[2][0], y, 0.28, { fill: 'brass' });
+        if (s < 4.4) {
+          p.label(`shoulder ${num(a1)}°`, base[0], base[1] - 0.4, 'player', 'left');
+          p.label(`elbow ${num(b1)}°`, q[1][0], q[1][1] - (s < 2 ? 0.35 : -0.35), 'signal', s < 2 ? 'down' : 'up');
+        }
       },
     },
   ],
-  live: { formula: 's = a + b + c', say: ({ riding }) => (riding ? 'The ball rides: the tray wants a sum near 0.' : 'A new ball needs a level tray at rest.') },
-  won: ({ a1, b1, c1, s1, poured }) => `For the high bowl, your ${num(a1)}°, ${num(b1)}° and ${num(c1)}° added up to {s:${num(s1)}°}: the tray stayed level. Then a sum of {s:${num(poured)}°} poured the ball.`,
+  live: { formula: 'x = L_1 * cos(a) + L_2 * cos(a + b)', say: ({ wait }) => (wait ? 'Now the arm is straight. Turn it in your head.' : 'Shadow of link 1 plus shadow of link 2.') },
+  won: ({ a1, b1, x1, x2, bowl }) => `Shoulder ${num(a1)}°, elbow ${num(b1)}°: the forearm pointed to ${num(a1 + b1)}°. Shadows of ${num(100 * x1)} and ${num(100 * x2)} cm put the hand at {x:${num(100 * (x1 + x2))} cm}. Your bowl stood at ${num(100 * bowl)} cm.`,
 });

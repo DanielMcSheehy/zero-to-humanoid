@@ -103,7 +103,7 @@ export default defineLesson({
       say: 'One table holds both: the {a:turn} and the {d:shift}. The last row just lets a single multiplication do turn and shift at once.',
       alt: 'A sheet slides and turns on a grid. Below it, a table of four by four numbers with a blue turn part and a sand coloured shift part is multiplied by what the camera saw.',
       seconds: 9, still: 7,
-      formula: 'X = x * cos(a) - y * sin(a) + d', twice: 'Twice the {d:shift} moves the result twice as far, whatever the {a:turn} is.',
+      formula: 'X = cos(a) * x - sin(a) * y + d', twice: 'Twice the {d:shift} moves the result twice as far, whatever the {a:turn} is.',
       numbers(_, t) {
         const a = 50 * DEG * (ease(t, 3.6, 5.2) - ease(t, 8.4, 9)), d = 0.4 * (ease(t, 0.8, 2.4) - ease(t, 8.4, 9)), x = 0.4, y = 0.1;
         return { a, d, x, y, X: x * Math.cos(a) - y * Math.sin(a) + d };
@@ -125,7 +125,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots chain these tables. The neck turns, so its table changes; the one from neck to camera stays. In the game, that one is wrong.',
+      say: 'Robots chain these tables. The neck turns, so only its table changes. In the game, a scout reports a ball: look where it stands and faces.',
       alt: 'From above: an arrow from the base to the neck, one from the neck to the camera and one from the camera to a cup. The neck turns, and the camera swings with it.',
       seconds: 8, still: 1.6,
       rule: 'Neighbours must match: base to neck, times neck to camera, times camera to cup, gives base to cup.',
@@ -150,8 +150,14 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'X = x * cos(a) - y * sin(a) + d', say: () => 'Where your table puts the next block, from the neck.' },
-  won: ({ a, d, down, tables }) => (tables > 1
-    ? `You used ${num(tables)} tables. Yet the camera never moved on the neck: one table with the right {a:turn} and {d:shift} picks all three blocks.`
-    : `One table, turn {a:${num(a / DEG)}°} and shift {d:${num(100 * d)} and ${num(100 * down)} cm}, fitted all three blocks: the neck turned, but the camera never moved on it.`),
+  live: {
+    formula: 'X = cos(a) * x - sin(a) * y + d',
+    say: ({ shown, p, q }) => (shown ? 'That is how far across the ball is, from the arm.' : `This is the scout itself. The ball: ${way(p, q)}.`),
+  },
+  won: ({ d1, a1, p1, q1, X1 }) => `The scout stood {d:${num(100 * d1)} cm} across and was turned by {a:${num(a1)}°}. So its "${way(p1, q1)}" was {X:${num(100 * X1)} cm} across from the arm: under your lid.`,
 });
+
+/** A report in the words of the game. */
+function way(x: number, y: number): string {
+  return `${num(x)} ahead, ${num(Math.abs(y))} ${y > 0 ? 'left' : 'right'}`;
+}
