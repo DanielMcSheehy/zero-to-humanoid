@@ -1,7 +1,7 @@
 import { bench, defineChallenge, heat, v } from '@kit';
 import { RobotFace, humanoid } from '../../kits/legged/index.ts';
 import { clamp } from '../../kits/legged/robot.ts';
-import { BodyRobot } from './l9-body-robot.ts';
+import { BodyRobot, Cheer } from './l9-body-robot.ts';
 
 const START = -1.75, GOAL = 1.75, SPEED = 0.32; // metres, m/s
 /** Share of the computer that each job takes, in percent. */
@@ -42,7 +42,7 @@ export default defineChallenge({
   </worldbody>
   <actuator>${LANES.map((_, i) => `<position name="cart${i}" joint="cart${i}" kp="3000" dampratio="1"/>`).join('')}</actuator>`),
   start({ sim, controls, viz, hud, fail, tell, sfx, hold }) {
-    const robot = new BodyRobot(sim), face = new RobotFace(viz, robot);
+    const robot = new BodyRobot(sim), cheer = new Cheer(robot), face = new RobotFace(viz, robot);
     const boxes = BOXES.map((x, i) => ({ x, geom: sim.geom(`box${i}`), seen: false }));
     const carts = LANES.map((x, i) => ({ x, started: false, body: sim.body(`cart${i}`), motor: sim.actuator(`cart${i}`) }));
     const jobs = [controls.boxes, controls.carts].map((control) => ({ control, ready: 0 }));
@@ -52,7 +52,7 @@ export default defineChallenge({
     const look = viz.line('signal', { width: 0.006, shadow: false }), status = viz.label('', 'signal');
     const eye = v(0, 0, 0), spot = v(0, 0, 0);
     LANES.forEach((_, i) => { sim.joint(`cart${i}`).pos = carts[i].motor.ctrl = TRAVEL; });
-    let over = false, waiting = false, age = 0, watching = -1, looking = -1, told = false;
+    let over = false, won = false, punctual = 9, waiting = false, age = 0, watching = -1, looking = -1, told = false;
 
     return {
       robot,
@@ -94,13 +94,15 @@ export default defineChallenge({
         robot.late = late ? LATE : 0;
         age = late ? (age + dt) % LATE : 0;
         plot.push(1000 * age);
+        if (won) cheer.step(dt);
         robot.step();
+        punctual = late ? 0 : punctual + dt; // seconds since the last overload
         if (late && !told) { told = true; tell('Overload! Balance results come too late.'); }
         if (over) return;
         for (const { geom, seen } of boxes) if (sim.touching(robot.trunk, geom)) {
           over = true;
           sfx('thud');
-          fail(seen ? 'It clipped the box.' : 'It never saw that box: no job was looking for boxes.');
+          fail(seen ? 'It saw the box too late to step around it. Look for boxes sooner.' : 'It never saw that box: no job was looking for boxes.');
         }
         for (const { body } of carts) if (!over && sim.touching(robot.trunk, body)) {
           over = true;
@@ -109,12 +111,13 @@ export default defineChallenge({
         }
         if (!over && robot.fallen) {
           over = true;
-          fail(late ? 'Overload: the balance program came too late, and it fell.' : 'It fell.');
+          fail(punctual < 3 ? 'Overload: the balance program came too late, and it fell.' : 'It fell.');
         }
       },
       progress() {
         const share = arrived(!over && robot.com.x > GOAL - 0.2);
         disc.fill = share;
+        if (share > 0.99) won = true;
         return over ? 0 : 0.9 * clamp((robot.com.x - START) / (GOAL - 0.2 - START), 1) + 0.1 * share;
       },
       frame() {

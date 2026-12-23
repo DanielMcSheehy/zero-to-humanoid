@@ -1,7 +1,7 @@
 import { BoxGeometry, Mesh, MeshStandardMaterial } from 'three';
 import { bench, defineChallenge, heat, v } from '@kit';
 import { RobotFace, humanoid } from '../../kits/legged/index.ts';
-import { BodyRobot } from './l9-body-robot.ts';
+import { BodyRobot, Cheer } from './l9-body-robot.ts';
 
 const X = -0.5, PIN = 0.45, SPREAD = 0.09, BALL = 0.075; // metres: the robot, the pins, each foot from its middle, the ball's radius
 /** Two pins for each ball, side by side. */
@@ -27,8 +27,8 @@ export default defineChallenge({
     'Round one: about 9 cm to the left. With the bag: only about 4 cm to the right.',
   ],
   simplified: 'The robot knows its own state exactly, but not the pull of the bag. The kick is a fixed movement.',
-  camera: { from: [0, -3.3, 1.8], look: [0, -0.1, 0.4] },
-  mat: { size: [2.2, 1.6], grid: 0.25 },
+  camera: { from: [0, -2.75, 1.55], look: [0, -0.1, 0.42] },
+  mat: { size: [1.9, 1.5], grid: 0.25 },
   controls: {
     shift: { type: 'slider', label: 'Weight: right / left', min: -14, max: 14, value: 0, step: 0.5, unit: 'cm', keys: ['ArrowDown', 'ArrowUp'] },
     kick: { type: 'tap', label: 'Kick', key: 'Space' },
@@ -38,7 +38,7 @@ export default defineChallenge({
     ${PINS.map((dy, k) => `<body name="pin${i}${k}" pos="${PIN} ${y * 1.15 + dy} .11"><freejoint/><geom type="cylinder" size=".026 .11" mass=".05" contype="1" material="wood"/><geom type="sphere" size=".036" pos="0 0 .12" mass=".07" contype="1" material="${i ? 'sky' : 'rose'}"/></body>`).join('')}`).join('')}
   </worldbody>`),
   start({ sim, controls, viz, hud, fail, tell, sfx, hold }) {
-    const robot = new BodyRobot(sim), face = new RobotFace(viz, robot);
+    const robot = new BodyRobot(sim), cheer = new Cheer(robot), face = new RobotFace(viz, robot);
     robot.canStep = false; // this lesson is about standing: no step saves it
     const rounds = ROUNDS.map(({ foot, other, y }, i) => ({ foot: robot.foot(foot), other: robot.foot(other), ball: sim.body(`ball${i}`), pins: PINS.map((_, k) => sim.body(`pin${i}${k}`)), at: v(X + 0.27, y, BALL) }));
     const bag = sim.body('bag'), half = v(0.07, 0.05, 0.1), still = rounds[0].ball.quat.clone();
@@ -52,7 +52,7 @@ export default defineChallenge({
       return material;
     }));
     const smooth = robot.feet.map(() => new Float64Array(4));
-    const labels = robot.feet.map((foot) => ({ label: viz.label('', 'force'), at: v(PAD.x[foot.name as 'left' | 'right'], PAD.y - 0.22, 0.02) }));
+    const labels = robot.feet.map((foot) => ({ label: viz.label('', 'force'), at: v(PAD.x[foot.name as 'left' | 'right'], PAD.y - 0.36, 0.02) }));
     const press = viz.arrow('force', { scale: 0.0008, width: 0.01 }), up = v(0, 0, 0), knot = v(0, 0, 0);
     const plot = hud.plot({ label: 'Force on each foot', unit: 'N', min: 0, max: 450, seconds: 6, lines: [{ label: 'left', color: 'signal' }, { label: 'right', color: 'force' }], goal: [0, FREE] });
     const settled = hold(0.6), from = v(0, 0, 0);
@@ -88,6 +88,7 @@ export default defineChallenge({
           robot.liftTo.set(from.x + x, from.y, from.z + z);
           if (t > 2.2) { t = -1; robot.lifted = undefined; }
         }
+        if (round === 2) cheer.step(dt);
         robot.step();
         plot.push(robot.foot('left').load, robot.foot('right').load);
         for (let i = 0; i < 2; i++) for (let k = 0; k < 4; k++) smooth[i][k] += (robot.feet[i].cells[k] - smooth[i][k]) * Math.min(1, 12 * dt);
