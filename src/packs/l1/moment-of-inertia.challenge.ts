@@ -13,6 +13,7 @@ const SWEEP = 150 / 57.3; // from the start to the high five
 const TORQUE = 0.45; // N·m, the same for both motors
 const ARM = 0.34; // height of the arms
 const NEAR = 0.07, FAR = 0.42;
+const OWN = 0.012; // kg·m², an arm without its weights
 
 const robot = (name: string, x: number, angle: number, look: string, weights: readonly string[]) => `
   <body name="${name}_base" pos="${x} 0 0">
@@ -61,13 +62,14 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Turning speed', unit: 'rad/s', min: 0, max: 6, seconds: 4, lines: [{ label: 'You', color: 'velocity' }, { label: 'Partner', color: 'signal' }] });
     const at = new Vector3(), axis = new Vector3(), centers = [v(-SIDE, 0, ARM - 0.05), v(SIDE, 0, ARM - 0.05)];
     const arrived = [0, 0];
+    const matched = [0, 0, 0]; // m, where the player's weight sat at each high five
     let round = 0, state: 'ready' | 'swing' | 'back' = 'ready', t = 0, tried = false;
     mine.ctrl = slides[0].pos = 0.12;
     a.ctrl = slides[1].pos = ROUNDS[0].a;
     b.ctrl = slides[2].pos = ROUNDS[0].b;
 
     /** Moment of inertia around the middle: each kilogram counts with its distance squared. */
-    const inertia = (i: number) => 0.012 + (i === 0 ? slides[0].pos ** 2 : slides[1].pos ** 2 + slides[2].pos ** 2);
+    const inertia = (i: number) => OWN + (i === 0 ? slides[0].pos ** 2 : slides[1].pos ** 2 + slides[2].pos ** 2);
     const slide = (motor: { ctrl: number }, goal: number, dt: number) => { motor.ctrl += Math.max(-0.5 * dt, Math.min(0.5 * dt, goal - motor.ctrl)); };
 
     return {
@@ -96,6 +98,7 @@ export default defineChallenge({
             viz.pop('High five!', at.set(0, 0, ARM + 0.15), 'goal');
             viz.puff(at.set(0, 0, ARM), undefined, { count: 14, spread: 0.6 });
             faces[0].mood = faces[1].mood = 'happy';
+            matched[round] = slides[0].pos;
             round++;
             tried = false;
             state = 'back';
@@ -129,6 +132,18 @@ export default defineChallenge({
         }
       },
       progress: () => round / ROUNDS.length,
+      live(n) {
+        n.m = 1;
+        n.r = slides[0].pos;
+        n.I_arm = OWN;
+        n.I = inertia(0);
+        n.partner = inertia(1);
+        n.tried = Number(tried);
+        n.left = ROUNDS.length - round;
+        n.mine = Math.round(matched[1] * 100) / 100; // whole centimetres, as on the slider
+        n.a = ROUNDS[1].a;
+        n.b = ROUNDS[1].b;
+      },
       frame() {
         for (let i = 0; i < 2; i++) {
           twists[i].set(centers[i], axis.set(0, 0, state === 'swing' && arrived[i] === 0 ? TORQUE : 0));

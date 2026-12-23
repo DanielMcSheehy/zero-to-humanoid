@@ -65,7 +65,8 @@ export default defineChallenge({
     const kg = hud.gauge({ label: 'Stretch', unit: 'm', min: 0, max: LONGEST, digits: 2, color: 'signal' });
     const a = v(0, 0, 0), b = v(0, 0, 0), f = v(0, 0, 0), seat = v(0, 0, 0), magnet = v(0, 0, 0), stand = v(SHOTS[0].at, 0, RIM);
     const kp = 6000, gain = 10 * hand.id;
-    let shot = 0, t = 0, rested = 0;
+    const pulls = [0, 0, 0, 0]; // m, the stretch that hit the bucket
+    let shot = 0, t = 0, rested = 0, pulled = 0;
     let phase: 'pull' | 'fly' = 'pull';
 
     /** The hand holds the cup, or lets the spring have it. */
@@ -112,6 +113,7 @@ export default defineChallenge({
           if (!fire.value) return;
           phase = 'fly';
           t = rested = 0;
+          pulled = -cup.pos;
           grip(false);
           trail.clear();
           sfx('whoosh');
@@ -124,6 +126,7 @@ export default defineChallenge({
           viz.pop('In!', stand, 'goal');
           sfx('ding');
           face.mood = 'happy';
+          pulls[shot] = pulled;
           if (++shot === SHOTS.length) return;
           if (SHOTS[shot].springs > n) tell('A second spring beside the first: double force at the same stretch.');
           return load();
@@ -138,6 +141,17 @@ export default defineChallenge({
         if (t > 5.7 || (t > 2.5 && t < 5)) load();
       },
       progress: () => shot / SHOTS.length,
+      live(n) {
+        const { springs: count, at } = SHOTS[Math.min(shot, SHOTS.length - 1)];
+        n.k = K * count;
+        n.x = Math.max(0, -cup.pos);
+        n.F = n.k * n.x;
+        n.springs = count;
+        n.away = at - REST;
+        n.left = SHOTS.length - shot;
+        n.one = pulls[1];
+        n.two = pulls[2];
+      },
       frame() {
         const n = SHOTS[Math.min(shot, SHOTS.length - 1)].springs, x = cupBody.pos.x;
         a.z = b.z = TABLE - 0.005;
