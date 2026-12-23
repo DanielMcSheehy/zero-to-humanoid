@@ -1,135 +1,247 @@
 import { bench, defineChallenge, v } from '@kit';
-import { SHOW, towards } from './l7a-wheels-parts.ts';
+import { Dots, SHOW, towards } from './l7a-wheels-parts.ts';
 
-const R = 0.055, GAP = 0.18, SIDE = 0.13; // metres: wheel radius, between axles, middle to wheel
-const START = -0.85, LEDGE = 0.46, STEP = 0.06, END = 0.76; // the ledge is higher than an axle
-const AIR = 2.9, DAY = 20; // seconds that wheels may hang in the air (added up), and until sunset
-const KEEP = 0.04; // seconds without contact before a wheel counts as hanging
+const R = 0.055, SIDE = 0.13, HIGH = 0.09; // metres: wheel radius, middle to wheel, pivots of the hull above the axles
+const START = -0.62, END = 0.6, SPEED = 0.15; // metres, m/s
+const GAP = 0.08; // metres that a wheel may roll without touching anything
+const KEEP = 0.03; // seconds without contact before a wheel counts as hanging
+const FOLDED = 0.6; // radians: a leg that bends this far no longer carries
+const DOT = 0.015, DOTS = 540; // metres between the dots of a track
 
 /** Half-buried rocks: x, side (1 is the far one), height. Left and right never match. */
 const ROCKS = [
-  [-0.4, -1, 0.045], [-0.26, 1, 0.05], [-0.1, -1, 0.055], [0.04, 1, 0.045],
+  [-0.4, -1, 0.045], [-0.24, 1, 0.05], [-0.05, -1, 0.055], [0.12, 1, 0.05], [0.3, -1, 0.045],
 ] as const;
-const WHEELS = [-1, 1].flatMap((s) => ['front', 'middle', 'rear'].map((at) => `${at}${s}`));
 
+/**
+ * Two rovers. Each side is an arm on the pin at the hull. On the first it carries one wheel at each end.
+ * On the second a short beam with two wheels, the bogie, hangs at its rear end.
+ */
+const ROVERS = [
+  { name: 'four', y: -0.42, wheels: 4, front: 0.15, rear: -0.15 },
+  { name: 'six', y: 0.42, wheels: 6, front: 0.2, rear: -0.1 },
+] as const;
+type Rover = (typeof ROVERS)[number];
+const PINS = ['front', 'middle', 'rear'] as const;
+const KNEE = 0.72; // where the leg of a wheel bends down, as a share of its distance
+
+const names = ({ name, wheels }: Rover) => [-1, 1].flatMap((s) => (wheels === 4 ? ['front', 'rear'] : ['front', 'middle', 'rear']).map((at) => `${name}_${at}${s}`));
 const wheel = (name: string, x: number, z: number) => `<body name="${name}" pos="${x} 0 ${z}"><joint name="${name}" axis="0 1 0" armature=".0008"/>
   <geom name="${name}" class="robot" type="cylinder" size="${R} .012" euler="90 0 0" mass=".15" friction="1.2 .005 .0001" priority="1" solref=".01 1" material="rubber"/>
   <geom class="show" type="cylinder" size="${R * 0.98} .024" euler="90 0 0" material="rubber"/>
   <geom name="hub_${name}" class="show" type="cylinder" size="${R * 0.62} .026" euler="90 0 0" material="steel"/>
   ${[0, 60, 120].map((a) => `<geom class="show" type="box" size="${R * 0.99} .025 .004" euler="0 ${a} 0" material="graphite"/>`).join('')}</body>`;
 const bar = (x0: number, z0: number, x1: number, z1: number) => `<geom class="show" type="capsule" size=".009" fromto="${x0} 0 ${z0} ${x1} 0 ${z1}" material="brass"/>`;
-const pin = (on: boolean) => `<geom class="show" type="cylinder" size=".016 .02" euler="90 0 0" material="${on ? 'sky' : 'iron'}"/>`;
+const hinge = (name: string, range: number, damping: number) => `<joint name="${name}" axis="0 1 0" range="${-range} ${range}" damping="${damping}" armature=".001"/>`;
+
+const side = (rover: Rover, s: number) => {
+  const { name, front, rear } = rover, six = rover.wheels === 6, knee = front * KNEE, back = six ? rear : rear * KNEE, low = six ? -0.05 : 0;
+  return `<body name="${name}_arm${s}" pos="0 ${s * SIDE} 0">${hinge(`${name}_pin_middle${s}`, 40, 0.05)}
+    ${bar(0, 0, knee, 0)}${bar(0, 0, back, low)}
+    <geom class="robot" type="capsule" size=".005" fromto="${back} 0 ${low} ${knee} 0 0" mass=".1" material="brass"/>
+    <body name="${name}_leg${s}" pos="${knee} 0 0">${hinge(`${name}_pin_front${s}`, 55, 0.05)}
+      ${bar(0, 0, front - knee, -HIGH)}<geom class="robot" type="sphere" size=".008" mass=".03" material="brass"/>${wheel(`${name}_front${s}`, front - knee, -HIGH)}
+    </body>
+    <body name="${name}_back${s}" pos="${back} 0 ${low}">${hinge(`${name}_pin_rear${s}`, 55, 0.03)}
+      <geom class="robot" type="sphere" size=".008" mass=".05" material="brass"/>
+      ${six ? `${bar(0, 0, -rear, -HIGH - low)}${bar(0, 0, rear, -HIGH - low)}${wheel(`${name}_middle${s}`, -rear, -HIGH - low)}${wheel(`${name}_rear${s}`, rear, -HIGH - low)}`
+        : `${bar(0, 0, rear - back, -HIGH)}${wheel(`${name}_rear${s}`, rear - back, -HIGH)}`}
+    </body></body>`;
+};
 
 export default defineChallenge({
-  hook: 'Mars has no road. Six wheels only help if all six touch the ground.',
-  goal: 'Reach the green zone before sunset. Keep all six wheels on the ground.',
-  why: 'With all wheels pushing, a Mars rover climbs rocks taller than its axles, with no springs at all.',
-  hints: ['Red wheels hang in the air and push nothing. Which frame lets them reach down?', 'Free both pivots. Then not too fast, or the wheels bounce off the rocks.', 'Rocker + bogie, about 13 cm/s all the way, and stop in the green zone.'],
-  camera: { from: [-0.02, -2.0, 1.12], look: [-0.02, 0.02, 0.14] },
-  mat: { size: [2.3, 1] },
+  hook: 'Mars has no road. A wheel in the air pushes nothing.',
+  goal: 'Loosen the right pins, so that every wheel leaves a track without a gap.',
+  why: 'Mars rovers bend at exactly these pins. All six wheels push, with no springs at all.',
+  hints: ['Red wheels hang in the air. Tap a yellow pin: the frame can bend there.', 'A leg with a loose knee folds. Beams that rock like a seesaw carry the hull.', 'Four wheels: only the middle pin. Six wheels: the middle and the rear pin.'],
+  camera: { from: [START + 0.13, -1.62, 0.52], look: [START + 0.13, -0.42, 0.1], follow: 'view' },
+  mat: { size: [2.1, 1.5] },
   controls: {
-    frame: { type: 'choice', label: 'Frame', options: { stiff: 'Stiff frame', rocker: 'One pivot', both: 'Rocker + bogie' }, value: 'stiff', rebuild: true },
-    speed: { type: 'slider', label: 'Speed', min: 0, max: 30, step: 1, value: 0, unit: 'cm/s', keys: ['ArrowLeft', 'ArrowRight'] },
+    pins: { type: 'grab', label: 'Tap', bodies: { front: 'Front pin', middle: 'Middle pin', rear: 'Rear pin' }, tap: true, maxForce: 0.05, arrowScale: 0.001 },
+    drive: { type: 'hold', label: 'Drive', key: 'Space' },
   },
-  // The two rockers are geared to turn against each other, so the hull tilts by the average of both sides.
-  mjcf: ({ frame }) => {
-    const rocks = frame.value !== 'stiff', bogies = frame.value === 'both';
-    return bench(`${SHOW}<default><default class="robot"><geom contype="1" conaffinity="0"/></default></default>
+  mjcf: bench(`${SHOW}<default><default class="robot"><geom contype="1" conaffinity="0"/></default></default>
     <worldbody>
-      ${ROCKS.map(([x, s, h]) => `<geom type="ellipsoid" size=".075 .07 ${h}" pos="${x} ${s * SIDE} 0" material="stone"/>`).join('')}
-      <geom type="box" size=".33 .24 ${STEP / 2}" pos="${LEDGE + 0.33} 0 ${STEP / 2}" material="stone"/>
-      <body name="rover" pos="${START} 0 ${R + 0.09}"><freejoint/>
-        <geom class="robot" type="box" size=".13 .085 .03" pos="0 0 .035" mass="2.2" material="shell"/>
+      <body name="view" mocap="true" pos="${START} ${ROVERS[0].y} 0"/>
+      ${PINS.map((pin) => `<body name="${pin}" mocap="true" pos="0 0 1"><geom name="pin_${pin}" class="show" type="cylinder" size=".021 .01" euler="90 0 0" material="player"/>
+        <geom name="bolt_${pin}" class="show" type="box" size=".015 .0115 .0045" euler="0 45 0" material="graphite"/></body>`).join('')}
+      ${ROVERS.map((rover) => `${ROCKS.map(([x, s, h]) => `<geom type="ellipsoid" size=".075 .07 ${h}" pos="${x} ${rover.y + s * SIDE} 0" material="stone"/>`).join('')}
+      <body name="${rover.name}" pos="${START} ${rover.y} ${R + HIGH}"><freejoint/>
+        <geom class="robot" type="box" size=".13 .085 .03" pos="0 0 .035" mass="${rover.wheels === 4 ? 1.8 : 2.2}" material="shell"/>
         <geom class="show" type="box" size=".17 .1 .004" pos="-.02 0 .069" material="sky"/>
         <geom class="show" type="cylinder" size=".008 .04" pos=".1 0 .11" material="steel"/>
-        <body name="head" pos=".1 0 .17"><geom class="show" type="box" size=".035 .03 .025" material="shell"/></body>
-        ${[-1, 1].map((s) => `<body name="rocker${s}" pos="0 ${s * SIDE} 0">${rocks ? `<joint name="rocker${s}" axis="0 1 0" damping=".05" armature=".001"/>` : ''}
-          ${pin(rocks)}${bar(0, 0, GAP * 0.8, 0)}${bar(GAP * 0.8, 0, GAP, -0.09)}${bar(0, 0, -GAP / 2, -0.05)}
-          <geom class="robot" type="capsule" size=".005" fromto="0 0 0 ${GAP * 0.8} 0 0" mass=".1" material="brass"/>
-          ${wheel(`front${s}`, GAP, -0.09)}
-          <body name="bogie${s}" pos="${-GAP / 2} 0 -.05">${bogies ? `<joint name="bogie${s}" axis="0 1 0" damping=".02" armature=".001"/>` : ''}
-            ${pin(bogies)}${bar(0, 0, GAP / 2, -0.04)}${bar(0, 0, -GAP / 2, -0.04)}
-            <geom class="robot" type="sphere" size=".008" mass=".08" material="brass"/>
-            ${wheel(`middle${s}`, GAP / 2, -0.04)}${wheel(`rear${s}`, -GAP / 2, -0.04)}
-          </body></body>`).join('')}
-      </body>
+        <body name="${rover.name}_head" pos=".1 0 .17"><geom class="show" type="box" size=".035 .03 .025" material="shell"/></body>
+        ${side(rover, -1)}${side(rover, 1)}
+      </body>`).join('')}
     </worldbody>
-    ${rocks ? '<equality><joint joint1="rocker1" joint2="rocker-1" polycoef="0 -1 0 0 0" solref=".004 1" solimp=".99 .999 .001"/></equality>' : ''}
-    <actuator>${WHEELS.map((w) => `<velocity name="${w}" joint="${w}" kv=".5" forcerange="-1.2 1.2"/>`).join('')}</actuator>`);
-  },
-  start({ sim, controls, viz, hud, tell, fail, sfx, hold }) {
-    const rover = sim.body('rover'), wheels = WHEELS.map((name) => ({ geom: sim.geom(name), motor: sim.actuator(name), hub: `hub_${name}`, air: 0, load: 0, shown: -1, arrow: viz.arrow('force', { scale: 0.008, width: 0.006 }) }));
-    const face = viz.face(sim.body('head'), v(0, -0.031, 0), 0.04);
-    const zone = viz.zone('box', v(0.12, 0.2, 0.05), v(END, 0, STEP + 0.05)), arrived = hold(0.5);
-    const lifted = hud.gauge({ label: 'Wheels in the air', unit: 's', min: 0, max: AIR, digits: 1, color: 'danger' });
-    const sun = hud.gauge({ label: 'Until sunset', unit: 's', min: 0, max: DAY, digits: 0, color: 'signal' });
-    const at = v(0, 0, 0), up = v(0, 0, 0);
-    let speed = 0, air = 0, time = 0, driving = false, held = 0, over = false, told = false;
+    <equality>${ROVERS.map(({ name }) => `<joint joint1="${name}_pin_middle1" joint2="${name}_pin_middle-1" polycoef="0 -1 0 0 0" solref=".004 1" solimp=".99 .999 .001"/>
+      ${PINS.flatMap((pin) => [-1, 1].map((s) => `<joint name="${name}_${pin}${s}" joint1="${name}_pin_${pin}${s}" solref=".03 1" solimp=".99 .999 .001"/>`)).join('')}`).join('')}</equality>
+    <actuator>${ROVERS.flatMap(names).map((w) => `<velocity name="${w}" joint="${w}" kv=".2" forcerange="-.6 .6"/>`).join('')}</actuator>`),
+  start({ sim, controls, viz, hud, tell, sfx }) {
+    const rovers = ROVERS.map((rover) => ({
+      ...rover, body: sim.body(rover.name), face: viz.face(sim.body(`${rover.name}_head`), v(0, -0.031, 0), 0.04), home: v(START, rover.y, R + HIGH),
+      pins: PINS.map((pin) => sim.joint(`${rover.name}_pin_${pin}-1`)),
+      joints: PINS.flatMap((pin) => [-1, 1].map((s) => sim.joint(`${rover.name}_pin_${pin}${s}`))),
+      locks: PINS.map((pin) => [-1, 1].map((s) => sim.equality(`${rover.name}_${pin}${s}`))),
+      zone: viz.zone('box', v(0.12, 0.2, 0.05), v(END + 0.05, rover.y, 0.05)),
+      wheels: names(rover).map((name) => ({ geom: sim.geom(name), motor: sim.actuator(name), joint: sim.joint(name), hub: `hub_${name}`, at: name.split('_')[1].replace(/-?1$/, ''), air: 0, gap: 0, load: 0, marked: START, shown: -1 })),
+    }));
+    const view = sim.body('view'), pins = PINS.map((pin) => sim.body(pin)), loose = [false, false, false];
+    const tags = PINS.map(() => viz.label('loose', 'player')), bolts = [-1, -1, -1];
+    const firm = new Dots(DOTS, 'goal', 0.007), gaps = new Dots(DOTS, 'danger', 0.01);
+    viz.add(firm.mesh);
+    viz.add(gaps.mesh);
+    const touching = hud.gauge({ label: 'Wheels on the ground', min: 0, max: 6, digits: 0, color: 'signal' });
+    const longest = hud.gauge({ label: 'Longest gap', unit: 'cm', min: 0, max: 100 * GAP, color: 'danger', digits: 0 });
+    const at = v(0, 0, 0), eye = v(START, ROVERS[0].y, 0), level = view.quat.clone().identity();
+    let turn = 0, speed = 0, held: string | null = null, down = 4, gap = 0, dots = 0, stuck = false, fresh = true, folded = false, told = false;
+    const wipe = () => {
+      for (let i = 0; i < DOTS; i++) {
+        firm.set(i, 0, 0, 0, 0);
+        gaps.set(i, 0, 0, 0, 0);
+      }
+      dots = 0;
+    };
+    wipe();
+    /** Puts the rover back on the start line. The pins stay as they are. */
+    const again = (rover: (typeof rovers)[number]) => {
+      rover.body.place(rover.home, level);
+      for (const joint of rover.joints) joint.pos = joint.vel = 0;
+      for (const w of rover.wheels) {
+        w.joint.vel = w.air = w.gap = 0;
+        w.marked = START;
+      }
+      sim.forward();
+      wipe();
+      gap = speed = 0;
+      stuck = false;
+    };
     return {
-      air: () => air,
+      turn: () => turn, x: () => rovers[Math.min(turn, 1)].body.pos.x, stuck: () => stuck, loose, gap: () => gap,
       step(dt) {
-        speed = towards(speed, controls.speed.value / 100, 0.5 * dt);
-        driving ||= speed > 0;
-        const live = driving && !over && held < 1;
-        let hanging = 0;
-        for (const w of wheels) {
-          w.motor.ctrl = speed / R;
-          const load = sim.contactForce(w.geom);
-          w.load += (load - w.load) * Math.min(1, dt / 0.05);
-          w.air = load > 0 ? 0 : w.air + dt;
-          if (w.air > KEEP) hanging++;
-        }
-        const { x, y } = rover.pos;
-        if (live) {
-          time += dt;
-          air += hanging * dt;
-          if (air > AIR * 0.4 && !told && (controls.frame.value !== 'both' || speed > 0.165)) {
-            told = true;
+        const rover = rovers[Math.min(turn, 1)], { x } = rover.body.pos;
+        const { body } = controls.pins.value;
+        if (body !== held) {
+          held = body;
+          const i = PINS.indexOf(body as (typeof PINS)[number]);
+          if (i >= 0 && turn < 2) {
+            loose[i] = !loose[i];
+            for (const lock of rover.locks[i]) lock.active = !loose[i];
+            told = false;
             sfx('tap');
-            tell(controls.frame.value === 'both' ? 'Too fast: the wheels bounce off the rocks.' : 'Look at the red wheels: this frame holds them up in the air.');
-          }
-          const why = air > AIR ? (controls.frame.value === 'both' ? 'The wheels bounced too long. Drive slower over the rocks.' : 'Wheels hung in the air too long. This frame cannot bend enough.')
-            : time > DAY ? 'Sunset. Drive a little faster.'
-              : x > END + 0.12 ? 'It drove past the green zone. Slow down in time.'
-                : Math.abs(y) > 0.35 || rover.pos.z < 0 ? 'The rover slid off the track.' : '';
-          if (why) {
-            over = true;
-            fail(why);
           }
         }
-        held = arrived(!over && Math.abs(x - END) < 0.12 && speed < 0.02);
+        // Legs with a loose knee. On the six-wheeler the rear pin carries a beam with two wheels, which cannot fold.
+        folded = (loose[0] && Math.abs(rover.pins[0].pos) > FOLDED) || (loose[2] && turn === 0 && Math.abs(rover.pins[2].pos) > FOLDED);
+        if (folded && !told) {
+          told = true;
+          sfx('thud');
+          tell(`With a loose knee the ${Math.abs(rover.pins[0].pos) > FOLDED ? 'front' : 'rear'} leg folds and carries nothing. Tap that pin again.`);
+        }
+        if (!controls.drive.value) fresh = true;
+        const go = controls.drive.value && fresh && turn < 2 && !folded;
+        if (stuck && go) again(rover);
+        speed = stuck || folded || turn === 2 ? 0 : towards(speed, go ? SPEED : 0, 0.6 * dt);
+        down = 0;
+        for (const w of rover.wheels) {
+          // Without a push the wheels roll freely, but a stuck or folded rover brakes.
+          w.motor.ctrl = speed > 0 || stuck || folded || turn === 2 ? speed / R : w.joint.vel;
+          const load = sim.contactForce(w.geom);
+          w.load += (load - w.load) * Math.min(1, dt / 0.1);
+          w.air = load > 0 ? 0 : w.air + dt;
+          if (w.air > KEEP) w.gap += speed * dt;
+          else {
+            w.gap = 0;
+            down++;
+          }
+          gap = Math.max(gap, w.gap);
+          const { pos } = w.geom;
+          if (speed > 0 && dots < DOTS && pos.x > w.marked + DOT) {
+            w.marked = pos.x;
+            (w.air > KEEP ? gaps : firm).set(dots++, pos.x, pos.y, pos.z - R + 0.004);
+          }
+          if (w.gap > GAP && !stuck) {
+            stuck = true;
+            fresh = false;
+            sfx('thud');
+            tell(`The ${w.at} wheel hung in the air: ${loose[0] ? 'the front leg has a loose knee and carries nothing'
+              : !loose[1] ? (loose[2] ? 'the left and right arms cannot tilt apart' : 'a stiff frame wobbles like a table on a stone')
+                : 'the pair behind is still one stiff piece'}. Change a pin, then drive again.`);
+          }
+        }
+        if (turn < 2 && !stuck && !folded && x > END) {
+          sfx('ding');
+          viz.pop(`${rover.wheels.length} tracks, no gap`, rover.body.pos, 'goal');
+          rover.zone.fill = 1;
+          turn++;
+          speed = gap = 0;
+          fresh = false; // the next rover waits until the button is pressed again
+          if (turn === 1) {
+            loose.fill(false);
+            wipe();
+            tell('This one has six wheels. The rear pin now holds a beam with two of them.');
+          }
+        }
+        // The yellow pins and the view belong to the rover whose turn it is.
+        const now = rovers[Math.min(turn, 1)];
+        for (let i = 0; i < 3; i++) {
+          const k = 3 * now.pins[i].id, { xanchor } = sim.data;
+          pins[i].place(at.set(xanchor[k], xanchor[k + 1] - 0.024, xanchor[k + 2]), level);
+        }
+        const follow = Math.min(1, dt / 0.3);
+        eye.x += (Math.max(START, Math.min(END, now.body.pos.x)) - eye.x) * follow;
+        eye.y += (now.y - eye.y) * follow;
+        view.place(eye);
       },
-      progress: () => (held === 1 ? 1 : 0.9 * Math.max(0, Math.min(1, (rover.pos.x - START) / (END - START))) + 0.09 * held),
+      progress: () => (turn === 2 ? 1 : (turn + 0.95 * Math.max(0, Math.min(1, (rovers[turn].body.pos.x - START) / (END - START)))) / 2),
       frame() {
-        for (const w of wheels) {
+        const now = rovers[Math.min(turn, 1)];
+        for (const w of now.wheels) {
           const state = w.air > KEEP ? 1 : 0;
           if (state !== w.shown) viz.tint(w.hub, state ? 0xe5484d : 0x3fb573, state ? 0.5 : 0.1);
           w.shown = state;
-          w.arrow.visible = w.load > 0.5;
-          at.copy(w.geom.pos);
-          at.y -= 0.04;
-          at.z -= R;
-          w.arrow.set(at, up.setZ(w.load));
         }
-        lifted.set(Math.min(AIR, air));
-        sun.set(DAY - time);
-        zone.fill = held;
-        face.mood = held > 0 ? 'happy' : air > AIR * 0.6 ? 'worried' : 'calm';
+        for (let i = 0; i < 3; i++) {
+          tags[i].visible = loose[i] && turn < 2;
+          tags[i].at(pins[i].pos, 0.05);
+          if (+loose[i] !== bolts[i]) viz.tint(`bolt_${PINS[i]}`, loose[i] ? 0xffc53d : 0x3b4252, 0.1);
+          bolts[i] = +loose[i];
+        }
+        touching.set(down);
+        longest.set(100 * gap);
+        now.face.mood = turn === 2 ? 'happy' : folded ? 'dizzy' : stuck ? 'worried' : 'calm';
+      },
+      live(n) {
+        const now = rovers[Math.min(turn, 1)];
+        n.wheels = now.wheels.length;
+        n.down = down;
+        n.loose = +loose[0] + +loose[1] + +loose[2];
+        n.gap = gap;
+        n.load = now.wheels.reduce((sum, w) => sum + w.load, 0) / now.wheels.length;
+        n.tilt = Math.abs(now.pins[1].pos); // of each arm against the hull
+        n.bogie = Math.abs(now.pins[2].pos);
       },
     };
   },
   *solution(s) {
-    const rover = s.sim.body('rover');
-    s.say('A stiff frame first: on the rocks, wheels hang in the air.');
-    yield s.set('speed', 25, 0.5);
-    yield s.until(() => s.run.air() > 1 || rover.pos.x > 0, 12);
-    s.say('Free both pivots. Now every wheel can reach down.');
-    yield s.set('speed', 0, 0.2);
-    yield s.set('frame', 'both', 0.6);
-    s.say('Not too fast over the rocks, so that nothing bounces.');
-    yield s.set('speed', 13, 0.4);
-    yield s.until(() => rover.pos.x > END - 0.03, 20);
-    yield s.set('speed', 0, 0.2);
+    const { run } = s;
+    const tap = function* (pin: (typeof PINS)[number]) {
+      const { x, y, z } = s.sim.body(pin).pos;
+      yield s.drag('pins', pin, [x, y, z], 0.1);
+      yield s.drop('pins');
+      yield s.wait(0.3);
+    };
+    s.say('A stiff frame first: on a rock, one wheel always hangs.');
+    yield s.hold('drive', () => run.stuck());
+    s.say('Loosen the middle pin: both arms rock, and the wheel drops.');
+    yield s.wait(0.6);
+    yield* tap('middle');
     yield s.wait(1);
+    yield s.hold('drive', () => run.turn() === 1);
+    s.say('Six wheels: the pair behind needs a pin of its own.');
+    yield s.wait(0.8);
+    yield* tap('middle');
+    yield* tap('rear');
+    yield s.hold('drive', () => run.turn() === 2);
   },
 });

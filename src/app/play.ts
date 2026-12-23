@@ -186,6 +186,8 @@ class Game implements Mounted {
   private resting = false;
   private readonly lesson: Lesson | undefined;
   private readonly strip: Strip | undefined;
+  /** How far down the strip has reached, at this width of the page. */
+  private readonly roof = { low: 0, width: 0 };
   private readonly learn: () => void;
   /** What the lesson says about this win, with the numbers of its last moment. */
   private because = '';
@@ -209,7 +211,7 @@ class Game implements Mounted {
     let ready = false; // the first onStart comes from inside the constructor of Session
     this.session = create({
       onStart: () => { if (ready) this.attach(); },
-      onTell: (text) => { if (!ready || this.session.state === 'playing') this.tell(text); },
+      onTell: (text) => { if (this.session.state === 'playing') this.tell(text); },
       onSfx: playSound,
       onPass: (assisted) => this.passed(assisted),
       onFail: (reason) => this.failed(reason),
@@ -289,7 +291,7 @@ class Game implements Mounted {
     addEventListener('blur', () => this.letGo(), { signal });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.letGo(); }, { signal });
     for (const query of [WIDE, LOW]) query.addEventListener('change', () => this.fit(), { signal });
-    for (const box of [this.el, this.goal, this.deck, this.result, this.readouts.el, this.side, this.caption, this.hintBox]) this.resizer.observe(box);
+    for (const box of [this.el, ...(this.strip ? [this.strip.el] : []), this.goal, this.deck, this.result, this.readouts.el, this.side, this.caption, this.hintBox]) this.resizer.observe(box);
     this.abort.signal.addEventListener('abort', saves.onChange(() => this.showSaved()));
 
     ready = true;
@@ -694,7 +696,11 @@ class Game implements Mounted {
       return;
     }
     const sheet = !WIDE.matches && !side.hidden, above = readouts.offsetParent ? readouts : goal;
-    const top = WIDE.matches ? 64 : above.offsetTop + above.offsetHeight, right = WIDE.matches ? beside : 0;
+    // The strip may get a line longer and shorter with its words. The view goes down for it once, not to and fro.
+    const strip = this.strip?.outside ? this.strip.el.getBoundingClientRect().bottom + 4 : 0, { roof } = this;
+    roof.low = strip && roof.width === width ? Math.max(roof.low, strip) : strip;
+    roof.width = width;
+    const top = WIDE.matches ? Math.max(64, roof.low) : above.offsetTop + above.offsetHeight, right = WIDE.matches ? beside : 0;
     stage.setInsets(top, right, sheet ? height - side.offsetTop : under(card) + 6, 0);
     // The hint is above the caption. They move the view only when they would cover the mat; a short `told` never does.
     const line = [this.hintBox, this.caption].find((el) => !el.hidden);

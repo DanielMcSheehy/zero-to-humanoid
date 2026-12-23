@@ -1,7 +1,7 @@
 import { bench, defineChallenge, v } from '@kit';
 
-/** Eggs in the order they come: the height (m) of the tube that drops them. */
-const EGGS = [1, 1.08, 1.16] as const;
+/** Eggs in the order they come: the lowest height (m) of the tube that drops them, and how much `rng` may add. */
+const EGGS = [1, 1.13, 1.27] as const, MORE = 0.04;
 const KG = 0.3, LIMIT = 9; // mass of an egg, and the force (N) that breaks it
 const LOW = 0.2, HIGH = 0.8; // reach of the tray
 const TRAY_SPEED = 2.2; // m/s
@@ -50,7 +50,7 @@ export default defineChallenge({
       </body>
     </worldbody>
     <actuator><position name="tray" joint="tray" kp="8000" dampratio="1"/></actuator>`, { gravity: `0 0 -${G}`, timestep: 0.001 }),
-  start({ sim, controls, viz, hud, tell, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const egg = sim.joint('egg'), eggBody = sim.body('egg'), trayJoint = sim.joint('tray'), servo = sim.actuator('tray');
     const tray = sim.geom('tray'), shell = sim.geom('egg'), tube = sim.body('tube'), robot = sim.body('robot');
     const { tray: knob, drop } = controls;
@@ -61,6 +61,7 @@ export default defineChallenge({
     const count = viz.label('');
     const arms = [-1, 1].map((side) => ({ side, upper: viz.line('signal', { width: 0.012 }), fore: viz.line('signal', { width: 0.012 }) }));
     const a = v(0, 0, 0), b = v(0, 0, 0), c = v(0, 0, 0), up = v(0, 0, 0), at = v(0, 0, 0), tubeAt = v(0, 0, EGGS[0]);
+    const eggs = EGGS.map((low) => low + rng.range(0, MORE)); // so far apart that each needs its own moment
     const zero = EGGS[0] + 0.07; // height of the egg when its joint reads 0
     let turn = 0, t = 0, force = 0, given = 0, calm = 0, caught = false, peak = 0, landed = 0;
     let stopping = 0, took = 0; // seconds and N·s until the egg stood still, for the lesson
@@ -70,7 +71,7 @@ export default defineChallenge({
 
     return {
       turn: () => turn,
-      ready: () => phase === 'ready' && tubeAt.z === EGGS[turn],
+      ready: () => phase === 'ready' && tubeAt.z === eggs[turn],
       falling: () => phase === 'fall',
       step(dt) {
         // The arms smooth the hand's motion, so that a slow screen does not make the tray jerk.
@@ -78,7 +79,7 @@ export default defineChallenge({
         force = sim.contactForce(tray, shell);
         plot.push(force);
         if (turn === EGGS.length) return;
-        const top = EGGS[turn];
+        const top = eggs[turn];
         tubeAt.z += Math.max(-0.5 * dt, Math.min(0.5 * dt, top - tubeAt.z));
         tube.place(tubeAt);
         drop.enabled = phase === 'ready' && tubeAt.z === top;
@@ -158,7 +159,7 @@ export default defineChallenge({
         up.z = force;
         at.x = -0.06;
         push.set(at, up);
-        impulse.set(given);
+        impulse.set(took);
         count.visible = phase === 'count';
         if (count.visible) count.number(Math.max(0, DELAY - t), 's', 1).at(pos, 0.13);
         // Two arms from the shoulders to the tray, with elbows that go outwards.
@@ -186,8 +187,8 @@ export default defineChallenge({
     yield s.until(() => s.run.ready());
     for (const [gap, seconds, text] of [
       [0.12, 0.9, 'Start high, and give way as the egg lands.'],
-      [0.2, 0.9, 'Higher, so faster: give way earlier.'],
-      [0.2, 0.7, 'The same stop, spread over more time, needs less force.'],
+      [0.23, 0.9, 'Higher, so faster: give way earlier.'],
+      [0.3, 0.85, 'The same stop, spread over more time, needs less force.'],
     ] as const) {
       const before = s.run.turn();
       s.say(text);

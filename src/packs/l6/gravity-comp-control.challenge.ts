@@ -1,166 +1,193 @@
-import { MathUtils, Vector3 } from 'three';
-import { bench, defineChallenge, v } from '@kit';
-import { openArm, planarArm } from '../../kits/arm/index.ts';
-import { armGraph } from './l6-touch-ros.ts';
+import { MathUtils, Mesh, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
+import { bench, defineChallenge, QUANTITY, v } from '@kit';
 
-const G = 9.81, RAD = MathUtils.DEG2RAD;
-const BASE = { x: -0.12, z: 0.13 }; // where the base plate tilts
-/** Where the hand must float, and how far the base leans to the right by then, in degrees. */
-const STOPS = [
-  { at: v(0.3, 0, 0.66), lean: 0 }, { at: v(0.02, 0, 0.98), lean: 0 },
-  { at: v(0.4, 0, 0.76), lean: 35 }, { at: v(-0.02, 0, 0.68), lean: -40 },
-] as const;
-const COMPASS = v(-0.52, 0, 0.42); // where the two arrows for down start
-// The elbow never gets straight: a hand cannot push a straight arm back in.
-const model = planarArm({ home: [40, -70], limits: [[-170, 170], [-150, -30]],
-  tool: { body: '<geom type="capsule" fromto="0 0 0 0 0 .04" size=".012" mass=".02" material="steel"/><geom type="sphere" pos="0 0 .05" size=".032" mass=".02" material="player"/>', tip: [0, 0, 0.05] },
-});
+const { degToRad, clamp } = MathUtils;
+const WEIGHT = 30; // N: the ball in the parcel. Arm and parcel weigh next to nothing, and are carried anyway
+const SHOULDER = { x: -0.1, z: 0.6 }, PARCEL = 0.36, HALF = { x: 0.14, z: 0.11 }; // metres; the parcel along the arm, and its half size
+const DAMPING = 13, FRICTION = 0.35; // N m s and N m in the gearbox
+const LOST = degToRad(24), STILL = 0.035, FLOAT = 1.5; // rad and rad/s: drifted away, floating; seconds to float
+const LIVES = 5, FACE = -0.085; // times it may drift away, and where the front of the parcel is
+
+/** Two parcels, and the arm angles in which each must float, in degrees above level. */
+const TESTS = [[0, 78, 38], [72, 8, 118]] as const;
 
 export default defineChallenge({
-  hook: 'This arm can float in every pose. If it knows which way is down.',
-  goal: 'Guide the hand into each green ball and let go. It must float there.',
-  why: 'Arms on walls, ceilings and walking robots add this torque all the time. A wrong mounting angle makes them drift.',
-  hints: ['One fixed torque fits one pose only. Let the motors use the joint angles.', 'When the base tilts, turn the dark arrow until it lies on the orange one.', 'Base angle: 0° for the first two balls, then 35°, then -40°.'],
-  camera: { from: [-0.02, -2, 0.9], look: [0, 0, 0.55] },
-  mat: { size: [1.2, 0.7] },
-  controls: {
-    hand: { type: 'grab', label: 'Guide', bodies: { arm_mount: 'Robot hand' }, maxForce: 6, arrowScale: 0.05 },
-    motors: { type: 'choice', label: 'Motor torque', options: { off: 'Off', fixed: 'Fixed', angles: 'From joint angles' }, value: 'off' },
-    base: { type: 'slider', label: 'Base angle in model', min: -60, max: 60, value: 0, step: 1, unit: '°', keys: ['ArrowLeft', 'ArrowRight'] },
-  },
+  hook: 'A heavy ball rolls around in this parcel. Where did it stop?',
+  goal: 'Move the yellow mark to where the ball is: then the arm floats in every pose.',
+  why: 'A robot arm must know the weight in its hand and where it sits. Then its motors cancel gravity in every pose.',
+  hints: ['The motor carries a ball at the yellow mark. Let go of the mark and see if that fits.', 'It sinks: the ball is further out than the mark. It rises: further in. Sideways counts.', 'Arm level: get the mark right along the arm. Arm up: get it right across the arm.'],
+  simplified: 'The motors already carry the arm and the box. The gearbox is made slow and sticky, so that you have time to look.',
+  camera: { from: [-0.02, -2.25, 0.95], look: [-0.02, 0, 0.62] },
+  mat: { size: [1.15, 0.6] },
+  controls: { mark: { type: 'grab', label: 'Move the mark', bodies: { mark: 'Ball is here' }, maxForce: 6, arrowScale: 0, plane: 'upright' } },
   mjcf: bench(`
     <default><default class="ghost"><geom contype="0" conaffinity="0"/></default></default>
     <worldbody>
-      <geom class="ghost" type="box" size=".16 .1 .012" pos="${BASE.x} .05 .012" material="graphite"/>
-      <geom class="ghost" type="box" size=".03 .012 .055" pos="${BASE.x} .14 .07" material="steel"/>
-      <geom class="ghost" type="box" size=".03 .012 .055" pos="${BASE.x} -.04 .07" material="steel"/>
-      <body name="plate" pos="${BASE.x} 0 ${BASE.z}">
-        <joint name="lean" axis="0 1 0" armature="2" damping="20"/>
-        <geom class="ghost" type="cylinder" size=".016 .105" pos="0 .05 -.012" euler="90 0 0" material="brass" mass=".5"/>
-        <geom class="ghost" type="box" size=".13 .085 .01" pos="0 .05 -.01" material="wood" mass="2"/>
-        ${model.body}
+      <body name="robot" childclass="ghost" pos="${SHOULDER.x} 0 ${SHOULDER.z}">
+        <geom type="cylinder" size=".15 .03" pos="0 .1 ${0.03 - SHOULDER.z}" material="graphite"/>
+        <geom type="cylinder" size=".045 .2" pos="0 .1 ${0.24 - SHOULDER.z}" material="steel"/>
+        <geom type="box" size=".1 .06 .13" pos="0 .1 -.06" material="shell"/>
+        <geom type="cylinder" size=".055 .05" pos="0 .03 0" euler="90 0 0" material="graphite"/>
+        <body name="arm" gravcomp="1">
+          <joint name="shoulder" axis="0 -1 0" range="-75 175" damping="${DAMPING}" frictionloss="${FRICTION}" armature=".1"/>
+          <geom type="cylinder" size=".045 .03" euler="90 0 0" mass=".2" material="steel"/>
+          <geom type="capsule" size=".026" fromto="0 0 0 ${PARCEL - HALF.x} 0 0" mass=".3" material="shell"/>
+          <geom type="box" size=".012 .05 .07" pos="${PARCEL - HALF.x - 0.012} 0 0" mass=".1" material="graphite"/>
+          <geom name="parcel" type="box" size="${HALF.x} ${-FACE - 0.005} ${HALF.z}" pos="${PARCEL} 0 0" mass=".3" material="card"/>
+          <body name="ball" pos="${PARCEL} 0 0"><geom type="sphere" size=".035" mass="${WEIGHT / 9.81}" group="4"/></body>
+          <body name="mark" pos="${PARCEL} ${FACE - 0.004} 0" gravcomp="1">
+            <joint name="along" type="slide" axis="1 0 0" range="${0.03 - HALF.x} ${HALF.x - 0.03}" damping="1.5" frictionloss=".05" armature=".15"/>
+            <joint name="across" type="slide" axis="0 0 1" range="${0.03 - HALF.z} ${HALF.z - 0.03}" damping="1.5" frictionloss=".05" armature=".15"/>
+            <geom type="cylinder" size=".034 .006" euler="90 0 0" mass=".01" material="player"/>
+          </body>
+        </body>
       </body>
-    </worldbody>
-    ${model.sections}
-    <actuator><position name="lean" joint="lean" kp="20000" kv="900"/></actuator>`),
+    </worldbody>`),
 
-  start({ sim, viz, hud, controls, ros, tell, sfx, hold }) {
-    const arm = openArm({ sim, viz }, model), guide = controls.hand.value;
-    arm.gravity = 0; // this challenge computes the gravity torque itself
-    // Gear friction, so that a tiny error does not make the arm creep.
-    [0.2, 0.12].forEach((friction, i) => { sim.model.dof_frictionloss[sim.model.jnt_dofadr[arm.joints[i].id]] = friction; });
-    // A firm grip: the engine makes a grab as stiff as the held body is heavy, and this one counts as very light.
-    sim.model.body_invweight0[2 * sim.body('arm_mount').id] = 1 / 0.6;
-    armGraph(ros, arm, '/gravity_compensation');
+  start({ sim, controls, viz, hud, ros, rng, tell, fail, sfx, hold }) {
+    const hand = controls.mark.value, shoulder = sim.joint('shoulder'), arm = sim.body('arm'), ball = sim.body('ball'), mark = sim.body('mark'), parcel = sim.geom('parcel');
+    const slides = [sim.joint('along'), sim.joint('across')];
+    const face = viz.face(sim.body('robot'), v(0, 0.036, -0.12), 0.07);
+    const twist = viz.twist('torque', { full: 16, radius: 0.12 }), drift = viz.arrow('velocity', { scale: 0.7, width: 0.012 });
+    const plumb = viz.line('player', { width: 0.004, shadow: false }), reach = viz.line('signal', { width: 0.006, measure: true, shadow: false });
+    const gauge = hud.gauge({ label: 'Motor torque', unit: 'N·m', min: -16, max: 16, color: 'torque', digits: 1 });
+    const steady = hud.gauge({ label: 'Floats for', unit: 's', min: 0, max: FLOAT, color: 'goal', digits: 1 }), spare = hud.gauge({ label: 'Tries left', min: 0, max: LIVES, color: 'signal', digits: 0 });
+    // The ball is only drawn once it has been found.
+    const found = viz.add(new Mesh(new SphereGeometry(0.04, 24, 18), new MeshStandardMaterial({ color: QUANTITY.goal, roughness: 0.35 })));
+    found.visible = false;
 
-    const links = [sim.body('arm_link1'), sim.body('arm_link2')];
-    const lean = sim.joint('lean'), leaning = sim.actuator('lean');
-    const face = viz.face(sim.body('arm_base'), v(...model.face), 0.04);
-    const ball = viz.zone('ball', v(0.055, 0, 0), STOPS[0].at);
-    const real = viz.arrow('force', { scale: 1, width: 0.012 }), thought = viz.arrow('signal', { scale: 1, width: 0.009 });
-    viz.label('gravity', 'force').at(COMPASS, 0.06);
-    const thoughtText = viz.label('model', 'signal');
-    const twists = [viz.twist('torque', { full: 14, radius: 0.1 }), viz.twist('torque', { full: 14, radius: 0.075 })];
-    const plot = hud.plot({ label: 'Shoulder torque', unit: 'N m', min: -12, max: 12, seconds: 8, lines: [{ label: 'Gravity', color: 'force' }, { label: 'Motor', color: 'torque' }] });
-    const torque = new Float64Array(2), needed = new Float64Array(2), down = v(0, 0, -1), believed = new Vector3();
-    const at = new Vector3(), dir = new Vector3(), floats = hold(1.5);
-    let stop = 0, held = 0, mode = '', hinted = 0, stuck = 0, drift = 0;
-
-    /** Motor torques that hold the arm up when gravity pulls along `pull`. Joints turn from x towards z. */
-    const weigh = (pull: Vector3, out: Float64Array) => {
-      for (let i = 0; i < 2; i++) {
-        const { com, pos, mass } = links[i];
-        out[i] = -mass * G * ((com.x - pos.x) * pull.z - (com.z - pos.z) * pull.x);
-      }
+    const quadrants = rng.pick([[[1, 1], [-1, -1]], [[-1, 1], [1, -1]], [[1, -1], [-1, 1]], [[-1, -1], [1, 1]]] as const);
+    const places = quadrants.map(([a, b]) => [a * rng.range(0.065, 0.1), b * rng.range(0.05, 0.07)] as const);
+    const hide = (i: number) => {
+      sim.model.body_pos[3 * ball.id] = PARCEL + places[i][0];
+      sim.model.body_pos[3 * ball.id + 2] = places[i][1];
     };
+    hide(0);
+
+    const node = ros.node('/gravity_compensation'), broadcaster = ros.node('/joint_state_broadcaster');
+    const states = broadcaster.publisher('/joint_states', 'sensor_msgs/msg/JointState'), effort = node.publisher('/effort_controller/commands', 'std_msgs/msg/Float64MultiArray');
+    node.subscribe('/joint_states', 'sensor_msgs/msg/JointState');
+    states.msg.name = ['shoulder'];
+    broadcaster.timer(0.02, () => {
+      states.msg.position[0] = shoulder.pos;
+      states.msg.velocity[0] = shoulder.vel;
+      states.msg.effort[0] = effort.msg.data[0] = torque;
+      states.publish();
+      effort.publish();
+    });
+
+    const at = new Vector3(), dir = new Vector3(), floats = hold(FLOAT), smoke = { count: 10, size: 0.03, spread: 0.3 };
+    let test = 0, pose = 0, set = degToRad(TESTS[0][0]), torque = 0, holding = true, rest = 0.6, held = 0, left = LIVES, touched = false, opened = 0;
+    shoulder.pos = set;
+
     return {
-      stop: () => stop,
-      settled: () => Math.abs(lean.pos - STOPS[Math.min(stop, STOPS.length - 1)].lean * RAD) < 0.01,
+      floating: () => !holding,
+      passed: () => 3 * test + pose,
       step(dt) {
-        guide.target.y = guide.point.y;
-        const now = STOPS[Math.min(stop, STOPS.length - 1)], goal = now.lean * RAD;
-        leaning.ctrl += Math.max(-0.6 * dt, Math.min(0.6 * dt, goal - leaning.ctrl));
+        if (hand.body) {
+          touched = true;
+          hand.target.y = hand.point.y;
+          if (!holding) set = shoulder.pos;
+          holding = true; // the arm waits while the mark moves; let go to test it
+          rest = 0.25;
+        }
+        const goal = degToRad(TESTS[Math.min(test, 1)][Math.min(pose, 2)]);
+        if (holding) {
+          // Between two tests the robot simply holds the angle, whatever it costs.
+          if (!hand.body) set += clamp(goal - set, -1.1 * dt, 1.1 * dt);
+          torque = WEIGHT * (ball.pos.x - arm.pos.x) + 160 * (set - shoulder.pos) - 12 * shoulder.vel;
+          held = floats(false);
+          if (test < TESTS.length && opened <= 0 && Math.abs(goal - shoulder.pos) < 0.02 && (rest -= dt) < 0) {
+            holding = false;
+            sfx('tap');
+          }
+        } else torque = WEIGHT * (mark.pos.x - arm.pos.x); // gravity compensation: weight times sideways distance
+        shoulder.push(torque);
 
-        // The model only knows its own joint angles and the base angle it was told.
-        const off = lean.pos - controls.base.value * RAD;
-        believed.set(-Math.sin(off), 0, -Math.cos(off));
-        weigh(down, needed);
-        if (controls.motors.value === 'angles') weigh(believed, torque);
-        else if (controls.motors.value === 'off') torque.fill(0);
-        else if (mode !== 'fixed') weigh(believed, torque); // taken once, then kept
-        mode = controls.motors.value;
-        arm.toTorques(torque);
-        arm.step();
-        plot.push(needed[0], torque[0]);
-
-        if (stop === STOPS.length) return;
-        ball.pos.copy(now.at);
-        const inside = ball.contains(arm.tip.pos);
-        held = floats(inside && !guide.body && arm.tip.vel.length() < 0.04);
-        hinted -= dt;
-        // Only a real difference counts: a hand also pulls hard for a moment when it starts to move the arm.
-        const wrong = Math.max(Math.abs(needed[0] - torque[0]), Math.abs(needed[1] - torque[1])) > 0.4, speed = arm.tip.vel.length();
-        stuck = wrong && guide.body && guide.force.length() > 5.7 && speed < 0.03 ? stuck + dt : 0;
-        drift = wrong && !guide.body && mode !== 'off' && speed > 0.08 ? drift + dt : 0;
-        if (hinted < 0 && (stuck > 0.4 || drift > 0.4)) {
-          hinted = 6;
-          tell(mode === 'off' ? 'Too heavy for your hand. Let the motors carry the arm.'
-            : mode === 'fixed' ? 'This fixed torque belongs to another pose.'
-              : 'The model has the wrong idea of down, so its torque does not fit.');
+        if (opened > 0) {
+          opened -= dt;
+          if (opened > 0 || test === TESTS.length) return;
+          hide(test);
+          for (const slide of slides) slide.pos = slide.vel = 0;
+          viz.puff(parcel.pos, undefined, smoke);
+          sfx('whoosh');
+          tell('A new parcel. This ball lies somewhere else.');
+          return;
+        }
+        if (holding || test === TESTS.length) return;
+        const off = shoulder.pos - goal;
+        held = floats(touched && Math.abs(shoulder.vel) < STILL);
+        if (Math.abs(off) > LOST) {
+          // Which way it went tells where the ball is: towards the side of the bigger pull.
+          const further = (ball.pos.x - mark.pos.x) * Math.sign(mark.pos.x - arm.pos.x) > 0, why = further
+            ? 'It sank: the ball pulls further out than your mark, so the motor gave too little.' : 'It rose: the ball sits further in than your mark, so the motor gave too much.';
+          holding = true;
+          set = shoulder.pos;
+          rest = 0.5;
+          sfx('thud');
+          if (touched) left--;
+          if (left === 0) fail(why);
+          else tell(why);
+          return;
         }
         if (held < 1) return;
-        viz.pop('It floats!', now.at, 'goal');
+        holding = true;
+        set = shoulder.pos;
+        rest = 0.3;
+        viz.pop('It floats!', parcel.pos, 'goal');
         sfx('ding');
-        held = 0;
-        if (++stop < STOPS.length) {
-          ball.pos.copy(STOPS[stop].at);
-          if (STOPS[stop].lean !== now.lean) {
-            tell('The base tilts. The model does not know that yet.');
-            hinted = 5;
-            sfx('whoosh');
-          }
+        if (++pose < 3) {
+          if (pose === 1 && test === 0) tell('One pose fits. Does the same mark fit another pose?');
+          return;
         }
+        pose = 0;
+        test++;
+        opened = 1.6;
       },
-      progress: () => (stop + 0.99 * held) / STOPS.length,
+      live(n) {
+        n.F = WEIGHT;
+        n.r = mark.pos.x - arm.pos.x;
+        n.T = n.F * n.r;
+        n.need = WEIGHT * (ball.pos.x - arm.pos.x);
+        n.off = Math.hypot(mark.pos.x - ball.pos.x, mark.pos.z - ball.pos.z);
+      },
+      progress: () => (test === TESTS.length ? (opened <= 0.8 ? 1 : 0.99) : (3 * test + pose + 0.9 * held) / 6),
       frame() {
-        ball.visible = stop < STOPS.length;
-        ball.fill = held;
-        face.mood = held > 0 || stop === STOPS.length ? 'happy' : arm.tip.vel.length() > 0.4 ? 'dizzy' : 'calm';
-        // Down for real, and down for the model: the same place, so that they can be compared.
-        real.set(at.copy(COMPASS), dir.copy(down).multiplyScalar(0.26));
-        thought.visible = thoughtText.visible = mode === 'angles';
-        if (mode === 'angles') {
-          thought.set(at.setY(-0.03), dir.copy(believed).multiplyScalar(0.2));
-          thoughtText.at(dir.multiplyScalar(1.1).add(at)).pos.x -= 0.12;
-        }
-        for (let i = 0; i < 2; i++) twists[i].set(at.copy(links[i].pos).setY(-0.07), dir.set(0, -torque[i], 0));
+        twist.set(at.copy(arm.pos).setY(-0.08), dir.set(0, -torque, 0));
+        gauge.set(torque);
+        steady.set(held * FLOAT);
+        spare.set(left);
+        drift.visible = !holding;
+        if (!holding) drift.set(at.copy(parcel.pos).setY(-0.13), dir.set(-Math.sin(shoulder.pos), 0, Math.cos(shoulder.pos)).multiplyScalar(PARCEL * shoulder.vel));
+        // What the motor reckons with: the sideways distance from the shoulder to the mark.
+        const low = 0.09;
+        plumb.set(at.copy(mark.pos).setY(-0.1), dir.set(mark.pos.x, -0.1, low));
+        reach.set(at.set(arm.pos.x, -0.1, low), dir);
+        found.visible = opened > 0 || test === TESTS.length;
+        found.position.copy(ball.pos).setY(FACE - 0.03);
+        face.mood = found.visible || held > 0.15 ? 'happy' : !holding && Math.abs(shoulder.vel) > 0.12 ? 'dizzy' : 'calm';
       },
     };
   },
 
   *solution(s) {
-    const guide = function* (i: number) {
-      yield s.drag('hand', 'arm_mount', STOPS[i].at, 1.6, [0, 0, 0.05]);
-      yield s.wait(0.9);
-      yield s.drop('hand');
-      yield s.until(() => s.run.stop() > i, 5);
-    };
-    s.say('Motors off: too heavy for one hand.');
-    yield s.drag('hand', 'arm_mount', STOPS[0].at, 1, [0, 0, 0.05]);
-    yield s.wait(0.8);
-    s.say('Torque from the joint angles fits every pose.');
-    yield s.set('motors', 'angles');
-    yield* guide(0);
-    s.say('A new pose needs a new torque. The model adds it by itself.');
-    yield* guide(1);
-    s.say('Now the base leans: tell the model which way is down.');
-    yield s.wait(0.8);
-    yield s.set('base', STOPS[2].lean, 1);
-    yield s.until(() => s.run.settled());
-    yield* guide(2);
-    s.say('Leaning the other way: a new angle again.');
-    yield s.set('base', STOPS[3].lean, 1.8);
-    yield s.until(() => s.run.settled());
-    yield* guide(3);
+    const shoulder = s.sim.joint('shoulder'), mark = s.sim.body('mark'), arm = s.sim.body('arm');
+    yield s.until(() => s.run.floating());
+    s.say('It sinks or rises: the motor holds a ball at the mark, but the real one is elsewhere.');
+    while (s.run.passed() < 6) {
+      yield s.until(() => s.run.floating() || s.run.passed() === 6);
+      const now = s.run.passed();
+      yield s.wait(0.4);
+      if (s.run.passed() !== now || Math.abs(shoulder.vel) < 0.6 * STILL) {
+        yield s.wait(0.2);
+        continue;
+      }
+      // The speed tells how much torque is missing, and so how far sideways the ball must be.
+      const missing = -(DAMPING * shoulder.vel + FRICTION * Math.sign(shoulder.vel)) / WEIGHT;
+      s.say(missing * (mark.pos.x - arm.pos.x) > 0 ? 'It sinks: move the mark further out, sideways.' : 'It rises: move the mark further in, sideways.');
+      yield s.drag('mark', 'mark', [mark.pos.x + missing, mark.pos.y, mark.pos.z], 0.6);
+      yield s.drop('mark');
+    }
+    yield s.wait(2);
   },
 });

@@ -40,7 +40,7 @@ function tokens(source: string): Token[] {
 /**
  * Reads `x + K * (z - x)`. Names are symbols of the lesson; `pi` and the functions sqrt, sin, cos, tan, atan, atan2, asin, acos,
  * exp, ln, log, min, max, abs, sum, change (Δ) are known. `"text"` is shown as it is, `[a, b; c, d]` is a matrix.
- * Two things next to each other, as in `2 pi f`, are multiplied without a sign.
+ * Two things next to each other, as in `2 pi f`, are multiplied without a sign; next to a `"text"` they are just read on.
  */
 export function parse(source: string, symbols: Symbols): Node {
   const all = tokens(source);

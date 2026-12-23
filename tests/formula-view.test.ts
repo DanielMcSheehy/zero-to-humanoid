@@ -18,7 +18,7 @@ const symbols: Symbols = {
   c: { name: 'turning speed', color: 'velocity', unit: 'rad/s', sign: 'ω_out' }, d: { name: 'angle', unit: '°', sign: 'θ' }, e: { name: 'change', sign: 'Δx' },
 };
 const numbers = { a: -0.5, b: 9.8, c: 3, d: 45, e: 2 };
-const FORMULAS = ['c = 2 pi * sqrt(a / b)', 'c = sqrt(b)', 'b = (a / b + 1) * (a - b)^2', '[a, b; c, d] * [a; e]', 'd <= abs(a / b) -> sum(e^2)', 'a >= abs(b) ~ change(d) < c > sin(d)', 'e = exp(-(a / b)^2) + atan2(a, b)'];
+const FORMULAS = ['c = 2 pi * sqrt(a / b)', 'c = sqrt(b)', 'b = (a / b + 1) * (a - b)^2', '[a, b; c, d] * [a; e]', 'd <= abs(a / b) -> sum(e^2)', 'a >= abs(b) ~ change(d) < c > sin(d)', 'e = exp(-(a / b)^2) + atan2(a, b)', 'c = "largest" a "with" b <= e'];
 /** Parts that go around others, drawn by the CSS. */
 const AROUND = ['msqrt', 'root', 'round', 'square', 'bars'];
 interface Shown { show(formula: string, symbols: unknown, numbers: unknown): void; layers: Element[][] }
@@ -115,6 +115,14 @@ describe.runIf(chrome)('every part of a formula can be seen', () => {
     expect(rows.map((r) => r.right < 390)).toEqual([true, true]);
     expect(rows[0].smallest).toBeGreaterThan(9); // the names, 12.8 when they are short
     expect(rows[1].smallest).toBeGreaterThan(13); // the numbers, 16.6 when they are short
+  });
+
+  it('plain words are joined by a space, factors by a times sign', async () => {
+    const rows = await page.evaluate((s, n) => {
+      (window as unknown as Shown).show('c = "largest" a "with" 2 b <= e', s, n);
+      return [...document.querySelectorAll('.lesson .formula')].map((e) => e.textContent!.replaceAll('\u00a0', ' '));
+    }, symbols, numbers);
+    expect(rows).toEqual(['turning speed=largestlengthwith2×gravity≤change', 'ωout=largestawith2b≤Δx', '3 rad/s=largest\u22120.50 mwith2×9.8 m/s²≤2']);
   });
 
   it('and one that cannot is found', async () => {
