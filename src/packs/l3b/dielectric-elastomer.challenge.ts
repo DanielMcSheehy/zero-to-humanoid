@@ -98,7 +98,7 @@ export default defineChallenge({
     const plain = new Color(0xeadfce), live = new Color(QUANTITY.electric), paint = new Color();
 
     const parked = hold(1);
-    let turn = 0, held = 0, wrong = 0, top = 0;
+    let turn = 0, held = 0, wrong = 0, top = 0, burnt = false;
     const areaOf = (side: number) => {
       const { flexvert_xpos: p } = sim.data;
       let area = 0;
@@ -128,8 +128,9 @@ export default defineChallenge({
           sfx('tap');
         }
         top = Math.max(kilovolts[0], kilovolts[1], kilovolts[2], kilovolts[3]);
-        if (top > LIMIT) {
-          kilovolts.fill(0);
+        if (top > LIMIT) kilovolts.fill(0);
+        if (top > LIMIT && !burnt) {
+          burnt = true;
           viz.pop('Zap!', disc.pos, 'danger');
           fail('Spark! Too much voltage burned a hole in the film.');
         }

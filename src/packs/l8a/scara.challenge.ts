@@ -6,6 +6,7 @@ const FEEDER = v(0, -0.2, 0.025), SOCKETS = [v(0, -0.07, 0.03), v(0.14, -0.08, 0
 /** Tall parts of the board, just where one of the two elbows would have to be. */
 const TALL = [[0.21, 0.125], [-0.22, 0.115]] as const;
 const TIP = 0.15, TRAVEL = 0.13; // height of the lifted cup, and how far it goes down
+const TURN = 1; // rad/s of a joint at full stick
 const PRESS = 60, SEATED = 45; // N: what the vertical motor can do, and what clicks a chip in
 const CHIP = 0.012; // half its height
 
@@ -28,11 +29,11 @@ const chip = (_: unknown, i: number) => `<body name="chip${i}" pos="${waiting(i)
   ${[-1, 1].flatMap((x) => [-1, 1].map((y) => `<geom type="sphere" size=".004" pos="${x * 0.0155} ${y * 0.0155} -.008" mass=".004" material="brass" friction=".2" solref=".004 1"/>`)).join('')}</body>`;
 
 export default defineChallenge({
-  hook: 'Two arms in one: the elbow can stand left or right.',
-  goal: 'Take a chip, press it into a socket. Fill all three.',
+  hook: 'Turn two joints to steer a hand? Try it once, then just drag.',
+  goal: 'Place chip 1 by turning the joints, chips 2 and 3 by dragging the hand.',
   why: 'A SCARA swings flat and quick, but is stiff downwards: the press goes into its bearings, not its motors.',
   hints: [
-    'Drag the hand over the chip in front and hold Down: the cup takes it.',
+    'Arrows 1 and 2 show where each joint moves the hand. Hold Down over the chip to take it.',
     'A tall part in the way of the elbow? Reach the same spot with the other elbow.',
     'Right socket: elbow left. Left socket: elbow right. Hold Down until it clicks.',
   ],
@@ -40,8 +41,9 @@ export default defineChallenge({
   camera: { from: [0, -1.05, 1.05], look: [0, -0.01, 0.13] },
   mat: { size: [1, 0.7] },
   controls: {
+    joints: { type: 'pad', label: 'Shoulder / Elbow', keys: 'arrows' },
     hand: { type: 'handle', label: 'Hand', at: [0.02, -0.12, 0.37], x: [-0.35, 0.35], y: [-0.26, 0.1] },
-    elbow: { type: 'choice', label: 'Elbow', options: { left: 'Left', right: 'Right' }, value: 'right' },
+    elbow: { type: 'choice', label: 'Elbow side', options: { left: 'Left', right: 'Right' }, value: 'right' },
     down: { type: 'hold', label: 'Down', key: 'Space' },
   },
   mjcf: bench(`<default><default class="scara"><geom contype="2" conaffinity="1"/><joint damping=".1" armature=".02"/></default></default>
@@ -69,11 +71,13 @@ export default defineChallenge({
   <actuator><position name="s1" joint="s1" kp="90" kv="9" forcerange="-9 9"/><position name="s2" joint="s2" kp="60" kv="5" forcerange="-6 6"/>
     <position name="lift" joint="lift" kp="4000" kv="90" forcerange="-${PRESS} ${PRESS}"/><position name="spin" joint="spin" kp="1.5" kv=".08"/></actuator>`),
   start({ sim, viz, hud, controls, tell, sfx, hold }) {
-    const q = [0, 0], first = controls.hand.value;
+    const q = [0, 0], goal = [0, 0], first = controls.hand.value;
     angles(first.x, first.y, -1, q);
     const arm = openArm({ sim, viz }, { joints: ['s1', 's2'], tip: 'hand', elbow: 'elbow', home: q.slice(), dims: 2 });
     arm.speed = 4;
     arm.accel = 25;
+    // Forward kinematics for the first chip: an arrow at the hand for each joint, and the trail of its arcs.
+    const arrows = arm.show.jacobian(0.35), trail = viz.trail('velocity', { beads: 60, every: 0.05, size: 0.005 }), want = q.slice();
     const lift = sim.joint('lift'), lifter = sim.actuator('lift'), spin = sim.actuator('spin'), cup = sim.body('cup'), base = sim.body('base');
     const chips = SOCKETS.map((_, i) => sim.body(`chip${i}`)), vacuum = SOCKETS.map((_, i) => sim.equality(`vacuum${i}`)), sockets = SOCKETS.map((_, i) => sim.body(`socket${i}`));
     const tall = TALL.map((_, i) => sim.body(`tall${i}`)), full = [false, false, false], cupGeom = sim.geom('cup');
@@ -93,13 +97,29 @@ export default defineChallenge({
     return {
       holding: () => holding,
       placed: () => placed,
+      /** Radians that shoulder and elbow still have to turn to bring the hand to a point. For the solution. */
+      left(x: number, y: number) {
+        angles(x, y, -1, goal);
+        return [goal[0] - want[0], goal[1] - want[1]] as const;
+      },
       step(dt) {
-        const { hand, elbow, down } = controls, far = angles(hand.value.x, hand.value.y, elbow.value === 'left' ? 1 : -1, q);
+        const { joints, hand, elbow, down } = controls, byJoints = placed === 0;
+        joints.enabled = byJoints;
+        hand.enabled = elbow.enabled = !byJoints;
+        let far = 0;
+        if (byJoints) {
+          const { x, y } = joints.value, [s1, s2] = arm.joints;
+          // A little stick is slow, for the last millimetres.
+          want[0] = q[0] = Math.min(s1.pos + 0.2, s1.max, Math.max(s1.pos - 0.2, s1.min, want[0] + x * Math.abs(x) * TURN * dt));
+          want[1] = q[1] = Math.min(s2.pos + 0.2, -0.1, Math.max(s2.pos - 0.2, s2.min, want[1] + y * Math.abs(y) * TURN * dt));
+          trail.add(arm.tip.pos, dt);
+          hand.value.set(arm.tip.pos.x, arm.tip.pos.y, hand.value.z); // the knob rides along until it is its turn
+        } else far = angles(hand.value.x, hand.value.y, elbow.value === 'left' ? 1 : -1, q);
         arm.toJoints(q);
         arm.step();
-        const want = down.value ? -TRAVEL : 0;
+        const depth = down.value ? -TRAVEL : 0;
         // Slowly on the last bit, so that it presses and does not hammer.
-        lifter.ctrl += Math.max(-0.35 * dt, Math.min(0.5 * dt, Math.max(want, lift.pos - 0.03) - lifter.ctrl));
+        lifter.ctrl += Math.max(-0.35 * dt, Math.min(0.5 * dt, Math.max(depth, lift.pos - 0.03) - lifter.ctrl));
         spin.ctrl = -(arm.joints[0].pos + arm.joints[1].pos);
         if (far > 0.01 && sim.time - warned > 6) {
           warned = sim.time;
@@ -109,7 +129,7 @@ export default defineChallenge({
           seen = sim.time;
           sfx('thud');
           viz.pop('Blocked!', arm.elbow!.pos, 'danger');
-          tell('Blocked by the tall part. Try the other elbow.');
+          tell(byJoints ? 'Blocked by the tall part. Take another socket for now.' : 'Blocked by the tall part. Try the other elbow.');
         }
         force = 0;
         if (turn === 3) return;
@@ -134,6 +154,10 @@ export default defineChallenge({
         viz.pop('Click!', body.pos, 'goal');
         viz.tint(`lamp${over}`, QUANTITY.goal, 0.6);
         turn++;
+        if (placed === 1) {
+          trail.clear();
+          tell('Now drag the hand: the robot works out both joints.');
+        }
         for (let i = turn; i < 3; i++) {
           seat.copy(waiting(i - turn));
           chips[i].place(seat);
@@ -141,6 +165,8 @@ export default defineChallenge({
       },
       progress: () => placed / 3,
       frame() {
+        arrows.visible = placed === 0;
+        arm.frame();
         push.set(force);
         load.set(Math.abs(arm.motors[0].force));
         const { pos } = cup;
@@ -158,8 +184,28 @@ export default defineChallenge({
   *solution(s) {
     const hand = s.sim.site('hand');
     const over = (x: number, y: number) => s.until(() => Math.hypot(hand.pos.x - x, hand.pos.y - y) < 0.004 && hand.vel.length() < 0.01);
-    s.say('Swing over the chip, go down, take it.');
+    const turnTo = function* (x: number, y: number) {
+      const stick = (left: number) => Math.sign(left) * Math.sqrt(Math.min(1, Math.abs(left) * 5));
+      for (let k = 0; k < 300; k++) {
+        const [a, b] = s.run.left(x, y);
+        if (Math.abs(a) + Math.abs(b) < 0.004) break;
+        yield s.set('joints', { x: stick(a), y: stick(b) });
+        yield s.wait(0.03);
+      }
+      yield s.set('joints', { x: 0, y: 0 });
+      yield s.wait(0.2);
+    };
+    s.say('By joints: each one swings the hand on an arc. Mix the two.');
+    yield* turnTo(FEEDER.x, FEEDER.y);
+    yield s.hold('down', () => s.run.holding());
+    yield s.wait(0.4);
+    yield* turnTo(SOCKETS[0].x, SOCKETS[0].y);
+    s.say('Press hard. The shoulder motor feels nothing of it.');
+    yield s.hold('down', () => s.run.placed() > 0);
+    s.say('Now drag the hand. The robot finds both angles.');
+    yield s.wait(0.4);
     for (const [i, { x, y }] of SOCKETS.entries()) {
+      if (i === 0) continue; // done by joints
       if (i === 1) s.say('The right socket: the elbow would hit the tall part.');
       yield s.set('hand', [FEEDER.x, FEEDER.y, 0.37], 0.7);
       yield s.wait(0.2);
@@ -184,7 +230,6 @@ export default defineChallenge({
       }
       yield s.wait(0.2);
       yield over(x + 0.005, y);
-      if (i === 0) s.say('Press hard. The shoulder motor feels nothing of it.');
       yield s.hold('down', () => s.run.placed() > i);
       yield s.wait(0.4);
     }

@@ -16,8 +16,8 @@ const SHELF = v(-0.62, 0.12, 0.271); // where the crate waits
 /** Who leans on the hand, and what pulls at it meanwhile. */
 const TURNS: readonly { from: Side; pull: 'none' | 'crate' | 'tug'; news: string }[] = [
   { from: 'side', pull: 'none', news: '' },
+  { from: 'top', pull: 'tug', news: 'All turned around: a cart pulls sideways, the visitor comes from above.' },
   { from: 'side', pull: 'crate', news: 'Now a 1 kg crate pulls down while the visitor comes from the side.' },
-  { from: 'top', pull: 'tug', news: 'All turned around: the pull is sideways, the visitor comes from above.' },
 ];
 const model = planarArm({
   pos: [-0.36, 0, 0], home: [-32.4, 93.5],
@@ -29,7 +29,7 @@ export default defineChallenge({
   goal: 'Let each visitor push gently. The hand must then settle in the green ball.',
   why: 'People and robots bump into each other. A springy arm gives way, but it stays stiff in the direction of its job.',
   hints: ['Soft where the visitor pushes, stiff where the load pulls.', 'Still swinging? Add damping. Too much makes the push hard again.', 'Try 60 N/m towards the visitor, 600 N/m towards the load, and damping 30.'],
-  camera: { from: [0.1, -2.3, 0.85], look: [0.1, 0, 0.48] },
+  camera: { from: [0.08, -2.1, 0.85], look: [0.1, 0, 0.48] },
   mat: { size: [1.4, 0.75] },
   controls: {
     sideways: { type: 'slider', label: 'Spring sideways', min: 20, max: 800, value: 600, step: 10, unit: 'N/m', keys: ['ArrowLeft', 'ArrowRight'] },
@@ -83,6 +83,8 @@ export default defineChallenge({
 
   start({ sim, viz, hud, controls, ros, tell, sfx, hold }) {
     const arm = openArm({ sim, viz }, model), hand = sim.geom('hand'), { tip } = arm;
+    // Light gears: what calms the hand is the damping the player sets, not the machine.
+    for (const { id } of arm.joints) sim.model.dof_damping[sim.model.jnt_dofadr[id]] = 0.05;
     const node = armGraph(ros, arm, '/impedance_controller');
     const wrench = node.publisher('~/wrench', 'geometry_msgs/msg/WrenchStamped'), anchor = node.publisher('~/equilibrium_pose', 'geometry_msgs/msg/PoseStamped');
     anchor.msg.pose.position = { x: HOME.x, y: HOME.y, z: HOME.z };
@@ -94,7 +96,7 @@ export default defineChallenge({
     };
     const crate = sim.body('crate'), crateHook = sim.equality('crate'), tug = sim.joint('tug'), rod = sim.joint('rod'), tugHook = sim.equality('tug'), tugMotor = sim.actuator('tug');
     const face = viz.face(sim.body('arm_base'), v(...model.face), 0.04);
-    const ring = viz.zone('ball', v(OFF + R, 0, 0), HOME), touch = viz.arrow('force', { scale: 0.012, unit: 'N', width: 0.012 });
+    const ring = viz.zone('ball', v(OFF + R, 0, 0), HOME), touch = viz.arrow('force', { scale: 0.012, width: 0.012 });
     const across = viz.spring('steel', { radius: 0.02, turns: 10 }), along = viz.spring('steel', { radius: 0.02, turns: 10 });
     const gauge = hud.gauge({ label: 'Push felt', unit: 'N', min: 0, max: 40, goal: [0, OUCH], color: 'force' });
     const plot = hud.plot({ label: 'Hand off its place', unit: 'cm', min: -12, max: 12, seconds: 8, goal: [-100 * OFF, 100 * OFF], lines: [{ label: 'Sideways', color: 'signal' }, { label: 'Up-down', color: 'velocity' }] });
@@ -111,8 +113,9 @@ export default defineChallenge({
         crate.place(tip.pos);
         crateHook.active = true;
       } else if (turn > 0) crate.place(SHELF);
+      visitors.side.joint.pos = visitors.side.motor.ctrl = pull === 'tug' ? -AWAY : 0; // the cart needs the room
+      tug.pos = AWAY;
       if (pull === 'tug') {
-        visitors.side.joint.pos = visitors.side.motor.ctrl = -AWAY;
         tug.pos = tip.pos.x - HOME.x;
         rod.pos = Math.asin((tip.pos.z - HOME.z) / 0.48); // the rod points at the hand
         tug.vel = rod.vel = 0;
@@ -199,11 +202,11 @@ export default defineChallenge({
     s.say('A soft spring sideways gives way. Damping stops the swinging.');
     yield s.all(s.set('sideways', 60, 1), s.set('damping', 30, 1));
     yield s.until(() => s.run.turn() > 0, 20);
-    s.say('The crate pulls down: stiff up-down, still soft sideways.');
-    yield s.set('upright', 600, 1);
+    s.say('The cart pulls sideways: stiff there, soft towards the visitor above.');
+    yield s.all(s.set('sideways', 600, 1), s.set('upright', 60, 1));
     yield s.until(() => s.run.turn() > 1, 20);
     s.say('Now the directions change places, so the springs do too.');
-    yield s.all(s.set('sideways', 600, 1), s.set('upright', 60, 1));
+    yield s.all(s.set('sideways', 60, 1), s.set('upright', 600, 1));
     yield s.until(() => s.run.turn() > 2, 20);
   },
 });

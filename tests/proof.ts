@@ -5,13 +5,14 @@ import { live, loadMujoco } from '../src/core/mujoco.ts';
 import { Rng } from '../src/core/rng.ts';
 import { loadFiles, Session } from '../src/core/session.ts';
 import type { Files } from '../src/core/session.ts';
-import { loadChallenge } from '../src/packs/registry.ts';
+import { allEntries, loadChallenge } from '../src/packs/registry.ts';
 import type { Entry } from '../src/packs/registry.ts';
 
 /**
  * The automated proof: what every challenge must do before a person plays it.
  * One challenge only: `npm run proof -- -t l1/torque`.
  * The four files proof-*.test.ts share the challenges out, so that they run in parallel.
+ * PACKS="l1 l8a" keeps to those packs. SHARD=2/3 is the second of three machines.
  */
 const IDLE = 20, MONKEY = 30, SEEDS = [1, 2, 3], SOLVE = 120, CYCLES = 40, WARM_UP = 10;
 const FRAME = 1 / 60, SLOW_FRAME = 1 / 20, AFTER = 2;
@@ -167,7 +168,7 @@ function checkWords(challenge: AnyChallenge): string[] {
   return wrong;
 }
 
-export const prove = (entries: Entry[]) => describe.each(entries.map((e) => ({ id: e.id, name: `${e.pack}/${e.id}` })))('$name', ({ id, name }) => {
+const prove = (entries: Entry[]) => describe.each(entries.map((e) => ({ id: e.id, name: `${e.pack}/${e.id}` })))('$name', ({ id, name }) => {
   let challenge: AnyChallenge, files: Files;
 
   const enter = async () => {
@@ -277,3 +278,11 @@ export const prove = (entries: Entry[]) => describe.each(entries.map((e) => ({ i
     if (live.objects !== before) failWith(`${name} leaves ${live.objects - before} MuJoCo objects behind`, 'free what `start` creates with `own`.');
   });
 });
+
+/** One of the four files' share of the challenges. */
+export function provePart(part: number): void {
+  const packs = (process.env.PACKS ?? '').split(' ').filter(Boolean), [shard, shards] = (process.env.SHARD ?? '1/1').split('/').map(Number);
+  const mine = allEntries().filter((e) => packs.length === 0 || packs.includes(e.pack)).filter((_, i) => i % (4 * shards) === 4 * (shard - 1) + part);
+  if (mine.length > 0) prove(mine);
+  else test.skip('no challenge for this file', () => {});
+}
