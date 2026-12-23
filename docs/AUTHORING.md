@@ -92,9 +92,9 @@ Read `controls.name.value`. Set `controls.name.enabled = false` to grey one out.
 | `choice` | `options: { id: 'Label' } value rebuild?` | the id | `s.set('x', 'id')` |
 | `pad` | `keys?: 'wasd' \| 'arrows'` | `{ x, y }`, -1 to 1 | `s.set('x', { x: 0, y: 1 }, seconds)`, then set it back to 0 |
 | `handle` | `at: [x, y, z]`, a range for each free axis `x? y? z?`, `geoms? knob?` | world point | `s.set('x', [0, 0, 1], seconds)` |
-| `grab` | `bodies: { bodyName: 'Label' } maxForce arrowScale?` | `{ body, target, point, force }`; `body` is null when free | `s.drag('x', 'bodyName', [0, 0, 1], seconds)`, then `s.drop('x')` |
+| `grab` | `bodies: { bodyName: 'Label' } maxForce plane? arrowScale?` | `{ body, target, point, force }`; `body` is null when free | `s.drag('x', 'bodyName', [0, 0, 1], seconds)`, then `s.drop('x')` |
 
-`spring` lets a slider jump back when released. A `handle` is only a point: your `step` must move something to it. `geoms` makes parts of the machine draggable as well as the knob. Give a control a key whenever you can. Handles and grabs work with the keyboard by themselves.
+`spring` lets a slider jump back when released. A `handle` is only a point: your `step` must move something to it. `geoms` makes parts of the machine draggable as well as the knob. Give a control a key whenever you can. Handles and grabs work with the keyboard by themselves. A `grab` is dragged in an upright plane, or a level one from a steep camera; set `plane: 'level'` for what turns or slides flat.
 
 ## Sim handles
 
