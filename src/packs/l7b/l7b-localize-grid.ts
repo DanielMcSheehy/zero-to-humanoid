@@ -1,7 +1,7 @@
 import { QOS } from '@kit';
 import type { RosNode } from '@kit';
 import { Tiles } from './l7b-plan-draw.ts';
-import { clear, GridMap, inside } from './l7b-plan-map.ts';
+import { GridMap, inside } from './l7b-plan-map.ts';
 import type { Box } from './l7b-plan-map.ts';
 import type { Base, Fan, Pose } from './l7b-localize-rover.ts';
 
@@ -125,9 +125,3 @@ export function rightShare(grid: VoteMap, truth: Uint8Array): number {
   }
   return right / all;
 }
-
-/** Can the lidar see this point now? */
-export const sees = (boxes: readonly Box[], at: Readonly<Pose>, x: number, y: number, { view, reach }: Fan): boolean => {
-  const dx = x - at.x, dy = y - at.y, off = Math.atan2(dy, dx) - at.yaw;
-  return Math.hypot(dx, dy) < reach && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < (view * Math.PI) / 360 && clear(boxes, at, { x, y }, 0);
-};

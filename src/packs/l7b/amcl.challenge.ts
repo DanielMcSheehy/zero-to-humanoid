@@ -1,195 +1,265 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three';
-import { bench, defineChallenge, QOS, QUANTITY, v } from '@kit';
+import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, SphereGeometry } from 'three';
+import { bench, defineChallenge, Quaternion, QUANTITY, v } from '@kit';
 import { serveMap } from './l7b-follow-base.ts';
-import { Bars, goalMark } from './l7b-plan-draw.ts';
-import { boxGeoms, gridFrom, wallsOf } from './l7b-plan-map.ts';
-import { Claw, CLAW, CLAW_WELD } from './l7b-localize-claw.ts';
+import { boxGeoms } from './l7b-plan-map.ts';
+import { CLAW, CLAW_WELD } from './l7b-localize-claw.ts';
 import { Cloud, RangeTable } from './l7b-localize-particles.ts';
-import { roomy, route } from './l7b-localize-route.ts';
-import { Autopilot, Base, compose, lidarRover, mapFrame, roverParts, seenFrom, steer, teleop, truePose, turned, WALL_HEIGHT } from './l7b-localize-rover.ts';
+import { COLS, look, open, PARTS, plan, ROOM, roomAt, ROWS, roomX, roomY, WAYS } from './l7b-localize-rooms.ts';
+import { Base, lidarRover, roverParts, truePose, turned, WALL_HEIGHT } from './l7b-localize-rover.ts';
 import type { Fan, Pose } from './l7b-localize-rover.ts';
 
-/** Turned by half a turn it looks the same, except for the block in the far right corner. */
-const ROOM = [
-  '#################',
-  '#......#.......##',
-  '#......#........#',
-  '#......#........#',
-  '#...............#',
-  '#...............#',
-  '#...............#',
-  '#........#......#',
-  '#........#......#',
-  '#........#......#',
-  '#################',
-];
-const WALLS = wallsOf(gridFrom(ROOM, 0.1), 0.004);
-const FAN: Fan = { rays: 36, view: 360, reach: 0.45, noise: 0.006 };
-const START: Pose = { x: -0.5, y: 0.3, yaw: -90 * (Math.PI / 180) };
-/** The crane goes from the dock to its twin on the other side, where the lidar sees just the same. */
-const DOCK = { x: 0.25, y: -0.35 }, TWIN = { x: -0.25, y: 0.35 };
-const MOST = 4000, SURE = 0.07; // guesses, metres
+const FAN: Fan = { rays: 36, view: 360, reach: 0.22, noise: 0.004 }; // no further than the walls of one room
+const HALF_X = (COLS * ROOM) / 2, HALF_Y = (ROWS * ROOM) / 2;
+/** Rooms that look the same, and how many rooms the battery lasts. Every round has another way that tells them apart. */
+const ROUNDS = [{ rooms: [2, 4, 14, 16], legs: 1 }, { rooms: [0, 7, 9], legs: 2 }, { rooms: [8, 10, 23], legs: 2 }] as const;
+const MOST = 3000, ALIVE = 0.02; // guesses; share of them that makes a place count
+const FLOOR = 0.028, TOP = 0.066, HIGH = 0.45, OUT = 0.19; // heights: rover, magnet above it, crane at rest, rover above the roof
+const ROOF = WALL_HEIGHT + 0.006, MAP = ROOF + 0.004;
+const FLOORS = Array.from({ length: COLS * ROWS }, (_, i) => ({ x: roomX(i), y: roomY(i) }));
 let table: RangeTable | undefined; // the same for every attempt
 
-export default defineChallenge({
-  hook: 'The rover has the map, but not the little "you are here" arrow.',
-  goal: 'Drive until all guesses agree, then send it to the dock. Do it again.',
-  why: 'Nav2 finds a robot on its map with AMCL. When someone carries the robot away, it must start guessing anew.',
-  hints: [
-    'Each arrow is a guess: place and heading. Guesses move with the wheels; bad ones die.',
-    'Two groups left? The room looks the same from both ends. Visit the far right corner.',
-    'After the crane, the guesses are sure and wrong. Scatter them, then drive around again.',
-  ],
-  simplified: 'The lidar here reaches only 45 cm, and the crane rides on invisible rails.',
-  camera: { from: [0, -0.9, 1.7], look: [0, 0, 0] },
-  mat: { size: [1.8, 1.2] },
-  controls: {
-    drive: { type: 'pad', label: 'Drive', keys: 'arrows' },
-    scatter: { type: 'tap', label: 'Scatter', key: 'KeyG' },
-    dock: { type: 'tap', label: 'To the dock', key: 'Space' },
-  },
-  mjcf: bench(`<worldbody>${boxGeoms(WALLS, WALL_HEIGHT)}${lidarRover(START, -90, FAN)}${CLAW}</worldbody>${CLAW_WELD}${roverParts(FAN)}`),
-  start({ sim, controls, viz, hud, ros, rng, tell, fail, sfx }) {
-    const base = new Base({ sim, ros, rng, fan: FAN, wear: [0.02, -0.01] }), { rover } = base, claw = new Claw(sim);
-    const pilot = new Autopilot(ros, 0.28), steering = teleop(ros, controls.drive, 0.32);
-    const face = viz.face(sim.body('rover_head'), v(0, -0.012, 0.004), 0.027), dock = goalMark(viz.zone('disc', v(0.09, 0.09, 0.02), v(DOCK.x, DOCK.y, 0.02)), 0.09, 0.02);
-    const amcl = mapFrame(ros, '/amcl'), frame: Pose = { x: 0, y: 0, yaw: 0 }, origin: Pose = { x: 0, y: 0, yaw: 0 };
-    table ??= new RangeTable(WALLS, 0.85, 0.55, FAN.reach);
-    const cloud = new Cloud(MOST, table, rng), last: Pose = { ...base.odom };
-    const said = amcl.node.publisher('/amcl_pose', 'geometry_msgs/msg/PoseWithCovarianceStamped');
-    said.msg.header.frame_id = 'map';
-    serveMap(ros, WALLS, { x: 0.85, y: 0.55 });
-    amcl.node.subscribe('/map', 'nav_msgs/msg/OccupancyGrid', null, QOS.latched);
-    // The real AMCL also waits until the robot has moved a little: the same view twice tells nothing new.
-    amcl.node.subscribe('/scan', 'sensor_msgs/msg/LaserScan', () => {
-      const { odom } = base;
-      if (claw.busy || (Math.hypot(odom.x - last.x, odom.y - last.y) < 0.03 && Math.abs(turned(odom.yaw - last.yaw)) < 0.25)) return;
-      cloud.update(last, odom, base);
-      Object.assign(last, odom);
-      compose(cloud.best, seenFrom(odom, origin, frame), frame);
-      amcl.send(frame);
-      const { pose, covariance } = said.msg.pose;
-      pose.position.x = cloud.best.x;
-      pose.position.y = cloud.best.y;
-      pose.orientation.z = Math.sin(cloud.best.yaw / 2);
-      pose.orientation.w = Math.cos(cloud.best.yaw / 2);
-      covariance[0] = covariance[7] = cloud.spread ** 2 / 2;
-      said.publish();
-    }, { reliability: 'best_effort' });
-    amcl.node.service('/reinitialize_global_localization', 'std_srvs/srv/Empty', () => cloud.scatter());
-    const anew = ros.node('/player_panel').client('/reinitialize_global_localization', 'std_srvs/srv/Empty');
+const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 
-    const marks = viz.add(new InstancedMesh(new BufferGeometry(), new MeshBasicMaterial({ color: QUANTITY.signal, transparent: true, opacity: 0.6, depthWrite: false, side: 2 }), MOST));
-    marks.geometry.setAttribute('position', new BufferAttribute(new Float32Array([0.016, 0, 0, -0.009, 0.0075, 0, -0.009, -0.0075, 0]), 3));
+export default defineChallenge({
+  hook: 'The rover is under this roof. Several rooms look just like its own.',
+  goal: 'Drive room by room until only one guess fits, before the battery is empty.',
+  why: 'Nav2 finds a robot on its map with AMCL. A lost robot drives on until only one place fits what it sees.',
+  hints: [
+    'All guesses drive along. Each one expects the walls of its own next room.',
+    'Compare the rooms next to the guesses. A way where all look alike tells nothing.',
+    'Which walls would each guess see one room further? Go where that differs.',
+  ],
+  simplified: 'The lidar here reaches only 22 cm and a compass gives the heading. The crane rides on invisible rails.',
+  camera: { from: [0, -0.85, 1.7], look: [0, 0.01, 0.1] },
+  mat: { size: [1.75, 1.25] },
+  controls: { drive: { type: 'pad', label: 'One room further', keys: 'arrows' } },
+  mjcf: bench(`<worldbody>${boxGeoms(PARTS, WALL_HEIGHT)}${lidarRover({ x: roomX(ROUNDS[0].rooms[1]), y: roomY(ROUNDS[0].rooms[1]) }, 90, FAN)}${CLAW}
+    <geom type="box" size="${HALF_X + 0.02} ${HALF_Y + 0.02} .003" pos="0 0 ${ROOF - 0.003}" contype="0" conaffinity="0" material="shell"/>
+    ${PARTS.map(({ x, y, hx, hy }) => `<geom type="box" size="${hx} ${hy} .002" pos="${x} ${y} ${ROOF + 0.002}" contype="0" conaffinity="0" material="graphite"/>`).join('')}
+  </worldbody>${CLAW_WELD}${roverParts(FAN)}`),
+  start({ sim, controls, viz, hud, ros, rng, tell, fail, sfx }) {
+    const base = new Base({ sim, ros, rng, fan: FAN, wear: [0.004, -0.002] }), { rover, odom } = base;
+    const claw = sim.body('claw'), weld = sim.equality('claw'), face = viz.face(sim.body('rover_head'), v(0, -0.012, 0.004), 0.027);
+    table ??= new RangeTable(PARTS, HALF_X + 0.02, HALF_Y + 0.02, FAN.reach);
+    const cloud = new Cloud(MOST, table, rng, COLS * ROWS, roomAt), { groups } = cloud, last: Pose = { ...odom };
+    // The first attempt has a fixed order; later ones shuffle the rounds and always hide the rover somewhere else.
+    const rounds = ROUNDS.map((r) => ({ ...r, key: rng.next() })).sort((a, b) => a.key - b.key).map(({ rooms, legs }) => ({ rooms, legs, at: rooms[Math.floor(rng.next() * rooms.length)] }));
+
+    const amcl = ros.node('/amcl'), said = amcl.publisher('/amcl_pose', 'geometry_msgs/msg/PoseWithCovarianceStamped');
+    said.msg.header.frame_id = 'map';
+    serveMap(ros, PARTS, { x: HALF_X, y: HALF_Y });
+    // Every guess moves with the wheels. The real AMCL weighs them, too, only once per 25 cm of way.
+    amcl.subscribe('/scan', 'sensor_msgs/msg/LaserScan', () => {
+      if (phase !== 'drive') return;
+      cloud.move(last, odom);
+      Object.assign(last, odom);
+    }, { reliability: 'best_effort' });
+    const legs = ros.node('/leg_driver').publisher('/cmd_vel', 'geometry_msgs/msg/Twist');
+
+    // Guesses are arrows; dots show the last scan as each place would have made it. Red ones do not fit the map.
+    const marks = viz.add(new InstancedMesh(new BufferGeometry(), new MeshBasicMaterial({ color: QUANTITY.signal, transparent: true, opacity: 0.5, depthWrite: false, side: 2 }), MOST));
+    marks.geometry.setAttribute('position', new BufferAttribute(new Float32Array([0.014, 0, 0, -0.008, 0.0065, 0, -0.008, -0.0065, 0]), 3));
     marks.instanceMatrix.setUsage(DynamicDrawUsage);
     marks.frustumCulled = false;
-    const m = new Matrix4(), path = viz.add(new Bars(40, 'goal', 0.006, 0.01)), ghost = viz.ghost(rover), up = v(0, 0, 1);
-    const spread = hud.gauge({ label: 'Guesses lie apart', unit: 'cm', min: 0, max: 90, color: 'signal', goal: [0, SURE * 100] });
-    const number = hud.gauge({ label: 'Number of guesses', min: 0, max: MOST, color: 'signal', digits: 0 });
-    const grid = roomy(34, 22, 0.05, WALLS);
+    const dots = viz.add(new InstancedMesh(new SphereGeometry(0.0065, 8, 6), new MeshBasicMaterial(), COLS * ROWS * FAN.rays));
+    dots.frustumCulled = false;
+    dots.count = 0;
+    const good = new Color(QUANTITY.signal), bad = new Color(QUANTITY.danger), m = new Matrix4(), tags = [0, 1, 2, 3, 4].map(() => viz.label('', 'signal'));
+    const fits = hud.gauge({ label: 'Rooms that fit', min: 0, max: 6, digits: 0, color: 'signal', goal: [0, 1] });
+    const left = hud.gauge({ label: 'Battery: rooms to go', min: 0, max: 2, digits: 0, color: 'energy' });
 
-    const here: Pose = { x: 0, y: 0, yaw: 0 };
-    let phase: 'drive' | 'dock' | 'wait' | 'carry' | 'done' = 'drive', round = 0, t = 0;
-    const enter = (next: typeof phase) => { phase = next; t = 0; steering(next === 'drive'); };
-    let told = false;
+    const at = v(0, 0, 0), size = v(1, 1, 1), up = v(0, 0, 1), quat = new Quaternion(), here: Pose = { x: 0, y: 0, yaw: 0 }, target = { x: 0, y: 0, yaw: 0 };
+    let phase: 'hide' | 'match' | 'choose' | 'drive' | 'lift' | 'done' = 'hide', t = 0, round = 0, battery = 0, room = 0, places: number[] = [], ready = true, stale = true, sorted = false, quiet = 0;
+    const enter = (next: typeof phase) => { phase = next; t = 0; };
+    const alive = () => { places = []; for (let i = 0; i < groups.length; i++) if (groups[i].share > ALIVE) places.push(i); };
+    const hide = () => {
+      room = rounds[round].at;
+      battery = rounds[round].legs;
+      weld.active = false;
+      claw.place(at.set(0, 0, 9)); // out of sight, its shadow too
+      rover.place(at.set(roomX(room), roomY(room), FLOOR), quat.setFromAxisAngle(up, Math.PI / 2));
+      sim.forward();
+      Object.assign(last, truePose(rover, odom));
+      cloud.scatter(odom.yaw, FLOORS, ROOM - 0.06);
+      alive();
+      dots.count = 0;
+      stale = true;
+      enter('hide');
+    };
+    hide();
+
+    /** Lays the last scan onto every place that is still possible. */
+    const compare = () => {
+      let n = 0;
+      for (const g of groups) {
+        if (g.share < 0.01) continue;
+        for (let k = 0; k < FAN.rays; k++) {
+          const angle = g.yaw + base.angles[k], expected = table!.at(g.x, g.y, angle), seen = Math.min(FAN.reach, base.ranges[k]);
+          if (Math.min(seen, expected) > FAN.reach - 0.005) continue; // nothing there, and nothing expected
+          const off = Math.abs(seen - expected) > 0.045, r = Math.min(seen, off && seen >= FAN.reach ? expected : seen);
+          dots.setMatrixAt(n, m.makeTranslation(g.x + r * Math.cos(angle), g.y + r * Math.sin(angle), MAP + 0.004));
+          dots.setColorAt(n++, off ? bad : good);
+        }
+      }
+      dots.count = n;
+      dots.instanceMatrix.needsUpdate = true;
+      if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
+    };
+    /** One room that way, by odometry and compass. Returns true on arrival. */
+    const drive = () => {
+      const { linear, angular } = legs.msg, dx = target.x - odom.x, dy = target.y - odom.y;
+      const ahead = dx * Math.cos(target.yaw) + dy * Math.sin(target.yaw), aside = dy * Math.cos(target.yaw) - dx * Math.sin(target.yaw);
+      const off = turned(target.yaw + Math.max(-0.3, Math.min(0.3, 5 * aside)) - odom.yaw), there = ahead < 0.004;
+      linear.x = there || Math.abs(off) > 0.3 ? 0 : Math.min(0.4, 0.03 + 4 * ahead);
+      angular.z = there ? 0 : Math.max(-6, Math.min(6, 9 * off));
+      legs.publish();
+      return there;
+    };
     return {
-      phase: () => phase, round: () => round, sure: () => cloud.spread < SURE, spread: () => cloud.spread, best: cloud.best,
+      phase: () => phase, round: () => round, places: () => places, battery: () => battery,
       step(dt) {
         t += dt;
-        claw.step(dt);
+        quiet -= dt;
         base.step(dt);
-        const free = phase === 'drive';
-        controls.drive.enabled = controls.scatter.enabled = free;
-        controls.dock.enabled = free && cloud.spread < SURE;
-        if (free) {
-          if (controls.scatter.value) {
-            anew.call({});
-            sfx('pop');
+        controls.drive.enabled = phase === 'choose' || phase === 'match'; // an early push counts as soon as the guesses are sorted
+        const { x, y } = controls.drive.value;
+        if (Math.hypot(x, y) < 0.3) ready = true;
+        switch (phase) {
+          case 'hide':
+            if (t > 1) enter('match');
+            break;
+          case 'match': {
+            // First the scan on every guess, then the ones it does not fit die.
+            if (stale) {
+              stale = false;
+              sorted = false;
+              compare();
+              sfx('tap');
+            }
+            if (t > 0.9 && !sorted) {
+              sorted = true;
+              const before = places.length, first = battery === rounds[round].legs;
+              for (const i of places) if (look(i) !== look(room)) viz.puff(at.set(roomX(i), roomY(i), MAP), undefined, { count: 5 });
+              cloud.weigh(base);
+              alive();
+              compare();
+              sfx('pop');
+              const pose = said.msg.pose.pose, best = groups[places[0]];
+              pose.position.x = best.x;
+              pose.position.y = best.y;
+              said.publish();
+              if (!first && places.length === before && battery > 0) tell('Every guess expected just this view, so none died. Look for a way where they differ.');
+            }
+            if (t < 1.3) break;
+            if (places.length === 1) {
+              enter('lift');
+              sfx('whoosh');
+            } else if (battery === 0) {
+              enter('done');
+              face.mood = 'dizzy';
+              fail(`Battery empty, and ${places.length} rooms still fit: they looked alike on that way. Go where they would differ.`);
+            } else enter('choose');
+            break;
           }
-          if (!told && cloud.spread < SURE) {
-            told = true;
-            tell('The guesses agree, so AMCL can say on /amcl_pose where the rover is. Send it to the dock.');
+          case 'choose': {
+            if (!ready || Math.hypot(x, y) < 0.6) break;
+            const way = Math.abs(x) > Math.abs(y) ? (x > 0 ? 1 : 3) : y > 0 ? 0 : 2;
+            if (!open(room, way)) {
+              if (quiet <= 0) tell('There is a wall on that side. All guesses agree on that.');
+              quiet = 2;
+              ready = false;
+              break;
+            }
+            ready = false;
+            battery--;
+            room += WAYS[way].by;
+            Object.assign(target, { x: roomX(room), y: roomY(room), yaw: Math.atan2(WAYS[way].y, WAYS[way].x) });
+            dots.count = 0;
+            sfx('whoosh', 0.5);
+            enter('drive');
+            break;
           }
-          if (!controls.dock.value || cloud.spread >= SURE) return;
-          const plan = route(grid, cloud.best, DOCK);
-          plan.push(DOCK);
-          path.path(plan);
-          pilot.go(plan);
-          sfx('whoosh');
-          enter('dock');
-        } else if (phase === 'dock' && (!pilot.driving || t > 14)) {
-          if (pilot.driving) pilot.stop();
-          const { x, y } = rover.pos;
-          if (Math.hypot(x - DOCK.x, y - DOCK.y) > 0.07) {
-            enter('done');
-            face.mood = 'dizzy';
-            return fail(round === 0 ? 'All guesses agreed on the wrong place. First visit the far right corner, which has no twin.'
-              : 'Sure, but wrong: the guesses never left the old place. Scatter them after the crane.');
+          case 'drive':
+            if (!drive() || t < 0.3) break;
+            cloud.move(last, odom);
+            Object.assign(last, odom);
+            alive();
+            stale = true;
+            enter('match');
+            break;
+          case 'lift': {
+            // The crane reaches through the roof where the guesses say.
+            const { x: cx, y: cy } = groups[places[0]], low = FLOOR + TOP;
+            const z = t < 0.7 ? HIGH + (low - HIGH) * ease(t / 0.6) : low + OUT * ease((t - 0.7) / 0.7);
+            claw.place(at.set(cx, cy, z), quat.setFromAxisAngle(up, truePose(rover, here).yaw));
+            if (t > 0.65 && !weld.active) {
+              if (Math.hypot(here.x - cx, here.y - cy) > 0.06) {
+                enter('done');
+                fail('The crane reached into an empty room.');
+                break;
+              }
+              weld.active = true;
+            }
+            if (t > 1.4 && face.mood !== 'happy') {
+              face.mood = 'happy';
+              viz.pop('Found!', rover.pos, 'goal');
+              sfx('ding');
+            }
+            if (t < 2.2) break;
+            round++;
+            if (round === rounds.length) enter('done');
+            else {
+              face.mood = 'calm';
+              viz.puff(rover.pos, undefined, { count: 10 });
+              tell(`Hidden again. The battery lasts for ${rounds[round].legs === 1 ? 'one room' : `${rounds[round].legs} rooms`}.`);
+              hide();
+            }
           }
-          path.wipe();
-          dock.fill = ++round / 2;
-          viz.pop(round === 1 ? 'Docked' : 'Docked again', rover.pos, 'goal');
-          sfx('ding');
-          face.mood = 'happy';
-          enter(round === 2 ? 'done' : 'wait');
-        } else if (phase === 'wait' && t > 1) {
-          truePose(rover, here);
-          claw.carry({ ...TWIN, yaw: turned(here.yaw + Math.PI) });
-          tell('The crane takes the rover. Its wheels feel nothing, so its guesses stay.');
-          face.mood = 'worried';
-          sfx('whoosh');
-          enter('carry');
-        } else if (phase === 'carry' && !claw.busy && t > 3.4) enter('drive');
+        }
       },
-      progress: () => (round + (round < 2 ? 0.7 * Math.max(0, 1 - cloud.spread / 0.6) * +(phase === 'drive' || phase === 'dock') : 0)) / 2,
+      progress: () => (round === rounds.length ? 1 : (round + (phase === 'lift' ? 0.8 : 0)) / rounds.length),
       frame() {
-        for (let i = 0; i < cloud.count; i++) marks.setMatrixAt(i, m.makeRotationZ(cloud.yaw[i]).setPosition(cloud.x[i], cloud.y[i], 0.006));
+        size.setScalar(cloud.count > 1500 ? 1 : 2.2); // few guesses are drawn larger
+        for (let i = 0; i < cloud.count; i++) marks.setMatrixAt(i, m.makeRotationZ(cloud.yaw[i]).scale(size).setPosition(cloud.x[i], cloud.y[i], MAP));
         marks.count = cloud.count;
         marks.instanceMatrix.needsUpdate = true;
-        ghost.visible = cloud.spread < SURE;
-        ghost.position.set(cloud.best.x, cloud.best.y, 0.03);
-        ghost.quaternion.setFromAxisAngle(up, cloud.best.yaw);
-        spread.set(cloud.spread * 100);
-        number.set(cloud.count);
-        if (phase === 'drive') face.mood = cloud.spread < SURE ? 'calm' : 'worried';
+        for (let k = 0; k < tags.length; k++) {
+          const g = groups[places[k]];
+          tags[k].visible = places.length <= tags.length && k < places.length && phase !== 'lift' && phase !== 'done';
+          if (tags[k].visible) tags[k].number(100 * g.share, '%').at(at.set(g.x, g.y + 0.07, MAP));
+        }
+        fits.set(places.length);
+        left.set(battery);
+      },
+      live(n) {
+        n.fit = places.length;
+        n.legs = battery;
+        n.guesses = cloud.count;
+        n.chance = 1 / Math.max(1, places.length);
+        n.round = Math.min(round, rounds.length - 1) + 1;
       },
     };
   },
   *solution(s) {
-    const { run } = s, rover = s.sim.body('rover'), here: Pose = { x: 0, y: 0, yaw: 0 };
-    const tour = function* (spots: readonly (readonly [number, number])[]) {
-      for (const [x, y] of spots) {
-        for (let k = 0; k < 160 && Math.hypot(truePose(rover, here).x - x, here.y - y) > 0.05; k++) {
-          yield s.set('drive', steer(here, { x, y }));
-          yield s.wait(0.05);
-        }
+    const { run } = s;
+    const lines = [
+      'Each guess drives along. One way, their next rooms look different.',
+      'Look at the rooms next to the guesses: up, down, left, right.',
+      'Two may still look alike. Then the next step must tell them apart.',
+    ];
+    for (let round = 0; round < ROUNDS.length; round++) {
+      s.say(round === 0 ? 'Guesses everywhere. Only rooms with the same walls survive the first look.' : lines[2]);
+      while (run.round() === round) {
+        yield s.until(() => run.phase() === 'choose' || run.round() !== round);
+        if (run.round() !== round) break;
+        const { x, y } = WAYS[plan(run.places(), run.battery())];
+        yield s.wait(round === 0 ? 1.5 : 0.8);
+        s.say(lines[round]);
+        yield s.set('drive', { x, y });
+        yield s.wait(0.2);
+        yield s.set('drive', { x: 0, y: 0 });
+        yield s.until(() => run.phase() !== 'choose');
       }
-      yield s.set('drive', { x: 0, y: 0 });
-      yield s.wait(0.3);
-    };
-    /** Turns on the spot until the guesses agree. */
-    const look = function* () {
-      yield s.set('drive', { x: 0.8, y: 0 });
-      yield s.until(() => s.controls.dock.enabled);
-      yield s.set('drive', { x: 0, y: 0 });
-      yield s.wait(0.3);
-    };
-    s.say('Guesses everywhere. Drive: only those that fit the lidar survive.');
-    yield* tour([[-0.5, 0.1], [-0.3, 0.05]]);
-    s.say('Two groups: this room looks the same from both ends. Find what is different.');
-    yield* tour([[0.1, 0.05], [0.4, 0.05], [0.55, 0.15]]);
-    yield* look();
-    s.say('One group left. Now it knows where it is.');
-    yield s.tap('dock');
-    yield s.until(() => run.round() === 1);
-    yield s.until(() => run.phase() === 'carry');
-    yield s.until(() => run.phase() === 'drive');
-    s.say('Carried away. The guesses still sit at the dock: scatter them.');
-    yield s.wait(0.5);
-    yield s.tap('scatter');
-    yield* tour([[-0.25, 0.05], [0.1, 0.05], [0.4, 0.05], [0.55, 0.15]]);
-    yield* look();
-    yield s.tap('dock');
-    yield s.until(() => run.round() === 2);
+    }
   },
 });
