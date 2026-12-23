@@ -15,7 +15,7 @@ const START = 0.7; // from the lift to the pivot at the start: easy to pull, but
 const TRAY = LOAD - 0.305; // x of the robot
 
 export default defineChallenge({
-  hook: 'You can pull with 60 N. The heaviest ball and its lift weigh 144 N.',
+  hook: 'You pull with 60 newtons (N), enough for 6 kg. The last load is 144 N.',
   goal: 'Pull the plank down to lift each ball into the green tray.',
   why: 'A robot arm is a lever too: a longer one reaches further and moves faster, but its motors must work harder.',
   hints: ['Drag the yellow pivot, then pull again.', 'Too low? Move the pivot away from the ball. Too heavy? Move it closer.', 'Pivot to ball: about 0.9 m, then 0.6 m, then 0.35 m.'],

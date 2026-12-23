@@ -47,7 +47,7 @@ class Marks {
 export default defineChallenge({
   hook: 'Many times a second it tries dozens of moves, and drives the best one.',
   goal: 'Mix what "best" means: cross in time, then return without crowding people.',
-  why: 'Nav2 scores moves like this in its DWB controller. Tuning these weights is a real part of the job.',
+  why: 'Nav2 can drive a robot like this. Finding good weights is a real part of a robot engineer\'s job.',
   hints: [
     'Red moves hit something soon, so they are out. Your mix picks one of the others.',
     'In a corner only one wish counts: fast without a goal, or careful and going nowhere.',

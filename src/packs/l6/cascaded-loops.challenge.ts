@@ -26,7 +26,7 @@ const PALE = [0x8f95a8, 0x9dbbd8, 0x9cc4bf] as const; // the same rings between 
 export default defineChallenge({
   hook: 'Three loops share one small chip. Who gets to update most often?',
   goal: 'Hit all three posts without shaking. Then again with a weaker chip.',
-  why: 'Real joints do this: position about 1000 times a second, current 10 000 times and more.',
+  why: 'Real joints do this: position about 1000 times a second, current 10,000 times and more.',
   hints: [
     'Position asks for a speed, speed asks for a current, current sets the volts.',
     'An outer loop can only work if the loop inside has already done its job.',

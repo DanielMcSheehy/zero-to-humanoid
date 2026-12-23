@@ -15,7 +15,7 @@ const TABLE = 0.4, TRAY = TABLE + 0.2, RISE = 0.26;
 const rail = (z: number): Path => [[SOURCE, Y + 0.03, z], [0.58, Y + 0.03, z]];
 
 export default defineChallenge({
-  hook: 'One rail is quiet but weak. One is strong but noisy.',
+  hook: 'Two power rails: one is quiet but weak, one is strong but noisy.',
   goal: 'Drag the plugs so that ball and camera are steady while the crate is up.',
   why: 'Robots feed motors from switching converters, and give gyros, cameras and radios a small quiet LDO.',
   hints: ['See what shakes, and see which box gets hot.', 'An LDO burns off the extra 7 volts as heat. More current, more heat.', 'Motor on the strong rail below, gyro and camera on the quiet rail above.'],
