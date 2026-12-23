@@ -50,7 +50,8 @@ export interface Challenge<C extends ControlSpecs = ControlSpecs, R extends Run 
   hints: readonly [string, string?, string?];
   /** Declare what is not simulated by MuJoCo itself, in one plain sentence. */
   simplified?: string;
-  camera: { from: Point; look: Point; fov?: number };
+  /** `follow` names a body: the whole view slides along with it, level. */
+  camera: { from: Point; look: Point; fov?: number; follow?: string };
   /** Size of the mat in metres, and its grid spacing. Default 2.4 x 1.6 with 0.1. */
   mat?: { size: readonly [x: number, y: number]; grid?: number };
   seed?: number;

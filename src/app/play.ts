@@ -1,5 +1,5 @@
 import './play.css';
-import { Group } from 'three';
+import { Group, Vector3 } from 'three';
 import { loadFiles, Session } from '../core/session.ts';
 import type { SessionEvents } from '../core/session.ts';
 import type { AnyChallenge } from '../core/challenge.ts';
@@ -95,6 +95,8 @@ class Game implements Mounted {
   private readonly onBroken: (error: unknown) => void;
   private readonly abort = new AbortController();
   private readonly root = new Group();
+  /** Where the followed body started. */
+  private readonly home = new Vector3();
 
   private readonly session: Session;
   private readonly hands: Hands;
@@ -275,6 +277,10 @@ class Game implements Mounted {
     const { session } = this;
     this.root.add(session.viz.root);
     this.pointer.use(session);
+    if (session.followed) {
+      this.home.copy(session.followed.pos);
+      this.stage.follow(0, 0, Infinity);
+    }
     this.readouts.use(session.hud);
     this.confetti?.dispose();
     this.confetti = undefined;
@@ -306,6 +312,9 @@ class Game implements Mounted {
         this.confetti = undefined;
       }
       this.pointer.frame();
+      const { followed } = session;
+      // The view rests while something is dragged, or a dragged robot would run away from its own camera.
+      if (followed && !this.pointer.holding) stage.follow(followed.pos.x - this.home.x, followed.pos.y - this.home.y, real);
       const t2 = performance.now();
       stage.render();
       const t3 = performance.now();
