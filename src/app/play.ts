@@ -251,6 +251,8 @@ class Game implements Mounted {
 
     ready = true;
     this.attach();
+    this.session.frame();
+    stage.measure(this.session.viz.root, this.handleCorners());
     this.showSaved();
     this.fit();
     this.raf = requestAnimationFrame((now) => {
@@ -290,6 +292,17 @@ class Game implements Mounted {
     this.showResult();
     this.syncRos();
     if (this.inspector) this.openInspector();
+  }
+
+  /** How far the player can move the handles in the scene. */
+  private handleCorners(): Vector3[] {
+    const corners: Vector3[] = [];
+    for (const { spec, value } of Object.values(this.session.controls.live)) {
+      if (spec.type !== 'handle') continue;
+      const { x, y, z } = spec, at = value as Vector3;
+      for (let k = 0; k < 8; k++) corners.push(new Vector3(x?.[k & 1] ?? at.x, y?.[(k >> 1) & 1] ?? at.y, z?.[k >> 2] ?? at.z));
+    }
+    return corners;
   }
 
   private readonly frame = (now: number): void => {
