@@ -70,7 +70,7 @@ export default defineChallenge({
         ${SETS.flatMap((set, turn) => set.map(({ name, x, y, high, material, geoms }) => `
         <body name="${name}" pos="${turn ? x : FROM + x} ${turn ? 0.13 + y : y} ${(turn ? 0 : TABLE) + high + 0.0005}"><freejoint/>
           ${geoms.map((g) => `<geom ${g} material="${material}" friction=".7 .01 .002" condim="6" priority="1" solref=".006 1"/>`).join('')}</body>`)).join('')}
-      </worldbody>${crane.sections}`, { memory: '8M', timestep: 0.003 });
+      </worldbody>${crane.sections}`, { memory: '8M', timestep: 0.004 });
   },
 
   start({ sim, controls, viz, hud, tell, sfx }) {
@@ -215,7 +215,8 @@ class Skin {
   private static readonly SIDES = 36;
   /** Radius, height above the lowest tip, and how much the grains move it. */
   private static readonly PROFILE = [[0.066, 0.064, 0], [0.069, 0.048, 0.3], [0.067, 0.027, 0.8], [0.0625, 0.013, 1], [0.052, 0.0045, 1], [0.035, -0.0015, 1], [0.0175, -0.0025, 1], [0, -0.003, 1]] as const;
-  private readonly weights: Float64Array;
+  /** For each point, the grains that move it and how much. */
+  private readonly pulls: { c: number; w: number }[][] = [];
   constructor() {
     const { SIDES, PROFILE } = Skin, index: number[] = [];
     for (let r = 0; r < PROFILE.length - 1; r++) {
@@ -225,15 +226,11 @@ class Skin {
       }
     }
     const points = PROFILE.length * SIDES;
-    this.weights = new Float64Array(points * COLUMNS.length);
     for (let p = 0; p < points; p++) {
       const [r] = PROFILE[Math.floor(p / SIDES)], a = 2 * Math.PI * (p % SIDES) / SIDES;
-      let sum = 0;
-      for (let c = 0; c < COLUMNS.length; c++) {
-        const d = Math.hypot(r * Math.cos(a) - COLUMNS[c].x, r * Math.sin(a) - COLUMNS[c].y);
-        sum += this.weights[p * COLUMNS.length + c] = Math.exp(-((d / 0.011) ** 2));
-      }
-      for (let c = 0; c < COLUMNS.length; c++) this.weights[p * COLUMNS.length + c] /= sum;
+      const near = COLUMNS.map(({ x, y }) => Math.exp(-((Math.hypot(r * Math.cos(a) - x, r * Math.sin(a) - y) / 0.011) ** 2)));
+      const sum = near.reduce((total, w) => total + w);
+      this.pulls.push(near.map((w, c) => ({ c, w: w / sum })).filter(({ w }) => w >= 0.01));
     }
     const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(3 * points), 3));
     geometry.setIndex(index);
@@ -244,11 +241,10 @@ class Skin {
     const { SIDES, PROFILE } = Skin, { pos } = hand, xyz = this.mesh.geometry.attributes.position;
     for (let p = 0; p < xyz.count; p++) {
       const [r, high, follow] = PROFILE[Math.floor(p / SIDES)], a = 2 * Math.PI * (p % SIDES) / SIDES;
+      const pulls = this.pulls[p];
       let dx = 0, dy = 0, dz = 0;
-      for (let c = 0; c < grains.length; c++) {
-        const w = this.weights[p * grains.length + c];
-        if (w < 0.01) continue;
-        const { joints } = grains[c];
+      for (let k = 0; k < pulls.length; k++) {
+        const { c, w } = pulls[k], { joints } = grains[c];
         dx += w * joints[0].pos;
         dy += w * joints[1].pos;
         dz += w * joints[2].pos;
