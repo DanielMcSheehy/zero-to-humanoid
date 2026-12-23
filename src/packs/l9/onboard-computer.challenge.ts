@@ -24,7 +24,7 @@ export default defineChallenge({
     'Switch one job off, then the other on, half a step before the next thing in the way.',
   ],
   simplified: 'The computer load is a small model, and seeing is computed, not filmed. The robot knows its own state exactly.',
-  camera: { from: [0, -4, 2], look: [0, 0, 0.62] },
+  camera: { from: [START + 0.5, -2.9, 1.6], look: [START + 0.5, 0, 0.62], follow: 'torso' },
   mat: { size: [4.1, 1.6], grid: 0.25 },
   controls: {
     boxes: { type: 'toggle', label: 'See boxes', key: 'Digit1' },

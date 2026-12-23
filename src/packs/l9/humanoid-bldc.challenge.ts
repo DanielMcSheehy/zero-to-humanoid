@@ -27,7 +27,7 @@ export default defineChallenge({
     'The second roof is long: stop in front of it, let the coils turn blue, then go.',
   ],
   simplified: 'The coils heat up and cool down in seconds instead of minutes. The robot knows its own position and speed exactly.',
-  camera: { from: [0, -3.7, 1.4], look: [0, 0, 0.82] },
+  camera: { from: [START + 0.45, -3.3, 1.35], look: [START + 0.45, 0, 0.72], follow: 'torso' },
   mat: { size: [3.5, 1.4], grid: 0.25 },
   controls: {
     walk: { type: 'hold', label: 'Walk', key: 'ArrowRight' },
