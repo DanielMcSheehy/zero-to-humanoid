@@ -13,7 +13,7 @@ const DISC = v(0.12, -0.28, 0.03);
 
 export default defineChallenge({
   hook: 'Four arms, one hand to drag.',
-  goal: 'With a 6- or 7-axis arm, put the block on the green disc.',
+  goal: 'This goal is far too long for the card and must therefore be rejected by the proof of the pack. With a 6- or 7-axis arm, put the block on the green disc.',
   why: 'Every robot arm turns "hand there" into joint angles, many times a second.',
   hints: ['Drag the yellow knob; the arm follows.', 'Go down over the block, close the gripper, then lift.', 'Open the gripper just above the disc.'],
   camera: { from: [0.35, -1.45, 0.85], look: [0.12, 0, 0.32] },
