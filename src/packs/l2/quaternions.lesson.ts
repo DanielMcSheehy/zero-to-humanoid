@@ -154,8 +154,8 @@ export default defineLesson({
       seconds: 9, still: 5.4,
       formula: 'w^2 + x^2 + y^2 + z^2 = 1',
       numbers(_, t) {
-        const lie = 90 * DEG * track(t, [[0.6, 0], [2.6, 1], [3.6, 1], [5.2, 0.5], [7, 0.5], [8.6, 0]]), side = 55 * DEG * track(t, [[3.6, 0], [5.2, 1], [7, 1], [8.6, 0]]), s = Math.sin(60 * DEG);
-        return { w: 0.5, x: s * Math.sin(lie) * Math.cos(side), y: s * Math.sin(lie) * Math.sin(side), z: s * Math.cos(lie) };
+        const lie = 90 * DEG * track(t, [[0.6, 0.17], [2.6, 1], [3.6, 1], [5.2, 0.5], [7, 0.5], [8.6, 0.17]]), side = 55 * DEG * track(t, [[3.6, 0], [5.2, 1], [7, 1], [8.6, 0]]), s = Math.sin(60 * DEG);
+        return { w: 0.5, x: -s * Math.sin(lie) * Math.cos(side), y: s * Math.sin(lie) * Math.sin(side), z: s * Math.cos(lie) };
       },
       scene: {
         camera, mat: { size: [0.9, 0.7] }, mjcf: ball(0.13),
