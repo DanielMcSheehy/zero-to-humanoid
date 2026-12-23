@@ -1,7 +1,7 @@
 import type { ShaderMaterial } from 'three';
 import {
-  BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Material, Matrix4,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3,
+  BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Material, Matrix4,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector2, Vector3,
 } from 'three';
 import type { Contact } from '../core/contacts.ts';
 import type { ControlSet, GrabState, HandleSpec } from '../core/controls.ts';
@@ -213,31 +213,40 @@ export interface TrailOptions { beads?: number; every?: number; size?: number }
 
 const ZONE_VERTEX = `varying vec3 p; varying vec3 n; varying vec3 v;
   void main() { p = position; n = normalize(normalMatrix * normal); vec4 e = modelViewMatrix * vec4(position, 1.); v = normalize(-e.xyz); gl_Position = projectionMatrix * e; }`;
-const ZONE_FRAGMENT = `uniform vec3 color; uniform float time, fill, halfZ; varying vec3 p; varying vec3 n; varying vec3 v;
-  void main() {
-    float h = clamp(p.z / (2. * halfZ) + .5, 0., 1.);
-    float rim = pow(1. - abs(dot(n, v)), 2.);
-    float stripe = smoothstep(.42, .5, abs(fract((p.x + p.y + p.z) * 9. - time * .35) - .5));
-    float level = 1. - smoothstep(fill - .02, fill + .02, h);
-    gl_FragColor = vec4(color, .16 + .4 * rim + .12 * stripe + .32 * level * step(.001, fill));
-    #include <colorspace_fragment>
-  }`;
+/** Green alone is lost on a green mat, so white lines draw the edges, and a disc has a white floor with a green ring. */
+const ZONE_FRAGMENT = `uniform vec3 color, size; uniform float time, fill, halfZ, shape; varying vec3 p; varying vec3 n; varying vec3 v;
+void main() {
+  float h = clamp(p.z / (2. * halfZ) + .5, 0., 1.);
+  float facing = abs(dot(n, v)), rim = pow(1. - facing, 2.);
+  float stripe = smoothstep(.42, .5, abs(fract((p.x + p.y + p.z) * 9. - time * .35) - .5));
+  float level = (1. - smoothstep(fill - .02, fill + .02, h)) * step(.001, fill);
+  vec3 d = size - abs(p);
+  float r = length(p.xy), disc = step(1.5, shape), ground = disc * step(r, size.x * .985);
+  float edge = shape < .5 ? max(min(d.x, d.y), min(max(d.x, d.y), d.z)) : shape < 1.5 ? facing : mix(d.z, size.x - r, ground);
+  float across = length(fwidth(p)) * .7, turning = fwidth(facing), px = disc < .5 && shape > .5 ? turning : across;
+  float line = (1. - smoothstep(1.5 * px, 3. * px, edge)) * (1. - ground);
+  float inside = ground * (1. - smoothstep(.72, .75, r / size.x)) * (1. - step(.001, fill) * .7);
+  float alpha = .2 + .4 * rim + .12 * stripe + .32 * level;
+  alpha = mix(alpha, mix(.7, .5, inside), ground);
+  gl_FragColor = vec4(mix(color, vec3(1.), max(line, inside)), max(alpha, .9 * line));
+  #include <colorspace_fragment>
+}`;
 
 /** A see-through place to reach. */
 export class Zone extends Visual<Mesh<BufferGeometry, MeshBasicMaterial>> {
   /** Engine: what this one zone tells the shader. */
-  readonly uniforms: { color: { value: Color }; time: { value: number }; fill: { value: number }; halfZ: { value: number } };
+  readonly uniforms: { color: { value: Color }; time: { value: number }; fill: { value: number }; halfZ: { value: number }; size: { value: Vector3 }; shape: { value: number } };
   private readonly half: Vector3;
   private readonly shape: ZoneShape;
   constructor(shape: ZoneShape, size: Vec3, pos: Vec3) {
     const { x, y, z } = size;
     const geometry = shape === 'box' ? softBox(x, y, z)
       : shape === 'ball' ? new SphereGeometry(x, 40, 28)
-      : new CylinderGeometry(x, x, 2 * z, 48, 1, true).rotateX(Math.PI / 2);
+      : discGeometry(x, z);
     // three.js gives every new ShaderMaterial its own program once the last one is freed. A built-in material
     // with another shader inside finds the compiled program again after a restart.
     const material = new MeshBasicMaterial({ transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
-    const uniforms = { color: { value: new Color(QUANTITY.goal) }, time: { value: 0 }, fill: { value: 0 }, halfZ: { value: shape === 'ball' ? x : z } };
+    const uniforms = { color: { value: new Color(QUANTITY.goal) }, time: { value: 0 }, fill: { value: 0 }, halfZ: { value: shape === 'ball' ? x : z }, size: { value: new Vector3(x, y, z) }, shape: { value: ['box', 'ball', 'disc'].indexOf(shape) } };
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = ZONE_VERTEX;
@@ -261,6 +270,12 @@ export class Zone extends Visual<Mesh<BufferGeometry, MeshBasicMaterial>> {
     return Math.abs(dx) <= half.x && Math.abs(dy) <= half.y && Math.abs(dz) <= half.z;
   }
 }
+/** A wall and a floor just above its lower edge, which often lies on the mat. */
+function discGeometry(radius: number, half: number): BufferGeometry {
+  const floor = Math.min(0.003, half) - half;
+  return new LatheGeometry([[0, floor], [radius, floor], [radius, -half], [radius, half]].map(([x, y]) => new Vector2(x, y)), 48).rotateX(Math.PI / 2);
+}
+
 /** box: half sizes x, y, z. ball: radius x. disc: radius x, half height z. */
 export type ZoneShape = 'box' | 'ball' | 'disc';
 
