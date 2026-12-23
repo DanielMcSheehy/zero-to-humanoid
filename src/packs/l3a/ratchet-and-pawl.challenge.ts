@@ -102,6 +102,13 @@ export default defineChallenge({
           if (lost++ % 3 === 0) tell('Everything you gained is lost. The wheel needs a pawl that locks it.');
         }
       },
+      live(n) {
+        n.r = DRUM;
+        n.N = TEETH;
+        n.s = CLICK;
+        n.on = Number(controls.pawl.value);
+        n.clicks = Math.round(teeth());
+      },
       progress() {
         if (mark === MARKS.length) return 1;
         const there = controls.pawl.value && hand.body === null && Math.abs(teeth() - MARKS[mark]) < 0.35;
