@@ -115,6 +115,11 @@ export default defineChallenge({
         if (icp.move(views[picked], views[last], match) < 1e-4) break;
       }
     };
+    /** Is `at` really where place `b` is, seen from place `a`? */
+    const fits = (at: Pose, a: number, b: number) => {
+      const real = seenFrom(truth[a], truth[b], step);
+      return Math.hypot(real.x - at.x, real.y - at.y) <= RIGHT && Math.abs(turned(real.yaw - at.yaw)) <= 0.5;
+    };
     return {
       closed: () => closed, places: () => places.length, error: () => error, true: truth, thought: places,
       step(dt) {
@@ -154,8 +159,8 @@ export default defineChallenge({
         if (ended) return;
         if ((judge -= dt) <= 0) {
           judge = Infinity;
-          const e = edges[edges.length - 1], real = seenFrom(truth[e.a], truth[e.b], step);
-          if (Math.hypot(real.x - e.at.x, real.y - e.at.y) > RIGHT || Math.abs(turned(real.yaw - e.at.yaw)) > 0.5) {
+          const { at, a, b } = edges[edges.length - 1];
+          if (!fits(at, a, b)) {
             ended = true;
             face.mood = 'dizzy';
             return fail('Those were two different places that look alike. The wrong link bent the whole map.');
@@ -171,6 +176,8 @@ export default defineChallenge({
           const id = places.length - 1;
           if (closed > 0 && since < 15) return tell('Nothing new to mend yet. Drive on around the other block.');
           compare();
+          // The right place, but the matching has slipped: that is not the player's mistake.
+          if (Math.hypot(truth[picked].x - truth[id].x, truth[picked].y - truth[id].y) < RIGHT && !fits(match, picked, id)) return tell('The right place, but the two views do not fit from here. Drive a little further.');
           edges.push({ a: picked, b: id, at: { ...match }, xy: 0.008, yaw: 0.02 });
           relax(places, edges);
           links.set(closed, places[picked], places[id]);
