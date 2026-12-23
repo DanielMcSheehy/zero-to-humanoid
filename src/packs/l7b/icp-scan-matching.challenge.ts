@@ -1,5 +1,5 @@
-import { bench, defineChallenge, v } from '@kit';
-import { Bars } from './l7b-plan-draw.ts';
+import { bench, defineChallenge, QOS, v } from '@kit';
+import { Bars, goalMark } from './l7b-plan-draw.ts';
 import { boxGeoms, gridFrom, wallsOf } from './l7b-plan-map.ts';
 import { Claw, CLAW, CLAW_WELD } from './l7b-localize-claw.ts';
 import { Dots } from './l7b-localize-draw.ts';
@@ -23,9 +23,10 @@ const ROOM = [
 const FAN: Fan = { rays: 90, view: 360, reach: 3, noise: 0.004 };
 const HOME: Pose = { x: 0, y: -0.05, yaw: 0 };
 /** Where the crane puts the rover down. */
-const TRIPS: readonly Pose[] = [{ x: -0.16, y: 0.13, yaw: 0.3 }, { x: 0.36, y: -0.2, yaw: -2 }];
-const REACH = 0.3; // metres: points further apart are not paired
+const TRIPS: readonly Pose[] = [{ x: -0.16, y: 0.13, yaw: 0.3 }, { x: 0.5, y: -0.3, yaw: -2 }];
+const REACH = 0.17; // metres: points further apart are not paired
 const EVERY = 0.22; // seconds between two rounds of matching
+const STILL = 0.003; // metres and radians: a round that moves the scan less than this was the last
 const GOOD = 2.5; // cm: the dots of two scans never hit the same spots
 const DEG = Math.PI / 180;
 
@@ -35,7 +36,7 @@ export default defineChallenge({
   why: 'Wheels slip and lie. Two lidar scans of the same walls show how far a robot really moved.',
   hints: [
     'Hold Match: each dot pulls towards the nearest dark dot, again and again.',
-    'Matching only finds the nearest fit. After a big turn it gets stuck: turn the scan first.',
+    'Matching only finds the nearest fit. After a long trip, move and turn the scan first.',
     'Second trip: drag the knob to the rover, turn the scan to about -115 degrees, then match.',
   ],
   simplified: 'The crane rides on invisible rails, and the matching is slowed down so that you can watch it.',
@@ -49,15 +50,16 @@ export default defineChallenge({
   },
   mjcf: bench(`<worldbody>${boxGeoms(wallsOf(gridFrom(ROOM, 0.1), 0.004), WALL_HEIGHT)}${lidarRover(HOME, 0, FAN)}${CLAW}</worldbody>${CLAW_WELD}${roverParts(FAN)}`),
   start({ sim, controls, viz, hud, ros, rng, tell, fail, sfx }) {
-    const base = new Base({ sim, ros, rng, fan: FAN }), { rover } = base, pilot = new Autopilot(ros, 0.3), claw = new Claw(sim);
-    const face = viz.face(sim.body('rover_head'), v(0, -0.012, 0.004), 0.027), home = viz.zone('disc', v(0.09, 0.09, 0.02), v(HOME.x, HOME.y, 0.02));
+    const base = new Base({ sim, ros, rng, fan: FAN }), { rover } = base, pilot = new Autopilot(ros, 0.3, false), claw = new Claw(sim);
+    const face = viz.face(sim.body('rover_head'), v(0, -0.012, 0.004), 0.027), home = goalMark(viz.zone('disc', v(0.09, 0.09, 0.02), v(HOME.x, HOME.y, 0.02)), 0.09, 0.02);
     const slam = mapFrame(ros, '/scan_matcher'), frame: Pose = { x: 0, y: 0, yaw: 0 }, origin: Pose = { x: 0, y: 0, yaw: 0 };
     slam.node.timer(0.1, () => slam.send(frame));
+    const scan = slam.node.subscribe('/scan', 'sensor_msgs/msg/LaserScan', null, QOS.sensor), { angles } = base;
     const old = new Points(FAN.rays), now = new Points(FAN.rays), icp = new Icp(FAN.rays), guess: Pose = { x: 0, y: 0, yaw: 0 };
     const oldDots = viz.add(new Dots(FAN.rays, 0.0085, 'signal', { onTop: true })), newDots = viz.add(new Dots(FAN.rays, 0.0085, 'player', { onTop: true }));
     const pulls = viz.add(new Bars(FAN.rays, 'velocity', 0.0022, 0.125));
     const ghost = viz.ghost(rover);
-    const gap = hud.gauge({ label: 'Mean gap between dots', unit: 'cm', min: 0, max: 12, color: 'signal', digits: 1, goal: [0, GOOD] });
+    const gap = hud.gauge({ label: 'Mean gap between dots', unit: 'cm', min: 0, max: 16, color: 'signal', digits: 1, goal: [0, GOOD] });
 
     let phase: 'look' | 'carry' | 'match' | 'drive' | 'done' = 'look', trip = 0, t = 0, wait = 0, settled = false, slider = 0, scans = 0;
     const local: Pose = { x: 0, y: 0, yaw: 0 }, p = v(0, 0, 0), q = v(0, 0, 0), up = v(0, 0, 1);
@@ -89,7 +91,7 @@ export default defineChallenge({
         controls.go.enabled = matching && settled;
         if (phase === 'look' && t > 0.5) {
           if (trip === 0) {
-            old.take(base);
+            old.take({ ranges: scan.latest!.ranges, angles });
             for (let i = 0; i < old.count; i++) oldDots.put(i, HOME.x + old.x[i], HOME.y + old.y[i], 0.125);
           }
           claw.carry(TRIPS[trip]);
@@ -98,11 +100,11 @@ export default defineChallenge({
         } else if (phase === 'carry' && !claw.busy && t > 3.6) {
           if (scans === 0) scans = base.scans;
           else if (base.scans >= scans + 2) {
-            now.take(base);
+            now.take({ ranges: scan.latest!.ranges, angles });
             scans = 0;
             reset();
             enter('match');
-            tell(trip === 0 ? 'The wheels say: not moved at all. So the new scan does not fit.' : 'Carried again, and turned a lot this time.');
+            tell(trip === 0 ? 'The wheels say: not moved at all. So the new scan does not fit.' : 'Carried far and turned a lot. Matching alone will not find that: lay the scan roughly right first.');
           }
         } else if (matching) {
           if (knob.x !== seen.x || knob.y !== seen.y) {
@@ -121,10 +123,10 @@ export default defineChallenge({
               icp.match(old, now, inHome(), REACH);
               const moved = icp.move(old, now, local);
               compose(HOME, local, guess);
-              if (moved < 0.0012) {
+              if (moved < STILL) {
                 settled = true;
                 sfx(icp.error * 100 < GOOD ? 'ding' : 'thud');
-                tell(icp.error * 100 < GOOD ? 'Everything fits. Now it knows where it stands.' : 'Stuck: the pairs no longer change, but the walls do not fit.');
+                tell(icp.error * 100 < GOOD ? 'Everything fits. Now it knows where it stands.' : 'Stuck: the pairs no longer change, but the walls do not fit. Move or turn the scan.');
               } else sfx('tap', 0.4);
             }
           } else wait = 0;
@@ -195,7 +197,7 @@ export default defineChallenge({
     yield s.tap('go');
     yield s.until(() => run.trip() === 1);
     yield s.until(() => run.phase() === 'match');
-    s.say('A big turn. The nearest dots are the wrong ones now, so start with a good guess.');
+    s.say('Far away and turned: the nearest dots are the wrong ones, so start with a good guess.');
     yield s.set('guess', [TRIPS[1].x - 0.02, TRIPS[1].y + 0.03, 0.16], 1);
     yield s.set('turn', -105, 1.2);
     yield s.wait(0.3);

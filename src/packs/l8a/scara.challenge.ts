@@ -33,12 +33,12 @@ export default defineChallenge({
   goal: 'Place chip 1 by turning the joints, chips 2 and 3 by dragging the hand.',
   why: 'A SCARA swings flat and quick, but is stiff downwards: the press goes into its bearings, not its motors.',
   hints: [
-    'Arrows 1 and 2 show where each joint moves the hand. Hold Down over the chip to take it.',
+    'Stick sideways: shoulder, arrow 1. Up and down: elbow, arrow 2. Hold Down over the chip.',
     'A tall part in the way of the elbow? Reach the same spot with the other elbow.',
     'Right socket: elbow left. Left socket: elbow right. Hold Down until it clicks.',
   ],
   simplified: 'The vacuum cup is a rigid link that switches on when the cup touches a chip.',
-  camera: { from: [0, -1.05, 1.05], look: [0, -0.01, 0.13] },
+  camera: { from: [0, -0.9, 0.92], look: [0, -0.01, 0.13] },
   mat: { size: [1, 0.7] },
   controls: {
     joints: { type: 'pad', label: 'Shoulder / Elbow', keys: 'arrows' },
@@ -88,7 +88,7 @@ export default defineChallenge({
     const press = viz.arrow('force', { scale: 0.0018, unit: 'N' }), plumb = viz.line('signal', { width: 0.002, shadow: false });
     const next = viz.zone('box', v(0.026, 0.026, 0.02), waiting(0)), clicked = hold(0.15), stuck = hold(0.7);
     const from = v(0, 0, 0), to = v(0, 0, 0), seat = v(0, 0, 0), feeder = waiting(0);
-    let turn = 0, holding = false, placed = 0, force = 0, warned = -10, over = -1, seen = -10;
+    let turn = 0, holding = false, placed = 0, force = 0, warned = -10, over = -1, seen = -10, pressing = 0;
     /** The socket below the hand, or -1. */
     const below = (x: number, y: number) => {
       for (let i = 0; i < 3; i++) if (!full[i] && Math.hypot(x - SOCKETS[i].x, y - SOCKETS[i].y) < 0.02) return i;
@@ -125,7 +125,8 @@ export default defineChallenge({
           warned = sim.time;
           tell('Stretched out: this is as far as it reaches.');
         }
-        if (stuck(sim.touching(tall[0], base) || sim.touching(tall[1], base)) === 1 && sim.time - seen > 5) {
+        const blocked = sim.touching(tall[0], base) || sim.touching(tall[1], base);
+        if (stuck(blocked) === 1 && sim.time - seen > 5) {
           seen = sim.time;
           sfx('thud');
           viz.pop('Blocked!', arm.elbow!.pos, 'danger');
@@ -133,10 +134,16 @@ export default defineChallenge({
         }
         force = 0;
         if (turn === 3) return;
+        pressing = down.value ? pressing + dt : 0;
+        if (pressing > 0.75) {
+          pressing = -Infinity; // once per press
+          if (!blocked) tell(holding ? 'No click: bring the chip above the middle of a free socket.' : 'No chip here: bring the cup above the green chip.');
+        }
         const body = chips[turn];
         if (!holding) {
           if (sim.touching(cupGeom, body) && cup.pos.z > body.pos.z) {
             holding = true;
+            pressing = -Infinity;
             vacuum[turn].active = true;
             sfx('pop');
           }
@@ -149,6 +156,7 @@ export default defineChallenge({
         vacuum[turn].active = false;
         full[over] = true;
         holding = false;
+        pressing = -Infinity;
         placed++;
         sfx('ding');
         viz.pop('Click!', body.pos, 'goal');

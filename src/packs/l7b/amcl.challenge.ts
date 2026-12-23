@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three';
-import { bench, defineChallenge, QUANTITY, v } from '@kit';
-import { Bars } from './l7b-plan-draw.ts';
+import { bench, defineChallenge, QOS, QUANTITY, v } from '@kit';
+import { serveMap } from './l7b-follow-base.ts';
+import { Bars, goalMark } from './l7b-plan-draw.ts';
 import { boxGeoms, gridFrom, wallsOf } from './l7b-plan-map.ts';
 import { Claw, CLAW, CLAW_WELD } from './l7b-localize-claw.ts';
 import { Cloud, RangeTable } from './l7b-localize-particles.ts';
@@ -51,12 +52,14 @@ export default defineChallenge({
   start({ sim, controls, viz, hud, ros, rng, tell, fail, sfx }) {
     const base = new Base({ sim, ros, rng, fan: FAN, wear: [0.02, -0.01] }), { rover } = base, claw = new Claw(sim);
     const pilot = new Autopilot(ros, 0.28), steering = teleop(ros, controls.drive, 0.32);
-    const face = viz.face(sim.body('rover_head'), v(0, -0.012, 0.004), 0.027), dock = viz.zone('disc', v(0.09, 0.09, 0.02), v(DOCK.x, DOCK.y, 0.02));
+    const face = viz.face(sim.body('rover_head'), v(0, -0.012, 0.004), 0.027), dock = goalMark(viz.zone('disc', v(0.09, 0.09, 0.02), v(DOCK.x, DOCK.y, 0.02)), 0.09, 0.02);
     const amcl = mapFrame(ros, '/amcl'), frame: Pose = { x: 0, y: 0, yaw: 0 }, origin: Pose = { x: 0, y: 0, yaw: 0 };
     table ??= new RangeTable(WALLS, 0.85, 0.55, FAN.reach);
     const cloud = new Cloud(MOST, table, rng), last: Pose = { ...base.odom };
     const said = amcl.node.publisher('/amcl_pose', 'geometry_msgs/msg/PoseWithCovarianceStamped');
     said.msg.header.frame_id = 'map';
+    serveMap(ros, WALLS, { x: 0.85, y: 0.55 });
+    amcl.node.subscribe('/map', 'nav_msgs/msg/OccupancyGrid', null, QOS.latched);
     // The real AMCL also waits until the robot has moved a little: the same view twice tells nothing new.
     amcl.node.subscribe('/scan', 'sensor_msgs/msg/LaserScan', () => {
       const { odom } = base;
@@ -87,11 +90,8 @@ export default defineChallenge({
 
     const here: Pose = { x: 0, y: 0, yaw: 0 };
     let phase: 'drive' | 'dock' | 'wait' | 'carry' | 'done' = 'drive', round = 0, t = 0;
-    const enter = (next: typeof phase) => {
-      phase = next;
-      t = 0;
-      steering(next === 'drive');
-    };
+    const enter = (next: typeof phase) => { phase = next; t = 0; steering(next === 'drive'); };
+    let told = false;
     return {
       phase: () => phase, round: () => round, sure: () => cloud.spread < SURE, spread: () => cloud.spread, best: cloud.best,
       step(dt) {
@@ -106,6 +106,10 @@ export default defineChallenge({
             anew.call({});
             sfx('pop');
           }
+          if (!told && cloud.spread < SURE) {
+            told = true;
+            tell('The guesses agree, so AMCL can say on /amcl_pose where the rover is. Send it to the dock.');
+          }
           if (!controls.dock.value || cloud.spread >= SURE) return;
           const plan = route(grid, cloud.best, DOCK);
           plan.push(DOCK);
@@ -119,7 +123,7 @@ export default defineChallenge({
           if (Math.hypot(x - DOCK.x, y - DOCK.y) > 0.07) {
             enter('done');
             face.mood = 'dizzy';
-            return fail(round === 0 ? 'All guesses agreed on the wrong place, so it drove to the wrong place.'
+            return fail(round === 0 ? 'All guesses agreed on the wrong place. First visit the far right corner, which has no twin.'
               : 'Sure, but wrong: the guesses never left the old place. Scatter them after the crane.');
           }
           path.wipe();

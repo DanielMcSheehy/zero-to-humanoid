@@ -3,9 +3,9 @@ import { bench, defineChallenge, heat, v } from '@kit';
 import { cycloidDisk, DEG, gear, group, plate, solid, TAU } from './l9-gears-parts.ts';
 
 /** The posts in the order they come: how hard the ground holds them, in newtons, and where their tops must end. */
-const POSTS = [{ grip: 420, top: 0.085, ground: 'Soft ground' }, { grip: 900, top: 0.07, ground: 'Hard ground' }, { grip: 540, top: 0.073, ground: 'Firm ground' }];
-const TALL = 0.19, WINDOW = 0.02; // how far a new post sticks out; how exact its top must be
-const STOMPS = 4; // for one post
+const POSTS = [{ grip: 420, top: 0.135, ground: 'Soft ground' }, { grip: 900, top: 0.055, ground: 'Hard ground' }, { grip: 540, top: 0.078, ground: 'Firm ground' }];
+const TALL = 0.19, WINDOW = 0.015; // how far a new post sticks out; how exact its top must be
+const STOMPS = 3; // for one post
 const LINK = 0.2, SOLE = 0.045, BENT = 35; // thigh and shin in metres, ankle to sole, thigh angle at the landing
 const LEG = 2 * LINK * Math.cos(BENT * DEG) + SOLE; // hip to sole
 const LIMIT = { plain: 96, cycloidal: 400 } as const; // N·m that break the teeth
@@ -15,12 +15,12 @@ const SMALL = 10, BIG = 30; // teeth of the plain gears
 
 export default defineChallenge({
   hook: 'Every stomp goes through the teeth in the knee.',
-  goal: 'Stomp each post down until its top is in the green ring. 4 stomps for each.',
+  goal: 'Stomp each post down until its top is in the green ring. 3 stomps for each.',
   why: 'Running legs take hard shocks. In a cycloidal drive half of all lobes push at once, so no single tooth breaks.',
   hints: [
-    'A higher drop drives the post deeper. The rest of the way needs a smaller one.',
+    'A higher drop drives the post deeper. Soft ground needs a small one.',
     'In hard ground plain gears break: one or two teeth take the whole shock. Change the knee.',
-    'Cycloidal knee. Soft: 20 cm, then 7. Hard: 40 cm, twice. Firm: 20 cm, twice.',
+    'Cycloidal knee. Soft: 12 cm, once. Hard: 26 cm, three times. Firm: 16 cm, twice.',
   ],
   simplified: 'Teeth and lobes are drawn. The physics gives the real knee torque of each landing, and a limit for each gearbox.',
   camera: { from: [0.03, -1.8, 0.8], look: [0.03, 0, 0.5] },
@@ -202,7 +202,7 @@ export default defineChallenge({
               mood = 1.5;
               fresh = ++turn < POSTS.length;
             } else if (miss < 0 || stomps === STOMPS) {
-              tell(miss < 0 ? 'Too deep. A new post: use a smaller last stomp.' : 'Four stomps were not enough. Drop from higher.');
+              tell(miss < 0 ? 'Too deep. Here is a new post: drop from lower.' : 'Three stomps were not enough. Drop from higher.');
               fresh = true;
             }
             hoist.ctrl = rail.pos;
@@ -266,23 +266,20 @@ export default defineChallenge({
       yield s.tap('drop');
       yield s.wait(0.3);
     };
-    s.say('A higher drop pushes the post deeper.');
-    yield* stomp(20);
-    s.say('A small stomp for the rest.');
-    yield* stomp(7);
+    s.say('Soft ground: a small stomp is enough.');
+    yield* stomp(12);
     yield s.until(() => run.turn() > 0);
     s.say('Hard ground stops the foot suddenly. One tooth takes it all.');
-    yield* stomp(40);
+    yield* stomp(26);
     yield s.wait(1);
     s.say('In the cycloidal drive half of the pins share the shock.');
     yield s.until(() => s.controls.knee.enabled);
     yield s.set('knee', 'cycloidal');
-    yield* stomp(40);
-    yield* stomp(40);
+    for (let i = 0; i < 3; i++) yield* stomp(26);
     yield s.until(() => run.turn() > 1);
     s.say('Firm ground: two middle stomps.');
-    yield* stomp(20);
-    yield* stomp(20);
+    yield* stomp(16);
+    yield* stomp(16);
     yield s.until(() => run.turn() > 2);
   },
 });

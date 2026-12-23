@@ -41,13 +41,13 @@ const leg = ({ name, hip, side }: (typeof LEGS)[number]) => `
 /** The player lifts legs by hand and then lets the standing ones push. Nothing else limits the choice but balance. */
 export default defineChallenge({
   hook: 'Six legs. How many can be in the air at once?',
-  goal: 'Lift legs and move on to disc one. Then reach disc two in 5 moves.',
+  goal: 'Tap its yellow legs to lift them. Move to disc one, then to disc two in 5 moves.',
   why: 'With three feet around its weight at all times, a hexapod can stop in the middle of any step and never fall.',
   hints: ['Tap a yellow leg to lift it. The checkered ball must stay above the green area.', 'Three legs at once is the most. Three on one side is wrong.', 'Lift left front, left rear and right mid. Move. Then the other three, and so on.'],
   camera: { from: [0.1, -1.55, 1.25], look: [0, 0, 0.02] },
   mat: { size: [1.55, 0.9] },
   controls: {
-    legs: { type: 'grab', label: 'Lift', bodies: Object.fromEntries(LEGS.map((l) => [l.name, l.label])), maxForce: 0.05, arrowScale: 0.001 },
+    legs: { type: 'grab', label: 'Tap', bodies: Object.fromEntries(LEGS.map((l) => [l.name, l.label])), tap: true, maxForce: 0.05, arrowScale: 0.001 },
     move: { type: 'tap', label: 'Move', key: 'Space' },
   },
   mjcf: bench(`

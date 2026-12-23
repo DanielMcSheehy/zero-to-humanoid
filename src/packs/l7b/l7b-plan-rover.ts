@@ -32,7 +32,7 @@ export const roverMotors = ['left', 'right'].map((side) =>
 const UPRIGHT = v(0, 0, 1);
 
 /**
- * A rover that drives plans the way Nav2 does it, with these nodes: /map_server (/map), /planner_server (/plan),
+ * A rover that drives plans the way Nav2 does it, with these nodes: /map_server (/map), /planner_server (/map to /plan),
  * /controller_server (follows /plan with /tf, sends /cmd_vel), /bt_navigator (navigate_to_pose) and /base (wheels,
  * /odom, /tf). A challenge plans in its own way, calls `drive` with the result, and `step` before every physics step.
  */
@@ -67,7 +67,7 @@ export class Navigation {
     Object.assign(mapTopic.msg.info, { resolution: map.cell, width: map.cols, height: map.rows });
     mapTopic.msg.info.origin.position.x = (-map.cols * map.cell) / 2;
     mapTopic.msg.info.origin.position.y = (-map.rows * map.cell) / 2;
-    server.staticTransform('map', 'odom', v(0, 0, 0));
+    ros.node('/static_transform_publisher').staticTransform('map', 'odom', v(0, 0, 0)); // the wheels never slip here
     this.publishMap = () => {
       mapTopic.msg.data = map.data as Int8Array<ArrayBuffer>;
       mapTopic.publish();
@@ -102,6 +102,7 @@ export class Navigation {
 
     // --- /planner_server: only says what the challenge has planned ---
     const planner = ros.node('/planner_server'), plan = planner.publisher('/plan', 'nav_msgs/msg/Path');
+    planner.subscribe('/map', 'nav_msgs/msg/OccupancyGrid', null, QOS.latched);
     plan.msg.header.frame_id = 'map';
     this.sendPlan = (path) => {
       plan.msg.poses = path.map(({ x, y }) => ({

@@ -1,6 +1,6 @@
-import { Color, CylinderGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
+import { CircleGeometry, Color, CylinderGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RingGeometry, Vector3 } from 'three';
 import { QUANTITY } from '@kit';
-import type { Quantity } from '@kit';
+import type { Quantity, Zone } from '@kit';
 import type { GridMap, Spot } from './l7b-plan-map.ts';
 
 /** Pass these to `viz.add()`. Both draw everything they hold in one call to the graphics card. */
@@ -81,3 +81,15 @@ export class Bars extends InstancedMesh<CylinderGeometry, MeshStandardMaterial> 
   }
 }
 const UP = new Vector3(0, 1, 0); // three.js cylinders stand along y
+
+/** Puts a white target under a round goal zone that stands on the floor: green alone is lost on the green mat of this level. */
+export function goalMark(zone: Zone, radius: number, half = 0.03): Zone {
+  const plate = (shape: CircleGeometry | RingGeometry, color: number, up: number) => {
+    const mesh = new Mesh(shape, new MeshBasicMaterial({ color }));
+    mesh.position.z = up - half;
+    zone.object.add(mesh);
+  };
+  plate(new CircleGeometry(radius, 40), 0xffffff, 0.0032);
+  plate(new RingGeometry(radius * 0.72, radius, 40), QUANTITY.goal, 0.0036);
+  return zone;
+}

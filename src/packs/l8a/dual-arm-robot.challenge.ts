@@ -4,6 +4,7 @@ import { aim, Gripper, openArm, parallelGripper, sixAxisArm } from '../../kits/a
 
 const FAR = 0.44; // the shoulders stand this far left and right of the middle
 const POP = 16; // N that pull a plug out
+const GRIP = 60; // N of each gripper: a quick pull must not slip off
 const STIFF = 3280; // N/m of the seat of a plug, measured in this model
 /** Two things to open. `out` is the way the plug comes out, `park` where the thing waits before and after. */
 const JOBS = [
@@ -11,8 +12,8 @@ const JOBS = [
   { thing: 'lamp', plug: 'plug', out: v(1, 0, 0), seat: v(0.075, 0, 0.085), park: v(0.18, 0.27, 0) },
 ] as const;
 const [left, right] = [
-  sixAxisArm({ name: 'left', pos: [-FAR, 0, 0], tool: parallelGripper({ name: 'gripL' }) }),
-  sixAxisArm({ name: 'right', pos: [FAR, 0, 0], yaw: 180, tool: parallelGripper({ name: 'gripR' }) }),
+  sixAxisArm({ name: 'left', pos: [-FAR, 0, 0], tool: parallelGripper({ name: 'gripL', force: GRIP }) }),
+  sixAxisArm({ name: 'right', pos: [FAR, 0, 0], yaw: 180, tool: parallelGripper({ name: 'gripR', force: GRIP }) }),
 ];
 const at = (p: Vector3, q?: Vector3) => `${p.x + (q?.x ?? 0)} ${p.y + (q?.y ?? 0)} ${p.z + (q?.z ?? 0)}`;
 const ORIGIN = v(0, 0, 0);
@@ -22,7 +23,7 @@ export default defineChallenge({
   goal: 'Pull the cork out of the bottle, then the plug out of the lamp.',
   why: 'Most jobs at home need a second hand that holds still, so humanoids have two arms that work together.',
   hints: ['With one hand the whole bottle comes along. Something must hold it.', 'Left hand: grip the bottle low. Right hand: grip the cork from above and pull up.', 'The lamp: hold it with the left hand. Grip the plug from above and pull to the right.'],
-  simplified: 'Cork and plug sit on a stiff spring that lets go after 0.4 s at 16 N. The hands keep their angle by themselves.',
+  simplified: 'Cork and plug sit on a stiff spring that lets go after 0.15 s at 16 N. The hands keep their angle by themselves.',
   camera: { from: [0, -1.5, 0.62], look: [0, 0, 0.27] },
   mat: { size: [1, 0.6], grid: 0.1 },
   controls: {
@@ -61,9 +62,9 @@ export default defineChallenge({
     const gauge = hud.gauge({ label: 'Pull on the cork or plug', unit: 'N', min: 0, max: 60, color: 'force', goal: [POP, 60] });
     const works = viz.arrow('force', { scale: 0.007, unit: 'N' }), holds = viz.arrow('force', { scale: 0.007 });
     const lines = arms.map(() => viz.line('danger', { width: 0.003 }));
-    const loose = hold(0.4); // it comes out slowly, not at one jerk
+    const loose = hold(0.15); // a knock is not enough
     const p = v(0, 0, 0), axis = v(0, 0, 0), arrow = v(0, 0, 0);
-    let turn = 0, rest = 0, alone = 0, pull = 0, waits = 0, lost = 0;
+    let turn = 0, rest = 0, alone = 0, pull = 0, waits = 0, lost = 0, tight = false;
     const put = (job: (typeof jobs)[number], where: Vector3) => {
       job.body.place(where, upright);
       job.top.place(p.copy(where).add(job.seat), upright);
@@ -107,12 +108,19 @@ export default defineChallenge({
         const working = grips[0].holds(top) || grips[1].holds(top), holding = grips[0].holds(body) || grips[1].holds(body);
         if (loose(working && holding && pull > POP) === 1) {
           loose(false);
+          tight = false;
           weld.active = false;
           sfx('ding');
           viz.pop('Pop!', top.pos, 'goal');
           turn++;
           rest = 1.2;
           return;
+        }
+        if (working && holding && pull > POP / 2) tight = true;
+        else if (!toggles[0].value || !toggles[1].value) tight = false;
+        else if (tight && !(working && holding)) {
+          tight = false;
+          tell('A hand slipped off. Open it, grip again and pull more slowly.');
         }
         const moved = Math.hypot(body.pos.x, body.pos.z);
         alone = working && !holding && moved > 0.03 ? alone + dt : 0;

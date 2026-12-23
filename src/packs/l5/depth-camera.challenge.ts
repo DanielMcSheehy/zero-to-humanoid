@@ -24,7 +24,7 @@ export default defineChallenge({
   camera: { from: [0.05, -1.9, 1.4], look: [0.02, 0.1, 0.4] },
   mat: { size: [1.5, 1.1] },
   controls: {
-    slice: { type: 'slider', label: 'Slice distance', min: 0.5, max: 1, value: 0.95, step: 0.01, unit: 'm', keys: ['ArrowLeft', 'ArrowRight'] },
+    slice: { type: 'slider', label: 'Slice distance', min: 0.5, max: 1, value: 0.92, step: 0.01, unit: 'm', keys: ['ArrowLeft', 'ArrowRight'] },
     pick: { type: 'tap', label: 'Pick', key: 'Space' },
   },
   mjcf: bench(`
@@ -85,11 +85,12 @@ export default defineChallenge({
 
     /** What the slice holds: how many pixels, and their middle in the world. */
     const middle = new Vector3();
-    let lit = 0;
+    const firstParcel = sim.geom('parcel0').id; // the parcels are the last geoms
+    let lit = 0, onParcels = 0;
     const takePicture = () => {
       eye.look(lens.pos, lens.quat);
       const { value } = controls.slice;
-      lit = 0;
+      lit = onParcels = 0;
       middle.set(0, 0, 0);
       for (let i = 0; i < count; i++) {
         const d = eye.dist[i] < 0 ? 0 : eye.dist[i] * eye.cosine[i] + rng.gauss(0, 0.0015);
@@ -100,6 +101,7 @@ export default defineChallenge({
         plain.set(i, white, white, white);
         if (inSlice) {
           lit++;
+          if (g >= firstParcel) onParcels++;
           middle.add(eye.point(i, spot));
           map.set(i, 0x1f, 0xae, 0x63);
         } else {
@@ -126,35 +128,16 @@ export default defineChallenge({
     const dot = dots.material.color.clone();
     node.timer(1 / 15, takePicture);
 
-    const cup = sim.body('cup'), lip = sim.geom('cup'), axes = ['x', 'y', 'z'] as const;
+    const lip = sim.geom('cup'), axes = ['x', 'y', 'z'] as const;
     const joints = axes.map((a) => sim.joint(a)), drives = axes.map((a) => sim.actuator(a));
     const parcels = PARCELS.map((p, i) => ({ ...p, body: sim.body(`parcel${i}`), weld: sim.equality(`hold${i}`), done: false }));
     const face = viz.face(sim.body('bridge'), v(0, -0.033, 0.002), 0.03);
-    const goal = new Vector3().copy(HOME), hand = new Vector3().copy(HOME), aim = new Vector3(), back = new Quaternion(), offset = new Vector3();
+    const goal = new Vector3().copy(HOME), hand = new Vector3().copy(HOME), aim = new Vector3();
     joints.forEach((j, i) => { j.pos = hand.getComponent(i); });
     let stage: 'ready' | 'over' | 'down' | 'up' | 'carry' | 'lower' | 'home' = 'ready', held = -1, moved = 0, waited = 0, sad = 0;
     const settled = hold(0.5);
     let end = 0;
 
-    /**
-     * Glues the parcel exactly as it is now. The engine does this too when a weld is switched on, but it counts 11 numbers
-     * per constraint in `eq_data` and MuJoCo 4.2 has 12, so for all but the first weld the pose must be written again.
-     */
-    const grip = (i: number) => {
-      const { body, weld } = parcels[i];
-      weld.active = true;
-      const { eq_data } = sim.model, k = (eq_data.length / parcels.length) * weld.id;
-      back.copy(cup.quat).invert();
-      offset.copy(body.pos).sub(cup.pos).applyQuaternion(back);
-      back.multiply(body.quat);
-      eq_data[k] = eq_data[k + 1] = eq_data[k + 2] = 0;
-      offset.toArray(eq_data as unknown as number[], k + 3);
-      eq_data[k + 6] = back.w;
-      eq_data[k + 7] = back.x;
-      eq_data[k + 8] = back.y;
-      eq_data[k + 9] = back.z;
-      held = i;
-    };
     const go = (next: typeof stage, x: number, y: number, z: number) => {
       stage = next;
       waited = 0;
@@ -180,7 +163,7 @@ export default defineChallenge({
         controls.pick.enabled = stage === 'ready';
         if (stage === 'ready' && controls.pick.value) {
           if (lit < 60) complain('Nothing at that distance. The slice is empty.');
-          else if (lit > 0.35 * count) complain('That slice is the table, not a parcel.');
+          else if (onParcels < lit / 2) complain('That slice is the table, not a parcel. Slide it closer to the camera.');
           else {
             aim.copy(middle);
             go('over', aim.x, aim.y, HOME.z);
@@ -190,7 +173,8 @@ export default defineChallenge({
         else if (stage === 'down') {
           const i = parcels.findIndex((p) => !p.done && sim.touching(lip, p.body));
           if (i >= 0) {
-            grip(i);
+            parcels[i].weld.active = true;
+            held = i;
             sfx('pop');
             hand.z = joints[2].pos;
             go('up', aim.x, aim.y, HOME.z);

@@ -79,7 +79,7 @@ export default defineChallenge({
     const timer = hud.gauge({ label: 'Flash in', unit: 's', min: 0, max: SHUTTER, digits: 1, color: 'electric' });
     const lenses = ['lens_0', 'lens_1', 'lens_2', 'weight_2'].map((name) => ({ name, mesh: viz.scene.meshes[sim.geom(name).id]! }));
     const at = v(0, 0, 0), f = v(0, 0, 0), flash = v(0, 0, 0);
-    let photo = 0, t = 0, from = START / DEG, brakes = 0;
+    let photo = 0, t = 0, from = START / DEG, brakes = 0, crossed = false;
     let phase: 'ready' | 'swing' | 'after' | 'back' = 'ready';
 
     const aim = (deg: number) => {
@@ -111,11 +111,13 @@ export default defineChallenge({
         if (phase === 'ready') {
           if (!shoot.value) return;
           phase = 'swing';
+          crossed = false;
           t = 0;
           spring.ctrl = target;
           sfx('whoosh', 0.5);
           face.mood = 'calm';
         } else if (phase === 'swing') {
+          if ((arm.pos - target) * (from - target) < 0) crossed = true;
           if (t < SHUTTER) return;
           const off = (arm.pos - target) * DEG, moving = Math.abs(arm.vel) > STILL;
           const sharp = Math.abs(off) < SHARP && !moving;
@@ -137,8 +139,7 @@ export default defineChallenge({
           } else {
             viz.pop('Blurred', zone.pos, 'danger');
             face.mood = 'dizzy';
-            const late = Math.abs(off) >= SHARP && Math.sign(off) === Math.sign(from - target) && Math.sign(arm.vel) === Math.sign(target - from) && damping.value > 1.5;
-            tell(late ? 'Still on its way. Too much damping makes it slow.' : 'Still swinging. More damping calms it down.');
+            tell(crossed ? 'Still swinging. More damping calms it down.' : 'Still on its way. Too much damping makes it slow.');
           }
         } else if (phase === 'after') {
           if (t < 1) return;

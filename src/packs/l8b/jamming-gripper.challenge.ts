@@ -70,7 +70,7 @@ export default defineChallenge({
         ${SETS.flatMap((set, turn) => set.map(({ name, x, y, high, material, geoms }) => `
         <body name="${name}" pos="${turn ? x : FROM + x} ${turn ? 0.13 + y : y} ${(turn ? 0 : TABLE) + high + 0.0005}"><freejoint/>
           ${geoms.map((g) => `<geom ${g} material="${material}" friction=".7 .01 .002" condim="6" priority="1" solref=".006 1"/>`).join('')}</body>`)).join('')}
-      </worldbody>${crane.sections}`, { memory: '8M' });
+      </worldbody>${crane.sections}`, { memory: '8M', timestep: 0.003 });
   },
 
   start({ sim, controls, viz, hud, tell, sfx }) {

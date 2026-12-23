@@ -1,6 +1,6 @@
 import { CircleGeometry, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
 import { bench, defineChallenge, QUANTITY, v } from '@kit';
-import { Bars } from './l7b-plan-draw.ts';
+import { Bars, goalMark } from './l7b-plan-draw.ts';
 import { boxGeoms, distance, FREE, GridMap, WALL } from './l7b-plan-map.ts';
 import type { Box } from './l7b-plan-map.ts';
 import { Navigation, roverBody, roverMotors } from './l7b-plan-rover.ts';
@@ -64,18 +64,18 @@ export default defineChallenge({
     const nav = new Navigation({ sim, ros, map: townMap() }), { rover } = nav, { scout } = controls;
     const face = viz.face(sim.body('rover_head'), v(0, -0.012, 0.004), 0.027);
     const battery = hud.gauge({ label: 'Battery', min: 0, max: 26, color: 'energy', digits: 1 });
-    const zone = viz.zone('disc', v(0.09, 0.09, 0.03), v(0, 0, 0.03));
+    const zone = goalMark(viz.zone('disc', v(0.09, 0.09, 0.03), v(0, 0, 0.03)), 0.09);
     const wave = viz.add(new Bars(2 * ROADS.length, 'signal', 0.011, 0.004)), route = viz.add(new Bars(JUNCTIONS.length, 'goal', 0.012, 0.012));
     const ring = viz.add(new Mesh(new RingGeometry(0.07, 0.085, 40), new MeshBasicMaterial({ color: QUANTITY.player })));
     const spots = JUNCTIONS.map(({ x, y }) => {
       const disc = viz.add(new Mesh(new CircleGeometry(0.055, 32), new MeshBasicMaterial()));
-      disc.position.set(x, y, 0.004);
+      disc.position.set(x, y, 0.006);
       return { label: viz.label('', 'signal').at(disc.position, 0.15), paint: disc.material };
     });
 
     let trip = 0, charge = 0, used = 0, front = 0, target = 0, dwell = 0, over = -1, gambles = 0, arrivals = 0, ended = false;
     const cost = JUNCTIONS.map(() => Infinity), via = JUNCTIONS.map(() => -1), closed = JUNCTIONS.map(() => false);
-    const tip = { x: 0, y: 0 };
+    const tip = { x: 0, y: 0 }, rest = { x: 0, y: 0 };
     const path: { x: number; y: number }[] = [], legs: (typeof ROADS)[number][] = [];
 
     const show = (i: number) => {
@@ -125,6 +125,7 @@ export default defineChallenge({
       route.path(path);
       nav.drive(path);
       sfx('whoosh');
+      if (trip === 0 && gambles === 0) tell('The way goes out on the topic /plan, and the rover follows it. Tap ROS 2 to look.');
     };
     const plan = () => {
       const { from, to, battery: full } = TRIPS[trip];
@@ -182,7 +183,10 @@ export default defineChallenge({
         }
         let near = -1;
         for (let i = 0; i < JUNCTIONS.length; i++) if (distance(JUNCTIONS[i], scout.value) < 0.13) near = i;
-        dwell = near === over ? dwell + dt : 0;
+        // Only a scout that rests here counts, not one that is dragged across on its way.
+        const resting = distance(rest, scout.value) < 0.03;
+        if (!resting) Object.assign(rest, { x: scout.value.x, y: scout.value.y });
+        dwell = near === over && resting ? dwell + dt : 0;
         over = near;
         if (near < 0 || closed[near] || dwell < 0.3 || dwell - dt >= 0.3) return;
         if (cost[near] < Infinity) visit(near);

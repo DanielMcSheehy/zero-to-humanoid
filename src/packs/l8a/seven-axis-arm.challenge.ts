@@ -34,7 +34,7 @@ export default defineChallenge({
   camera: { from: [0.7, -1.38, 0.98], look: [-0.02, 0, 0.27] },
   mat: { size: [1.3, 0.8] },
   controls: {
-    hand: { type: 'handle', label: 'Hand', at: [0.14, 0, 0.3], x: [-0.05, 0.3], y: [-0.2, 0.2], z: [0.195, 0.45] },
+    hand: { type: 'handle', label: 'Hand', at: [BUTTON.x, 0, 0.3], z: [0.195, 0.45] },
     elbow: { type: 'slider', label: 'Elbow: front - up - back', min: -90, max: 90, value: 0, step: 5, unit: '°', keys: ['KeyQ', 'KeyE'] },
     arm: { type: 'choice', label: 'Joints', options: { six: '6', seven: '7' }, value: 'six', rebuild: true },
   },
@@ -49,10 +49,12 @@ export default defineChallenge({
     const arm = openArm({ sim, viz }, model);
     const down = aim(v(0, 0, -1));
     arm.place(arm.solve(v(BUTTON.x, 0, 0.3), down).q.slice()); // above the button, also after a change of arm
-    arm.show.axes(0.06);
+    arm.show.axes(0.06, false); // seven numbers would hide the arm on a phone
+    const extra = viz.label('Extra joint', 'signal'), hub = v(0, 0, 0);
+    extra.visible = seven;
     const button = sim.joint('button'), base = sim.body('arm_base'), gates = GATES.map((_, i) => sim.body(`gate${i}`));
     const face = viz.face(base, v(...model.face), 0.04), pull = v(0, 0, 0);
-    const slip = hud.gauge({ label: 'Hand moved', unit: 'mm', min: 0, max: 20, color: 'signal', digits: 1, goal: [0, 3] });
+    const slip = hud.gauge({ label: 'Hand moved', unit: 'mm', min: 0, max: 20, color: 'signal', digits: 1, goal: [0, 5] });
     const swung = hud.gauge({ label: 'Elbow moved', unit: 'cm', min: 0, max: 35, color: 'velocity', digits: 0 });
     const ring = viz.add(new Mesh(new TorusGeometry(SWING, 0.003, 8, 60), new MeshBasicMaterial({ color: QUANTITY.player, transparent: true, opacity: 0.6 })));
     ring.position.copy(MID);
@@ -102,6 +104,7 @@ export default defineChallenge({
       progress: () => (turn === gates.length ? 1 : (turn + (FROM - spot.x) / (FROM - TO + 0.05)) / gates.length),
       frame() {
         arm.frame();
+        if (seven) extra.at(hub.fromArray(sim.data.xanchor, 3 * arm.joints[2].id), 0.1);
         viz.tint('button', down0 ? QUANTITY.goal : 0xe8b4b8, down0 ? 0.5 : 0);
         slip.set(held >= 0.4 ? arm.tip.pos.distanceTo(pressed) * 1000 : 0);
         swung.set(held >= 0.4 ? arm.elbow!.pos.distanceTo(elbowAt) * 100 : 0);

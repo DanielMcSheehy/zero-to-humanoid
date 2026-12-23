@@ -1,4 +1,4 @@
-import { bench, defineChallenge, v } from '@kit';
+import { bench, defineChallenge, QOS, v } from '@kit';
 import { Bars } from './l7b-plan-draw.ts';
 import { boxGeoms, gridFrom, wallsOf } from './l7b-plan-map.ts';
 import type { Spot } from './l7b-plan-map.ts';
@@ -49,6 +49,7 @@ export default defineChallenge({
     const slam = mapFrame(ros, '/slam_toolbox'), frame: Pose = { x: 0, y: 0, yaw: 0 }, origin: Pose = { x: 0, y: 0, yaw: 0 };
     const said = slam.node.publisher('/pose', 'geometry_msgs/msg/PoseWithCovarianceStamped');
     said.msg.header.frame_id = 'map';
+    const scan = slam.node.subscribe('/scan', 'sensor_msgs/msg/LaserScan', null, QOS.sensor), { angles } = base;
 
     // The pose graph: where the robot thinks each place is, where it really was, and what it saw there.
     const places: Pose[] = [], truth: Pose[] = [], shown: Pose[] = [], views: Points[] = [], edges: Edge[] = [], odomAt: Pose = { x: 0, y: 0, yaw: 0 };
@@ -68,7 +69,11 @@ export default defineChallenge({
       places.push({ ...now });
       shown.push({ ...now });
       truth.push(truePose(rover, { x: 0, y: 0, yaw: 0 }));
-      views.push(new Points(FAN.rays).take(base));
+      views.push(new Points(FAN.rays).take({ ranges: scan.latest!.ranges, angles }));
+      // The first time only: say what coming back looks like.
+      if (closed > 0 || nudged || !truth.some((p, i) => i < id - RECENT && Math.hypot(p.x - truth[id].x, p.y - truth[id].y) < 0.07)) return;
+      nudged = true;
+      tell('It has been here before! Stop. Put the knob on that spot of the old trail, then tap Same place.');
     };
     /** Mean error of the places. */
     const off = () => {
@@ -89,7 +94,7 @@ export default defineChallenge({
       carrot.y = a.y + (b.y - a.y) * k;
       return carrot;
     };
-    let ended = false, closed = 0, since = 0, picked = -1, judge = Infinity, error = 0, wait = 0;
+    let ended = false, nudged = false, closed = 0, since = 0, picked = -1, judge = Infinity, error = 0, wait = 0;
     follower.timer(0.02, () => {
       const go = controls.drive.value && controls.drive.enabled;
       truePose(rover, here);

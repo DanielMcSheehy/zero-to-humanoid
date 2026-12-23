@@ -8,7 +8,10 @@ const HALF = 0.1; // half the height of the plate
 const SPEED = 0.34; // m/s
 const LAMPS = 14;
 /** What the gyroscope reports while standing still, in rad/s, on each lap. */
-const BIAS = [MathUtils.degToRad(2), MathUtils.degToRad(7)] as const;
+const BIAS = [MathUtils.degToRad(0.8), MathUtils.degToRad(9)] as const;
+/** A loose motor shakes the accelerometer on lap one, in m/s². So lap one needs 66 to 80 % and lap two 50 to 60 %. */
+const SHAKE = [6, 0] as const, SHAKES = 2.2 * 2 * Math.PI; // rad/s
+const LEAST = [66, 50] as const; // %: below this the shaking wins, above it the drift
 const bumps = [-0.36, -0.29, -0.22, -0.15, -0.08, -0.01] as const;
 
 /** A low hill: flat pieces along a big circle. */
@@ -27,9 +30,9 @@ export default defineChallenge({
   hints: [
     'Bumps shake the accelerometer. The gyroscope stays calm, but it slowly drifts.',
     'Trust the gyroscope more than half, then drive over the whole road.',
-    'Lap one: about 65 %. On lap two the gyroscope drifts faster: about 57 %.',
+    'Lap one: about 73 %. On lap two the gyroscope drifts faster: about 55 %.',
   ],
-  simplified: 'The drift of the gyroscope is much faster than on a real one, and the sensor noise is computed, not simulated.',
+  simplified: 'The gyroscope drifts much faster than a real one. Drift, noise and the shaking of a loose motor are computed, not simulated.',
   camera: { from: [0.02, -2.2, 0.95], look: [0.02, 0, 0.17] },
   mat: { size: [2.2, 0.9] },
   controls: {
@@ -94,7 +97,7 @@ export default defineChallenge({
     }, { reliability: 'best_effort' });
     driver.timer(0.02, () => {
       const { linear_acceleration: a, angular_velocity: w } = raw.msg;
-      a.x = acc.at(0); a.y = acc.at(1); a.z = acc.at(2);
+      a.x = felt.x; a.y = acc.at(1); a.z = felt.z;
       w.x = gyro.at(0); w.y = rate; w.z = gyro.at(2);
       raw.publish();
     });
@@ -116,16 +119,17 @@ export default defineChallenge({
       lamps.setColorAt(i, off);
     }
     const lapAt = v(0.52, -0.24, 0.02), dir = new Vector3(), hit = new Vector3(), felt = new Vector3(), imu = sim.site('imu');
-    let onPlate = false, before = LEFT, count = 0, told = false, lost = 0;
+    let onPlate = false, before = LEFT, count = 0, told = '', lost = 0, trusted = controls.trust.value;
 
     return {
       lap: () => lap,
       lit: () => count,
       step(dt) {
         // Both sensors, with noise. The accelerometer cannot tell a shake from gravity.
-        felt.set(acc.at(0) + rng.gauss(0, 0.4), 0, acc.at(2) + rng.gauss(0, 0.4));
+        const round = Math.min(lap, 1);
+        felt.set(acc.at(0) + SHAKE[round] * Math.sin(SHAKES * sim.time) + rng.gauss(0, 0.4), 0, acc.at(2) + rng.gauss(0, 0.4));
         feltTilt = Math.atan2(-felt.x, felt.z);
-        rate = gyro.at(1) + BIAS[Math.min(lap, 1)] + rng.gauss(0, 0.02);
+        rate = gyro.at(1) + BIAS[round] + rng.gauss(0, 0.02);
         turned += rate * dt;
         const keep = Math.exp(-dt / memory(controls.trust.value / 100));
         tilt = keep * (tilt + rate * dt) + (1 - keep) * feltTilt;
@@ -144,10 +148,17 @@ export default defineChallenge({
         hit.addScaledVector(dir, Math.min(3, reach));
         onPlate = Math.abs(hit.z - PLATE) < HALF && dir.x > 0.05;
         if (lap === 2) return;
-        lost = onPlate ? 0 : lost + dt;
-        if (lost > 1.2 && !told) {
-          told = true;
-          tell(controls.trust.value < 50 ? 'Every bump looks like a tilt to the accelerometer.' : 'The gyroscope adds up a small error, so the laser wanders off.');
+        if (controls.trust.value !== trusted) {
+          trusted = controls.trust.value;
+          lost = -2; // the old tilt fades first
+        }
+        if (want !== 0) lost = onPlate ? Math.min(lost, Math.max(0, lost - dt / 3)) : lost + dt;
+        if (lost > 0.8) {
+          const why = controls.trust.value < LEAST[round]
+            ? 'Too much accelerometer: every shake and bump looks like a tilt.'
+            : 'Too much gyroscope: it adds up a small error, so the laser wanders off.';
+          if (why !== told) tell(told = why);
+          lost = 0;
         }
         for (let i = 0; i < LAMPS; i++) {
           if ((lampX[i] - before) * (lampX[i] - at) > 0 || before === at) continue;
@@ -164,9 +175,9 @@ export default defineChallenge({
         viz.pop(`Lap ${lap} done`, cart.pos, 'goal');
         sfx('ding');
         if (lap === 2) return;
-        tell('The gyroscope has warmed up. Now it drifts much faster.');
-        count = turned = 0;
-        told = false;
+        tell('The loose motor is fixed. But the gyroscope got warm: it drifts much faster.');
+        count = turned = lost = 0;
+        told = '';
         lit.fill(0);
         for (let i = 0; i < LAMPS; i++) lamps.setColorAt(i, off);
       },
@@ -192,11 +203,11 @@ export default defineChallenge({
     yield s.set('trust', 100, 0.5);
     yield s.hold('left', 4.5);
     s.say('Blend: gyroscope for quick turns, accelerometer to stop the drift.');
-    yield s.set('trust', 66, 0.5);
+    yield s.set('trust', 73, 0.5);
     yield s.wait(2);
     for (let i = 0; i < 4 && s.run.lap() === 0; i++) yield s.hold(i % 2 ? 'left' : 'right', 4.4);
-    s.say('More drift: trust the gyroscope a little less.');
-    yield s.set('trust', 57, 0.5);
+    s.say('More drift: trust the gyroscope less.');
+    yield s.set('trust', 55, 0.5);
     yield s.wait(1);
     for (let i = 0; i < 6 && s.run.lap() < 2; i++) yield s.hold(s.sim.joint('x').pos > 0.6 ? 'left' : 'right', 4.4);
   },

@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, CircleGeometry, Color, DirectionalLight, ExtrudeGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping,
+  CanvasTexture, CircleGeometry, Color, DirectionalLight, ExtrudeGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, Shape, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import type { BufferGeometry, Material, Object3D, Texture } from 'three';
@@ -26,8 +26,11 @@ export interface Insets { top: number; right: number; bottom: number; left: numb
 
 const WHITE = new Color(0xffffff);
 const MAT_THICKNESS = 0.014;
-/** The framing of a challenge holds down to this shape; narrower screens zoom out instead of cropping. */
-const MIN_ASPECT = 1.45;
+/**
+ * The framing of a challenge holds down to this shape; narrower screens zoom out instead of cropping.
+ * A scene that is taller than wide holds down to a square, which leaves it some room to move sideways.
+ */
+const MIN_ASPECT = 1.45, MIN_ASPECT_TALL = 1;
 const SLOW_MS = 21, WATCH_MS = 1000, LEAST_RATIO = 0.6;
 
 const FOLLOW_S = 0.45; // how far behind the view follows a body: long enough to smooth out the sway of a walk
@@ -47,11 +50,15 @@ export class Stage {
   private readonly sun = new DirectionalLight(0xfff4e6, 2.1);
   private readonly tint = new Color();
   private readonly resizer: ResizeObserver;
+  /** Keeps the framing as it is, while the player drags towards something. */
+  still = false;
   private readonly insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   private readonly shown: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   private view: StageView | undefined;
+  private preparing: StageView | undefined;
   private props: Object3D[] = [];
   private fov = 40;
+  private minAspect = MIN_ASPECT;
   private reach = 2;
   /** How far the view has slid along with what it follows. */
   private readonly slid = new Vector3();
@@ -70,6 +77,8 @@ export class Stage {
     this.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;outline-offset:-4px';
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.toneMappingExposure = 1;
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // the answer takes a tenth of a second per shader
+    this.renderer.capabilities.getMaxAnisotropy(); // three.js remembers it; asked later, it waits for all drawing to end
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
 
@@ -108,6 +117,7 @@ export class Stage {
   show(host: HTMLElement, view: StageView): void {
     this.clear();
     this.view = view;
+    this.still = false;
     host.prepend(this.canvas);
     this.resizer.observe(host);
 
@@ -118,6 +128,7 @@ export class Stage {
     this.scene.add(view.root);
 
     this.fov = view.camera.fov ?? 40;
+    this.minAspect = MIN_ASPECT;
     this.slid.set(0, 0, 0);
     this.resetCamera();
     const distance = this.camera.position.distanceTo(this.orbit.target);
@@ -163,6 +174,34 @@ export class Stage {
     this.orbit.enableDamping = !reducedMotion();
   }
 
+  /** Frames a scene by its shape, once it stands in its first view: the things in `root`, and other points it needs. */
+  measure(root: Object3D, points: readonly Vector3[]): void {
+    const { from, look } = this.view!.camera, camera = new PerspectiveCamera(this.fov, 1), at = new Vector3();
+    camera.up.set(0, 0, 1);
+    camera.position.set(...from);
+    camera.lookAt(...look);
+    camera.updateMatrixWorld();
+    let wide = 0, low = 1, high = -1;
+    const add = (point: Vector3) => {
+      const { x, y, z } = point.project(camera);
+      if (z > 1) return; // behind the viewer
+      wide = Math.max(wide, Math.abs(x));
+      low = Math.max(-1, Math.min(low, y));
+      high = Math.min(1, Math.max(high, y));
+    };
+    for (const point of points) add(at.copy(point));
+    root.updateMatrixWorld(true);
+    root.traverseVisible((o) => {
+      if (!(o instanceof Mesh) || o instanceof InstancedMesh) return;
+      const geometry = o.geometry as BufferGeometry;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      const { min, max } = geometry.boundingBox!;
+      if (min.x <= max.x) for (let k = 0; k < 8; k++) add(at.set(k & 1 ? max.x : min.x, k & 2 ? max.y : min.y, k & 4 ? max.z : min.z).applyMatrix4(o.matrixWorld));
+    });
+    if ((high - low) / 2 > wide) this.minAspect = MIN_ASPECT_TALL;
+    this.frame();
+  }
+
   /**
    * Slides the view towards `x`, `y` metres from its first place, `dt` seconds after the last call. The player's own
    * angle and zoom stay. With reduced motion it does not glide: it cuts to the new place when that is far enough away.
@@ -204,8 +243,25 @@ export class Stage {
     insets.left = left;
   }
 
+  /**
+   * Compiles the shaders of everything in the view, also of what is still hidden, all at once and without blocking the page.
+   * Drawing without this compiles them one after another, while the page is frozen. Until it is done, nothing is drawn.
+   */
+  async prepare(): Promise<void> {
+    const { view } = this;
+    this.preparing = view;
+    await this.renderer.compileAsync(this.scene, this.camera);
+    if (this.view !== view) return;
+    // Ask for all inputs before the first drawing: after it, every question waits until the graphics driver is done.
+    for (const program of this.renderer.info.programs!) {
+      program.getUniforms();
+      program.getAttributes();
+    }
+    this.preparing = undefined;
+  }
+
   render(): void {
-    if (!this.view) return;
+    if (!this.view || this.preparing === this.view) return;
     this.watchSpeed();
     this.easeInsets();
     this.orbit.update();
@@ -269,13 +325,14 @@ export class Stage {
   private frame({ top, right, bottom, left } = this.shown): void {
     const { width, height, camera } = this;
     const freeW = Math.max(80, width - left - right), freeH = Math.max(80, height - top - bottom);
-    const zoomOut = Math.max(1, MIN_ASPECT / (freeW / freeH));
+    const zoomOut = Math.max(1, this.minAspect / (freeW / freeH));
     camera.fov = (2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) * zoomOut * (height / freeH)) * 180) / Math.PI;
     camera.aspect = width / height;
     camera.setViewOffset(width, height, (right - left) / 2, (bottom - top) / 2, width, height);
   }
 
   private easeInsets(): void {
+    if (this.still) return;
     const { insets, shown } = this;
     const dt = Math.abs(insets.top - shown.top) + Math.abs(insets.right - shown.right) + Math.abs(insets.bottom - shown.bottom) + Math.abs(insets.left - shown.left);
     if (dt === 0) return;

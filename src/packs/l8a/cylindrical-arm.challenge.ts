@@ -38,19 +38,22 @@ class Glide {
   }
 }
 
+const HIGH = 21; // cm, height of the fork at the start
+
 export default defineChallenge({
   hook: 'One post, machines all around it. The boom reaches straight in.',
   goal: 'Carry both trays from the left rack to the green shelves.',
   why: 'Turn, height and reach give the hand its place. Such arms load wafers into machines that stand in a ring.',
   hints: [
-    'Drag the fork. Its three joints answer: turn, height, reach.',
+    'Drag the fork over the floor: it turns and reaches. The slider moves it up and down.',
     'Go in below the tray, lift it off the shelf, then pull straight back out.',
     'Go in a little above the green shelf, lower the fork below it, pull out empty.',
   ],
   camera: { from: [0.1, -1.4, 1.02], look: [0, 0.04, 0.22] },
   mat: { size: [1.1, 0.9] },
   controls: {
-    hand: { type: 'handle', label: 'Fork', at: [-0.2, 0, 0.27 + KNOB], x: [-0.4, 0.4], y: [-0.25, 0.38], z: [0.09 + KNOB, 0.46 + KNOB] },
+    hand: { type: 'handle', label: 'Fork', at: [-0.2, 0, HIGH / 100 + KNOB], x: [-0.4, 0.4], y: [-0.25, 0.38] },
+    height: { type: 'slider', label: 'Height', min: 9, max: 46, value: HIGH, step: 1, unit: 'cm', keys: ['KeyQ', 'KeyE'] },
   },
   mjcf: bench(`<default><default class="skin"><geom contype="0" conaffinity="0"/></default></default><worldbody>
     ${RACKS.map(rack).join('')}${FROM.map(tray).join('')}
@@ -70,23 +73,23 @@ export default defineChallenge({
   </worldbody>
   <actuator><position name="turn" joint="turn" kp="300" kv="25" forcerange="-25 25"/><position name="lift" joint="lift" kp="5000" kv="220" forcerange="-60 60"/><position name="reach" joint="reach" kp="4000" kv="140" forcerange="-40 40"/></actuator>`),
   start({ sim, viz, hud, controls, tell, sfx, hold }) {
-    const joints = (['turn', 'lift', 'reach'] as const).map((name) => sim.joint(name)), motors = joints.map((j) => sim.actuator(j.name)), { hand } = controls;
-    const turn = new Glide(joints[0], Math.PI, 2.2, 7), lift = new Glide(joints[1], hand.value.z - KNOB, 0.3, 1.5), reach = new Glide(joints[2], NEAREST + 0.01, 0.35, 1.5);
+    const joints = (['turn', 'lift', 'reach'] as const).map((name) => sim.joint(name)), motors = joints.map((j) => sim.actuator(j.name)), { hand, height: level } = controls;
+    const turn = new Glide(joints[0], Math.PI, 2.2, 7), lift = new Glide(joints[1], HIGH / 100, 0.3, 1.5), reach = new Glide(joints[2], NEAREST + 0.01, 0.35, 1.5);
     const fork = sim.site('fork'), boom = sim.body('boom'), floor = sim.geom('floor');
     const trays = FROM.map(([r, level], i) => ({ body: sim.body(`tray${i}`), home: slot(r, level, THIN + 0.002), quat: sim.body(`tray${i}`).quat.clone(), lost: 0 }));
     const goals = GOALS.map(([r, level]) => ({ zone: viz.zone('box', v(0.05, 0.05, 0.022), slot(r, level, 0.022)), at: slot(r, level, THIN), still: hold(0.4), fill: 0 }));
     const face = viz.face(sim.body('foot'), v(0, -0.058, 0.052), 0.032);
-    const angle = hud.gauge({ label: 'Turn', unit: '°', min: -90, max: 270, color: 'signal' }), high = hud.gauge({ label: 'Height', unit: 'cm', min: 0, max: 50, color: 'signal', digits: 1 }), far = hud.gauge({ label: 'Reach', unit: 'cm', min: 0, max: 42, color: 'signal', digits: 1 });
+    const angle = hud.gauge({ label: 'Turn', unit: '°', min: -90, max: 270, color: 'signal' }), far = hud.gauge({ label: 'Reach', unit: 'cm', min: 0, max: 42, color: 'signal', digits: 1 });
     // The floor plan of everything the hand can reach: a ring, with a hole around the post.
     const ring = viz.add(new Mesh(new RingGeometry(NEAREST, FARTHEST, 72), new MeshBasicMaterial({ color: QUANTITY.player, transparent: true, opacity: 0.16, side: DoubleSide, depthWrite: false })));
     ring.position.z = 0.002;
     const height = viz.line('signal', { width: 0.004 }), radius = viz.line('signal', { width: 0.004 }), stem = viz.line('player', { width: 0.004, shadow: false }), a = v(0, 0, 0), b = v(0, 0, 0);
-    let goalTurn = Math.PI, outside = 0;
+    let goalTurn = Math.PI, outside = 0, blocked = 0;
     return {
       carries: (i: number) => sim.touching(trays[i].body, boom),
       still: () => Math.abs(joints[0].vel) + Math.abs(joints[1].vel) + Math.abs(joints[2].vel) < 0.01,
       step(dt) {
-        const { x, y, z } = hand.value, wide = Math.hypot(x, y), r = Math.min(FARTHEST, Math.max(NEAREST, wide));
+        const { x, y } = hand.value, wide = Math.hypot(x, y), r = Math.min(FARTHEST, Math.max(NEAREST, wide));
         if (wide > 0.03) {
           // Inverse kinematics of this arm: an angle, a distance and a height. The turn clicks in at each rack.
           let to = Math.atan2(y, x) / RAD;
@@ -97,7 +100,15 @@ export default defineChallenge({
         const swing = Math.abs(goalTurn - turn.at) > 0.1;
         motors[2].ctrl = reach.step(swing ? NEAREST : r, dt);
         if (!swing || reach.at < 0.23) motors[0].ctrl = turn.step(goalTurn, dt);
-        motors[1].ctrl = lift.step(z - KNOB, dt);
+        motors[1].ctrl = lift.step(level.value / 100, dt);
+        hand.value.z = joints[1].pos + KNOB; // the knob rides up and down with the fork
+        const pushes = reach.at - joints[2].pos > 0.012 && Math.abs(joints[2].vel) < 0.02, lifts = lift.at - joints[1].pos > 0.008 && Math.abs(joints[1].vel) < 0.02;
+        blocked = pushes || lifts ? blocked + dt : 0;
+        if (blocked > 0.4) {
+          blocked = -6;
+          sfx('thud', 0.5);
+          tell('Something is in the way. To take a tray, go in below it. To put one down, go in above the shelf.');
+        }
         outside = wide > FARTHEST + 0.03 || wide < NEAREST - 0.05 ? outside + dt : 0;
         if (outside > 1.5) {
           outside = -8;
@@ -131,7 +142,6 @@ export default defineChallenge({
       frame() {
         const { pos } = fork;
         angle.set(joints[0].pos / RAD);
-        high.set(joints[1].pos * 100);
         far.set(joints[2].pos * 100);
         height.set(a.set(pos.x, pos.y, 0.003), b.set(pos.x, pos.y, pos.z - 0.008));
         radius.set(a.set(0, 0, 0.006), b.set(pos.x, pos.y, 0.006));
@@ -141,31 +151,31 @@ export default defineChallenge({
     };
   },
   *solution(s) {
-    const at = (r: number, distance: number, z: number) => [distance * Math.cos(RACKS[r] * RAD), distance * Math.sin(RACKS[r] * RAD), z + KNOB] as const;
+    const at = (r: number, distance: number) => [distance * Math.cos(RACKS[r] * RAD), distance * Math.sin(RACKS[r] * RAD), 0] as const;
     const settle = function* () {
       yield s.wait(0.15);
       yield s.until(() => s.run.still());
     };
     for (const i of [0, 1]) {
-      const [[r, level], [toR, toLevel]] = [FROM[i], GOALS[i]], low = LEVELS[level] - 0.022, high = LEVELS[level] + 0.02;
+      const [[r, level], [toR, toLevel]] = [FROM[i], GOALS[i]], low = 100 * LEVELS[level] - 2, high = 100 * LEVELS[level] + 2, toLow = 100 * LEVELS[toLevel] - 2, toHigh = 100 * LEVELS[toLevel] + 2;
       s.say(i === 0 ? 'Down first, then straight in under the tray.' : 'The second tray stands higher. The same moves again.');
-      yield s.set('hand', at(r, 0.2, low), 0.8);
+      yield s.all(s.set('hand', at(r, 0.2), 0.8), s.set('height', low, 0.8));
       yield* settle();
-      yield s.set('hand', at(r, SLOT, low), 0.8);
+      yield s.set('hand', at(r, SLOT), 0.8);
       yield* settle();
-      yield s.set('hand', at(r, SLOT, high), 0.4);
+      yield s.set('height', high, 0.4);
       yield* settle();
-      yield s.set('hand', at(r, 0.2, high), 0.7);
+      yield s.set('hand', at(r, 0.2), 0.7);
       yield* settle();
-      s.say('Turn on the post. Reach and height can stay as they are.');
-      yield s.set('hand', at(toR, 0.2, LEVELS[toLevel] + 0.02), 0.6);
+      s.say('Turn on the post, and slide to the height of the green shelf.');
+      yield s.all(s.set('hand', at(toR, 0.2), 0.6), s.set('height', toHigh, 0.6));
       yield* settle();
       s.say('Straight in, set it down, straight out.');
-      yield s.set('hand', at(toR, SLOT, LEVELS[toLevel] + 0.02), 0.8);
+      yield s.set('hand', at(toR, SLOT), 0.8);
       yield* settle();
-      yield s.set('hand', at(toR, SLOT, LEVELS[toLevel] - 0.022), 0.5);
+      yield s.set('height', toLow, 0.5);
       yield* settle();
-      yield s.set('hand', at(toR, 0.2, LEVELS[toLevel] - 0.022), 0.7);
+      yield s.set('hand', at(toR, 0.2), 0.7);
       yield* settle();
     }
     yield s.wait(0.5);

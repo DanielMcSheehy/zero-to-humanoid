@@ -92,9 +92,9 @@ Read `controls.name.value`. Set `controls.name.enabled = false` to grey one out.
 | `choice` | `options: { id: 'Label' } value rebuild?` | the id | `s.set('x', 'id')` |
 | `pad` | `keys?: 'wasd' \| 'arrows'` | `{ x, y }`, -1 to 1 | `s.set('x', { x: 0, y: 1 }, seconds)`, then set it back to 0 |
 | `handle` | `at: [x, y, z]`, a range for each free axis `x? y? z?`, `geoms? knob?` | world point | `s.set('x', [0, 0, 1], seconds)` |
-| `grab` | `bodies: { bodyName: 'Label' } maxForce arrowScale?` | `{ body, target, point, force }`; `body` is null when free | `s.drag('x', 'bodyName', [0, 0, 1], seconds)`, then `s.drop('x')` |
+| `grab` | `bodies: { bodyName: 'Label' } maxForce plane? tap? arrowScale?` | `{ body, target, point, force }`; `body` is null when free | `s.drag('x', 'bodyName', [0, 0, 1], seconds)`, then `s.drop('x')` |
 
-`spring` lets a slider jump back when released. A `handle` is only a point: your `step` must move something to it. `geoms` makes parts of the machine draggable as well as the knob. Give a control a key whenever you can. Handles and grabs work with the keyboard by themselves.
+`spring` lets a slider jump back when released. A `handle` is only a point: your `step` must move something to it. `geoms` makes parts of the machine draggable as well as the knob. Give a control a key whenever you can. Handles and grabs work with the keyboard by themselves. A `grab` is dragged in an upright plane, or a level one from a steep camera; set `plane: 'level'` for what turns or slides flat, and `tap: true` when a touch alone counts.
 
 ## Sim handles
 
@@ -107,7 +107,7 @@ Look up once in `start` by MJCF name: `const arm = sim.body('arm')`. A wrong nam
 | `sim.actuator` | `ctrl`, `force` (what it really delivers) | `ctrl =`, stays until changed |
 | `sim.geom`, `sim.site` | `pos quat`, site also `vel` | |
 | `sim.sensor`, `sim.tendon` | sensor: `value`, `at(i)`, `size`; tendon: `length vel` | |
-| `sim.equality` | `active` | `active =`, for magnets, grippers, clamps. A `<weld>` holds two bodies as they are then. Ratio of a joint coupling: `sim.model.eq_data[eq.address + 1] = ratio` |
+| `sim.equality` | `active` | `active =`, for magnets, grippers, clamps. A `<weld>` holds two bodies as they are then; one that is on from the start and holds a part to the world needs `body1="world" body2="part"`. Ratio of a joint coupling: `sim.model.eq_data[eq.address + 1] = ratio` |
 
 Whole scene: `sim.time`, `sim.dt`, `sim.touching(a, b?)`, `sim.contactForce(a, b?)`, `sim.contacts`, `sim.com([robot, crate])`. Touching counts parts attached below a body, not what it carries. For anything else: `sim.data.qpos[i]`, `sim.model...`; index these arrays, do not store them.
 Getters return the same vector each time. Write `pos.clone()` in `start` or `mine.copy(body.pos)` in `step` to remember a value.
@@ -196,6 +196,8 @@ Touch `ros` in `start` to get an in-browser graph with real ROS 2 names and mess
 npm run shot -- lever --solution --at 4,14,end --out /tmp/shots
 ```
 Add `--size 390x844 --touch` for a phone. `--at` skips to simulated seconds, `end` to the result card; `--realtime` plays at normal speed. It exits with 1 on an error or a failed solution. Look at the pictures.
+
+`npm run perf -- lever` plays the most expensive seconds and shows what a frame costs on a computer four times slower than yours. `p95` must stay below 16.7 ms. Without a name it measures all challenges, which takes most of an hour.
 
 To play: `npm run dev -- --port 5196 --strictPort`, then `http://localhost:5196/#/play/lever`. With `/?debug#/play/lever` the page shows frame times, and `zth.session` is there for scripts.
 Vite refuses a second dev server in one folder. When others work in your tree, use your own port and cache, without reloads on their edits. A half-written challenge file fails their full test run too, so keep it short-lived:

@@ -146,6 +146,8 @@ class Game implements Mounted {
   private solving = false;
   private progress = -1;
   private saidUntil = 0;
+  /** The caption of the last frame. */
+  private said = '';
   private hasRos = false;
   private timer = 0;
   private crashes = 0;
@@ -180,7 +182,8 @@ class Game implements Mounted {
     this.panel = new Panel({
       sim: this.session.sim, hands: this.hands, keys: this.keys, camera: stage.camera,
       reach: () => stage.camera.position.distanceTo(stage.orbit.target) * 0.6,
-      point: (control, body) => this.pointer.point(control, body),
+      point: (control, body, ms) => this.pointer.point(control, body, ms),
+      tell: (text) => this.tell(text),
     });
 
     this.hintButton = h('button', { type: 'button', class: 'helper', onclick: () => this.showHint() }, icon('hint'), h('span', {}, 'Hint'), this.shellKey('H'));
@@ -214,7 +217,9 @@ class Game implements Mounted {
       this.el.append(this.debug);
       (window as { zth?: unknown }).zth = { session: this.session, stage };
     }
-    host.replaceChildren(this.el);
+    // The loading screen stays on top until the first picture is ready.
+    const loading = [...host.childNodes];
+    host.append(this.el);
 
     stage.show(this.el.querySelector<HTMLElement>('.scene')!, { root: this.root, camera: challenge.camera, mat: challenge.mat ?? { size: [2.4, 1.6] }, levelColor });
     canvas.tabIndex = 0;
@@ -249,12 +254,22 @@ class Game implements Mounted {
 
     ready = true;
     this.attach();
+    this.session.frame();
+    stage.measure(this.session.viz.root, this.handleCorners());
     this.showSaved();
     this.fit();
-    this.raf = requestAnimationFrame((now) => {
-      this.last = now;
-      this.frame(now);
-      document.documentElement.dataset.ready = 'play';
+    // Paper without a size, only to have its shaders ready: a win must not stutter.
+    if (!reducedMotion()) this.confetti = new Confetti(this.root, new Vector3(), 0);
+    void stage.prepare().then(() => {
+      if (signal.aborted) return;
+      for (const node of loading) node.remove();
+      this.raf = requestAnimationFrame((now) => {
+        this.last = now;
+        this.frame(now);
+        this.confetti?.dispose();
+        this.confetti = undefined;
+        document.documentElement.dataset.ready = 'play';
+      });
     });
   }
 
@@ -290,6 +305,17 @@ class Game implements Mounted {
     if (this.inspector) this.openInspector();
   }
 
+  /** How far the player can move the handles in the scene. */
+  private handleCorners(): Vector3[] {
+    const corners: Vector3[] = [];
+    for (const { spec, value } of Object.values(this.session.controls.live)) {
+      if (spec.type !== 'handle') continue;
+      const { x, y, z } = spec, at = value as Vector3;
+      for (let k = 0; k < 8; k++) corners.push(new Vector3(x?.[k & 1] ?? at.x, y?.[(k >> 1) & 1] ?? at.y, z?.[k >> 2] ?? at.z));
+    }
+    return corners;
+  }
+
   private readonly frame = (now: number): void => {
     this.raf = requestAnimationFrame(this.frame);
     const real = Math.max(0, now - this.last) / 1000, dt = Math.min(real, LONGEST_FRAME), { session, stage, cost } = this;
@@ -313,8 +339,9 @@ class Game implements Mounted {
       }
       this.pointer.frame();
       const { followed } = session;
-      // The view rests while something is dragged, or a dragged robot would run away from its own camera.
-      if (followed && !this.pointer.holding) stage.follow(followed.pos.x - this.home.x, followed.pos.y - this.home.y, real);
+      // The view rests while something is dragged: its target must not slide away, nor a dragged robot run away from its own camera.
+      stage.still = this.pointer.holding;
+      if (followed && !stage.still) stage.follow(followed.pos.x - this.home.x, followed.pos.y - this.home.y, real);
       const t2 = performance.now();
       stage.render();
       const t3 = performance.now();
@@ -351,10 +378,13 @@ class Game implements Mounted {
       this.solveButton.classList.toggle('on', this.solving);
       this.el.classList.toggle('solving', this.solving);
     }
-    const caption = session.solver?.caption ?? '';
+    // A message and the caption share one place: the newer one shows, and the caption comes back after the message.
+    const caption = session.solver?.caption ?? '', fresh = caption !== '' && caption !== this.said;
+    this.said = caption;
     this.captionText.set(caption);
-    if (this.caption.hidden !== (caption === '')) this.caption.hidden = caption === '';
-    if (!this.told.hidden && now > this.saidUntil) this.told.hidden = true;
+    if (!this.told.hidden && (fresh || now > this.saidUntil)) this.told.hidden = true;
+    const waits = caption === '' || !this.told.hidden;
+    if (this.caption.hidden !== waits) this.caption.hidden = waits;
     const { lost } = this.stage;
     if (this.labels.el.hidden !== lost) this.lostNote.hidden = !(this.labels.el.hidden = lost);
     if ((session.ros !== undefined) !== this.hasRos) this.syncRos();
@@ -603,8 +633,9 @@ class Game implements Mounted {
     const sheet = !WIDE.matches && !side.hidden, above = readouts.offsetParent ? readouts : goal;
     const top = WIDE.matches ? 64 : above.offsetTop + above.offsetHeight, right = WIDE.matches ? beside : 0;
     stage.setInsets(top, right, sheet ? height - side.offsetTop : under(card) + 6, 0);
-    // The hint is above the caption. They move the view only when they would cover the mat; a short `told` never does.
-    const line = [this.hintBox, this.caption].find((el) => !el.hidden);
+    // The hint is above the caption. They move the view only when they would cover the mat; a short `told` never does,
+    // but one in place of the caption keeps the view where the caption had it.
+    const line = [this.hintBox, this.caption, this.said !== '' && this.told].find((el) => el && !el.hidden);
     if (line && !sheet && stage.matBottom() > height - under(line)) stage.setInsets(top, right, under(line), 0);
   }
 
