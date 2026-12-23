@@ -98,7 +98,7 @@ export default defineChallenge({
 
     // The last few images: where the part's middle and corners are. A ring that is written over and over.
     const shots = Array.from({ length: Math.max(...LATE) + 1 }, () => ({ seen: false, x: 0, y: 0, corners: new Float32Array(8) }));
-    let newest = 0, clock = 0, turn = 0, mode: 'look' | 'carry' | 'back' = 'look', t = 0, near = 0, off = 1, rate = 0, told = 0;
+    let newest = 0, clock = 0, turn = 0, mode: 'look' | 'carry' | 'back' = 'look', t = 0, near = 0, off = 1, rate = 0, told = 0, trying = 0, pace = 0;
     const speed = new Vector3();
     let shot = shots[0];
 
@@ -185,7 +185,16 @@ export default defineChallenge({
             told = 12;
             tell('It follows. Now lead it to the green pad, slowly.');
           }
+          // No catch for a while: say which way the gain is wrong. A hand that keeps up moves about as fast as the part.
+          pace += (speed.length() - pace) * dt / 1.5;
+          trying = ready || (turn === 0 && !shot.seen) ? trying + dt : 0;
+          if (trying > 6) {
+            trying = -3;
+            tell(turn === 0 && !shot.seen ? 'The camera does not see the part, so the robot waits. Bring it between the dark lines.'
+              : pace > Math.max(0.05, 1.4 * RIDE * Math.abs(rate)) ? 'It swings past the part: it still moves by an old picture. Lower the gain.' : 'It moves too slowly and stays behind the part. Raise the gain.');
+          }
           if (near > 0.15) {
+            trying = 0;
             cup.active = true;
             mode = 'carry';
             t = 0;

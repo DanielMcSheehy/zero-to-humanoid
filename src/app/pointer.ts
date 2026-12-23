@@ -1,6 +1,6 @@
 import { BackSide, Group, Mesh, MeshBasicMaterial, Plane, Quaternion, Raycaster, Vector2, Vector3 } from 'three';
 import type { Ray } from 'three';
-import type { GrabState, HandleSpec } from '../core/controls.ts';
+import type { GrabSpec, GrabState, HandleSpec } from '../core/controls.ts';
 import type { Session } from '../core/session.ts';
 import { QUANTITY } from '../viz/palette.ts';
 import type { Knob } from '../viz/viz.ts';
@@ -63,13 +63,20 @@ export class Pointer {
     this.owner.clear();
     this.movables = [];
     this.over = this.pointed = this.lit = undefined;
-    const { sim, viz } = session, { meshes } = viz.scene, { geom_bodyid: bodyOf, body_weldid: weld } = sim.model;
+    const { sim, viz } = session, { meshes } = viz.scene, { geom_bodyid: bodyOf, body_weldid: weld, body_parentid: parent } = sim.model;
     this.hasFloor = sim.idOf('GEOM', 'floor') >= 0;
     for (const [control, { spec }] of Object.entries(session.controls.live)) {
       if (spec.type === 'grab') {
-        for (const body of Object.keys(spec.bodies)) {
-          const group = weld[sim.body(body).id];
-          this.add({ control, body, meshes: meshes.filter((m, geom): m is NonNullable<typeof m> => m !== undefined && weld[bodyOf[geom]] === group), outlines: [] });
+        const ids = Object.keys(spec.bodies).map((body) => sim.body(body).id);
+        for (const id of ids) {
+          // Bodies without a joint between them move as one, so all of them are the thing to grab. When several of them are named, each has only its own part.
+          const alone = ids.every((other) => other === id || weld[other] !== weld[id]);
+          const belongs = (b: number) => {
+            if (weld[b] !== weld[id]) return false;
+            while (!alone && b > 0 && !ids.includes(b)) b = parent[b];
+            return alone || b === id;
+          };
+          this.add({ control, body: sim.nameOf('BODY', id), meshes: meshes.filter((m, geom): m is NonNullable<typeof m> => m !== undefined && belongs(bodyOf[geom])), outlines: [] });
         }
       } else if (spec.type === 'handle') {
         const parts = (spec.geoms ?? []).map((name) => meshes[sim.geom(name).id]).filter((m) => m !== undefined);
@@ -159,16 +166,20 @@ export class Pointer {
     stage.canvas.setPointerCapture(e.pointerId);
     this.hands.touch();
     this.held = { movable, id: e.pointerId };
+    this.aim(e.clientX, e.clientY); // the pick may have ended on a spot beside the finger
     const { ray } = this.caster;
     if (movable.body !== undefined) {
       // Down on the screen is straight down in the world, not towards the viewer. From above, things slide level.
       stage.camera.getWorldDirection(this.normal);
-      if (this.normal.z < FROM_ABOVE) this.normal.set(0, 0, 1);
+      const { plane = this.normal.z < FROM_ABOVE ? 'level' : 'upright' } = controls.get(movable.control).spec as GrabSpec;
+      if (plane === 'level') this.normal.set(0, 0, 1);
       else this.normal.setZ(0).normalize();
       this.plane.setFromNormalAndCoplanarPoint(this.normal, this.hit);
       const body = session.sim.body(movable.body);
       const local = this.offset.copy(this.hit).sub(body.pos).applyQuaternion(this.quat.copy(body.quat).invert());
       this.hands.grab(movable.control, movable.body, local, this.hit);
+      this.offset.set(0, 0, 0);
+      if (ray.intersectPlane(this.plane, this.at)) this.offset.copy(this.hit).sub(this.at);
       return;
     }
     const value = controls.get(movable.control).value as Vector3;
@@ -187,6 +198,7 @@ export class Pointer {
     const { ray } = this.caster;
     if (body !== undefined) {
       if ((controls.get(control).value as GrabState).body !== body || !ray.intersectPlane(this.plane, this.at)) return;
+      this.at.add(this.offset);
       if (this.hasFloor) this.at.z = Math.max(0, this.at.z);
       controls.moveGrab(control, this.at);
     } else if (this.along(ray, control, controls.get(control).value as Vector3)) {

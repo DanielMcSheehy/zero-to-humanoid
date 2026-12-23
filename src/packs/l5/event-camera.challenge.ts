@@ -26,7 +26,7 @@ export default defineChallenge({
   goal: 'Hold the event camera still to find the shaking machine. Fix three.',
   why: 'Each pixel reports a change at once, so event cameras catch fast motion that blurs or slips through normal pictures.',
   hints: ['A moving camera sees every edge change. Let it rest, then look again.', 'Still camera, quiet machine: a dark picture. A shaking machine keeps drawing its outline.', 'Check all eight, one by one. Press Fix only when the outline glows by itself.'],
-  simplified: 'The event picture has 60 x 45 pixels, checked 200 times a second. A real one reports each change within microseconds.',
+  simplified: 'The event picture has 60 x 45 pixels, checked up to 125 times a second. A real one reports each change within microseconds.',
   camera: { from: [0.1, -2.1, 0.95], look: [0, 0.1, 0.5] },
   mat: { size: [1.35, 1] },
   controls: {
@@ -95,7 +95,7 @@ export default defineChallenge({
 
     const rows = [1, 1, 1, 0, 0, 0]; // geom groups to look at: shelves, upper machines, lower machines
     const known = new Float32Array(count), bright = new Float32Array(count), glow = new Float32Array(count);
-    let packed = 0, base = 0, reported = 0, perSecond = 0, primed = false, placed = Infinity;
+    let packed = 0, base = 0, reported = 0, perSecond = 0, primed = false, placed = Infinity, rested = false;
     const report = (i: number, up: boolean) => {
       glow[i] = up ? 1 : -1;
       reported++;
@@ -104,14 +104,17 @@ export default defineChallenge({
       view.setUint32(8 * packed + 4, (((up ? 0x8000 : 0) | Math.floor(i / width)) * 65536 + (i % width)) >>> 0, true);
       packed++;
     };
-    node.timer(1 / 200, () => {
-      const { pos } = lens;
+    node.timer(1 / 125, () => {
+      const { pos } = lens, steady = Math.abs(pos.x - eye.from.x) + Math.abs(pos.z - eye.from.z) < 1e-5;
+      // A moving camera changes every edge anyway: half the pictures will do, and a phone keeps up.
+      rested = steady || !rested;
+      if (!rested) return;
       rows[1] = Number(pos.z > 0.25);
       rows[2] = Number(pos.z < 0.34);
       // Nothing in view moved: the same picture again, so no pixel has anything to say.
       let place = rod.pos;
       for (const { body, x } of machines) if (Math.abs(x - pos.x) < 0.26) place += body.pos.x + 3 * body.pos.z;
-      const same = Math.abs(place - placed) + Math.abs(pos.x - eye.from.x) + Math.abs(pos.z - eye.from.z) < 1e-5;
+      const same = steady && Math.abs(place - placed) < 1e-5;
       if (!same) {
         placed = place;
         eye.look(pos, lens.quat, rows);

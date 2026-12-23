@@ -39,7 +39,7 @@ export default defineChallenge({
   goal: 'Pour one ball into each of the three cups.',
   why: 'Six legs share the load and move it in all six ways. That is how flight simulators carry a whole cockpit.',
   hints: ['Bring the open end of the gutter just above a cup. Then tilt it slowly to the right.', 'Twist aims the gutter at the cups in front and behind.', 'Is a leg at its end? Move less far, or tilt less. The bars at the back show all six.'],
-  camera: { from: [0.05, -1.75, 1.1], look: [0.02, 0, 0.3] },
+  camera: { from: [0.04, -1.32, 0.9], look: [0, 0, 0.28] },
   mat: { size: [1, 0.7] },
   controls: {
     move: { type: 'handle', label: 'Shift and lift', at: [0, -0.15, HOME], x: [-0.11, 0.11], z: [0.29, 0.43], geoms: ['deck'] },
@@ -158,7 +158,7 @@ export default defineChallenge({
         if (sim.touching(ball, floor)) {
           riding = false;
           sfx('thud');
-          tell('Missed. Level the platform for a new ball.');
+          tell('Missed. Level the platform for a new ball, and bring the open end just above a cup.');
         }
       },
       progress: () => turn / CUPS.length,

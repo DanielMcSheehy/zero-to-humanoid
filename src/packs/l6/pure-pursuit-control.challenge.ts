@@ -203,7 +203,7 @@ export default defineChallenge({
         }
         if (Math.abs(off) > OFF) {
           sfx('thud');
-          fail(ROAD[near].speed === FAST && distance.value < 0.35 ? 'Off the road: a near dot at high speed makes it weave.' : distance.value > 0.2 ? 'Off the road: with a far dot it cuts the corner.' : 'Off the road.');
+          fail(ROAD[near].speed === FAST && distance.value < 0.35 ? 'Off the road: a near dot at high speed makes it weave.' : distance.value > 0.2 ? 'Off the road: with a far dot it cuts the corner.' : 'Off the road: the dot is so near that it steers too hard and too late.');
         } else if (near === END) {
           done = true;
           sfx('ding');

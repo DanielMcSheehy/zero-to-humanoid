@@ -48,7 +48,7 @@ export default defineChallenge({
   why: 'Both motors stay on the base, so only thin bars move. That makes a five-bar arm light, stiff and very fast.',
   hints: ['Turn one motor and hold the other: the hand swings around the elbow of the one that rests.', 'Each side of the leaf needs one motor only. Begin with the right motor, to the left.', 'For the line, turn both inwards, equally far. Small steps in turn work too.'],
   simplified: 'The bars are balanced, so they do not sag. The pen does not rub on the board.',
-  camera: { from: [0, -1.75, 0.75], look: [0, 0, 0.37] },
+  camera: { from: [0, -1.32, 0.66], look: [0, 0, 0.37] },
   mat: { size: [0.8, 0.5] },
   controls: {
     left: { type: 'slider', label: 'Left motor', min: -80, max: 5, value: -START, step: 0.5, unit: '°', keys: ['KeyA', 'KeyD'] },
@@ -92,7 +92,7 @@ export default defineChallenge({
     const tape = new Float32Array(2 * 6000);
     let taped = 0, seconds = 0;
     const want = [0, 0]; // radians from the start pose
-    let shape = 0, point = 1, play = 0, runs = 0;
+    let shape = 0, point = 1, play = 0, runs = 0, astray = 0;
 
     const record = () => {
       if (taped === tape.length || (taped > 0 && Math.abs(want[0] - tape[taped - 2]) + Math.abs(want[1] - tape[taped - 1]) < 0.01)) return;
@@ -134,7 +134,16 @@ export default defineChallenge({
         motors[0].ctrl = want[0];
         motors[1].ctrl = want[1];
         trail.add(tip.pos, dt);
-        if (!hands || !next.contains(tip.pos)) return;
+        if (!hands) return;
+        const last = SHAPES[shape][point - 1], side = Math.hypot(last.x - next.pos.x, last.z - next.pos.z);
+        astray = Math.hypot(tip.pos.x - next.pos.x, tip.pos.z - next.pos.z) > side + 0.03 ? astray + dt : 0;
+        if (astray > 0.7) {
+          astray = -6;
+          sfx('thud', 0.4);
+          const right = Math.floor((point - 1) / STEPS[0]) % 2 === 0;
+          tell(shape === 0 ? `Off the leaf. Go back to the green ball. This side needs only the ${right ? 'right' : 'left'} motor.` : 'Off the line. Go back to the green ball, then turn both motors a little each.');
+        }
+        if (!next.contains(tip.pos)) return;
         ink[shape][point - 1].visible = true;
         if (++point === SHAPES[shape].length) {
           sfx('ding');

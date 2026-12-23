@@ -74,9 +74,9 @@ export default defineChallenge({
       lines: [{ label: 'Asked', color: 'signal' }, { label: 'Real', color: 'velocity' }],
     });
     const spots = Object.fromEntries((Object.keys(POSTS) as Post[]).map((name) => [name, sim.geom(name).pos.clone()])) as Record<Post, ReturnType<typeof v>>;
-    const want = { speed: 0, amps: 0 }, due = [0, 0, 0], glow = [0, 0, 0], known = [0, 0, 0], hz = [0, 0, 0];
+    const want = { speed: 0, amps: 0 }, due = [0, 0, 0], glow = [0, 0, 0], known = [0, 0, 0];
     const up = v(0, 0, 0), center = v(0, 0, 0.1);
-    let volts = 0, amps = 0, round = 0, next = 0, left = EACH, still = 0, busy = 0;
+    let volts = 0, amps = 0, round = 0, next = 0, left = EACH, still = 0, busy = 0, over = 0, quiet = 0;
 
     const loops = [
       // Position: how far off? Ask for a speed.
@@ -94,21 +94,30 @@ export default defineChallenge({
     return {
       round: () => round,
       step(dt) {
-        // An overloaded chip gives every loop less.
         const { position, speed, current } = controls, chip = CHIPS[Math.min(round, CHIPS.length - 1)];
         busy = (position.value + speed.value + current.value) / chip;
-        const share = 1 / Math.max(1, busy);
         if (known[0] !== position.value || known[1] !== speed.value || known[2] !== current.value) {
           known[0] = position.value;
           known[1] = speed.value;
           known[2] = current.value;
           if (round < CHIPS.length) restart(); // one test, one setting
         }
-        for (let i = 0; i < 3; i++) hz[i] = known[i] * share;
-        for (let t = 0; t < dt - 1e-9; t += TINY) {
+        // An overloaded chip misses its deadlines. As in a real drive, a safety stop then cuts the motor.
+        over = busy > 1.005 ? over + dt : 0;
+        quiet -= dt;
+        if (over > 0) {
+          volts = amps = want.speed = want.amps = 0;
+          due.fill(0);
+          if (round < CHIPS.length) restart();
+          if (over > 0.7 && quiet <= 0) {
+            quiet = 7;
+            tell('Chip overloaded: the safety stop cuts the motor. Take updates from an outer loop.');
+            sfx('thud', 0.5);
+          }
+        } else for (let t = 0; t < dt - 1e-9; t += TINY) {
           for (let i = 0; i < 3; i++) {
             if ((due[i] -= TINY) > 0) continue;
-            due[i] += 1 / hz[i];
+            due[i] += 1 / known[i];
             glow[i] = 1;
             loops[i]();
           }
@@ -133,10 +142,11 @@ export default defineChallenge({
           sfx('ding');
           if (round < CHIPS.length) {
             restart();
+            quiet = 4.5;
             tell(`Now a weaker chip: only ${CHIPS[round]} updates a second.`);
           }
         } else if (left < 0) {
-          tell(busy > 1.005 ? 'The chip is overloaded: every loop runs slower than you asked.' : 'Not at rest in time. Some loop gets its answers too late.');
+          tell('Not at rest in time. Some loop gets its answers too late.');
           sfx('thud', 0.5);
           restart();
         }

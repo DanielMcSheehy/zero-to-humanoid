@@ -8,6 +8,9 @@ const PATH = [[0, 0.24], [0.36, 0.24], [0.36, 0.62], [0.06, 0.62]] as const;
 const HALF = 0.041; // half the width of the track
 const FULL = 0.55; // rad/s at full stick
 const ARROW = 0.7; // metres drawn per m/s, the same for both joints and for their sum
+const WEIGHT = 1.5, PULL = WEIGHT * 9.81; // kg, and N at the pen
+const LIMIT = 0.46 * PULL; // N·m: a motor holds the weight up to 46 cm away, sideways, from its joint
+const AWAY = 6; // metres towards the viewer: behind the camera
 const SHOULDER = [-0.22, 0.42] as const, LINKS = [0.36, 0.32] as const;
 
 // In the frame of the mount y points at the viewer: a pen that reaches out to the track.
@@ -35,13 +38,26 @@ const post = (x: number, z: number) => `<geom type="capsule" size=".006" fromto=
 
 export default defineChallenge({
   hook: 'You steer the joints, not the hand. Which way will it go?',
-  goal: 'Guide the pen through the track to the green end. Do not touch the rails.',
+  goal: 'Guide the pen through the track, then lift the weight to the green ball.',
   why: 'The same table turns hand speed into joint speeds, and a push at the hand into the torque each motor feels.',
-  hints: ['Arrow 1 is where joint 1 alone moves the pen. Arrow 2 is the same for joint 2.', 'The stick mixes both into the yellow arrow: right-left is joint 1, up-down is joint 2.', 'The arrows turn as the arm moves. After each corner, find the new mix.'],
+  hints: ['Arrow 1 is where joint 1 alone moves the pen, arrow 2 joint 2. The stick mixes them.', 'The arrows turn as the arm moves. After each corner, find the new mix.', 'A long arrow is fast but weak: fold joint 2 first, then lift the weight with joint 1.'],
+  simplified: 'A loaded motor slows down and stops at its limit by a simple rule. The arm and the hanging weight are simulated.',
   camera: { from: [0.05, -1.55, 0.64], look: [0.06, 0, 0.42] },
   mat: { size: [1.15, 0.6] },
   controls: { joints: { type: 'pad', label: 'Joint 1 ↔  Joint 2 ↕', keys: 'arrows' } },
-  mjcf: bench(`${model.xml}<worldbody><body name="track">${RAILS}</body>${post(A[0] - h, A[1] - h)}${post(B[0] + h, B[1] - h)}</worldbody>`),
+  mjcf: bench(`${model.xml}<worldbody><body name="track" mocap="true">${RAILS}${post(A[0] - h, A[1] - h)}${post(B[0] + h, B[1] - h)}</body>
+    <body name="stand" mocap="true" pos="0 ${-AWAY} 0">
+      <geom type="box" size=".05 .05 .008" pos="${B[0] + 0.11} ${FRONT} .008" material="graphite" contype="0" conaffinity="0"/>
+      <geom type="capsule" size=".007" fromto="${B[0] + 0.11} ${FRONT} .01 ${B[0] + 0.11} ${FRONT} ${B[1]}" material="graphite" contype="0" conaffinity="0"/>
+      <geom type="capsule" size=".005" fromto="${B[0] + 0.11} ${FRONT} ${B[1]} ${B[0] + 0.02} ${FRONT} ${B[1]}" material="graphite" contype="0" conaffinity="0"/>
+    </body>
+    <body name="hook" pos="${B[0]} ${FRONT - AWAY} ${B[1]}"><freejoint/>
+      <geom type="sphere" size=".016" mass=".05" material="player" contype="0" conaffinity="0"/>
+      <body name="weight"><joint axis="0 1 0" damping=".004"/>
+        <geom type="capsule" size=".004" fromto="0 0 0 0 0 -.04" mass=".01" material="steel" contype="0" conaffinity="0"/>
+        <geom type="cylinder" size=".034 .026" pos="0 0 -.06" mass="${WEIGHT - 0.06}" material="iron" contype="0" conaffinity="0"/>
+      </body></body></worldbody>
+    <equality><weld name="hang" body1="stand" body2="hook"/><weld name="carry" body1="arm_link2" body2="hook" active="false" solref=".005 1"/></equality>`),
   start({ sim, viz, hud, controls, tell, sfx, hold }) {
     const arm = openArm({ sim, viz }, model);
     arm.speed = 4;
@@ -50,13 +66,18 @@ export default defineChallenge({
     arm.show.jacobian(ARROW * FULL);
     const face = viz.face(sim.body('arm_base'), v(...model.face), 0.04);
     const sum = viz.arrow('player', { scale: ARROW, width: 0.011 }), trail = viz.trail('velocity', { beads: 90, every: 0.08, size: 0.005 });
-    const speed = hud.gauge({ label: 'Pen speed', unit: 'cm/s', min: 0, max: 40, color: 'velocity' });
+    const loads = [1, 2].map((i) => hud.gauge({ label: `Motor ${i} load`, unit: '%', min: 0, max: 100, color: 'torque', digits: 0 }));
+    const twists = [0, 1].map(() => viz.twist('torque', { full: LIMIT, radius: 0.075 })), pull = viz.arrow('force', { scale: 0.008 }), down = v(0, 0, -PULL), twist = new Vector3();
+    const stand = sim.body('stand'), hook = sim.body('hook'), hang = sim.equality('hang'), carry = sim.equality('carry'), far = v(0, -AWAY, 0), home = v(0, 0, 0);
+    const pivots = [sim.body('arm_shoulder'), sim.body('arm_link2')], load = [0, 0];
     const end = viz.zone('ball', v(0.032, 0, 0), v(D[0], FRONT, D[1])), there = hold(0.4);
     const pen = sim.geom('pen'), track = sim.body('track');
-    const want = arm.goal.slice(), saved = arm.goal.slice(), move = new Vector3();
-    let corner = 1, hurt = 0, touches = 0;
+    const want = arm.goal.slice(), saved = arm.goal.slice(), move = new Vector3(), at = new Vector3();
+    let share = 0;
+    let corner = 1, hurt = 0, touches = 0, stuck = 0, warned = false;
 
     return {
+      /** 1 to 3: on this side of the track. 4: on the way to the weight. 5: carrying it. 6: done. */
       corner: () => corner,
       /** Stick position that moves the pen by (x, z) m/s: the inverse of the table. For the solution. */
       stick(x: number, z: number) {
@@ -66,9 +87,22 @@ export default defineChallenge({
       step(dt) {
         const { joints } = arm, { x, y } = controls.joints.value;
         hurt = Math.max(0, hurt - dt);
-        if (hurt === 0) {
-          want[0] = Math.min(joints[0].max, Math.max(joints[0].min, want[0] + x * FULL * dt));
-          want[1] = Math.min(joints[1].max, Math.max(joints[1].min, want[1] + y * FULL * dt));
+        const J = arm.jacobian();
+        let stalled = -1;
+        for (let i = 0; i < 2; i++) {
+          // The same table, read the other way: the torque of a joint is the pull times the up-down part of its arrow.
+          load[i] = corner === 5 ? (J[4 + i] * PULL) / LIMIT : 0;
+          const ask = i === 0 ? x : y, share = Math.abs(load[i]), lifts = ask * load[i] > 0;
+          const pace = lifts ? Math.max(0, Math.min(1, 2.5 * (1 - share))) : 1;
+          if (lifts && share >= 1 && Math.abs(ask) > 0.3) stalled = i;
+          if (hurt === 0) want[i] = Math.min(joints[i].max, Math.max(joints[i].min, want[i] + ask * pace * FULL * dt));
+        }
+        stuck = stalled < 0 ? 0 : stuck + dt;
+        if (stuck > 0.4 && !warned) {
+          warned = true;
+          sfx('thud');
+          viz.pop('Too heavy here', pivots[stalled].pos, 'danger');
+          tell(`Motor ${stalled + 1} is stuck: a long arrow is fast, but the weight pulls on it just as hard.`);
         }
         arm.toJoints(want);
         arm.step();
@@ -81,7 +115,26 @@ export default defineChallenge({
           viz.pop('Checkpoint', pos, 'goal');
           tell('New direction: the same stick now gives a different motion. Look at the arrows.');
         }
-        if (hurt === 0 && sim.touching(pen, track)) {
+        share = there(corner === 4 ? Math.hypot(pos.x - B[0], pos.z - B[1]) < 0.03 : (corner === 3 || corner === 5) && end.contains(pos));
+        if (share === 1) {
+          corner++;
+          sfx('ding');
+          if (corner === 4) {
+            stand.place(home);
+            hook.place(at.set(B[0], FRONT, B[1]));
+            end.pos.copy(at);
+            track.place(far);
+            trail.clear();
+            tell('No more rails. Fetch the weight with the pen.');
+          } else if (corner === 5) {
+            hang.active = false;
+            carry.active = true;
+            arm.payload = WEIGHT;
+            end.pos.set(D[0], FRONT, D[1]);
+            tell('Now lift it to the green ball. Watch the motors.');
+          }
+        }
+        if (corner < 4 && hurt === 0 && sim.touching(pen, track)) {
           touches++;
           hurt = 0.35;
           sfx('thud');
@@ -92,19 +145,21 @@ export default defineChallenge({
           if (touches % 3 === 1) tell('Touched! Mix both joints so that the yellow arrow runs along the track.');
         }
       },
-      progress: () => {
-        const share = there(end.contains(arm.tip.pos));
-        end.fill = share;
-        return (corner - 1 + share) / (PATH.length - 1);
-      },
+      progress: () => (corner === 6 ? 1 : (corner - 1 + 0.9 * share) / 5),
       frame() {
         arm.frame();
         const { x, y } = controls.joints.value, J = arm.jacobian();
         // The yellow arrow is the table times the two joint speeds.
         move.set(J[0] * x + J[1] * y, 0, J[4] * x + J[5] * y).multiplyScalar(FULL);
-        speed.set(move.length() * 100);
         sum.set(arm.tip.pos, move);
-        face.mood = hurt > 0 ? 'dizzy' : corner === 3 ? 'happy' : 'calm';
+        end.fill = share;
+        pull.visible = corner === 5;
+        if (corner === 5) pull.set(arm.tip.pos, down);
+        for (let i = 0; i < 2; i++) {
+          loads[i].set(100 * Math.min(1, Math.abs(load[i])));
+          twists[i].set(at.copy(pivots[i].pos).setY(FRONT), twist.set(0, load[i] * LIMIT, 0));
+        }
+        face.mood = hurt > 0 || stuck > 0 ? 'dizzy' : corner === 6 ? 'happy' : 'calm';
       },
     };
   },
@@ -126,6 +181,30 @@ export default defineChallenge({
       yield s.set('joints', { x: 0, y: 0 });
       yield s.wait(0.5);
     }
-    yield s.wait(1);
+    s.say('Now fetch the weight.');
+    const go = function* (x: number, z: number, near: number) {
+      for (let n = 0; n < 400; n++) {
+        const dx = x - tip.pos.x, dz = z - tip.pos.z, far = Math.hypot(dx, dz), pace = Math.min(0.2, 3 * far) / far;
+        if (far < near) break;
+        yield s.set('joints', s.run.stick(dx * pace, dz * pace));
+        yield s.wait(0.04);
+      }
+      yield s.set('joints', { x: 0, y: 0 });
+    };
+    yield* go(0.2, 0.42, 0.03);
+    yield* go(B[0], B[1], 0.008);
+    yield s.until(() => s.run.corner() === 5);
+    s.say('Arrow 1 is long here, so motor 1 has no strength left.');
+    yield s.set('joints', { x: 1, y: 0 });
+    yield s.wait(1.5);
+    s.say('Fold the arm: a shorter arrow is slower, but stronger.');
+    const reach = Math.hypot(D[0] - SHOULDER[0], D[1] - SHOULDER[1]);
+    yield s.set('joints', { x: 0, y: -1 });
+    yield s.until(() => Math.hypot(tip.pos.x - SHOULDER[0], tip.pos.z - SHOULDER[1]) < reach);
+    s.say('Now motor 1 can lift it.');
+    yield s.set('joints', { x: 1, y: 0 });
+    yield s.until(() => Math.hypot(tip.pos.x - D[0], tip.pos.z - D[1]) < 0.02);
+    yield s.set('joints', { x: 0, y: 0 });
+    yield s.until(() => s.run.corner() === 6);
   },
 });
