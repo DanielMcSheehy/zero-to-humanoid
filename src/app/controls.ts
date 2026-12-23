@@ -74,26 +74,39 @@ const slider: Build<SliderSpec> = (name, spec, { hands, keys }) => {
     h('div', { class: 'w-head' }, h('span', { class: 'w-name' }, spec.label), value),
     h('div', { class: 'w-line' }, spec.keys && kbd(spec.keys[0]), track, spec.keys && kbd(spec.keys[1])));
 
-  let left = 0, width = 1, off = 0;
+  const mover = new SliderMover(hands, name, spec), less = mover.key(-1), more = mover.key(1);
+  let left = 0, width = 1, off = 0, thumbAt = 0;
+  let tapAt: number | undefined; // a finger that has not moved yet: a tap makes one step, as it cannot aim at one
   const at = (x: number) => hands.set(name, min + ((x - off - left) / width) * span);
   followPointer(track, {
     down(e) {
       const box = track.getBoundingClientRect(), pad = thumb.offsetWidth / 2;
       left = box.left + pad;
       width = Math.max(1, box.width - 2 * pad);
-      const thumbAt = left + (((hands.controls.get(name).value as number) - min) / span) * width;
+      thumbAt = left + (((hands.controls.get(name).value as number) - min) / span) * width;
       off = Math.abs(e.clientX - thumbAt) < pad + 6 ? e.clientX - thumbAt : 0; // no jump when the thumb itself is grabbed
       el.classList.add('held');
+      tapAt = e.pointerType === 'mouse' || spec.spring ? undefined : e.clientX;
+      if (tapAt === undefined) at(e.clientX);
+      else hands.touch();
+    },
+    move(e) {
+      if (tapAt !== undefined) {
+        if (Math.abs(e.clientX - tapAt) <= 6) return;
+        if (off !== 0) off += e.clientX - tapAt;
+        tapAt = undefined;
+      }
       at(e.clientX);
     },
-    move: (e) => at(e.clientX),
-    up() {
+    up(e) {
       el.classList.remove('held');
       if (spec.spring) hands.controls.set(name, spec.value);
+      if (tapAt === undefined || e.type !== 'pointerup' || Math.abs(tapAt - thumbAt) < thumb.offsetWidth / 2) return;
+      const key = tapAt < thumbAt ? less : more;
+      key.down();
+      key.up?.();
     },
   });
-
-  const mover = new SliderMover(hands, name, spec), less = mover.key(-1), more = mover.key(1);
   const jump = (to: number): KeyAction => ({ down: () => hands.set(name, to) });
   keys.focused.set(track, new Map([['ArrowLeft', less], ['ArrowDown', less], ['ArrowRight', more], ['ArrowUp', more], ['Home', jump(min)], ['End', jump(max)]]));
   if (spec.keys) {
