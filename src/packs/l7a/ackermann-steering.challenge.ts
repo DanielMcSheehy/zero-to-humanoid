@@ -134,7 +134,8 @@ export default defineChallenge({
         held = parked(garage.contains(car.pos) && car.vel.length() < 0.03);
         if (held === 1) return;
         if (wear >= WEAR) fail('Tyres worn out. Both front wheels must roll around the same point.');
-        else if (off > EDGE) fail(along > LENGTH - 0.02 ? 'Past the garage. Switch the drive off earlier.' : 'Off the road. A car needs room to turn, so steer in time.');
+        else if (along > LENGTH - 0.1 && x < garage.pos.x - 0.13) fail('Past the garage. Switch the drive off earlier.');
+        else if (off > EDGE) fail('Off the road. A car needs room to turn, so steer in time.');
       },
       progress: () => (held === 1 ? 1 : 0.9 * Math.min(1, along / (LENGTH - 0.15)) + 0.09 * held),
       frame() {
