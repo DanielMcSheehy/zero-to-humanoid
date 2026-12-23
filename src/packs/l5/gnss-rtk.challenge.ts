@@ -22,7 +22,7 @@ const SKY = [
   [[0.77, 0.43, 0.61], [0.73, 0.7, 0.38], [0.05, 0.87, 0.64], [0.54, -0.09, 0.82], [0.92, 0.32, 0.4], [0.25, 0.96, 0.43], [0.36, 0.73, 0.71]],
   [[-0.7, 0.68, 0.45], [-0.18, 0.67, 0.82], [-0.85, 0.11, 0.58], [-0.72, 0.46, 0.65], [-0.29, 0.96, 0.38], [-0.5, -0.11, 0.83], [-0.46, 0.8, 0.57]],
 ] as const;
-const COUNT = 7, NEEDED = 5; // satellites that base and tractor must share
+const COUNT = 7, NEEDED = 6; // satellites that base and tractor must share. With 6, no place is good for both lanes
 const MAST = 0.17, SETTLE = 1.5; // m: antenna height of the base; s: how long it must stand still
 const LINES = [-0.53, -0.31, -0.09], PLANTS = 10, GAP = 0.12; // y of the plant rows
 /** The way of the tractor: along the first lane, over, and back along the second. */
@@ -37,12 +37,12 @@ export default defineChallenge({
   hook: 'Satellites tell this tractor where it is, give or take two metres.',
   goal: 'Give the tractor an RTK fix and sow both lanes. Spare the plants.',
   why: 'A base station sees the same satellite errors as the robot. Subtracting them turns metres into centimetres.',
-  hints: ['Plain GNSS is metres off. Drag the yellow base station first, then sow.', 'The base needs 5 of 7 satellites. A red line is blocked by a roof or a tree.', 'First lane: base on the far right. Then the satellites move: go to the left, by the barn.'],
+  hints: ['Plain GNSS is metres off. Drag the yellow base station first, then sow.', 'The base needs 6 of 7 satellites. A red line is blocked by a roof or a tree.', 'First lane: base on the far right. Then the satellites move: go in front of the silo.'],
   simplified: 'A 1:20 model: the 10 cm error here is 2 m outside. Satellites are drawn close, and error sizes are set by the game.',
   camera: { from: [0, -2.05, 1.45], look: [0, 0.13, 0.17] },
   mat: { size: [1.75, 1.35] },
   controls: {
-    base: { type: 'handle', label: 'Base station', at: [0.42, 0.24, 0.05], x: [-0.72, 0.75], y: [0.16, 0.56], geoms: ['mast', 'dish'] },
+    base: { type: 'handle', label: 'Base station', at: [0.42, 0.24, 0.05], x: [-0.72, 0.75], y: [0.24, 0.56], geoms: ['mast', 'dish'] },
     drive: { type: 'hold', label: 'Sow', key: 'Space' },
   },
   mjcf: bench(`
@@ -228,7 +228,7 @@ export default defineChallenge({
     yield s.hold('drive', () => s.run.leg() === 1);
     s.say('The satellites moved. This place is no good any more.');
     yield s.wait(3);
-    yield s.set('base', [-0.5, 0.22, 0.05], 1.8);
+    yield s.set('base', [-0.01, 0.25, 0.05], 1.8);
     yield s.until(() => s.run.fixed());
     s.say('Seven in view, fixed again: back along the second lane.');
     yield s.wait(0.5);

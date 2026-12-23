@@ -27,11 +27,12 @@ const thing = (name: string, body: string, material: string, solid: boolean, siz
     const [x1, y1, x2, y2] = s.map((mm) => ((size * mm) / 1000).toFixed(4));
     return `<geom type="capsule" size="${THICK * size}" fromto="${x1} ${y1} 0 ${x2} ${y2} 0" ${solid ? 'contype="2" conaffinity="0"' : 'class="ghost"'} friction=".1" solref=".006 1" material="${material}"/>`;
   }).join('')}</body>`;
+/** At rest the pins end inside the pad, so that a hand on the pad can drag it. Pushed ones stand out on top. */
 const feelers = Array.from({ length: N * N }, (_, i) => {
   const x = ((i % N) - (N - 1) / 2) * PITCH, y = ((N - 1) / 2 - Math.floor(i / N)) * PITCH;
   return `<body pos="${x} ${y} 0"><joint name="f${i}" type="slide" axis="0 0 1" range="0 .02" stiffness="${STIFF}" damping=".5"/>
     <geom type="sphere" size=".0045" pos="0 0 .0045" mass=".004" contype="0" conaffinity="2" friction=".1" priority="1" solref=".006 1" material="steel"/>
-    <geom name="p${i}" class="ghost" type="cylinder" size=".0055 .02" pos="0 0 .028" mass=".004" material="steel"/></body>`;
+    <geom name="p${i}" class="ghost" type="cylinder" size=".0055 .012" pos="0 0 .02" mass=".004" material="steel"/></body>`;
 }).join('');
 
 export default defineChallenge({
@@ -92,7 +93,7 @@ export default defineChallenge({
     });
     type Thing = (typeof things)[number];
     const board = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
-    const boards = WANTED.map((name) => sim.body(`wanted-${name}`)), onBoard = v(-0.17, 0.381, 0.29), away = v(0, 0, -0.5);
+    const boards = WANTED.map((name) => sim.body(`wanted-${name}`)), onBoard = v(-0.17, 0.381, 0.29), away = v(0, 0, -20); // far below, out of every view
     boards[0].place(onBoard, board);
 
     // No common message exists for robot skin. An image with one value per feeler is the usual way.
