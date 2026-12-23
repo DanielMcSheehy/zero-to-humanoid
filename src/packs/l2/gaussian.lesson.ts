@@ -52,7 +52,7 @@ function spout(p: Pen, x: number, y: number): void {
 export default defineLesson({
   symbols: {
     s: { name: 'width', color: 'signal', unit: 'cm', times: 100, digits: 1 },
-    d: { name: 'one bump', unit: 'cm', times: 100 },
+    d: { name: 'one bump', unit: 'cm', times: 100, digits: 1 },
     n: { name: 'rows', color: 'player' },
   },
 
@@ -129,22 +129,22 @@ export default defineLesson({
     },
     {
       say: 'Every {n:row} adds bumps, and the pile gets {s:wider}. But slowly: a bump to the left often undoes one to the right.',
-      alt: 'A board with one row of pegs, then four, then nine. The pile below has a width of 3, then 6, then 9 centimetres.',
+      alt: 'A board with three rows of pegs, then six, then twelve. The pile below has a width of 5.2, then 7.3, then 10.4 centimetres.',
       seconds: 9,
       still: 7.8,
       formula: 's = d * sqrt(n)',
       twice: 'Twice the {n:rows}: only 1.4 times the {s:width}. Four times the rows give twice the width.',
       numbers: (_, t) => {
-        const n = t < 2.6 ? 1 : t < 5.4 ? 4 : 9;
+        const n = t < 2.6 ? 3 : t < 5.4 ? 6 : 12;
         return { d: 0.03, n, s: 0.03 * Math.sqrt(n) };
       },
       draw(p, t, { n, s }) {
-        const cell = 0.62, row = 0.45, base = -3.4, low = -0.55, since = t - (n === 1 ? 0 : n === 4 ? 2.6 : 5.4), grow = ease(since, 0.4, 1.3), wide = (s / 0.03) * cell;
+        const cell = 0.5, row = 0.33, base = -3.4, low = -0.55, since = t - (n === 3 ? 0 : n === 6 ? 2.6 : 5.4), grow = ease(since, 0.4, 1.3), wide = (s / 0.03) * cell;
         p.floor(base);
-        for (let r = 0; r < 9; r++) {
+        for (let r = 0; r < 12; r++) {
           // Rows that are not used yet are only marks on the board.
           const y = low + r * row, on = r < n;
-          for (let x = -4; x <= 4; x++) p.fade(on ? 1 : 0.18, () => p.disc((2 * x + ((n - r) % 2 ? 0 : 1)) * cell, y, 0.1, { fill: 'steel', thick: on ? 0.05 : 0 }));
+          for (let x = -4; x <= 4; x++) p.fade(on ? 1 : 0.18, () => p.disc((2 * x + ((n - r) % 2 ? 0 : 1)) * cell, y, 0.09, { fill: 'steel', thick: on ? 0.05 : 0 }));
         }
         spout(p, 0, low + n * row - 0.1);
         for (let i = 0; i < 5; i++) {
@@ -155,11 +155,11 @@ export default defineLesson({
           p.disc(x, low + (n - hops) * row - 0.15, 0.13, { fill: 'brass', thick: 0.03 });
         }
         for (let k = 0; k <= n; k++) {
-          const high = 4.1 * (ways(n, k) / 2 ** n) * grow;
+          const high = 6 * (ways(n, k) / 2 ** n) * grow;
           if (high > 0.02) p.box((2 * k - n) * cell, base + high / 2, 1.1 * cell, high, { fill: 'brass', round: 0.05, thick: 0.03 });
         }
-        p.measure([0, base - 0.45], [wide, base - 0.45], `${num(s * 100)} cm`, 'signal', { side: 'down' });
-        p.label(n === 1 ? '1 row' : `${n} rows`, -3.4, low + (n - 1) * row * 0.5, 'player', 'left');
+        p.measure([0, base - 0.45], [wide, base - 0.45], `${num(s * 100, 1)} cm`, 'signal', { side: 'down' });
+        p.label(`${n} rows`, -3.4, low + (n - 1) * row * 0.5, 'player', 'left');
       },
     },
     {
@@ -184,6 +184,9 @@ export default defineLesson({
     },
   ],
 
-  live: { say: ({ n, s }) => (n > 0 ? `Your last pile: ${num(n)} rows, {s:${num(100 * s, 1)} cm} wide.` : 'No bumps yet, so no width.') },
-  won: ({ rows1, wide1, rows2, wide2 }) => `${num(rows1)} rows of bumps gave a bell {s:${num(wide1 * 100, 1)} cm} wide, ${num(rows2)} rows one of {s:${num(wide2 * 100, 1)} cm}. Small bumps add up, so the number of them sets the width.`,
+  live: {
+    formula: 'd * sqrt(n) ~ s',
+    say: ({ own }) => (own ? 'This is your pile.' : 'This is the pile that you know.'),
+  },
+  won: ({ rowsWide, wide, rowsThin, thin }) => `Your widest pile fell through ${num(rowsWide)} rows, your narrowest through ${num(rowsThin)}. But {s:${num(wide * 100, 1)} cm} is only ${num(wide / thin, 1)} times {s:${num(thin * 100, 1)} cm}: left and right bumps cancel.`,
 });

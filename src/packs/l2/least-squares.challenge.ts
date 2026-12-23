@@ -7,21 +7,19 @@ const ANGLE = (60 * Math.PI) / 180, G = 9.81;
 const LOW = 0.5, HIGH = 9.5; // the ends of the line, on the scale of the power knob
 const BOARD = 0.2, FOOT = 0.2, UP = 0.066; // the board's y, the height of power 0 on it, metres per unit of power
 const zOf = (power: number) => FOOT + power * UP;
-/** Two launchers. A throw of power P lands at `near + step * P`, plus an error of a few centimetres. */
-const ROUNDS = [
-  { near: -0.42, step: 0.118, miss: [0.09, -0.05, -0.01, -0.06, -0.02, -0.04, 0.01, 0.08], cups: [0.37, -0.1] },
-  { near: -0.62, step: 0.15, miss: [-0.08, 0.05, 0.02, 0.05, 0.03, 0.01, 0.02, -0.1], cups: [0.02, 0.5] },
-] as const;
+const ROUNDS = 2, CUPS = 2;
+/** Errors of the practice throws. The first and the last one always go astray the same way, so a line through those two is a trap. */
+const ENDS = [9, 8], INNER = [-5, -1, -6, -2, -4, 1];
 const DOTS = 8, PACE = 0.55; // practice throws, seconds between them
 const MOUTH = 0.075, WALL = 0.045; // half the opening of the cup, half its height
-const LEAST = 230; // cm2: about the smallest total area that these dots allow
+const LEAST = 230; // cm2: the smallest total area that the dots of every launcher allow
 
 export default defineChallenge({
   hook: 'Eight practice throws, and none lands exactly right.',
   goal: 'Fit the line to the dots, then hit 4 cups in a row.',
   why: 'Every sensor and motor is calibrated like this: noisy tests, then the line with the smallest squares.',
   hints: ['Each red square shows how far one dot is from your line.', 'A line through the first and the last dot is a trap. Use all dots.', 'Move both ends until the total red area is in the green band.'],
-  simplified: 'The launcher gives the ball a start speed directly. Its errors in the practice throws are fixed in advance.',
+  simplified: 'The launcher gives the ball a start speed directly. The errors of the practice throws are random, but always equally large together.',
   camera: { from: [0, -2.15, 0.95], look: [-0.02, 0, 0.4] },
   mat: { size: [1.9, 0.8] },
   controls: {
@@ -40,7 +38,7 @@ export default defineChallenge({
     ${[0, 1, 2].map((i) => `<body name="ball_${i}" pos="${i} -6 .03"><joint type="free" damping=".00002"/><geom type="sphere" size=".022" mass=".04" material="rubber" solref=".006 1"/></body>`).join('')}
   </worldbody>`),
 
-  start({ sim, controls, viz, hud, tell, fail, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, fail, sfx }) {
     const balls = [0, 1, 2].map((i) => sim.body(`ball_${i}`)), cup = sim.body('cup'), face = viz.face(sim.body('robot'), v(-0.03, -0.042, 0.09), 0.036);
     const marks = viz.add(new Dots(DOTS, 0.012, 'signal'));
     const squares = Array.from({ length: DOTS }, () => viz.add(new Mesh(new PlaneGeometry(1, 1).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: QUANTITY.danger, transparent: true, opacity: 0.38, depthWrite: false, side: DoubleSide }))));
@@ -50,6 +48,20 @@ export default defineChallenge({
     const dotX = new Float64Array(DOTS), dotP = new Float64Array(DOTS), at = new Vector3(), top = new Vector3(), low = controls.low.value, high = controls.high.value;
     let round = 0, dots = 0, wait = 0.5, target = 0, flying = -1, practice = true, before = 0, after = 0, total = 0, shot = 0, won = 0;
 
+    /** A throw of power P lands at `near + step * P`, plus an error of a few centimetres. `fit` is the best line: where its two ends are. */
+    const launchers = Array.from({ length: ROUNDS }, () => {
+      const step = rng.range(0.115, 0.15), near = rng.range(-0.6, Math.min(-0.35, 0.9 - HIGH * step)), sign = rng.pick([-1, 1]), inner = [...INNER];
+      for (let i = inner.length - 1; i > 0; i--) {
+        const k = rng.int(i + 1);
+        [inner[i], inner[k]] = [inner[k], inner[i]];
+      }
+      const raw = [ENDS[0], ...inner, ENDS[1]], centre = (DOTS + 1) / 2;
+      const mean = raw.reduce((sum, e) => sum + e, 0) / DOTS, slope = raw.reduce((sum, e, i) => sum + e * (i + 1 - centre), 0) / raw.reduce((sum, _, i) => sum + (i + 1 - centre) ** 2, 0);
+      const least = raw.reduce((sum, e, i) => sum + (e - mean - slope * (i + 1 - centre)) ** 2, 0), scale = (sign * Math.sqrt(LEAST / least)) / 100;
+      const best = (power: number) => near + step * power + scale * (mean + slope * (power - centre));
+      const cups = [rng.range(2, 4), rng.range(5.5, 8)].map((power) => near + step * power);
+      return { near, step, miss: raw.map((e) => e * scale), cups: rng.next() < 0.5 ? cups : cups.reverse(), fit: [best(LOW), best(HIGH)] as const };
+    });
     const powerFor = (x: number) => LOW + ((HIGH - LOW) * (x - low.x)) / Math.max(0.01, high.x - low.x);
     const areas = [0, 0]; // what was left with each launcher, for the lesson
     const lineAt = (power: number) => low.x + ((high.x - low.x) * (power - LOW)) / (HIGH - LOW);
@@ -66,14 +78,16 @@ export default defineChallenge({
 
     return {
       won: () => won,
+      dots: () => dotX,
       round: () => round,
+      fit: () => launchers[Math.min(round, ROUNDS - 1)].fit,
       aiming: () => !practice && flying < 0 && wait <= 0,
       step(dt) {
-        const { near, step, miss, cups } = ROUNDS[Math.min(round, ROUNDS.length - 1)];
+        const { near, step, miss, cups } = launchers[Math.min(round, ROUNDS - 1)];
         total = 0;
         for (let i = 0; i < dots; i++) total += ((dotX[i] - lineAt(dotP[i])) * 100) ** 2;
         for (let i = 0; i < balls.length; i++) if (i !== flying && balls[i].pos.x > 1) balls[i].place(at.set(i, -6, 0.022)); // rolled off the mat
-        if (round === ROUNDS.length) return;
+        if (round === ROUNDS) return;
         if (flying >= 0) {
           const { pos, vel } = balls[flying];
           after += dt;
@@ -94,7 +108,7 @@ export default defineChallenge({
             wait = 0.7;
             target++;
           } else if (after > 0.2 && pos.z < 0.045 && Math.hypot(pos.x - cup.pos.x, pos.y) > MOUTH) {
-            fail(`${pos.x < cup.pos.x ? 'Too short' : 'Too far'}. ${total > LEAST * 1.12 ? 'Make the red squares smaller first.' : 'Close: use the whole green band.'}`);
+            fail(`${pos.x < cup.pos.x ? 'Too short' : 'Too far'}. ${total > LEAST * 1.12 ? 'Make the red squares smaller first.' : 'Your line was close, but the red area can still shrink.'}`);
           }
           return;
         }
@@ -106,7 +120,7 @@ export default defineChallenge({
         }
         if (target === cups.length) {
           target = 0;
-          if (++round === ROUNDS.length) return;
+          if (++round === ROUNDS) return;
           practice = true;
           dots = 0;
           wait = 0.8;
@@ -128,7 +142,7 @@ export default defineChallenge({
         n.first = areas[0] / 1e4;
         n.second = areas[1] / 1e4;
       },
-      progress: () => won / 4,
+      progress: () => won / (ROUNDS * CUPS),
       frame() {
         line.set(low, high);
         for (let i = 0; i < DOTS; i++) {
@@ -138,10 +152,10 @@ export default defineChallenge({
           squares[i].position.set(x + side / 2, BOARD + 0.006, z + Math.abs(side) / 2);
           squares[i].scale.set(Math.abs(side), 1, Math.abs(side));
         }
-        const aiming = !practice && round < ROUNDS.length && target < ROUNDS[round].cups.length;
+        const aiming = !practice && round < ROUNDS && target < CUPS;
         plumb.visible = across.visible = powerTag.visible = aiming;
         if (aiming) {
-          const x = ROUNDS[round].cups[target], power = powerFor(x);
+          const x = launchers[round].cups[target], power = powerFor(x);
           top.set(x, BOARD - 0.01, zOf(power));
           plumb.set(at.set(x, BOARD - 0.01, 0.1), top);
           across.set(top, at.set(-0.72, BOARD - 0.01, top.z));
@@ -149,26 +163,26 @@ export default defineChallenge({
         }
         axis.visible = !aiming;
         area.set(Math.min(1500, total));
-        face.mood = won === 4 ? 'happy' : total > 600 ? 'worried' : 'calm';
+        face.mood = won === ROUNDS * CUPS ? 'happy' : total > 600 ? 'worried' : 'calm';
       },
     };
   },
 
   *solution(s) {
-    const fits = [[-0.361, 0.701], [-0.545, 0.805]];
-    for (let round = 0; round < 2; round++) {
+    for (let round = 0; round < ROUNDS; round++) {
       s.say(round === 0 ? 'First watch: every throw misses a little.' : 'New launcher, new dots, new line.');
       yield s.until(() => s.run.aiming() && s.run.round() === round);
+      const [low, high] = s.run.fit();
       s.say('Move both ends until the red squares are smallest together.');
-      yield s.set('low', [fits[round][0], BOARD, zOf(LOW)], 1.5);
-      yield s.set('high', [fits[round][1], BOARD, zOf(HIGH)], 1.5);
+      yield s.set('low', [low, BOARD, zOf(LOW)], 1.5);
+      yield s.set('high', [high, BOARD, zOf(HIGH)], 1.5);
       yield s.wait(0.6);
       s.say('The line tells the power for this cup.');
-      for (let cup = 1; cup <= 2; cup++) {
+      for (let cup = 1; cup <= CUPS; cup++) {
         yield s.until(() => s.run.aiming());
         yield s.wait(0.8);
         yield s.tap('go');
-        yield s.until(() => s.run.won() === 2 * round + cup);
+        yield s.until(() => s.run.won() === CUPS * round + cup);
         yield s.wait(0.2);
       }
     }

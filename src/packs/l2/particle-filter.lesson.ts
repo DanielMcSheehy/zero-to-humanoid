@@ -187,7 +187,7 @@ export default defineLesson({
   live: {
     formula: 'w = exp(-1 / 2 * (e / s)^2)',
     every: 0.4,
-    say: ({ size }) => (size > 0.3 ? 'This is a guess in the middle of all others.' : 'This is a guess in the middle of the cloud.'),
+    say: ({ fresh, size }) => (fresh ? 'No ring yet, so every guess is as good.' : size > 0.12 ? 'For a guess in the middle of all others.' : 'For a guess in the middle of the cloud.'),
   },
-  won: ({ first, second: last }) => `When you dug, the guesses were only {s:${num(100 * first)} cm} and {s:${num(100 * last)} cm} apart. Every ring killed the ones that did not fit, so the middle of the cloud was the right place.`,
+  won: ({ rings, widest }) => `${rings} rings were enough for three moles. Each one killed the guesses that did not fit, until all clouds were smaller than {s:${num(Math.ceil(100 * widest))} cm}. Only then was their middle worth a hole.`,
 });
