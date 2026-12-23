@@ -9,8 +9,8 @@ const MX = -0.6, MZ = 0.42; // the motor
 const HOME = -0.26, RAIL = MZ + PULLEY; // the trolley
 const CUPS = [12, 23, 34] as const; // in steps from home
 const ORDER = [0, 2, 1] as const; // which cup gets the first, second and third ball
-const LIMIT = 4.1; // seconds for a round
-const PAUSE = 0.48; // seconds to stand still and drop
+const LIMIT = 4; // seconds for a round
+const PAUSE = 0.45; // seconds to stand still and drop
 const DROP = 0.15; // the last part of the pause: the ball is out
 const SLOW = 8, GENTLE = 42; // steps/s to start with and steps/s² to gain, when ramping
 const BALL = 0.017;
@@ -18,7 +18,7 @@ const cupX = (cup: number) => HOME + CUPS[cup] * STEP * PULLEY;
 
 export default defineChallenge({
   hook: 'This motor counts its steps. Nobody checks if it really made them.',
-  goal: 'Fill the three cups within 4.1 seconds. Then again with a heavy block on top.',
+  goal: 'Fill the three cups within 4 seconds. Then again with a heavy block on top.',
   why: '3D printers count steps and never look. Push them too fast and every layer after it is shifted.',
   hints: [
     'Too fast and the rotor misses a coil. The count goes on, the trolley does not.',
@@ -41,7 +41,7 @@ export default defineChallenge({
       <geom class="ghost" type="cylinder" size=".155 .03" pos="${MX} .05 ${MZ}" euler="90 0 0" material="graphite"/>
       ${around(8, (i, a) => `<geom class="ghost" name="coil_${i}" type="box" size=".026 .024 .024" pos="${MX + 0.127 * Math.sin(a)} 0 ${MZ + 0.127 * Math.cos(a)}" euler="0 ${45 * i} 0"/>`)}
       <body name="rotor" pos="${MX} 0 ${MZ}">
-        <joint name="rotor" axis="0 1 0" armature=".0009" damping=".008"/>
+        <joint name="rotor" axis="0 1 0" armature=".0009" damping=".012"/>
         <geom class="ghost" type="box" size=".024 .018 .045" pos="0 0 .046" mass=".05" material="rose"/>
         <geom class="ghost" type="box" size=".024 .018 .045" pos="0 0 -.046" mass=".05" material="sky"/>
         <geom class="ghost" type="cylinder" size="${PULLEY - 0.003} .014" pos="0 -.035 0" euler="90 0 0" mass=".03" material="brass"/>
@@ -161,7 +161,7 @@ export default defineChallenge({
         else if (z < 0.03) return fail('Wrong place: the motor missed steps, but it counted them.');
       }
       if (landed < 3) return;
-      if (clockTime > LIMIT) return fail(`Too slow: ${clockTime.toFixed(1)} s. The limit is ${LIMIT} s.`);
+      if (clockTime > LIMIT) return fail(`Too slow: ${clockTime.toFixed(2)} s. The limit is ${LIMIT} s.`);
       if (slipped) return fail('The motor missed steps, but it counted them.');
       for (const zone of zones) zone.fill = round === 0 ? 0 : 1;
       viz.pop(round === 0 ? 'All in!' : 'Heavy and exact!', trolley.pos, 'goal');
