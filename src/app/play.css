@@ -87,6 +87,8 @@
 .strip-toggle .icon { width: 1.25em; height: 1.25em; }
 .strip-toggle[aria-expanded='false'] .icon { rotate: 180deg; }
 
+.strip-close { display: none; }
+
 /* A quantity in a sentence or a formula: the colour of its arrow, dark enough to read. */
 .q { color: color-mix(in oklab, var(--c, var(--ink)) 72%, #14182c); }
 b.q { font-weight: 700; }
@@ -321,6 +323,33 @@ b.q { font-weight: 700; }
 /* Room for the ROS 2 panel next to everything else */
 @media (min-width: 1180px) and (min-height: 521px) {
   .play:has(> .side:not([hidden])) { padding-right: calc(min(440px, 45vw) + 28px); }
+}
+
+/* On wide screens the strip stands outside the goal card, which lies over the scene: here in a row between the goal and
+   the readings. The view makes room for it, see `fit` in play.ts. */
+@media (min-width: 860px) and (min-height: 521px) {
+  .play:not(:has(> .side:not([hidden]))) {
+    .strip:not([hidden]) { position: fixed; top: 66px; right: calc(clamp(220px, 21.5vw, 272px) + 28px); left: calc(clamp(260px, 26vw, 330px) + 28px); display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; width: fit-content; margin: 0 auto; padding: 5px 46px 5px 16px; border: 0; border-radius: 15px; background: var(--plastic); box-shadow: var(--lift); }
+    .strip-formula { min-width: var(--widest, 0px); }
+    .strip-say { max-width: 216px; line-height: 1.28; text-wrap: balance; }
+    .strip-close { position: absolute; top: 5px; right: 6px; display: grid; place-items: center; width: 34px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink-soft); cursor: pointer; }
+    .strip-close .icon { width: 1.25em; height: 1.25em; }
+    .strip-toggle[aria-expanded='true'] { display: none; }
+  }
+}
+/* A narrow column makes the card high: the hook leaves once the player has started, as on a phone. */
+@media (min-width: 860px) and (max-width: 1239px) and (min-height: 521px) {
+  .started .goal-hook { display: none; }
+}
+/* With more width it fits between the buttons at the top, in a band that is free anyway. */
+@media (min-width: 1240px) and (min-height: 521px) {
+  .play:not(:has(> .side:not([hidden]))) {
+    .strip:not([hidden]) { top: max(8px, env(safe-area-inset-top)); right: 312px; left: 120px; flex-wrap: nowrap; max-height: 54px; }
+    .strip-formula:has(mfrac, mtable) { display: flex; align-items: center; gap: 18px; }
+    .strip-formula .stacked { flex-direction: row; align-items: baseline; }
+    .strip-say { flex: none; }
+    .strip-formula + .strip-say { padding-left: 15px; border-left: 1.5px solid #dfe5ef; }
+  }
 }
 
 @media (min-width: 600px) and (max-height: 520px) {

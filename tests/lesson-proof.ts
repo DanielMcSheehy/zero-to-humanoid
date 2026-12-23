@@ -3,7 +3,7 @@ import type { MainModule } from '../src/core/mujoco.ts';
 import type { Session } from '../src/core/session.ts';
 import { parse, symbolsIn, wrongIn } from '../src/lesson/formula.ts';
 import type { Lesson, Numbers, Step } from '../src/lesson/lesson.ts';
-import { numbersOf, secondsOf, words } from '../src/lesson/lesson.ts';
+import { numbersOf, reachable, secondsOf, words } from '../src/lesson/lesson.ts';
 import { Pen } from '../src/lesson/pen.ts';
 import type { Ink } from '../src/lesson/pen.ts';
 import { ScenePicture, framed } from '../src/lesson/scene.ts';
@@ -86,7 +86,7 @@ class Probe {
 /** What the player may have dragged: nothing yet, and both ends of every way. */
 function drags(step: Step): Numbers[] {
   const all: Numbers[] = [{}];
-  for (const [key, { min, max }] of Object.entries(step.drag ?? {})) all.push({ [key]: min }, { [key]: (min + max) / 2 }, { [key]: max });
+  for (const [key, d] of Object.entries(step.drag ?? {})) for (const value of [d.min, (d.min + d.max) / 2, d.max]) all.push({ [key]: reachable(d, value) });
   return all;
 }
 

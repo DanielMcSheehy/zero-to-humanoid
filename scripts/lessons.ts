@@ -15,11 +15,12 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { Page } from 'puppeteer-core';
 import { createServer } from 'vite';
+import { reachable } from '../src/lesson/lesson.ts';
 import { launch } from './chrome.ts';
 
 interface Tool {
   count: number;
-  steps: { seconds: number; still: number; drag?: Record<string, { min: number; max: number }> }[];
+  steps: { seconds: number; still: number; drag?: Record<string, { min: number; max: number; step?: number }> }[];
   show(step: number, t: number, dragged?: Record<string, number>): void;
   ready(): boolean;
 }
@@ -63,7 +64,7 @@ async function pictures(page: Page, id: string): Promise<{ name: string; src: st
   for (const [i, { seconds, still, drag }] of steps.entries()) {
     if (values.step && Number(values.step) !== i + 1) continue;
     const moments = values.at ? values.at.split(',').map((t) => ({ t: Number(t), dragged: {} }))
-      : drag ? ['min', 'middle', 'max'].map((_, k) => ({ t: still, dragged: Object.fromEntries(Object.entries(drag).map(([key, { min, max }]) => [key, min + ((max - min) * k) / 2])) }))
+      : drag ? ['min', 'middle', 'max'].map((_, k) => ({ t: still, dragged: Object.fromEntries(Object.entries(drag).map(([key, d]) => [key, reachable(d, d.min + ((d.max - d.min) * k) / 2)])) }))
       : [0.15, 0.5, 0.85].map((k) => ({ t: k * seconds, dragged: {} }));
     for (const { t, dragged } of moments) {
       await page.evaluate((step, at, d) => window.zthLesson!.show(step, at, d), i, t, dragged);

@@ -76,7 +76,8 @@ export default defineChallenge({
     beads.frustumCulled = false;
     const m = new Matrix4(), a = v(0, 0, TOP + 0.02), b = v(0, 0, TOP + 0.02), pull = v(0, 0, 0), spot = new Vector3(), at = new Vector3(0, 0, TOP);
     const guess: State = { x: 0, y: 0, vx: 0, vy: 0 };
-    let caught = 0, state: 'ready' | 'fly' | 'after' = 'ready', t = 0, thinking = false, used = 0, slices = 0, exit = NaN, slice = 0.1, peek = false;
+    let caught = 0, state: 'ready' | 'fly' | 'after' = 'ready', t = 0, thinking = false, used = 0, slices = 0, exit = NaN, slice = 0.1, peek = false, flight = 0;
+    const worked = [0, 0, 0]; // slice that caught each puck, for the lesson
 
     /** Acceleration by the magnets at a place: the same rule for the real puck and for the forecast. */
     const field = (x: number, y: number) => {
@@ -134,6 +135,13 @@ export default defineChallenge({
       px.pos = px.vel = py.vel = 0;
       py.pos = round.y;
       glove.ctrl = 0;
+      // How long the real puck flies to the glove, from very fine slices.
+      const h = 0.001, s = { x: START, y: round.y, vx: SPEED, vy: 0 };
+      for (flight = 0; s.x < GATE && flight < 3; flight += h) {
+        field(s.x, s.y);
+        s.x += (s.vx += pull.x * h) * h;
+        s.y += (s.vy += pull.y * h) * h;
+      }
     };
     setUp();
     sim.joint('launcher').pos = launcher.ctrl = ROUNDS[0].y;
@@ -193,6 +201,7 @@ export default defineChallenge({
         py.push(0.2 * pull.y);
         trail.add(pos, dt);
         if (sim.touching(puckGeom, pocket)) {
+          worked[caught] = slice;
           caught++;
           state = 'after';
           t = 0;
@@ -200,6 +209,15 @@ export default defineChallenge({
           sfx('ding');
           viz.pop(`Caught ${caught}!`, spot.copy(pos).setZ(0.3), 'goal');
         } else if (t > 2.4 || pos.x > GATE + 0.09 || px.vel < 0) miss();
+      },
+      live(n) {
+        const plan = controls.slice.value / 1000, each = controls.method.value === 'midpoint' ? 2 : 1;
+        n.n = state === 'ready' ? each * Math.ceil(flight / plan) : used;
+        n.look = ROUNDS[Math.min(caught, 2)].look;
+        n.think = n.n * n.look;
+        n.flight = flight;
+        n.sharp = worked[1];
+        n.slow = worked[2];
       },
       progress: () => caught / 3,
       frame() {

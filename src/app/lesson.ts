@@ -2,10 +2,9 @@ import './lesson.css';
 import { loadMujoco } from '../core/mujoco.ts';
 import { parse } from '../lesson/formula.ts';
 import type { Drag, Lesson, Numbers, Step } from '../lesson/lesson.ts';
-import { numbersOf, secondsOf, shownAs, stillOf } from '../lesson/lesson.ts';
+import { numbersOf, reachable, secondsOf, shownAs, stillOf } from '../lesson/lesson.ts';
 import { Pen } from '../lesson/pen.ts';
 import { ScenePicture } from '../lesson/scene.ts';
-import { clamp } from '../lesson/time.ts';
 import { css } from '../viz/palette.ts';
 import { h, reducedMotion } from './dom.ts';
 import type { Mounted } from './dom.ts';
@@ -76,14 +75,14 @@ class Viewer implements Mounted {
     this.pauseButton = h('button', { type: 'button', class: 'lesson-pause', onclick: () => this.play(!this.playing) });
     this.auto.checked = saves.lessons;
     this.auto.addEventListener('change', () => (saves.lessons = this.auto.checked));
-    this.picture = h('div', { class: 'lesson-picture' }, this.canvas, this.pauseButton);
+    this.picture = h('div', { class: 'lesson-picture' }, this.canvas);
     this.el = h('dialog', { class: 'lesson', 'aria-label': `Lesson: ${host.title}`, style: `--level: ${css(host.color)}` },
       h('header', {}, h('h2', {}, host.title), h('nav', { 'aria-label': 'Steps' }, ...this.dots),
         h('button', { type: 'button', class: 'lesson-skip', onclick: () => this.close() }, h('span', {}, 'Skip'), icon('close'))),
       this.picture,
       h('div', { class: 'lesson-side' }, this.text, this.extra,
         h('label', { class: 'lesson-auto' }, this.auto, 'Show lessons before new games')),
-      h('footer', {}, this.back, this.next));
+      h('footer', {}, this.back, this.pauseButton, this.next));
     document.body.append(this.el);
     this.el.showModal();
     this.el.addEventListener('close', () => this.close(), { signal });
@@ -197,8 +196,7 @@ class Viewer implements Mounted {
     }
   }
   private drag(key: string, value: number): void {
-    const { min, max, step } = this.step.drag![key];
-    this.dragged[key] = clamp(step ? min + Math.round((value - min) / step) * step : value, min, max);
+    this.dragged[key] = reachable(this.step.drag![key], value);
     this.touched = true;
     this.draw();
   }
