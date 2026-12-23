@@ -139,7 +139,7 @@ export default defineChallenge({
       },
       progress: () => (opened + held * 0.95) / DOORS.length,
       frame() {
-        gauge.set(Math.min(60, measured * 100));
+        gauge.set(measured * 100); // no echo: no number
         label.at(robot.pos, 0.2);
         const fresh = measured < Infinity && opened < DOORS.length;
         square.visible = fresh;
