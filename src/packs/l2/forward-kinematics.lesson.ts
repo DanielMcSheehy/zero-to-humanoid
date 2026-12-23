@@ -30,7 +30,7 @@ const deg = (a: number) => `${num(a / DEG)}°`;
 export default defineLesson({
   symbols: {
     x: { name: 'hand', color: 'goal', unit: 'cm', times: 100 },
-    L_1: { name: 'upper arm', unit: 'cm', times: 100 }, L_2: { name: 'forearm', unit: 'cm', times: 100 },
+    L_1: { name: 'link 1', unit: 'cm', times: 100 }, L_2: { name: 'link 2', unit: 'cm', times: 100 },
     a: { name: 'shoulder', color: 'player', unit: '°', times: 1 / DEG }, b: { name: 'elbow', color: 'signal', unit: '°', times: 1 / DEG }, c: { name: 'wrist', color: 'signal', unit: '°', times: 1 / DEG },
     s: { name: 'tray', color: 'goal', unit: '°', times: 1 / DEG },
   },
