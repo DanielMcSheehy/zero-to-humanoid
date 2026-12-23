@@ -17,11 +17,11 @@ const RIM: Box[] = [
 const START = { x: -0.95, y: 0 };
 const GOALS = [{ x: 0.8, y: 0.35 }, { x: -0.3, y: 0 }, { x: 0.9, y: -0.4 }];
 const BRANCH = 0.2, NEAR = 0.05; // metres: longest branch, and how close counts as there
-const DARTS = 300, RATE = 35; // darts per goal, and per second
+const DARTS = 750, RATE = 35; // darts for all goals together, and per second
 
 export default defineChallenge({
   hook: 'Throw darts at the floor. Each one pulls a branch towards it.',
-  goal: 'Grow the tree to all three goals before the darts run out.',
+  goal: 'Grow the tree to all three goals with one box of darts.',
   why: 'RRT needs no grid. That is why robot arms with many joints plan their moves with it.',
   hints: [
     'Every dart makes the nearest branch grow a little towards it, unless a wall is in the way.',
@@ -31,14 +31,14 @@ export default defineChallenge({
   simplified: 'The planner is slowed down so that you can watch it. The ROS 2 graph is a small copy that runs in your browser.',
   camera: { from: [0, -1.1, 2], look: [0, 0.02, 0] },
   mat: { size: [2.4, 1.4] },
-  seed: 2,
+  seed: 12,
   controls: {
     random: { type: 'hold', label: 'Random darts', key: 'KeyF' },
     aim: { type: 'hold', label: 'Darts at the goal', key: 'KeyG' },
   },
   mjcf: bench(`<worldbody>${boxGeoms(WALLS, 0.09)}${boxGeoms(RIM, 0.03, 'wood')}${roverBody(START)}</worldbody>
     <actuator>${roverMotors}</actuator>`),
-  start({ sim, controls, viz, hud, ros, rng, tell, sfx }) {
+  start({ sim, controls, viz, hud, ros, rng, tell, fail, sfx }) {
     const nav = new Navigation({ sim, ros, map: new GridMap(44, 24, 0.05).fill(WALLS) }), { rover } = nav;
     const tree = new Tree(WALLS, HALF, ROVER_RADIUS + 0.005), { nodes } = tree;
     const face = viz.face(sim.body('rover_head'), v(0, -0.012, 0.004), 0.027);
@@ -48,13 +48,14 @@ export default defineChallenge({
     const zone = viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03));
 
     const dart = v(0, 0, 0.012);
-    let turn = 0, used = 0, credit = 0, hits = 0, arrivals = 0, nearest = 0, sees = false, turnAim = false;
+    let turn = 0, used = 0, before = 0, ended = false, credit = 0, hits = 0, arrivals = 0, nearest = 0, sees = false, turnAim = false;
     const plant = () => {
       tree.plant(rover.pos);
       branches.wipe();
       blocked.wipe();
       darts.clear();
-      used = hits = nearest = 0;
+      before = used;
+      hits = nearest = 0;
       sees = tree.free(nodes[0], GOALS[turn]);
     };
     const aimAt = (goal: { x: number; y: number }) => zone.pos.set(goal.x, goal.y, 0.03);
@@ -89,7 +90,7 @@ export default defineChallenge({
       nav.drive(path);
       face.mood = 'happy';
       sfx('ding');
-      viz.pop(`${used} darts`, zone.pos, 'goal');
+      viz.pop(`${used - before} darts`, zone.pos, 'goal');
     };
 
     return {
@@ -107,7 +108,7 @@ export default defineChallenge({
             tell('The path has kinks, but it works. A new tree for the next goal.');
           }
         }
-        const busy = nav.driving || turn === GOALS.length;
+        const busy = ended || nav.driving || turn === GOALS.length;
         controls.random.enabled = controls.aim.enabled = !busy;
         const random = controls.random.value, aim = controls.aim.value;
         if (busy || (!random && !aim)) return;
@@ -117,11 +118,9 @@ export default defineChallenge({
           throwDart(aim && (turnAim || !random));
           if (nav.driving) return;
           if (used < DARTS) continue;
-          plant();
+          ended = true;
           face.mood = 'worried';
-          sfx('fail');
-          tell('No darts left, and no path yet. The tree starts again from the rover.');
-          return;
+          return fail('No darts left. Random darts find the way round, darts at the goal finish it.');
         }
       },
       progress: () => turn / GOALS.length,
