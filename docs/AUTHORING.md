@@ -194,7 +194,7 @@ Touch `ros` in `start` to get an in-browser graph with real ROS 2 names and mess
 ```sh
 npm run shot -- lever --solution --at 4,14,end --out /tmp/shots
 ```
-Add `--size 390x844 --touch` for a phone. `--at` counts simulated seconds; `end` waits for the result card. It starts its own server and exits with 1 on a page error or a failed solution. Look at the pictures.
+Add `--size 390x844 --touch` for a phone. `--at` skips to simulated seconds, `end` to the result card; `--realtime` plays at normal speed. It exits with 1 on an error or a failed solution. Look at the pictures.
 
 To play: `npm run dev -- --port 5196 --strictPort`, then `http://localhost:5196/#/play/lever`. With `/?debug#/play/lever` the page shows frame times, and `zth.session` is there for scripts.
 Vite refuses a second dev server in one folder. When others work in your tree, use your own port and cache, without reloads on their edits. A half-written challenge file fails their full test run too, so keep it short-lived:
