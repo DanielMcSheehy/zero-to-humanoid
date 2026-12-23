@@ -94,7 +94,8 @@ export default defineChallenge({
     viz.label('Angle →').at(at.set(MAP.x, MAP.y, MAP.z - MAP.h - 0.05));
     viz.label('Speed ↑').at(at.set(MAP.x - MAP.w - 0.06, MAP.y, MAP.z + MAP.h + 0.05));
 
-    let round = 0, state: 'aim' | 'fly' | 'landed' = 'aim', clock = 0, fault = false, record = 0, from = 0;
+    const won = [0, 0]; // angles that worked, for the lesson
+    let round = 0, state: 'aim' | 'fly' | 'landed' = 'aim', clock = 0, fault = false, record = 0, from = 0, thrown = 0, peak = 0, under = 0;
     /** The best allowed throw of this round, found by trying all settings. */
     const target = () => {
       const { bar, enough } = ROUNDS[round];
@@ -126,6 +127,8 @@ export default defineChallenge({
           const { qvel } = sim.data, k = sim.model.jnt_dofadr[sim.model.body_jntadr[ball.id]], speed = controls.speed.value;
           qvel[k] = speed * Math.cos(angle);
           qvel[k + 2] = speed * Math.sin(angle);
+          thrown = controls.angle.value;
+          peak = 0;
           state = 'fly';
           clock = 0;
           fault = false;
@@ -137,6 +140,7 @@ export default defineChallenge({
         const { pos } = ball;
         if (state === 'fly') {
           trail.add(pos, dt);
+          peak = Math.max(peak, pos.z);
           if (!fault && (pos.z > roof.z || sim.touching(ball, ceiling))) { // over the bars is no way round them
             fault = true;
             sfx('fail', 0.4);
@@ -151,6 +155,8 @@ export default defineChallenge({
           record = Math.max(record, far);
           viz.pop(`${far.toFixed(2)} m`, pos, far >= from ? 'goal' : 'signal');
           if (far < from) return;
+          won[round] = thrown;
+          under = bar - BAR - BALL - peak;
           round++;
           sfx('ding');
           if (round < 2) {
@@ -161,6 +167,14 @@ export default defineChallenge({
             paint();
           }
         } else if (clock > 0.5 && round < 2) state = 'aim';
+      },
+      live(n) {
+        flight(controls.angle.value, controls.speed.value, throwing);
+        n.h = throwing.top + BALL; // the upper edge of the ball
+        n.c = ROUNDS[Math.min(round, 1)].bar - BAR; // the lower edge of the bars
+        n.first = won[0];
+        n.last = won[1];
+        n.under = under;
       },
       progress: () => round / 2,
       frame() {
