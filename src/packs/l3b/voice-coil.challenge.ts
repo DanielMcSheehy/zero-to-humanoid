@@ -33,7 +33,7 @@ export default defineChallenge({
   camera: { from: [0, -1.75, 0.75], look: [0, 0, 0.32] },
   mat: { size: [1.55, 0.9] },
   controls: {
-    current: { type: 'slider', label: 'Coil current', min: -2, max: 2, value: 0, unit: 'A', step: 0.02, keys: ['ArrowLeft', 'ArrowRight'] },
+    current: { type: 'slider', label: 'Coil current', min: -2, max: 2, value: 0, unit: 'A', step: 0.04, keys: ['ArrowLeft', 'ArrowRight'] },
   },
   mjcf: bench(`<default><geom contype="0" conaffinity="0"/></default><worldbody>
     <geom type="box" size=".2 .09 .012" pos="-.42 0 .012" material="shell"/>
@@ -78,15 +78,15 @@ export default defineChallenge({
     const caption = viz.label('Photo'), m = new Matrix4();
 
     const place = robot.pos.clone(), lamp = v(0, 0, 0), hit = v(0, 0, 0), chip = v(CHIP, 0, 0), arrowAt = v(0, -0.15, 0.03), force = v(0, 0, 0), post = v(-0.241, 0, 0.068);
-    const shot = hold(0.8), film = hold(2.5);
-    let photos = 0, off = 1, walk = 0, sharp = false;
+    const shot = hold(0.8);
+    let film = 0, photos = 0, off = 1, walk = 0, sharp = false;
     return {
       photos: () => photos,
       robotX: () => place.x,
       step(dt) {
         coil.ctrl = controls.current.value;
         if (photos === 2) walk += dt;
-        const goal = photos === 0 ? FAR : photos === 1 ? NEAR : (FAR + NEAR) / 2 - ((FAR - NEAR) / 2) * Math.cos((walk * 2 * Math.PI) / 11);
+        const goal = photos === 0 ? FAR : photos === 1 ? NEAR : (FAR + NEAR) / 2 - ((FAR - NEAR) / 2) * Math.cos((walk * 2 * Math.PI) / 14);
         place.x += clamp(goal - place.x, -0.3 * dt, 0.3 * dt);
         robot.place(place);
         off = lens.pos.x - best(place.x);
@@ -94,7 +94,10 @@ export default defineChallenge({
       },
       progress() {
         if (photos === 3) return 1;
-        const last = photos === 2, a = shot(sharp && !last), b = film(sharp && last), full = last ? b : a;
+        const last = photos === 2, still = shot(sharp && !last);
+        // The last photo slowly fades while it is blurred. It takes longer than the robot needs to turn around, so a parked lens never gets it.
+        if (last) film = clamp(film + ((sharp ? 1 : -0.5) * sim.dt) / 4, 0, 1);
+        const full = last ? film : still;
         if (full === 1) {
           photos++;
           sfx('ding');
