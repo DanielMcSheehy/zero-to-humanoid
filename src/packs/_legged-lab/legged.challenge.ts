@@ -12,7 +12,7 @@ export default defineChallenge({
   why: 'A walking robot is always falling and always putting a foot where it is needed.',
   hints: ['Let go of the stick to stop on a disc.', 'Only a shove of 80 N or more counts.', 'The dark ring is where a foot must land to stop the fall.'],
   simplified: 'The robot knows its own position and speed exactly. Rails keep the flat walker from falling sideways.',
-  camera: { from: [0.5, -3.7, 1.6], look: [0, 0, 0.5] },
+  camera: { from: [0.5, -3.7, 1.6], look: [0, 0, 0.5], follow: 'torso' },
   mat: { size: [3, 2], grid: 0.25 },
 
   controls: {
