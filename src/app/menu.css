@@ -126,6 +126,8 @@
 }
 .bench-tool:disabled { background: transparent; box-shadow: none; color: var(--ink-soft); cursor: default; }
 .bench-tool-icon { display: grid; font-size: 1.15rem; }
+.small-print { padding: 0 10px; color: var(--ink-soft); font-size: 0.92rem; }
+.small-print a { margin-left: 8px; color: inherit; }
 .warning:empty { display: none; }
 .warning { color: var(--ink-soft); font-size: 0.92rem; }
 

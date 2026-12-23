@@ -59,7 +59,7 @@ export function mountInspector(host: HTMLElement, ros: Ros): Mounted {
   }, ...tabs);
   const root = h('section', { class: 'ros', 'aria-label': 'ROS 2 graph' },
     h('h2', {}, 'ROS 2 graph'),
-    h('p', { class: 'ros-note' }, 'It runs inside this page, with real ROS 2 names, messages and rules. It is not a ROS 2 install.'),
+    h('p', { class: 'ros-note' }, 'ROS 2 is what many robots run on: small programs that send each other messages. This copy runs inside this page, with the real names, messages and rules. It is not a ROS 2 install.'),
     bar, body);
 
   function build(): void {

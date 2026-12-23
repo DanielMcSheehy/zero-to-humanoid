@@ -10,3 +10,6 @@ export const LAYERS = [
   ['Arms and hands', 'Now it can reach out and hold things.'],
   ['Outer shell and power', 'It is awake. Say hello!'],
 ] as const;
+
+/** The walk with the finished robot, once every level is done. A lab entry: it is not in the curriculum. */
+export const FINALE = 'victory-walk';
