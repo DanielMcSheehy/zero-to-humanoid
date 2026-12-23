@@ -182,7 +182,8 @@ class Game implements Mounted {
     this.panel = new Panel({
       sim: this.session.sim, hands: this.hands, keys: this.keys, camera: stage.camera,
       reach: () => stage.camera.position.distanceTo(stage.orbit.target) * 0.6,
-      point: (control, body) => this.pointer.point(control, body),
+      point: (control, body, ms) => this.pointer.point(control, body, ms),
+      tell: (text) => this.tell(text),
     });
 
     this.hintButton = h('button', { type: 'button', class: 'helper', onclick: () => this.showHint() }, icon('hint'), h('span', {}, 'Hint'), this.shellKey('H'));

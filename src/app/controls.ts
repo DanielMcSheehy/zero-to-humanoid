@@ -14,7 +14,8 @@ export interface PanelDeps {
   /** How far, in metres, a grabbed thing moves in a second with the keys. */
   reach(): number;
   /** Marks something movable in the scene, or nothing. */
-  point(control: string | undefined, body?: string): void;
+  point(control: string | undefined, body?: string, ms?: number): void;
+  tell(text: string): void;
 }
 interface Widget { el: HTMLElement; sync(live: AnyLive): void }
 type Build<S extends ControlSpec> = (name: string, spec: S, deps: PanelDeps) => Widget;
@@ -247,11 +248,26 @@ const pad: Build<PadSpec> = (name, spec, { hands, keys }) => {
   };
 };
 
-/** A chip that stands for a yellow thing in the scene: shows what can be dragged, and moves it with the keys. */
-function sceneChip(label: string, help: string, { point }: PanelDeps, control: string, body?: string): HTMLButtonElement {
+const MOVE_KEYS = ['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+
+/** Stands for something in the scene. A press lights it up, says what to do with it and gives it the arrow keys. */
+function sceneChip(label: string, help: string, { point, tell, hands, keys }: PanelDeps, control: string, mover?: GrabMover, body?: string): HTMLButtonElement {
   const mark = () => point(control, body), clear = () => point(undefined);
-  return h('button', { type: 'button', class: 'scene-chip', 'aria-label': `${label}. ${help}`, onpointerenter: mark, onpointerleave: clear, onfocus: mark, onblur: clear },
+  const chip = h('button', { type: 'button', class: 'scene-chip', 'aria-label': `${label}. ${help}`, onpointerenter: mark, onfocus: mark, onblur: clear },
     icon('move'), h('span', {}, label), h('span', { class: 'chip-keys' }, h('kbd', {}, '←↑↓→')));
+  chip.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && document.activeElement !== chip) clear(); });
+  const live = hands.controls.get(control);
+  const press = () => { if (live.enabled && mover && !mover.holding) mover.toggle(); };
+  const release = () => {
+    if (!live.enabled && !mover?.holding) return;
+    setTimeout(() => mover?.drop(), 60); // the physics must see even the shortest tap
+    const free = !MOVE_KEYS.some((key) => keys.challenge.has(key)); // else the challenge's own keys go on working
+    if (free) chip.focus({ preventScroll: true });
+    point(control, body, free ? undefined : 2500);
+    if (!(live.spec as GrabSpec).tap) tell(free && !matchMedia('(pointer: coarse)').matches ? 'Drag it in the scene, or use the arrow keys.' : 'Drag it in the scene. It is lit up.');
+  };
+  followPointer(chip, { down: press, up: release, click() { press(); release(); } });
+  return chip;
 }
 
 const handle: Build<HandleSpec> = (name, spec, deps) => {
@@ -266,8 +282,8 @@ const grab: Build<GrabSpec> = (name, spec, deps) => {
   const movers: GrabMover[] = [];
   const chips = Object.entries(spec.bodies).map(([body, label]) => {
     const mover = new GrabMover(deps.hands, deps.camera, deps.sim, name, body, deps.reach);
-    const chip = sceneChip(label, 'Drag it in the scene, or press Space to hold it and use the arrow keys', deps, name, body);
-    const pick: KeyAction = { down: () => mover.toggle() };
+    const chip = sceneChip(label, spec.tap ? 'Tap it here or in the scene' : 'Drag it in the scene, or press Space to hold it and use the arrow keys', deps, name, mover, body);
+    const pick: KeyAction = { down: () => mover.toggle(), up: () => { if (spec.tap) setTimeout(() => mover.drop(), 60); } };
     deps.keys.focused.set(chip, new Map<string, KeyAction>([...mover.keys, ['Space', pick], ['Enter', pick]]));
     chip.addEventListener('blur', () => mover.drop());
     movers.push(mover);
