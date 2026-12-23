@@ -120,10 +120,10 @@ IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, .
 - `bang-bang`: **Bang-bang**: fully on or fully off; simple but always wobbles around the target
 - `p-control`: **P control**: push in proportion to the error; fast but under load stops short
 - `pid`: **PID**: adds memory of past error and a brake on speed; lands exactly on target
-- `cascaded-loops`: **Cascaded loops**: position sets speed, speed sets current; each inner loop runs faster
-- `feedforward`: **Feedforward**: send the command a model predicts before any error shows up
 - `gravity-comp-control`: **Gravity compensation**: add exactly the torque gravity takes, and the arm floats
+- `cascaded-loops`: **Cascaded loops**: position sets speed, speed sets current; each inner loop runs faster
 - `motion-profile`: **Motion profile**: ramp speed up and down smoothly so nothing shakes or spills
+- `feedforward`: **Feedforward**: send the command a model predicts before any error shows up
 - `input-shaping`: **Input shaping**: split a move into timed steps that cancel the swing
 - `pure-pursuit-control`: **Pure pursuit**: steer toward a point a little ahead on the path
 - `lqr`: **LQR**: computes the best feedback gains from a model; balances poles and two-wheel robots

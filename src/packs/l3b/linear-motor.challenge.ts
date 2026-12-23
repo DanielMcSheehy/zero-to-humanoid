@@ -7,7 +7,7 @@ const POLES = 0.2; // metres of track per north-south pair of the travelling fie
 const PULL = 8; // N, the most that the field can pull
 const REACH = 0.7, COILS = 43, GAP = (2 * REACH) / (COILS - 1);
 const DECK = 0.176; // height of the loading deck
-const LIMIT = 5; // seconds for a trip, or creeping along would never feel the slip
+const LIMIT = 6; // seconds for a trip, or creeping along would never feel the slip
 const TURN = 2 * Math.PI;
 const { clamp } = MathUtils;
 const size = (kg: number) => 0.03 + kg * 0.0045; // half the height of a crate
@@ -21,7 +21,7 @@ function current(k: number): number {
 
 export default defineChallenge({
   hook: 'A spinning motor, cut open and rolled out flat. No gears, no belt.',
-  goal: 'Ride the magnetic wave: stop in the green bay three times, 5 s per trip.',
+  goal: 'Ride the magnetic wave: stop in the green bay three times, 6 s per trip.',
   why: 'Linear motors have no gears to wear or wobble: they drive chip machines, fast pickers and maglev trains.',
   hints: [
     'The cart follows the coloured wave. If the wave runs too fast, it slips underneath.',
