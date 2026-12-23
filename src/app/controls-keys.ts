@@ -56,9 +56,10 @@ export class Keys {
     action.down();
   }
 
-  private release({ code }: KeyboardEvent): void {
-    const action = this.down.get(code);
+  private release(e: KeyboardEvent): void {
+    const { code } = e, action = this.down.get(code);
     if (!action) return;
+    e.preventDefault(); // some browsers click a focused button when Space comes up
     this.down.delete(code);
     action.up?.();
   }

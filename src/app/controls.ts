@@ -22,25 +22,41 @@ type Build<S extends ControlSpec> = (name: string, spec: S, deps: PanelDeps) => 
 const kbd = (code: string) => h('kbd', {}, keyName(code));
 const PADS = { arrows: ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'], wasd: ['KeyW', 'KeyA', 'KeyS', 'KeyD'] } as const;
 
-/** Follows one finger or the mouse from press to release, also outside the element. A `click` never comes for a second finger. */
-function followPointer(el: HTMLElement, on: { down(e: PointerEvent): void; move?(e: PointerEvent): void; up?(): void }): void {
-  let id: number | undefined;
+/**
+ * Follows one finger or the mouse from press to release, also outside the element. A `click` never comes for a second finger.
+ * `click` is for one without a press, as a screen reader sends it.
+ */
+function followPointer(el: HTMLElement, on: { down?(e: PointerEvent): void; move?(e: PointerEvent): void; up?(e: PointerEvent): void; click?(): void }): void {
+  let id: number | undefined, ended = -Infinity;
   el.addEventListener('pointerdown', (e) => {
     if (id !== undefined || e.button !== 0) return;
     id = e.pointerId;
     el.setPointerCapture(id);
-    on.down(e);
+    on.down?.(e);
   });
   el.addEventListener('pointermove', (e) => { if (e.pointerId === id) on.move?.(e); });
   const end = (e: PointerEvent) => {
     if (e.pointerId !== id) return;
     id = undefined;
-    on.up?.();
+    ended = e.timeStamp;
+    on.up?.(e);
   };
+  el.addEventListener('click', (e) => { if (id === undefined && e.timeStamp - ended > 500) on.click?.(); });
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
   el.addEventListener('lostpointercapture', end);
   el.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press on a phone
+}
+
+/** Acts when the press ends on the element, so a swipe that scrolls the panel, which cancels the press, does nothing. */
+function onRelease(el: HTMLElement, act: () => void): void {
+  followPointer(el, {
+    up(e) {
+      const box = el.getBoundingClientRect();
+      if (e.type === 'pointerup' && e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom) act();
+    },
+    click: act,
+  });
 }
 
 function digitsFor({ min, max, step }: SliderSpec): number {
@@ -106,8 +122,8 @@ const slider: Build<SliderSpec> = (name, spec, { hands, keys }) => {
 
 const hold: Build<HoldSpec> = (name, spec, { hands, keys }) => {
   const el = h('button', { type: 'button', class: 'w w-push' }, h('span', { class: 'w-name' }, spec.label), spec.key && kbd(spec.key));
-  const press: KeyAction = { down: () => hands.set(name, true), up: () => hands.controls.set(name, false) };
-  followPointer(el, { down: () => press.down(), up: () => press.up!() });
+  const press = { down: () => hands.set(name, true), up: () => hands.controls.set(name, false) };
+  followPointer(el, { ...press, click() { press.down(); setTimeout(press.up, 160); } });
   keys.focused.set(el, new Map([['Space', press], ['Enter', press]]));
   if (spec.key) keys.challenge.set(spec.key, press);
   return { el, sync: (live) => void el.classList.toggle('held', live.value as boolean) };
@@ -122,7 +138,7 @@ const tap: Build<TapSpec> = (name, spec, { hands, keys }) => {
     },
     up: () => el.classList.remove('held'),
   };
-  followPointer(el, { down: () => press.down(), up: () => press.up!() });
+  followPointer(el, { down: () => press.down(), up: () => press.up!(), click: () => hands.set(name, true) });
   keys.focused.set(el, new Map([['Space', press], ['Enter', press]]));
   if (spec.key) keys.challenge.set(spec.key, press);
   let flash = 0;
@@ -140,7 +156,7 @@ const tap: Build<TapSpec> = (name, spec, { hands, keys }) => {
 const toggle: Build<ToggleSpec> = (name, spec, { hands, keys }) => {
   const flip: KeyAction = { down: () => hands.set(name, !hands.controls.get(name).value) };
   const el = h('button', { type: 'button', class: 'w w-toggle', role: 'switch' }, h('span', { class: 'w-name' }, spec.label), spec.key && kbd(spec.key), h('i', { class: 'switch' }));
-  followPointer(el, flip);
+  onRelease(el, flip.down);
   keys.focused.set(el, new Map([['Space', flip], ['Enter', flip]]));
   if (spec.key) keys.challenge.set(spec.key, flip);
   return { el, sync: (live) => el.setAttribute('aria-checked', String(live.value)) };
@@ -159,7 +175,7 @@ const choice: Build<ChoiceSpec> = (name, spec, { hands, keys }) => {
   const arrows: KeyMap = new Map([['ArrowLeft', go(-1)], ['ArrowUp', go(-1)], ['ArrowRight', go(1)], ['ArrowDown', go(1)]]);
   buttons.forEach((button, i) => {
     const pick: KeyAction = { down: () => hands.set(name, ids[i]) };
-    followPointer(button, pick);
+    onRelease(button, pick.down);
     keys.focused.set(button, new Map([...arrows, ['Space', pick], ['Enter', pick]]));
   });
   const el = h('div', { class: 'w w-choice', role: 'radiogroup', 'aria-label': spec.label }, h('span', { class: 'w-name' }, spec.label), h('div', { class: 'options' }, ...buttons));
