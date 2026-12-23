@@ -63,7 +63,7 @@ export default defineChallenge({
     const reach = [viz.arrow('player', { scale: 0.2, width: 0.01 }), viz.arrow('player', { scale: 0.2, width: 0.01 })];
     const axis = viz.arrow('signal', { scale: 0.23, width: 0.007 }), turn = viz.twist('signal', { full: 2 * Math.PI, radius: 0.15 });
     const cells = [-0.3, -0.1, 0.1, 0.3].map((x) => ({ x: x + 0.012, z: 0.075 }));
-    const digits = viz.add(new Digits(cells, -0.235, 0.06));
+    const digits = viz.add(new Digits(cells, -0.235, 0.053));
     const title = viz.label('', 'signal').at(v(0, -0.22, 0.2));
     const power = hud.gauge({ label: 'Drone battery', unit: '%', min: 0, max: 100, color: 'energy', digits: 0 });
     // Three rings, one per angle: left-right, up-down and roll. Each hangs in the one before.
@@ -180,7 +180,7 @@ export default defineChallenge({
             turn.set(center, arrow.multiplyScalar(2 * Math.atan2(s, now.w)));
           }
         }
-        power.set(100 * power01);
+        power.set(100 * Math.max(0, power01));
         face.mood = !touched ? 'calm' : lit ? 'happy' : locked ? 'dizzy' : 'worried';
       },
     };
