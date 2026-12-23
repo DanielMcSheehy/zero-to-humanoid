@@ -3,19 +3,19 @@ import { bench, defineChallenge, v } from '@kit';
 
 /** The wall from the floor up: how well a rubber wheel grips it (the friction coefficient). */
 const WALL = [
-  { name: 'Brick', top: 0.36, mu: 1, material: 'rose' },
-  { name: 'Glass', top: 0.56, mu: 0.3, material: 'glass' },
-  { name: 'Wood', top: 0.8, mu: 0.6, material: 'wood' },
-  { name: 'Wet glass', top: 0.94, mu: 0.23, material: 'sky' },
+  { name: 'Brick', top: 0.42, mu: 1, material: 'rose' },
+  { name: 'Glass', top: 0.6, mu: 0.3, material: 'glass' },
+  { name: 'Wood', top: 0.81, mu: 0.6, material: 'wood' },
+  { name: 'Wet glass', top: 1, mu: 0.205, material: 'sky' },
   { name: 'Brick', top: 1.3, mu: 1, material: 'rose' },
 ] as const;
 const FACE = 0.1; // x of the wall
 const WHEEL = 0.04, HALF = 0.08; // wheel radius, half the distance between the wheels
 const KG = 1.2, WEIGHT = KG * 9.81;
 const MAX = 60; // N, the fan
-const CHARGE = 7; // seconds at full fan
+const CHARGE = 6.2; // seconds at full fan
 const SPEED = 0.15; // m/s
-const TOP = 1.06;
+const TOP = 1.12;
 const grip = (z: number) => (WALL.find((w) => z < w.top) ?? WALL[4]).mu;
 
 export default defineChallenge({
@@ -23,12 +23,12 @@ export default defineChallenge({
   goal: 'Climb to the green zone and stay there before the fan battery is empty.',
   why: 'Friction holds a cup in a gripper too: squeeze too little and it slips, too much and you waste energy or break it.',
   simplified: 'The fan is a plain push without airflow, and a safety line keeps the robot near the wall.',
-  hints: ['The fan presses the wheels to the wall. More press, more grip.', 'Smooth wall, less grip: press harder there. On brick, save the battery.', 'About 17 N on brick, 45 N on glass, 25 N on wood, 58 N on wet glass.'],
+  hints: ['The fan presses the wheels to the wall. More press, more grip.', 'Smooth wall, less grip: press harder there. On brick, save the battery.', 'About 20 N on brick, 45 N on glass, 30 N on wood, 60 N on wet glass.'],
   camera: { from: [-0.75, -2.3, 0.95], look: [-0.02, 0, 0.6] },
   mat: { size: [1.3, 0.8] },
   controls: {
     press: { type: 'slider', label: 'Fan press', min: 0, max: MAX, value: 0, unit: 'N', step: 1, keys: ['ArrowLeft', 'ArrowRight'] },
-    climb: { type: 'hold', label: 'Climb', key: 'Space' },
+    climb: { type: 'toggle', label: 'Climb', key: 'Space' },
   },
   mjcf: bench(`
     <option cone="elliptic" impratio="20"/>
@@ -77,7 +77,9 @@ export default defineChallenge({
         charge = Math.max(0, charge - ((force / MAX) ** 1.5 / CHARGE) * dt); // a fan needs more power per newton the harder it blows
         if (charge === 0) return fail('Fan battery empty. Press hard only where the wall is smooth.');
         robot.push(push.set(force, 0, 0));
-        for (const m of motors) m.ctrl = controls.climb.value ? SPEED / WHEEL : 0;
+        // It slows down and parks in the zone, or it would drive off the top of the wall.
+        const drive = controls.climb.value ? (SPEED / WHEEL) * Math.max(0, Math.min(1, (TOP + 0.04 - robot.pos.z) / 0.04)) : 0;
+        for (const m of motors) m.ctrl = drive;
 
         grips = lift = 0;
         const { contacts } = sim;
@@ -121,19 +123,20 @@ export default defineChallenge({
   *solution(s) {
     const robot = s.sim.body('robot');
     s.say('No press, no grip: the wheels just spin.');
-    yield s.hold('climb', 1.2);
+    yield s.set('climb', true);
+    yield s.wait(1.2);
     s.say('Brick is rough: a little press is enough.');
     yield s.set('press', 17, 0.6);
-    yield s.hold('climb', () => robot.pos.z > 0.25);
+    yield s.until(() => robot.pos.z > 0.31);
     s.say('Glass is smooth. Press harder before you get there.');
     yield s.set('press', 47, 0.4);
-    yield s.hold('climb', () => robot.pos.z > 0.65);
+    yield s.until(() => robot.pos.z > 0.69);
     s.say('Wood grips better: save the battery.');
     yield s.set('press', 26, 0.3);
-    yield s.hold('climb', () => robot.pos.z > 0.68);
+    yield s.until(() => robot.pos.z > 0.72);
     s.say('Wet glass: nearly full press.');
     yield s.set('press', 60, 0.3);
-    yield s.hold('climb', () => robot.pos.z > TOP - 0.01);
+    yield s.until(() => robot.pos.z > TOP - 0.02);
     s.say('Brick again: a little press holds it.');
     yield s.set('press', 20, 0.3);
     yield s.wait(2);
