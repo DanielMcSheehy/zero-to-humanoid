@@ -106,6 +106,7 @@ export default defineChallenge({
     const Z = new Vector3(0, 0, 1), ONE = new Vector3(1, 1, 1), down = aim(v(0, 0, -1)), home = new Vector3().copy(arm.tip.pos);
     // The chain: base -> neck -> camera -> block. Only the middle matrix is the player's.
     const neckT = new Matrix4(), mount = new Matrix4(), chain = new Matrix4(), seen = new Matrix4(), real = new Matrix4(), told = new Matrix4();
+    const tried = new Matrix4(), used = new Matrix4(); // the camera matrix of this pick, and of the last one that worked
     const turn = new Quaternion(), shift = new Vector3(), size = new Vector3(), goal = new Vector3(), spot = new Vector3(), eye = new Vector3(), hip = new Vector3();
     const guess = viz.add(triad(0.13)), root = viz.add(triad(0.1)), neckAxes = viz.add(triad(0.1));
     root.position.set(-0.3, 0, 0.02);
@@ -116,6 +117,7 @@ export default defineChallenge({
     matrix.mesh.position.set(-0.44, 0.42, 0.625); // clear of the elbow
     for (const [g, text] of [[root, 'base'], [neckAxes, 'neck']] as const) viz.label(text).at(g === root ? v(-0.43, -0.02, 0.05) : NECK, 0.09);
 
+    let tables = 0; // different matrices that picked a block
     let turnNo = 0, phase = 0, clock = 0, busy = false, aborted = false;
     const been = BLOCKS.map(() => false);
     /** Where the robot believes block i is: neck x mount x what the camera reports. */
@@ -152,6 +154,7 @@ export default defineChallenge({
             aborted = false;
             phase = clock = 0;
             goal.setFromMatrixPosition(believe(turnNo, told));
+            tried.copy(mount);
             sfx('tap');
           }
           arm.step();
@@ -201,6 +204,8 @@ export default defineChallenge({
             if (inBin) {
               been[turnNo] = true;
               turnNo++;
+              if (!used.equals(tried)) tables++;
+              used.copy(tried);
               sfx('ding');
               viz.pop('Got it!', block.pos, 'goal');
               if (turnNo < 3) tell('The neck turns. A right matrix stays right.');
@@ -210,6 +215,16 @@ export default defineChallenge({
         arm.step();
       },
       progress: () => turnNo / 3,
+      live(n) {
+        believe(Math.min(turnNo, 2), told);
+        n.x = seen.elements[12];
+        n.y = seen.elements[13];
+        n.a = controls.turn.value * RAD;
+        n.d = controls.x.value / 100;
+        n.down = controls.y.value / 100;
+        n.X = n.x * Math.cos(n.a) - n.y * Math.sin(n.a) + n.d;
+        n.tables = tables;
+      },
       frame() {
         link();
         matrix.show(mount);
