@@ -88,6 +88,7 @@ export default defineChallenge({
     viz.label('good', 'goal').at(v(-0.27, BACK, PIVOT + NEEDLE));
     viz.label('cracked', 'danger').at(v(0.3, BACK, PIVOT + NEEDLE));
     const at = new Vector3(), upright = halves[0].quat.clone(), apart = v(0.35, 0, 0), back = v(-0.35, 0, 0);
+    const asked = { rare: 0, common: 0 }; // tests in each crate, for the lesson
     let part = 0, heard = 0, beeped = 0, quieted = 0, left = TESTS, busy = 0, moving = 0, choice = 0, lamp = 0, loud = false, opened = false;
 
     const drop = (body: typeof prior, side: 'good' | 'bad', slot: number) => {
@@ -153,12 +154,23 @@ export default defineChallenge({
           sfx(loud ? 'pop' : 'tap');
           heard++;
           left--;
+          asked[PARTS[part].crate < 0.5 ? 'rare' : 'common']++;
           lamp = 0.5;
           busy = 0.7;
         } else if (controls.keep.value || controls.scrap.value) {
           choice = controls.keep.value ? -1 : 1;
           sfx('whoosh', 0.6);
         }
+      },
+      // Of 100 parts from this crate: how many are cracked, or good, and give just these answers?
+      live(n) {
+        const { crate: share } = PARTS[Math.min(part, PARTS.length - 1)];
+        n.a = 100 * share * BEEP_CRACKED ** beeped * (1 - BEEP_CRACKED) ** quieted;
+        n.b = 100 * (1 - share) * BEEP_GOOD ** beeped * (1 - BEEP_GOOD) ** quieted;
+        n.c = n.a / (n.a + n.b);
+        n.tests = heard;
+        n.rare = asked.rare;
+        n.common = asked.common;
       },
       progress: () => part / PARTS.length,
       frame() {

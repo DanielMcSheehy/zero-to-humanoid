@@ -51,6 +51,7 @@ export default defineChallenge({
     let round = 0, dots = 0, wait = 0.5, target = 0, flying = -1, practice = true, before = 0, after = 0, total = 0, shot = 0, won = 0;
 
     const powerFor = (x: number) => LOW + ((HIGH - LOW) * (x - low.x)) / Math.max(0.01, high.x - low.x);
+    const areas = [0, 0]; // what was left with each launcher, for the lesson
     const lineAt = (power: number) => low.x + ((high.x - low.x) * (power - LOW)) / (HIGH - LOW);
     /** Launches the next ball so that it would come down at x. */
     const launch = (x: number) => {
@@ -115,7 +116,17 @@ export default defineChallenge({
           return;
         }
         cup.place(at.set(cups[target], 0, 0));
+        if (controls.go.value) areas[round] = total;
         if (controls.go.value) launch(near + step * powerFor(cups[target]));
+      },
+      // The biggest miss of the line and its square.
+      live(n) {
+        n.e = 0;
+        for (let i = 0; i < dots; i++) n.e = Math.max(n.e, Math.abs(dotX[i] - lineAt(dotP[i])));
+        n.A = n.e ** 2;
+        n.S = total / 1e4;
+        n.first = areas[0] / 1e4;
+        n.second = areas[1] / 1e4;
       },
       progress: () => won / 4,
       frame() {

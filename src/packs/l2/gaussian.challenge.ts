@@ -57,6 +57,8 @@ export default defineChallenge({
     const width = hud.gauge({ label: 'Your width', unit: 'cm', min: 0, max: 15, digits: 1, color: 'signal' });
     const at = new Vector3(0, -0.06, dropHeight(6)), tag = new Vector3();
     let turn = 0, poured = 0, wait = 0, settle = 0, mean = 0, spread = 0, landed = 0;
+    const last = { rows: 0, wide: 0 }, piles = BELLS.map(() => ({ rows: 0, wide: 0 })); // for the lesson
+    let fell = 0; // rows of bumps, added up over the poured balls
 
     const park = () => {
       for (let i = 0; i < BALLS; i++) {
@@ -64,7 +66,7 @@ export default defineChallenge({
         z[i].pos = R;
         x[i].vel = z[i].vel = 0;
       }
-      poured = settle = 0;
+      poured = settle = fell = 0;
     };
     const show = () => {
       const { mid, wide } = BELLS[Math.min(turn, BELLS.length - 1)];
@@ -90,6 +92,7 @@ export default defineChallenge({
           x[poured].vel = z[poured].vel = 0;
           if (poured % 4 === 0) sfx('tap', 0.25);
           poured++;
+          fell += rows;
           wait = EVERY;
         }
         let sum = 0, squares = 0;
@@ -108,9 +111,12 @@ export default defineChallenge({
         spread = landed ? Math.sqrt(Math.max(0, squares / landed - mean * mean)) : 0;
         if (turn === BELLS.length || landed < BALLS || (settle += dt) < 1.2) return;
         const { mid, wide } = BELLS[turn];
+        last.rows = fell / BALLS;
+        last.wide = spread;
         if (Math.abs(mean - mid) > MID_OFF) tell(`The middle is ${(Math.abs(mean - mid) * 100).toFixed(0)} cm too far ${mean < mid ? 'left' : 'right'}.`);
         else if (Math.abs(spread - wide) > WIDE_OFF * wide) tell(spread > wide ? 'Too wide: too many bumps on the way down.' : 'Too narrow: too few bumps on the way down.');
         else {
+          Object.assign(piles[turn], last);
           turn++;
           viz.pop('A perfect bell!', tag.set(mean, -0.05, 0.36), 'goal');
           sfx('ding');
@@ -120,6 +126,16 @@ export default defineChallenge({
         }
         park();
         sfx('whoosh', 0.5);
+      },
+      // The pile that is landing, or else the last one.
+      live(n) {
+        n.d = DX / 2;
+        n.n = landed > 7 ? fell / poured : last.rows;
+        n.s = landed > 7 ? spread : last.wide;
+        n.rows1 = piles[0].rows;
+        n.wide1 = piles[0].wide;
+        n.rows2 = piles[1].rows;
+        n.wide2 = piles[1].wide;
       },
       progress: () => (turn === BELLS.length ? 1 : (turn + (0.9 * landed) / BALLS) / BELLS.length),
       frame() {
