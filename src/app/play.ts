@@ -26,6 +26,7 @@ const LONGEST_FRAME = 0.05; // seconds caught up after a hitch
 const STEP_BUDGET_MS = 28; // slow machines get slow motion, not a frozen page
 const SLOW = 0.25;
 const TELL_MS = 4200;
+const CARD_DEAF_MS = 600; // a card appears where the player may still be pressing
 /** Same limits as in play.css. */
 const WIDE = matchMedia('(min-width: 860px) and (min-height: 521px)');
 const LOW = matchMedia('(min-width: 600px) and (max-height: 520px)');
@@ -115,6 +116,9 @@ class Game implements Mounted {
   private readonly result = h('section', { class: 'result', role: 'status', hidden: true });
   /** The control that had the keyboard focus before a card took its place. */
   private returnTo: HTMLElement | undefined;
+  private cardOpens = 0;
+  /** The last press of a mouse or finger started on the card, after it opened. */
+  private cardPressed = false;
   private readonly told = h('p', { class: 'told', role: 'status', hidden: true });
   private readonly toldText = new Text();
   private readonly caption = h('div', { class: 'caption', role: 'status', hidden: true });
@@ -225,7 +229,14 @@ class Game implements Mounted {
       const active = document.activeElement;
       if (active instanceof HTMLElement && !(e.target as Element).closest('.side')) active.blur();
       this.el.classList.add('started');
+      this.cardPressed = this.result.contains(e.target as Element) && performance.now() > this.cardOpens;
     }, { signal });
+    this.result.addEventListener('click', (e) => {
+      const byKey = e.detail === 0;
+      if (byKey ? performance.now() > this.cardOpens : this.cardPressed) return;
+      e.preventDefault();
+      e.stopPropagation();
+    }, { signal, capture: true });
     this.el.addEventListener('click', (e) => { if ((e.target as Element).closest('.tool, .helper, .result button, .result a')) playSound('tap'); }, { signal });
     addEventListener('keydown', () => this.el.classList.add('started', 'by-keys'), { signal });
     addEventListener('blur', () => this.letGo(), { signal });
@@ -519,6 +530,8 @@ class Game implements Mounted {
    */
   private showResult(kind?: 'pass' | 'fail', ...content: (Node | false)[]): void {
     const focused = document.activeElement, fromDeck = this.deck.contains(focused), fromCard = this.result.contains(focused);
+    this.cardOpens = performance.now() + CARD_DEAF_MS;
+    this.cardPressed = false;
     this.result.hidden = kind === undefined;
     this.deck.hidden = kind !== undefined;
     this.result.className = `result ${kind ?? ''}`;
