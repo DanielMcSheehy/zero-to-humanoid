@@ -22,8 +22,8 @@ type Build<S extends ControlSpec> = (name: string, spec: S, deps: PanelDeps) => 
 const kbd = (code: string) => h('kbd', {}, keyName(code));
 const PADS = { arrows: ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'], wasd: ['KeyW', 'KeyA', 'KeyS', 'KeyD'] } as const;
 
-/** Follows one finger or the mouse from press to release, also outside the element. */
-function followPointer(el: HTMLElement, on: { down(e: PointerEvent): void; move?(e: PointerEvent): void; up(): void }): void {
+/** Follows one finger or the mouse from press to release, also outside the element. A `click` never comes for a second finger. */
+function followPointer(el: HTMLElement, on: { down(e: PointerEvent): void; move?(e: PointerEvent): void; up?(): void }): void {
   let id: number | undefined;
   el.addEventListener('pointerdown', (e) => {
     if (id !== undefined || e.button !== 0) return;
@@ -35,7 +35,7 @@ function followPointer(el: HTMLElement, on: { down(e: PointerEvent): void; move?
   const end = (e: PointerEvent) => {
     if (e.pointerId !== id) return;
     id = undefined;
-    on.up();
+    on.up?.();
   };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
@@ -138,15 +138,17 @@ const tap: Build<TapSpec> = (name, spec, { hands, keys }) => {
 };
 
 const toggle: Build<ToggleSpec> = (name, spec, { hands, keys }) => {
-  const flip = () => hands.set(name, !hands.controls.get(name).value);
-  const el = h('button', { type: 'button', class: 'w w-toggle', role: 'switch', onclick: flip }, h('span', { class: 'w-name' }, spec.label), spec.key && kbd(spec.key), h('i', { class: 'switch' }));
-  if (spec.key) keys.challenge.set(spec.key, { down: flip });
+  const flip: KeyAction = { down: () => hands.set(name, !hands.controls.get(name).value) };
+  const el = h('button', { type: 'button', class: 'w w-toggle', role: 'switch' }, h('span', { class: 'w-name' }, spec.label), spec.key && kbd(spec.key), h('i', { class: 'switch' }));
+  followPointer(el, flip);
+  keys.focused.set(el, new Map([['Space', flip], ['Enter', flip]]));
+  if (spec.key) keys.challenge.set(spec.key, flip);
   return { el, sync: (live) => el.setAttribute('aria-checked', String(live.value)) };
 };
 
 const choice: Build<ChoiceSpec> = (name, spec, { hands, keys }) => {
   const ids = Object.keys(spec.options);
-  const buttons = ids.map((id) => h('button', { type: 'button', role: 'radio', onclick: () => hands.set(name, id) }, spec.options[id]));
+  const buttons = ids.map((id) => h('button', { type: 'button', role: 'radio' }, spec.options[id]));
   const go = (by: number): KeyAction => ({
     down() {
       const next = (ids.indexOf(hands.controls.get(name).value as string) + by + ids.length) % ids.length;
@@ -155,7 +157,11 @@ const choice: Build<ChoiceSpec> = (name, spec, { hands, keys }) => {
     },
   });
   const arrows: KeyMap = new Map([['ArrowLeft', go(-1)], ['ArrowUp', go(-1)], ['ArrowRight', go(1)], ['ArrowDown', go(1)]]);
-  for (const button of buttons) keys.focused.set(button, arrows);
+  buttons.forEach((button, i) => {
+    const pick: KeyAction = { down: () => hands.set(name, ids[i]) };
+    followPointer(button, pick);
+    keys.focused.set(button, new Map([...arrows, ['Space', pick], ['Enter', pick]]));
+  });
   const el = h('div', { class: 'w w-choice', role: 'radiogroup', 'aria-label': spec.label }, h('span', { class: 'w-name' }, spec.label), h('div', { class: 'options' }, ...buttons));
   return {
     el,

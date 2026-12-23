@@ -44,7 +44,10 @@ export class Keys {
       return;
     }
     const own = this.focused.get(target)?.get(code);
-    if (!own && (code === 'Space' || code === 'Enter') && target.matches?.(PRESSED_NATIVELY)) return;
+    if (!own && (code === 'Space' || code === 'Enter') && target.matches?.(PRESSED_NATIVELY)) {
+      if (e.repeat) e.preventDefault(); // held since before this button had the focus, or pressing it over and over
+      return;
+    }
     const action = own ?? (e.shiftKey ? this.game.get(code) ?? this.challenge.get(code) : this.challenge.get(code) ?? this.game.get(code));
     if (!action) return;
     e.preventDefault();
