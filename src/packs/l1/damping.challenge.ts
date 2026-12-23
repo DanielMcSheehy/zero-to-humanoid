@@ -79,7 +79,8 @@ export default defineChallenge({
     const timer = hud.gauge({ label: 'Flash in', unit: 's', min: 0, max: SHUTTER, digits: 1, color: 'electric' });
     const lenses = ['lens_0', 'lens_1', 'lens_2', 'weight_2'].map((name) => ({ name, mesh: viz.scene.meshes[sim.geom(name).id]! }));
     const at = v(0, 0, 0), f = v(0, 0, 0), flash = v(0, 0, 0);
-    let photo = 0, t = 0, from = START / DEG, brakes = 0, crossed = false;
+    const used = [0, 0, 0]; // the damping of each sharp photo
+    let photo = 0, t = 0, from = START / DEG, brakes = 0, crossed = false, missed = 0, turning = 0;
     let phase: 'ready' | 'swing' | 'after' | 'back' = 'ready';
 
     const aim = (deg: number) => {
@@ -121,6 +122,8 @@ export default defineChallenge({
           if (t < SHUTTER) return;
           const off = (arm.pos - target) * DEG, moving = Math.abs(arm.vel) > STILL;
           const sharp = Math.abs(off) < SHARP && !moving;
+          missed = Math.abs(off);
+          turning = Math.abs(arm.vel);
           flash.x = camera.pos.x + 0.08 * Math.sin(arm.pos);
           flash.y = -0.06;
           flash.z = camera.pos.z + 0.08 * Math.cos(arm.pos);
@@ -134,6 +137,7 @@ export default defineChallenge({
             sfx('ding');
             face.mood = 'happy';
             from = target;
+            used[photo] = damping.value;
             photo++;
             if (photo === PHOTOS.length) return;
           } else {
@@ -152,6 +156,20 @@ export default defineChallenge({
         }
       },
       progress: () => photo / PHOTOS.length,
+      live(n) {
+        const own = phase === 'back' || photo === PHOTOS.length; // the robot's own brakes are not the player's
+        n.c = damping.value;
+        n.w = own ? 0 : Math.abs(arm.vel);
+        n.T = n.c * n.w;
+        n.kg = PHOTOS[Math.min(photo, PHOTOS.length - 1)].kg;
+        n.own = Number(own);
+        n.left = PHOTOS.length - photo;
+        n.flashed = Number(phase === 'after');
+        n.missed = missed;
+        n.turning = turning;
+        n.heavy = used[1];
+        n.light = used[2];
+      },
       frame() {
         const { pos, vel } = camera;
         at.x = pos.x;

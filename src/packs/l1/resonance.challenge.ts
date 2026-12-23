@@ -85,6 +85,7 @@ export default defineChallenge({
 
     const ahead = v(0, 0, 0), up = v(0, 0, 0), force = v(0, 0, 0), jet = v(0, 0, 0), at = v(0, 0, 0);
     let rung = 0, left = 0, work = 0, against = 0, height = 0, before = 0;
+    let puffs = 0, helped = 0, best = 0; // puffs so far, how many added energy, and the most that one gave (J)
 
     return {
       rung: () => rung,
@@ -104,6 +105,9 @@ export default defineChallenge({
           work += force.dot(nozzle.vel) * dt;
           left -= dt;
           if (left <= 0) {
+            best = Math.max(best, work);
+            puffs++;
+            if (work > 0) helped++;
             plot.mark(work < 0 ? 'danger' : 'goal');
             viz.pop(`${work < 0 ? '−' : '+'}${Math.abs(work).toFixed(2)} J`, at.copy(robot.pos).addScaledVector(up, 0.45), work < 0 ? 'danger' : 'goal');
             face.mood = work < 0 ? 'dizzy' : 'happy';
@@ -132,6 +136,15 @@ export default defineChallenge({
       },
 
       progress: () => (rung + Math.min(0.99, height / BELL)) / 2,
+
+      live(n) {
+        n.E = work; // of this puff, or of the last one
+        n.F = PUSH;
+        n.s = work / PUSH; // how far the thruster moved its own way during the puff
+        n.puffs = puffs + Number(left > 0);
+        n.helped = helped + Number(left > 0 && work > 0);
+        n.best = Math.max(best, work);
+      },
 
       frame() {
         at.copy(robot.pos).addScaledVector(up, -0.06).y = -0.16;

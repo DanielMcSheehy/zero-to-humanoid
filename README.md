@@ -33,6 +33,7 @@ Open the address it prints. One challenge directly: `#/play/lever` after that ad
 ## How to play
 
 - **Yellow is yours.** Drag yellow things in the scene, or use the controls below it. Green is where to go.
+- **New word?** Some challenges start with a short lesson of moving pictures, three so far. *Skip* goes straight to the game, *Learn* opens the lesson again.
 - **Stuck?** *Hint* helps in up to three steps. *Show solution* plays the challenge through your own controls and then hands them back.
 - **Any order.** Everything is open from the start, and progress is kept in your browser.
 - **Turn the view** by dragging the background, zoom with the wheel or two fingers.
@@ -83,4 +84,8 @@ To see it, open the example `#/play/ros`, or press *ROS 2* in a challenge that u
 - [three.js](https://threejs.org): MIT
 - [Fredoka](https://github.com/hafontia/Fredoka-One) and [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) fonts: SIL Open Font License 1.1
 
-Every build carries the full licence texts in `licenses.txt`. The robots, scenes and sounds are made in code for this game. The code of this repository itself has no licence yet.
+Every build carries the full licence texts in `licenses.txt`. The robots, scenes and sounds are made in code for this game.
+
+## License
+
+No license is granted for this repository yet.
