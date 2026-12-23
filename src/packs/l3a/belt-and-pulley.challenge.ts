@@ -20,8 +20,8 @@ export default defineChallenge({
   why: 'Belts carry motion quietly to a far joint or a printer head, but only if they are tight enough and not too tight.',
   hints: ['The motor races but the fan crawls? The belt slips. Drag the tightener down.', 'Too tight, and the bearings eat the torque of the motor.', 'Tension near 25 N, then near 38 N, with the motor at about 67 %.'],
   simplified: 'The belt is drawn. In the physics it is a friction clutch: it slips when the pull exceeds what the tension can grip.',
-  camera: { from: [0, -1.95, 0.75], look: [0, 0, 0.32] },
-  mat: { size: [1.3, 0.8] },
+  camera: { from: [0.02, -1.45, 0.64], look: [0.02, 0, 0.33] },
+  mat: { size: [1.15, 0.6] },
   controls: {
     speed: { type: 'slider', label: 'Motor speed', min: 0, max: 100, value: 0, step: 1, unit: '%', keys: ['ArrowLeft', 'ArrowRight'] },
     tight: { type: 'handle', label: 'Tightener', at: [SLIDE, FRONT - 0.045, LOOSE], z: [TIGHT, LOOSE], geoms: ['idler', 'arm'], knob: false },
@@ -145,7 +145,7 @@ export default defineChallenge({
           if (slipping === 1 && rubbing > 0.15) {
             tell('The belt slips: the motor turns, the fan cannot follow.');
             told = 9;
-          } else if (controls.speed.value > 60 && slipping === 0 && motor.vel < 0.6 * drive.ctrl && tension > 50 && Math.abs(speed) < FAST - 1) {
+          } else if (controls.speed.value > 60 && slipping === 0 && motor.vel < 0.95 * drive.ctrl && tension > 50 && speed < FAST - BAND && Math.abs(sim.data.qacc[inertia]) < 0.4) {
             tell('Too tight: the squeezed bearings hold the motor back.');
             told = 9;
           }
@@ -164,6 +164,11 @@ export default defineChallenge({
         at.z = 0.62;
         viz.pop(round === 1 ? 'Good. Now the heavy one!' : 'Fresh air!', at, 'goal');
         sfx('ding');
+        if (round === 2) return;
+        // Blades are changed with the belt off, so the first tension cannot also win the second round.
+        controls.tight.value.z = LOOSE;
+        tell('Heavy blades on. Tighten the belt again.');
+        told = 5;
       },
       progress: () => (round + 0.99 * meter) / 2,
       frame() {
@@ -206,7 +211,7 @@ export default defineChallenge({
     yield s.set('tight', [SLIDE, 0, height(25)], 1);
     yield s.set('speed', 67, 2);
     yield s.until(() => s.run.round() === 1);
-    s.say('Heavy blades need more pull, so more tension. Not all of it: bearings rub.');
+    s.say('Heavy blades need more tension. Not too much: bearings rub.');
     yield s.set('tight', [SLIDE, 0, height(38)], 1);
     yield s.until(() => s.run.round() === 2, 25);
   },

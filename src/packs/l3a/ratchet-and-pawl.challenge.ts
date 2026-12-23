@@ -31,6 +31,7 @@ export default defineChallenge({
   goal: 'Park the robot at each green mark and take your hand off.',
   why: 'A pawl holds a load with no power. Winches, jacks and robot brakes use it, so a power cut drops nothing.',
   hints: ['Pump the yellow lever. Without the pawl, every gain is lost.', 'Pawl on: each click is safe. Pump and count the clicks.', 'Too high? Hand off, then flick the pawl off and on: the basket sinks click by click.'],
+  simplified: 'The lever presses its own pawl in only while you hold it or while the pawl is on. The basket sinks slowly, as if braked.',
   camera: { from: [0, -1.95, 0.75], look: [0.02, 0, 0.4] },
   mat: { size: [1.4, 0.7] },
   controls: {
@@ -64,7 +65,7 @@ export default defineChallenge({
         ${pawl('drive', 150, ARM, 0)}
       </body>
       <body name="load" pos="${LOAD} .05 ${BOX + 0.004}">
-        <joint name="load" type="slide" axis="0 0 1" range="0 .36" damping="600"/>
+        <joint name="load" type="slide" axis="0 0 1" range="0 .36" damping="1000"/>
         <geom class="ghost" type="box" size="${BOX} .06 .03" pos="0 0 -.045" mass="${KG - 1}" material="wood"/>
         <geom class="ghost" type="box" size=".05 .045 .05" pos="0 0 .03" mass="1" material="shell"/>
         <site name="hook" pos="0 0 .08"/>
@@ -113,15 +114,16 @@ export default defineChallenge({
         return mark / MARKS.length;
       },
       frame() {
-        const goal = MARKS[Math.min(mark, MARKS.length - 1)], lift = teeth();
+        const goal = MARKS[Math.min(mark, MARKS.length - 1)];
+        // In the hand, a tooth counts only when the pawl has dropped in behind it: let go before that and it is lost.
+        const clicks = hand.body === null ? Math.round(teeth()) : Math.floor(teeth() - 0.05), off = goal - clicks;
         zone.pos.z = height(goal) - BOX - 0.012;
         zone.visible = mark < MARKS.length;
         under.x = load.pos.x;
         under.y = -0.03;
         under.z = load.pos.z - 0.03;
         weight.set(under, down);
-        gauge.set(Math.max(0, Math.round(lift)));
-        const off = Math.round(goal - lift);
+        gauge.set(Math.max(0, clicks));
         count.visible = mark < MARKS.length;
         if (off === 0) count.text = 'Hand off';
         else count.number(Math.abs(off), off > 0 ? 'up' : 'down');

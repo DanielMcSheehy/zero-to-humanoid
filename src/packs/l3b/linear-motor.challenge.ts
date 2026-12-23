@@ -7,6 +7,7 @@ const POLES = 0.2; // metres of track per north-south pair of the travelling fie
 const PULL = 8; // N, the most that the field can pull
 const REACH = 0.7, COILS = 43, GAP = (2 * REACH) / (COILS - 1);
 const DECK = 0.176; // height of the loading deck
+const LIMIT = 5; // seconds for a trip, or creeping along would never feel the slip
 const TURN = 2 * Math.PI;
 const { clamp } = MathUtils;
 const size = (kg: number) => 0.03 + kg * 0.0045; // half the height of a crate
@@ -20,7 +21,7 @@ function current(k: number): number {
 
 export default defineChallenge({
   hook: 'A spinning motor, cut open and rolled out flat. No gears, no belt.',
-  goal: 'Ride the magnetic wave: stop in the green bay three times.',
+  goal: 'Ride the magnetic wave: stop in the green bay three times, 5 s per trip.',
   why: 'Linear motors have no gears to wear or wobble: they drive chip machines, fast pickers and maglev trains.',
   hints: [
     'The cart follows the coloured wave. If the wave runs too fast, it slips underneath.',
@@ -31,7 +32,7 @@ export default defineChallenge({
   camera: { from: [0, -1.75, 0.85], look: [0, 0.05, 0.12] },
   mat: { size: [1.7, 1] },
   controls: {
-    wave: { type: 'slider', label: 'Wave speed', min: -1.4, max: 1.4, value: 0, unit: 'm/s', step: 0.02, spring: true, keys: ['ArrowLeft', 'ArrowRight'] },
+    wave: { type: 'slider', label: 'Wave speed', min: -1.4, max: 1.4, value: 0, unit: 'm/s', step: 0.02, keys: ['ArrowLeft', 'ArrowRight'] },
   },
   mjcf: bench(`<worldbody>
     <geom type="box" size="${REACH + 0.06} .1 .03" pos="0 0 .03" material="shell"/>
@@ -50,7 +51,7 @@ export default defineChallenge({
       <geom type="box" size=".11 .06 ${size(kg)}" mass="${kg}" material="${i ? 'iron' : 'wood'}"/></body>`).join('')}
   </worldbody>`),
 
-  start({ sim, controls, viz, hud, tell, sfx, hold }) {
+  start({ sim, controls, viz, hud, tell, fail, sfx, hold }) {
     const cart = sim.body('cart'), joint = sim.joint('cart');
     const coils = Array.from({ length: COILS }, (_, i) => ({ name: `coil_${i}`, x: i * GAP - REACH }));
     const crates = TRIPS.slice(1).map((_, i) => sim.body(`crate_${i}`)), homes = crates.map((c) => c.pos.clone());
@@ -59,8 +60,9 @@ export default defineChallenge({
     const face = viz.face(cart, v(0, -0.085, 0.052), 0.055), bay = viz.zone('box', v(0.17, 0.12, 0.09), v(TRIPS[0].x, 0, 0.17));
     const pull = viz.arrow('force', { scale: 0.03, unit: 'N' }), tag = viz.label('', 'force');
     const plot = hud.plot({ label: 'Speed', unit: 'm/s', min: -1.4, max: 1.4, seconds: 6, lines: [{ label: 'Wave', color: 'electric' }, { label: 'Cart', color: 'velocity' }] });
+    const clock = hud.gauge({ label: 'Trip time', unit: 's', min: 0, max: 8, digits: 1, color: 'signal', goal: [0, LIMIT] });
     const force = v(0, 0, 0), at = v(0, 0, 0), seat = v(0, 0, 0), parked = hold(1);
-    let wave = cart.pos.x, slipped = 0, trip = 0, quiet = 0, stopped = false;
+    let wave = cart.pos.x, slipped = 0, trip = 0, quiet = 0, stopped = false, time = 0, slips = 0;
     return {
       trip: () => trip,
       step(dt) {
@@ -74,6 +76,7 @@ export default defineChallenge({
         quiet -= dt;
         if (Math.round(lag) !== slipped) {
           slipped = Math.round(lag);
+          slips++;
           plot.mark('danger');
           sfx('tap', 0.6);
           if (quiet <= 0) tell('It slipped: the wave ran away from the cart.');
@@ -81,6 +84,9 @@ export default defineChallenge({
         }
         if (trip === TRIPS.length) return;
         stopped = bay.contains(cart.pos) && Math.abs(x - TRIPS[trip].x) < 0.05 && Math.abs(joint.vel) < 0.05 && Math.abs(speed) < 0.05;
+        // The clock starts with the first move of a trip and stands still in the bay.
+        if (!stopped && (time > 0 || Math.abs(speed) > 0.05)) time += dt;
+        if (time > LIMIT) fail(slips > 0 ? 'Time is up: slipping cost too much. Speed up more gently.' : 'Time is up. Ride a faster wave.');
       },
       progress() {
         if (trip === TRIPS.length) return 1;
@@ -98,6 +104,7 @@ export default defineChallenge({
             viz.puff(seat, undefined, { count: 8 });
             bay.pos.x = x;
             stopped = false;
+            time = slips = 0;
             tell(`${kg} kg on board. The same pull must now move more.`);
           }
         }
@@ -109,6 +116,7 @@ export default defineChallenge({
         at.y = -0.2;
         at.z = 0.09;
         pull.set(at, force);
+        clock.set(time);
         const kg = trip > 0 && trip < TRIPS.length ? TRIPS[trip].kg : 0;
         tag.visible = kg > 0;
         if (kg > 0) tag.number(kg, 'kg').at(crates[trip - 1].pos, size(kg) + 0.05);
