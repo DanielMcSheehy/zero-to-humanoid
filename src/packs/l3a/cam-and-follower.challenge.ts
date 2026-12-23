@@ -1,5 +1,8 @@
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, MeshStandardMaterial } from 'three';
 import { bench, defineChallenge, v } from '@kit';
-import { plate, polar, rim } from './l3a-motion-shapes.ts';
+import type { Sim } from '@kit';
+import { MATERIALS } from '../../viz/palette.ts';
+import { polar, rim } from './l3a-motion-shapes.ts';
 
 const DEG = Math.PI / 180;
 const ROUND = 0.11, MOST = 12; // radius of the uncut cam in metres, highest bump in centimetres
@@ -17,8 +20,77 @@ function radius(deg: number, bumps: readonly number[]): number {
   return ROUND + (bumps[i] * (1 - t) + bumps[(i + 1) % 4] * t) / 100;
 }
 
+const POINTS = 120, HALF = 0.022, EDGE = 0.008; // corners of the outline; half the cam's thickness and the radius of its rim in metres
+type Outline = [x: number, y: number][];
+
+/** Cuts the outline to other bumps, in place. */
+function cut(outline: Outline, bumps: readonly number[]): void {
+  for (let i = 0; i < POINTS; i++) {
+    const deg = (i * 360) / POINTS, r = radius(deg, bumps);
+    outline[i][0] = r * Math.cos(deg * DEG);
+    outline[i][1] = r * Math.sin(deg * DEG);
+  }
+}
+
+/**
+ * Moves the capsules of `rim()` to another outline in the running model. Compiling a new model at each step of
+ * a slider would make the picture stutter.
+ */
+function moveRim({ model, rawModel }: Sim, first: number, outline: Outline): void {
+  const { geom_pos: pos, geom_quat: quat, geom_size: size } = model, bound = rawModel.geom_rbound as Float64Array;
+  for (let i = 0; i < POINTS; i++) {
+    const [x0, y0] = outline[(i + POINTS - 1) % POINTS], [x1, y1] = outline[i], g = first + i;
+    const k = 1 - EDGE / Math.hypot(x0, y0), l = 1 - EDGE / Math.hypot(x1, y1);
+    const dx = (x1 * l - x0 * k) / 2, dy = (y1 * l - y0 * k) / 2, half = Math.hypot(dx, dy);
+    pos[3 * g] = x0 * k + dx;
+    pos[3 * g + 1] = y0 * k + dy;
+    // A quarter turn, from z to the direction of this piece.
+    quat[4 * g] = Math.SQRT1_2;
+    quat[4 * g + 1] = (-dy / half) * Math.SQRT1_2;
+    quat[4 * g + 2] = (dx / half) * Math.SQRT1_2;
+    quat[4 * g + 3] = 0;
+    size[3 * g + 1] = half;
+    bound[g] = half + EDGE;
+  }
+}
+
+/** The cam as the player sees it. */
+class Plate {
+  readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
+  constructor() {
+    // Four rings of corners (face and side in front, face and side behind), then the middles of both faces.
+    const n = POINTS, index: number[] = [], array = () => new BufferAttribute(new Float32Array(3 * (4 * n + 2)), 3).setUsage(DynamicDrawUsage);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      index.push(4 * n, i, j, 4 * n + 1, 2 * n + j, 2 * n + i, n + i, 3 * n + i, 3 * n + j, n + i, 3 * n + j, n + j);
+    }
+    this.mesh = new Mesh(new BufferGeometry().setAttribute('position', array()).setAttribute('normal', array()).setIndex(index), new MeshStandardMaterial(MATERIALS.player));
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.frustumCulled = false;
+  }
+  draw(outline: Outline): void {
+    const { position, normal } = this.mesh.geometry.attributes, n = POINTS;
+    for (let i = 0; i < n; i++) {
+      const [x, y] = outline[i], [x0, y0] = outline[(i + n - 1) % n], [x1, y1] = outline[(i + 1) % n], long = Math.hypot(x1 - x0, y1 - y0);
+      for (let half = 0; half < 2; half++) {
+        const at = 2 * n * half + i, side = half ? -1 : 1;
+        position.setXYZ(at, x, y, side * HALF);
+        position.setXYZ(at + n, x, y, side * HALF);
+        normal.setXYZ(at, 0, 0, side);
+        // Pointing inwards: the side stays in the dark, like that of the other plates in this level, and shows how thick the cam is.
+        normal.setXYZ(at + n, (y0 - y1) / long, (x1 - x0) / long, 0);
+      }
+    }
+    for (let half = 0; half < 2; half++) {
+      position.setXYZ(4 * n + half, 0, 0, half ? -HALF : HALF);
+      normal.setXYZ(4 * n + half, 0, 0, half ? -1 : 1);
+    }
+    position.needsUpdate = normal.needsUpdate = true;
+  }
+}
+
 const slider = (label: string, down: string, up: string) =>
-  ({ type: 'slider', label, min: 0, max: MOST, value: 0, step: 0.5, unit: 'cm', keys: [down, up], rebuild: true }) as const;
+  ({ type: 'slider', label, min: 0, max: MOST, value: 0, step: 0.5, unit: 'cm', keys: [down, up] }) as const;
 
 export default defineChallenge({
   hook: 'A wheel with bumps can remember a dance.',
@@ -34,11 +106,12 @@ export default defineChallenge({
     turn: { type: 'hold', label: 'Turn the cam', key: 'Space' },
   },
 
-  mjcf({ a, b, c }) {
-    const bumps = [0, a.value, b.value, c.value];
-    const outline = Array.from({ length: 120 }, (_, i) => polar(radius(i * 3, bumps), i * 3));
+  mjcf() {
+    // Compiled with the highest bumps, because the box that MuJoCo keeps around the cam must hold every shape. The boxes
+    // it keeps inside that one (the midphase) would be wrong as soon as the rim moves. `start` cuts the real shape.
+    const outline = Array.from({ length: POINTS }, (_, i) => polar(ROUND + MOST / 100, (i * 360) / POINTS));
     return bench(`
-    <asset>${plate('cam', outline, 0.022)}</asset>
+    <option><flag midphase="disable"/></option>
     <default><geom contype="0" conaffinity="0"/>
       <default class="gate"><geom contype="4" conaffinity="4" material="mint" mass=".05"/></default></default>
     <worldbody>
@@ -47,9 +120,9 @@ export default defineChallenge({
       <geom type="box" size=".03 .055 .012" pos="0 .05 .535" material="graphite"/>
       <body name="cam" pos="0 0 ${AXLE}" euler="90 0 0">
         <joint name="cam" axis="0 0 1" armature=".02" damping=".05"/>
-        <geom type="mesh" mesh="cam" mass=".5" material="player"/>
-        <geom type="cylinder" size=".022 .09" pos="0 0 -.04" mass=".1" material="graphite"/>
-        ${rim(outline, 0.008, 'contype="2" condim="1" solref=".004 1"')}
+        <inertial pos="0 0 0" mass=".6" diaginertia=".003 .003 .005"/>
+        <geom name="axle" type="cylinder" size=".022 .09" pos="0 0 -.04" material="graphite"/>
+        ${rim(outline, EDGE, 'contype="2" condim="1" solref=".004 1"')}
         ${GATES.map(({ name }, i) => `<site name="${name}" pos="${polar(0.09, -90 * i).join(' ')} .03"/>`).join('')}
       </body>
       <body name="robot" pos="0 0 ${HOME}">
@@ -82,9 +155,32 @@ export default defineChallenge({
     const holes = GATES.map(({ lift: cm }) => viz.zone('box', v(0.012, 0.045, ROBOT + SLACK), v(0, 0, HOME + cm / 100)));
     const plot = hud.plot({ label: 'Lift', unit: 'cm', min: 0, max: 14, seconds: 8, lines: [{ label: 'Lift', color: 'signal' }] });
     const above = v(-0.25, 0, 0.7);
+    const { a, b, c } = controls, wheel = sim.body('cam'), gates = sim.joint('gates'), first = sim.geom('axle').id + 1;
+    const plate = new Plate(), outline: Outline = Array.from({ length: POINTS }, () => [0, 0]);
+    const bumps = [0, 0, 0, 0], drawn = [0, -1, 0, 0], made = [0, -1, 0, 0]; // corners D, A, B, C in centimetres
+    viz.add(plate.mesh);
+    /** Has a slider moved since `old`? Then notes the new bumps in it and cuts the outline. */
+    const changed = (old: number[]) => {
+      bumps[1] = a.value;
+      bumps[2] = b.value;
+      bumps[3] = c.value;
+      if (old[1] === bumps[1] && old[2] === bumps[2] && old[3] === bumps[3]) return false;
+      for (let i = 0; i < 4; i++) old[i] = bumps[i];
+      cut(outline, bumps);
+      return true;
+    };
+    /** A new cam starts from the beginning. */
+    const fit = () => {
+      moveRim(sim, first, outline);
+      for (const joint of [cam, lift, gates]) joint.pos = joint.vel = 0;
+      for (const hole of holes) hole.fill = 0;
+      passed = stuck = 0;
+    };
     let passed = 0, stuck = 0;
+    if (changed(made)) fit();
     return {
       step(dt) {
+        if (changed(made)) fit();
         const over = cam.pos >= LAP, running = controls.turn.value && !over;
         motor.ctrl = running ? TURN : 0;
         plot.push(lift.pos * 100);
@@ -105,6 +201,9 @@ export default defineChallenge({
       },
       progress: () => Math.min(1, Math.max(0, cam.pos) / LAP),
       frame() {
+        if (changed(drawn)) plate.draw(outline);
+        plate.mesh.position.copy(wheel.pos);
+        plate.mesh.quaternion.copy(wheel.quat);
         for (let i = 0; i < names.length; i++) {
           holes[i].pos.x = GAP * (i + 1) - cam.pos * PER_RAD;
           names[i].gate.at(holes[i].pos, 0.25 - GATES[i].lift / 100);
