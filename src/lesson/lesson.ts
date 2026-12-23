@@ -97,6 +97,11 @@ export function shownAs(key: string, drag: Drag, symbols: Symbols): Pick<Sign, '
   return { unit: drag.unit ?? like?.unit, digits: drag.digits ?? like?.digits, times: drag.times ?? like?.times };
 }
 
+/** The nearest value that the player can really reach: inside the range, and on a step. */
+export function reachable({ min, max, step }: Pick<Drag, 'min' | 'max' | 'step'>, value: number): number {
+  return Math.min(max, Math.max(min, step ? min + Math.round((value - min) / step) * step : value));
+}
+
 /** All numbers of a step at one moment. `dragged` holds what the player has moved so far. */
 export function numbersOf(step: Step, t: number, dragged: Numbers = {}): Numbers {
   const d: Numbers = {};

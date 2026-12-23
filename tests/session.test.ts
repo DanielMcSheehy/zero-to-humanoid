@@ -314,6 +314,22 @@ describe('attempts', () => {
     expect(() => wild.step()).toThrow(/blew up/);
   });
 
+  test('what a challenge says in `start` waits for the first step, on every try', () => {
+    const heard: string[] = [];
+    let session: Session | undefined;
+    const talks = defineChallenge({ ...words, mjcf: bench(''), controls: {}, start: ({ tell, sfx }) => { tell('Hello'); sfx('ding'); return { step: () => tell('step'), progress: () => 0 }; }, * solution() {} });
+    session = play(talks, { onTell: (text) => heard.push(`${session!.state}: ${text}`), onSfx: (name) => heard.push(name) });
+    expect(heard).toEqual([]);
+    session.step();
+    session.step();
+    expect(heard).toEqual(['playing: Hello', 'ding', 'playing: step', 'playing: step']);
+    session.reset();
+    session.reset(); // the message of an attempt that nobody saw is dropped
+    heard.length = 0;
+    session.step();
+    expect(heard).toEqual(['playing: Hello', 'ding', 'playing: step']);
+  });
+
   test('a start that throws leaves nothing behind', () => {
     const before = live.objects;
     const broken = defineChallenge({ ...words, mjcf: bench(''), controls: {}, start: ({ sim }) => { sim.body('nope'); return { progress: () => 0 }; }, * solution() {} });

@@ -76,7 +76,7 @@ Meshes: `files: { 'hand.stl': () => import('./hand.stl?inline') }`; text files u
 - **Rebuild**: a control with `rebuild: true` changed. The same as a reset, but the controls keep their values. Give such a slider a `step`: each new value compiles the model (about 10 ms).
 - `step` and `frame` go on after a pass or a fail, so `balls[turn]` must not run past the end.
 - Create nothing in `step` and `frame`: no `new`, `v()`, arrays or closures. Reuse vectors made in `start`. Use `rng`: the proof rejects `Math.random()`. The first attempt and the solution always get the same random numbers, and every new try gets others. Draw orders, places and weights from `rng`, so that nobody wins by learning them by heart, and try your solution with a few other values of `seed`.
-- Also in the context: `tell(text)` shows a line for a few seconds, `fail(reason)` ends the attempt, `hold(seconds)` makes a meter that fills while its argument is true and empties when it is not (call it once per step), `sfx('tap' | 'pop' | 'thud' | 'ding' | 'whoosh')`. The page plays the win and fail sounds.
+- Also in the context: `tell(text)` shows a line for a few seconds (in `start`: once the challenge is on screen), `fail(reason)` ends the attempt, `hold(seconds)` makes a meter that fills while its argument is true and empties when it is not (call it once per step), `sfx('tap' | 'pop' | 'thud' | 'ding' | 'whoosh')`. The page plays the win and fail sounds.
 - `camera: { ..., follow: 'torso' }` slides the view along with that body, for a robot that walks or drives away. Frame its start place, and make the mat as long as its way.
 
 ## Controls
