@@ -110,7 +110,8 @@ export default defineLesson({
           p.box(x, end - 0.1, n > 1 ? 2.1 : 0.9, 0.22, { fill: 'graphite', round: 0.08 });
           crate(p, x, end - 0.98, 1.55, '30 N');
           if (t > 2.4 && t < 6.2) {
-            p.measure([x - 1.75, end], [x - 1.75, top - long], `${num(stretch)} cm`, 'signal', { side: 'left' });
+            const side = n > 1 ? 1 : -1;
+            p.measure([x + side * 1.75, end], [x + side * 1.75, top - long], `${num(stretch)} cm`, 'signal', { side: n > 1 ? 'right' : 'left' });
             p.label(n > 1 ? '15 N + 15 N' : '30 N', x + (n > 1 ? 0 : 0.75), end + (30 / n) * 0.075, 'force', n > 1 ? 'up' : 'right');
           }
         }
