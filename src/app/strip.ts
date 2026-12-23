@@ -21,8 +21,8 @@ export class Strip {
   constructor(lesson: Lesson) {
     this.lesson = lesson;
     const { live, symbols } = lesson, node = live.formula === undefined ? undefined : parse(live.formula, symbols);
-    this.words = node && new FormulaView(node, symbols, 'words');
-    this.numbers = node && new FormulaView(node, symbols, 'numbers');
+    this.words = node && new FormulaView(node, symbols, 'words', true);
+    this.numbers = node && new FormulaView(node, symbols, 'numbers', true);
     this.el = h('div', { class: 'strip', id: 'strip' }, node && h('div', { class: 'strip-formula' }, this.words!.el, this.numbers!.el), live.say && this.line);
     this.toggle = h('button', { type: 'button', class: 'strip-toggle', 'aria-controls': 'strip', onclick: () => (saves.folded = !saves.folded) }, icon('fold'));
     this.fold();

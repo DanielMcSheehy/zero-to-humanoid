@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import puppeteer from 'puppeteer-core';
 import type { Browser } from 'puppeteer-core';
 
-function findChrome(): string {
+export function findChrome(): string {
   const { CHROME_PATH, LOCALAPPDATA = '', PROGRAMFILES = '' } = process.env;
   if (CHROME_PATH) return CHROME_PATH;
   const found = [
