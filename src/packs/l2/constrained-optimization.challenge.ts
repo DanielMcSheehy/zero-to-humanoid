@@ -35,8 +35,8 @@ export default defineChallenge({
   },
   mjcf: bench(`<worldbody>
     <body name="ceiling" mocap="true" pos="0 0 ${ROUNDS[0].bar}">
-      ${[-0.5, -0.3, -0.1, 0.1, 0.3].map((x) => `<geom type="capsule" size="${BAR}" fromto="${x} -.14 0 ${x} .14 0" rgba="${[0xd8, 0x1f, 0x45].map((c) => (c / 255).toFixed(3)).join(' ')} 1"/>`).join('')}
-      <geom type="box" size=".43 .006 .006" pos="-.1 .146 0" material="graphite"/><geom type="box" size=".43 .006 .006" pos="-.1 -.146 0" material="graphite"/>
+      ${[-0.7, -0.5, -0.3, -0.1, 0.1, 0.3].map((x) => `<geom type="capsule" size="${BAR}" fromto="${x} -.14 0 ${x} .14 0" rgba="${[0xd8, 0x1f, 0x45].map((c) => (c / 255).toFixed(3)).join(' ')} 1"/>`).join('')}
+      <geom type="box" size=".53 .006 .006" pos="-.2 .146 0" material="graphite"/><geom type="box" size=".53 .006 .006" pos="-.2 -.146 0" material="graphite"/>
     </body>
     ${[-0.54, 0.34].map((x) => `<geom type="cylinder" size=".009 .33" pos="${x} .16 .33" material="graphite"/>`).join('')}
     <body name="robot" pos="${MUZZLE.x} 0 0">
@@ -137,7 +137,7 @@ export default defineChallenge({
         const { pos } = ball;
         if (state === 'fly') {
           trail.add(pos, dt);
-          if (!fault && sim.touching(ball, ceiling)) {
+          if (!fault && (pos.z > roof.z || sim.touching(ball, ceiling))) { // over the bars is no way round them
             fault = true;
             sfx('fail', 0.4);
             viz.pop('Not allowed', pos, 'danger');
@@ -147,7 +147,7 @@ export default defineChallenge({
           clock = 0;
           sfx('thud');
           const far = pos.x - MUZZLE.x;
-          if (fault) return tell('Hit the bars: it does not count.');
+          if (fault) return tell('It must stay below the red bars. That throw does not count.');
           record = Math.max(record, far);
           viz.pop(`${far.toFixed(2)} m`, pos, far >= from ? 'goal' : 'signal');
           if (far < from) return;

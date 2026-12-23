@@ -7,6 +7,7 @@ const FRONT = -0.085; // y of the track, in front of the arm
 const PATH = [[0, 0.24], [0.36, 0.24], [0.36, 0.62], [0.06, 0.62]] as const;
 const HALF = 0.041; // half the width of the track
 const FULL = 0.55; // rad/s at full stick
+const ARROW = 0.7; // metres drawn per m/s, the same for both joints and for their sum
 const SHOULDER = [-0.22, 0.42] as const, LINKS = [0.36, 0.32] as const;
 
 // In the frame of the mount y points at the viewer: a pen that reaches out to the track.
@@ -37,7 +38,7 @@ export default defineChallenge({
   goal: 'Guide the pen through the track to the green end. Do not touch the rails.',
   why: 'The same table turns hand speed into joint speeds, and a push at the hand into the torque each motor feels.',
   hints: ['Arrow 1 is where joint 1 alone moves the pen. Arrow 2 is the same for joint 2.', 'The stick mixes both into the yellow arrow: right-left is joint 1, up-down is joint 2.', 'The arrows turn as the arm moves. After each corner, find the new mix.'],
-  camera: { from: [0.05, -1.75, 0.68], look: [0.06, 0, 0.42] },
+  camera: { from: [0.05, -1.55, 0.64], look: [0.06, 0, 0.42] },
   mat: { size: [1.15, 0.6] },
   controls: { joints: { type: 'pad', label: 'Joint 1 ↔  Joint 2 ↕', keys: 'arrows' } },
   mjcf: bench(`${model.xml}<worldbody><body name="track">${RAILS}</body>${post(A[0] - h, A[1] - h)}${post(B[0] + h, B[1] - h)}</worldbody>`),
@@ -46,9 +47,9 @@ export default defineChallenge({
     arm.speed = 4;
     arm.accel = 60;
     arm.show.axes(0.07);
-    arm.show.jacobian(0.3);
+    arm.show.jacobian(ARROW * FULL);
     const face = viz.face(sim.body('arm_base'), v(...model.face), 0.04);
-    const sum = viz.arrow('player', { scale: 0.9, width: 0.011 }), trail = viz.trail('velocity', { beads: 90, every: 0.08, size: 0.005 });
+    const sum = viz.arrow('player', { scale: ARROW, width: 0.011 }), trail = viz.trail('velocity', { beads: 90, every: 0.08, size: 0.005 });
     const speed = hud.gauge({ label: 'Pen speed', unit: 'cm/s', min: 0, max: 40, color: 'velocity' });
     const end = viz.zone('ball', v(0.032, 0, 0), v(D[0], FRONT, D[1])), there = hold(0.4);
     const pen = sim.geom('pen'), track = sim.body('track');

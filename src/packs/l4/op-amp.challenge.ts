@@ -8,7 +8,7 @@ const ITEMS = [
   { name: 'bottle', label: 'Water bottle', x: 0.06, kg: 0.5, want: 20, crush: 26 },
 ] as const;
 const SENSOR = 0.001; // volts for each newton
-const RAIL = 3.3, STEP = 0.1; // volts: the most the amplifier can give, and the smallest step the chip sees
+const RAIL = 3.3, HISS = 0.5, STEP = 0.1; // volts: the most the amplifier can give, the noise below which the chip hears nothing, its step
 const GRIP = 0.14, HIGH = 0.3; // height of the pads while gripping, and up
 const AMP = 0.42, TUBE = 0.56, FOOT = 0.06, TALL = 0.3; // x of the amplifier and its output tube, tube bottom and height
 const OPEN = 0.03; // m that each finger can open from the middle position
@@ -23,7 +23,7 @@ export default defineChallenge({
   why: 'Strain gauges give millivolts. An amplifier must fill the range of the ADC without hitting the supply rail.',
   hints: [
     'The green ring is the signal the chip waits for. It must be inside the tube.',
-    'Ring at the bottom: the chip sees nothing. Ring above the tube: it never gets there.',
+    'Ring in the dark noise at the bottom: lost. Ring above the tube: it never gets there.',
     'Cup about 54 dB, raspberry about 74 dB, bottle about 36 dB.',
   ],
   simplified: 'The amplifier is a formula: output = gain x sensor, never above 3.3 V. The grip and the friction are real physics.',
@@ -64,6 +64,7 @@ export default defineChallenge({
       </body>
       <geom class="ghost" type="box" size=".2 .06 .02" pos="${(AMP + TUBE) / 2 - 0.02} 0 .02" material="graphite"/>
       <geom class="ghost" type="cylinder" size=".034 ${TALL / 2}" pos="${TUBE} 0 ${FOOT + TALL / 2}" material="glass"/>
+      <geom class="ghost" type="cylinder" size=".036 ${(HISS / RAIL) * TALL / 2}" pos="${TUBE} 0 ${FOOT + (HISS / RAIL) * TALL / 2}" material="graphite"/>
       <geom name="rail" class="ghost" type="cylinder" size=".04 .006" pos="${TUBE} 0 ${FOOT + TALL + 0.006}" material="steel"/>
     </worldbody>
     <equality><joint joint1="left" joint2="right" solref=".004 1"/></equality>
@@ -110,9 +111,9 @@ export default defineChallenge({
         const force = Math.min(sim.contactForce(pads[0], item.body), sim.contactForce(pads[1], item.body));
         felt += (force - felt) * Math.min(1, dt / 0.03);
         volts = Math.min(RAIL, felt * SENSOR * gain);
-        seen = Math.floor(volts / STEP + 1e-6) * STEP;
+        seen = volts < HISS ? 0 : Math.floor(volts / STEP + 1e-6) * STEP;
         plot.push(volts);
-        const aim = item.want * SENSOR * gain, enough = seen >= Math.floor(aim / STEP) * STEP && seen > 0 && aim <= RAIL;
+        const aim = item.want * SENSOR * gain, enough = seen >= Math.floor(aim / STEP) * STEP && aim >= HISS && aim <= RAIL;
         controls.grip.enabled = phase === 'wait' && clock > 0.6 && turn < items.length;
 
         // The chip closes gently until it touches. Then it squeezes more and more until it sees enough signal.
@@ -129,7 +130,7 @@ export default defineChallenge({
           viz.puff(item.body.pos, undefined, { count: 14, size: 0.03, spread: 0.5 });
           viz.pop('Crushed!', item.body.pos, 'danger');
           sfx('thud');
-          tell(aim > RAIL ? 'The output hit the 3.3 V rail, so the chip kept squeezing.' : 'The signal was too small to see, so the chip kept squeezing.');
+          tell(aim > RAIL ? 'The output hit the 3.3 V rail, so the chip kept squeezing.' : 'The signal was lost in the noise, so the chip kept squeezing.');
           face.mood = 'dizzy';
           item.body.place(item.home);
           next('open');
@@ -163,7 +164,7 @@ export default defineChallenge({
         fill.scale.z = Math.max(0.001, volts * k);
         fill.position.set(TUBE, 0, FOOT + fill.scale.z / 2);
         ring.position.set(TUBE, 0, FOOT + Math.min(aim * k, TALL + 0.09));
-        ring.material.color.setHex(aim > RAIL ? QUANTITY.danger : QUANTITY.goal);
+        ring.material.color.setHex(aim > RAIL || aim < HISS ? QUANTITY.danger : QUANTITY.goal);
         ring.material.emissive.copy(ring.material.color);
         ring.visible = turn < items.length;
         viz.tint('rail', volts >= RAIL ? QUANTITY.danger : 0xb9c1cf, volts >= RAIL ? 0.8 : 0);

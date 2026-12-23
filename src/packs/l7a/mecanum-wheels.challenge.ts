@@ -4,8 +4,8 @@ import { SHOW, yawOf } from './l7a-wheels-parts.ts';
 const R = 0.04, THIN = 0.008, LONG = Math.sqrt(THIN * 2 * R); // wheel radius, roller radius, half length: together they roll like a round wheel
 const ROLLERS = 9, X = 0.085, Y = 0.085, SPEED = 0.22;
 const HULL = 0.135, SIDE = 0.108; // half length and half width of the robot
-const AISLE = 0.145, BAY = 0.165; // half widths: the aisle is too narrow to turn in
-const DEEP = 0.27, TOP = 0.03;
+const AISLE = 0.145, BAY = 0.195; // half widths: the aisle is too narrow to turn in
+const DEEP = 0.27, TOP = 0.045;
 const BAYS = [{ x: 0.02, side: 1 }, { x: 0.52, side: -1 }] as const;
 const START = -0.62;
 
@@ -43,6 +43,7 @@ export default defineChallenge({
   },
   mjcf: bench(`${SHOW}
     <worldbody>
+      ${shelf(-0.87, -0.85, -AISLE, AISLE)}${shelf(0.85, 0.87, -AISLE, AISLE)}
       ${BAYS.map(({ x, side }) => `
         ${shelf(-0.85, x - BAY, side * AISLE, side * (AISLE + DEEP))}${shelf(x + BAY, 0.85, side * AISLE, side * (AISLE + DEEP))}
         ${shelf(x - BAY, x + BAY, side * (AISLE + DEEP - 0.03), side * (AISLE + DEEP))}`).join('')}
@@ -58,8 +59,8 @@ export default defineChallenge({
   start({ sim, controls, viz, hud, sfx, tell, hold }) {
     const robot = sim.body('robot'), hull = sim.geom('hull');
     const wheels = WHEELS.map(({ name, lean }) => ({ lean, body: sim.body(name), motor: sim.actuator(name), ahead: controls[name], arrow: viz.arrow('velocity', { scale: 0.65, width: 0.008 }) }));
-    const zones = BAYS.map(({ x, side }) => viz.zone('box', v(0.05, 0.05, 0.04), v(x, side * (AISLE + DEEP - 0.03 - SIDE - 0.01), 0.05)));
-    const face = viz.face(robot, v(-0.02, -0.048, 0.056), 0.032), heading = viz.arrow('velocity', { scale: 0.7, unit: 'm/s', digits: 2 });
+    const zones = BAYS.map(({ x, side }) => viz.zone('box', v(0.08, 0.05, 0.04), v(x, side * (AISLE + DEEP - 0.03 - SIDE - 0.01), 0.05)));
+    const face = viz.face(robot, v(-0.02, -0.048, 0.056), 0.032), heading = viz.arrow('velocity', { scale: 0.7 });
     const sideways = hud.gauge({ label: 'Sideways speed', unit: 'm/s', min: 0, max: 0.25, digits: 2, color: 'velocity' });
     const meters = zones.map(() => hold(0.7)), at = v(0, 0, 0), move = v(0, 0, 0), way = v(0, 0, 0);
     let round = 0, held = 0, slide = 0, stuck = 0;

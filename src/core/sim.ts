@@ -363,8 +363,12 @@ export class EqualityRef extends Ref {
     mj.mj_kinematics(rawModel, rawData); // xpos and xquat are one step old, or older after `place`
     const a = model.eq_obj1id[id], b = model.eq_obj2id[id]; // eq_data: anchor in b, its place in a, turn from a to b
     const back = quatFrom(new Quaternion(), data.xquat, 4 * a).invert(), turn = quatFrom(new Quaternion(), data.xquat, 4 * b);
-    const anchor = new Vector3().fromArray(model.eq_data, at).applyQuaternion(turn);
-    for (let k = 0; k < 3; k++) anchor.setComponent(k, anchor.getComponent(k) + data.xpos[3 * b + k] - data.xpos[3 * a + k]);
+    const anchor = new Vector3(), from = new Vector3().fromArray(data.xpos, 3 * b).sub(anchor.fromArray(data.xpos, 3 * a));
+    if (model.body_weldid[b] === 0) {
+      // b stands still, perhaps far away, like the world: hold a where it is, or it swings around b on a long soft lever.
+      pos3(model.eq_data, at, anchor.copy(from).negate().applyQuaternion(turn.clone().invert()));
+    }
+    anchor.fromArray(model.eq_data, at).applyQuaternion(turn).add(from);
     pos3(model.eq_data, at + 3, anchor.applyQuaternion(back));
     quat4(model.eq_data, at + 6, turn.premultiply(back));
   }

@@ -112,8 +112,8 @@ export default defineChallenge({
     const links = [viz.line('signal', { width: 0.004 }), viz.line('signal', { width: 0.004 })];
     const rays = BLOCKS.map(() => viz.line('signal', { width: 0.0022, shadow: false }));
     const ghosts = BLOCKS.map(() => viz.add(new Mesh(new BoxGeometry(2 * HALF, 2 * HALF, 2 * HALF), new MeshBasicMaterial({ color: QUANTITY.signal, transparent: true, opacity: 0.5, depthWrite: false }))));
-    const matrix = board(viz, 0.42, 0.38);
-    matrix.mesh.position.set(-0.42, 0.42, 0.5);
+    const matrix = board(viz, 0.38, 0.345);
+    matrix.mesh.position.set(-0.44, 0.42, 0.625); // clear of the elbow
     for (const [g, text] of [[root, 'base'], [neckAxes, 'neck']] as const) viz.label(text).at(g === root ? v(-0.43, -0.02, 0.05) : NECK, 0.09);
 
     let turnNo = 0, phase = 0, clock = 0, busy = false, aborted = false;
@@ -203,7 +203,7 @@ export default defineChallenge({
               turnNo++;
               sfx('ding');
               viz.pop('Got it!', block.pos, 'goal');
-              if (turnNo < 3) tell('The neck turns to the next block. A right mount matrix stays right.');
+              if (turnNo < 3) tell('The neck turns. A right matrix stays right.');
             } else tell('Dropped it. Pick again.');
           }
         }
@@ -245,7 +245,7 @@ export default defineChallenge({
     yield s.set('y', TRUE.y * 100, 1.2);
     yield s.wait(0.5);
     for (let n = 1; n <= 3; n++) {
-      if (n === 2) s.say('The neck turned, so its matrix changed. Yours stays, and the chain is still right.');
+      if (n === 2) s.say('Only the neck matrix changed: yours still fits.');
       yield* pick(n);
     }
   },

@@ -2,7 +2,8 @@ import { Vector3 } from 'three';
 import { bench, defineChallenge, v } from '@kit';
 import { Digits } from './l2-signals-digits.ts';
 
-const CX = -0.3, CZ = 0.52; // middle of the board
+const CX = -0.35, CZ = 0.52; // middle of the board
+const ROBOT = 0.56; // x of the robot with the numbers
 const UNIT = 0.3; // metres drawn for a column of length 1
 const FACE = 0.14, DEEP = 0.04; // y of the board's face, depth of its holes
 const HALF = 0.33, CELLS = 67; // the board
@@ -25,7 +26,7 @@ const heights: number[] = [];
 for (let row = CELLS - 1; row >= 0; row--) { // MJCF lists the top row first
   for (let col = 0; col < CELLS; col++) {
     const at = (i: number) => ((2 * i) / (CELLS - 1) - 1) * HALF;
-    heights.push(PEGS.some(([x, z]) => Math.hypot(at(col) - x, at(row) - z) < 0.034) ? 0 : 1);
+    heights.push(PEGS.some(([x, z]) => Math.hypot(at(col) - x, at(row) - z) < 0.039) ? 0 : 1);
   }
 }
 
@@ -38,7 +39,7 @@ export default defineChallenge({
     'A pure turn keeps both arrows at length 1, with 90° between them.',
     'Turn the arrow of column x as far as the board is turned. Column z is 90° ahead of it.',
   ],
-  camera: { from: [0, -2.3, 0.85], look: [0, 0, 0.5] },
+  camera: { from: [0, -2.05, 0.8], look: [0, 0, 0.5] },
   mat: { size: [1.75, 0.9] },
   controls: {
     x: { type: 'handle', label: 'Column x', at: tip(0), x: [CX - REACH, CX + REACH], z: [CZ - REACH, CZ + REACH] },
@@ -55,7 +56,7 @@ export default defineChallenge({
       <body name="board" pos="${CX} ${FACE + DEEP} ${CZ}">
         <joint name="board" axis="0 -1 0" armature=".1"/>
         <geom name="board" type="hfield" hfield="board" euler="90 0 0" mass="1" contype="1" conaffinity="1" friction=".2" material="wood"/>
-        ${PEGS.map(([x, z]) => `<geom type="cylinder" size=".033 .001" pos="${x} -.003 ${z}" euler="90 0 0" mass=".001" material="graphite"/>`).join('')}
+        ${PEGS.map(([x, z]) => `<geom type="cylinder" size=".038 .001" pos="${x} -.003 ${z}" euler="90 0 0" mass=".001" material="graphite"/>`).join('')}
         ${BARS.map(([a, b]) => `<geom type="capsule" size=".005" fromto="${PEGS[a][0]} ${-DEEP} ${PEGS[a][1]} ${PEGS[b][0]} ${-DEEP} ${PEGS[b][1]}" mass=".001" material="card"/>`).join('')}
       </body>
       <body name="key" pos="${CX} 0 ${CZ}" gravcomp="1">
@@ -66,7 +67,7 @@ export default defineChallenge({
           <geom type="capsule" size=".018" fromto="0 -.01 0 0 .045 0" mass=".05" contype="1" conaffinity="1" friction=".1" material="sky"/>
         </body>`).join('')}
       </body>
-      <body name="robot" pos=".5 .12 0">
+      <body name="robot" pos="${ROBOT} .12 0">
         <geom type="box" size=".31 .045 .225" pos="0 0 .4" material="shell"/>
         ${letters}
         <geom type="box" size=".09 .055 .065" pos="0 0 .72" material="sky"/>
@@ -87,8 +88,8 @@ export default defineChallenge({
     const face = viz.face(sim.body('robot'), v(0, -0.058, 0.72), 0.06);
     const arrows = [viz.arrow('player', { scale: 1 }), viz.arrow('player', { scale: 1 })];
     const tips = [viz.label('', 'goal'), viz.label('', 'goal')], corner = viz.label('', 'goal'), shown = [0, 0];
-    const cells = Array.from({ length: 9 }, (_, i) => ({ x: 0.5 + ((i % 3) - 1) * 0.195, z: 0.485 - Math.floor(i / 3) * 0.105 }));
-    const grid = viz.add(new Digits(cells, 0.07, 0.062));
+    const cells = Array.from({ length: 9 }, (_, i) => ({ x: ROBOT + ((i % 3) - 1) * 0.195, z: 0.485 - Math.floor(i / 3) * 0.105 }));
+    const grid = viz.add(new Digits(cells, 0.07, 0.056));
     const middle = v(CX, -0.1, CZ), dir = new Vector3(), pop = v(CX, -0.1, CZ + 0.1);
     const m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; // the matrix, row by row
     let round = 0, pushing = 0, angle = 90, solved = false;

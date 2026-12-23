@@ -75,7 +75,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Volts', unit: 'V', min: 0, max: 52, seconds: 6, lines: [{ label: 'After the switch', color: 'player' }, { label: 'At the robot', color: 'electric' }] });
     const waste = hud.gauge({ label: 'Lost as heat', unit: 'W', min: 0, max: 120, color: 'danger' }), share = hud.gauge({ label: 'Switch is on', unit: '%', min: 0, max: 100, color: 'player' });
     const steady = hold(4), burnt = v(-0.28, Y - 0.05, ARCH + 0.02), up = v(0, 0, 0.6), smoke = { count: 10, size: 0.045, spread: 0.3 };
-    let kept = 0, volts = 0, amps = 0, warm = 0, melted = false, floor = 0, duty = 0, lost = 0, closed = false;
+    let told = 0, kept = 0, volts = 0, amps = 0, warm = 0, melted = false, floor = 0, duty = 0, lost = 0, closed = false;
     return {
       volts: () => volts,
       amps: () => amps,
@@ -103,6 +103,11 @@ export default defineChallenge({
           viz.puff(burnt, up, smoke);
           sfx('pop');
           tell('Melted: it turned 108 W into heat to give the robot 36 W.');
+        }
+        told = Math.max(0, told - dt);
+        if (told === 0 && floor < FLOORS.length && volts > FLOORS[floor] + 2 * SLACK) {
+          told = 6;
+          tell('Too long: the coil is full and pushes on after you let go. Tap short and often.');
         }
         duty += ((closed ? 1 : 0) - duty) * 0.7 * dt;
         plot.push(node, volts);
