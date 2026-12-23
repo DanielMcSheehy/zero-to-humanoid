@@ -43,7 +43,7 @@ describe.runIf(chrome)('every part of a formula can be seen', () => {
     page = await browser.newPage();
     await page.goto(`${server.resolvedUrls!.local[0]}tests/browser/formulas.html`);
     await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes');
-  });
+  }, 90_000); // Chrome starts slowly on a busy machine
   afterAll(async () => {
     await browser?.close();
     await server?.close();
