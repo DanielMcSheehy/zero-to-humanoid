@@ -1,10 +1,11 @@
 import { bench, defineChallenge, v } from '@kit';
 
 /** Eggs in the order they come: the height (m) of the tube that drops them. */
-const EGGS = [0.92, 1.04, 1.17] as const;
+const EGGS = [0.92, 1.02, 1.12] as const;
 const KG = 0.3, LIMIT = 7; // mass of an egg, and the force (N) that breaks it
 const LOW = 0.2, HIGH = 0.8; // reach of the tray
 const TRAY_SPEED = 2.2; // m/s
+const FOLLOW = 0.08; // seconds that the tray lags behind the hand
 const DELAY = 1.2; // seconds from the tap to the drop
 const G = 1.62; // the Moon
 const R = 0.045;
@@ -71,7 +72,8 @@ export default defineChallenge({
       ready: () => phase === 'ready' && tubeAt.z === EGGS[turn],
       falling: () => phase === 'fall',
       step(dt) {
-        servo.ctrl += Math.max(-TRAY_SPEED * dt, Math.min(TRAY_SPEED * dt, knob.value.z - servo.ctrl));
+        // The arms smooth the hand's motion, so that a slow screen does not make the tray jerk.
+        servo.ctrl += Math.max(-TRAY_SPEED, Math.min(TRAY_SPEED, (knob.value.z - servo.ctrl) / FOLLOW)) * dt;
         force = sim.contactForce(tray, shell);
         plot.push(force);
         if (turn === EGGS.length) return;
@@ -169,9 +171,9 @@ export default defineChallenge({
     yield s.wait(DELAY + 1);
     yield s.until(() => s.run.ready());
     for (const [gap, seconds, text] of [
-      [0.08, 1, 'Start high, and give way as the egg lands.'],
-      [0.12, 0.8, 'Higher, so faster: give way earlier and faster.'],
-      [0.12, 0.6, 'The same stop, spread over more time, needs less force.'],
+      [0.12, 0.9, 'Start high, and give way as the egg lands.'],
+      [0.2, 0.9, 'Higher, so faster: give way earlier.'],
+      [0.2, 0.7, 'The same stop, spread over more time, needs less force.'],
     ] as const) {
       const before = s.run.turn();
       s.say(text);
