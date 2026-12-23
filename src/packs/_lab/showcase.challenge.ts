@@ -113,7 +113,7 @@ export default defineChallenge({
 
     // 3. Vectors that are reused, so that nothing is created while playing.
     const at = trolley.pos.clone(), push = v(0, 0, 0), top = v(0, 0, 0), foot = v(0, 0, 0.02), torque = v(0, 0, 0), held = hold(1);
-    const scaleTop = v(-0.3, 0.35, 0.3), puffAt = v(0, 0, 0), breeze = v(0.6, 0, 0), small = { size: 0.018 };
+    const scaleTop = v(-0.3, 0.35, 0.3), puffAt = v(0, 0, 0), breeze = v(1.5, 0, 0), gustOf = { count: 4, size: 0.028 };
     let puffIn = 0, warned = false, margin = 0, done = 0;
 
     return {
@@ -140,8 +140,8 @@ export default defineChallenge({
         driveY.ctrl = drive.value.y * pace;
         if (kick.value) {
           kicker.vel = 2;
-          viz.puff(springB.pos, v(-0.2, 0, 0.1), { count: 5 });
-          viz.pop('Kick!', springB.pos, 'player');
+          viz.puff(springB.pos, v(-0.2, 0, 0.1), { count: 10, spread: 0.3 });
+          viz.pop('Kick!', v(springB.pos.x, springB.pos.y, 0.2), 'player');
           sfx('pop');
           plot.mark();
         }
@@ -153,11 +153,11 @@ export default defineChallenge({
         top.z = tower.pos.z + height.value - 0.035;
         tower.push(push, top);
         if (wind.value > 0 && (puffIn -= dt) <= 0) {
-          puffIn = 0.08;
+          puffIn = 0.24;
           puffAt.x = top.x - 0.25;
           puffAt.y = top.y;
           puffAt.z = top.z;
-          viz.puff(puffAt, breeze, small);
+          viz.puff(puffAt, breeze, gustOf);
         }
         margin = Math.max(-0.02, feet.margin);
         if (tower.com.z < height.value * 0.25) fail('The tower fell over. Less wind, or a shorter tower.');
