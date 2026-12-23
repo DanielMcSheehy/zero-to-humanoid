@@ -8,6 +8,7 @@ const FRICTION = { warm: 5, cold: 14 } as const; // N in the gears of the winch
 const HOOK = 0.3; // kg
 const AMPS = 0.05; // A for every newton the winch pulls
 const BAY = 0.4, SIDE = 0.06, HIGH = 0.46, RAIL = 0.62; // m
+const END = BAY + 0.04; // m: how far the trolley goes. A box at either end is still inside the bay
 const LOW = 2 * SIDE + 0.004; // the hook, when it touches a box on the floor
 const FAST = 0.26; // m/s
 const mark = AMPS * (9.81 * (HOOK + LINE) + FRICTION.warm);
@@ -82,14 +83,14 @@ export default defineChallenge({
     const bays = [-1, 1].map((s) => viz.zone('box', v(0.09, 0.09, 0.07), v(s * BAY, 0, 0.07)));
     const face = viz.face(trolley, v(0, -0.042, 0.02), 0.05);
     const start = v(0, 0, SIDE + 0.001), top = v(0, 0, 0), end = v(0, 0, 0), spot = v(0, 0, 0);
-    let turn = 0, amps = 0, held = false, down = 0, wrong = 0, sad = 0, placed = false, cold = false;
+    let turn = 0, amps = 0, held = false, down = 0, missed = 0, wrong = 0, sad = 0, placed = false, cold = false;
     const stored = [0, 0];
 
     return {
       turn: () => turn, amps: () => amps, held: () => held, waiting: () => placed && !held, height: () => hook.pos.z,
       step(dt) {
         sad = Math.max(0, sad - dt);
-        drive.ctrl += MathUtils.clamp((controls.trolley.value / 100) * (BAY + 0.08) - drive.ctrl, -0.55 * dt, 0.55 * dt);
+        drive.ctrl += MathUtils.clamp((controls.trolley.value / 100) * END - drive.ctrl, -0.55 * dt, 0.55 * dt);
 
         const box = turn < boxes.length ? boxes[turn] : null;
         const landed = held && box !== null && sim.touching(box.body, floor);
@@ -110,9 +111,14 @@ export default defineChallenge({
         if (!placed) return;
         const { pos } = box.body;
         if (!held) {
-          if (hook.pos.z > pos.z + SIDE + 0.008 || Math.abs(hook.pos.x - pos.x) > 0.035 || Math.abs(pos.y) > 0.035) return;
+          if (hook.pos.z > pos.z + SIDE + 0.008) { missed = 0; return; }
+          if (Math.abs(hook.pos.x - pos.x) > 0.055 || Math.abs(pos.y) > 0.035) {
+            missed += dt;
+            if (missed > 0.3 && missed - dt <= 0.3) tell('The hook is beside the box. Move over its middle.');
+            return;
+          }
           box.grip.active = held = true;
-          down = 0;
+          down = missed = 0;
           sfx('tap');
           return;
         }
@@ -182,7 +188,7 @@ export default defineChallenge({
       s.say(`${run.amps().toFixed(1)} A at a steady speed: ${heavy ? 'heavy' : 'light'}.`);
       yield s.wait(0.6);
       yield s.set('winch', 0);
-      yield s.set('trolley', heavy ? 83 : -83, 0.9);
+      yield s.set('trolley', heavy ? 91 : -91, 0.9);
       yield s.wait(0.3);
       yield s.set('winch', -100, 0.2);
       yield s.until(() => run.turn() > i);

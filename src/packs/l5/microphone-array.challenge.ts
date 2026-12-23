@@ -56,14 +56,16 @@ export default defineChallenge({
     const boxes = Array.from({ length: BOXES }, (_, i) => sim.body(`box${i}`)), mics = MICS.map(({ name }) => sim.site(name));
     const speed = sim.model.jnt_dofadr[sim.model.body_jntadr[ball.id]];
 
-    const node = ros.node('/microphone_array'), direction = node.publisher('/sound_direction', 'std_msgs/msg/Int32');
+    const node = ros.node('/microphone_array'), delays = node.publisher('/sound_delays', 'std_msgs/msg/Float64MultiArray');
+    delays.msg.layout.dim = [{ label: 'left, right, rear: ms after the first one', size: 3, stride: 3 }];
+    delays.msg.data = [0, 0, 0];
 
     const face = viz.face(robot, v(0, -0.047, 0.1), 0.036);
     const plot = hud.plot({ label: 'Microphones', min: -3.4, max: 3.4, seconds: 3, lines: [{ label: 'Left', color: 'electric' }, { label: 'Right', color: 'velocity' }, { label: 'Rear', color: 'energy' }] });
     const lag = hud.gauge({ label: 'Delay', unit: 'ms', min: -0.6, max: 0.6, digits: 2, color: 'signal', goal: [-0.04, 0.04] });
     const label = viz.label('Listening...', 'signal'), aim = viz.line('player', { width: 0.003, shadow: false });
     const from = v(0, 0, 0), to = v(0, 0, 0), out = v(0, 0, 0), arrival = MICS.map(() => Infinity), wave = MICS.map(() => 0), glow = MICS.map(() => 0);
-    let round = 0, chirp = 0.6, flying = -1, over = false, judged = true, late = 0, rear = 0;
+    let round = 0, chirp = 0.6, flying = -1, over = false, judged = true, late = 0, rear = 0, hit = false;
 
     /** When each microphone hears this chirp, in slowed-down seconds from now. */
     const sing = () => {
@@ -80,9 +82,9 @@ export default defineChallenge({
       const [left, right, back] = arrival;
       late = ((right - left) / SLOW) * 1000;
       rear = ((back - (left + right) / 2) / SLOW) * 1000;
-      const sideways = (late * SOUND) / 1000 / 0.2, ahead = (rear * SOUND) / 1000 / 0.12;
-      direction.msg.data = Math.round(Math.atan2(sideways, ahead) / RAD); // left is positive, as in ROS
-      direction.publish();
+      const first = Math.min(left, right, back);
+      for (let i = 0; i < arrival.length; i++) delays.msg.data[i] = ((arrival[i] - first) / SLOW) * 1000;
+      delays.publish();
       label.text = Math.abs(late) < 0.035 ? 'Left and right together' : `${late > 0 ? 'Left' : 'Right'} first by ${Math.abs(late).toFixed(2)} ms`;
     };
 
@@ -122,6 +124,7 @@ export default defineChallenge({
         for (let i = 0; i < boxes.length && !over; i++) {
           if (flying > 0.5 || !sim.touching(boxes[i], ball)) continue;
           sfx('thud');
+          hit = true;
           if (i === SINGERS[round]) {
             viz.pop('Found it!', boxes[i].pos, 'goal');
             viz.puff(boxes[i].pos, undefined, { count: 8 });
@@ -135,6 +138,8 @@ export default defineChallenge({
           }
         }
         if (flying > 1.2 && !over) {
+          if (!hit) tell('Missed: that went between two boxes.');
+          hit = false;
           flying = -1;
           chirp = 0.2;
           label.text = 'Listening...';
