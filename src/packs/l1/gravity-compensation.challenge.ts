@@ -72,6 +72,7 @@ export default defineChallenge({
     const at = new Vector3(), down = new Vector3(), axis = new Vector3(), aside = new Vector3();
     const steady = hold(2);
     let turn = 0, loaded = false, wait = 0.4, t1 = 0, t2 = 0, held = 0, hint = 0;
+    const settings = [0, 0, 0]; // kg, when each bag floated
     shoulder.pos = -18 / DEG;
     elbow.pos = -60 / DEG;
 
@@ -108,6 +109,7 @@ export default defineChallenge({
           tell(load < bag.kg ? 'Too heavy for your hand. Let the motors carry more.' : 'The motors push up too hard. Let them carry less.');
         }
         if (held < 1) return;
+        settings[turn] = load;
         viz.pop(`${bag.kg} kg floats!`, hand.pos, 'goal');
         sfx('ding');
         bag.hook.active = false;
@@ -118,6 +120,16 @@ export default defineChallenge({
         if (turn < bags.length) tell('Bag gone, torque still on: watch the arm rise.');
       },
       progress: () => (turn + 0.99 * held) / bags.length,
+      live(n) {
+        n.m = controls.carry.value;
+        n.g = G;
+        n.x = hook.pos.x - upper.pos.x;
+        n.T = n.m * G * n.x; // the bag's share of the shoulder torque; the arm itself comes on top
+        n.lift = guide.body ? guide.force.z : 0;
+        n.speed = hand.vel.z;
+        n.wrong = Math.abs(n.m - (loaded ? bags[turn].kg : 0));
+        [n.set1, n.set2, n.set3] = settings;
+      },
       frame() {
         zone.visible = turn < bags.length;
         zone.fill = held;
