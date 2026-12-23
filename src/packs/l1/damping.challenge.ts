@@ -1,0 +1,187 @@
+import { bench, defineChallenge, v } from '@kit';
+
+/** Photos in the order they come: camera mass (kg), and where the subject stands (degrees from upright). */
+const PHOTOS = [
+  { kg: 1, lens: 'lens_1', at: 50 },
+  { kg: 3.5, lens: 'lens_2', at: -50 },
+  { kg: 0.3, lens: 'lens_0', at: 50 },
+] as const;
+const START = -50;
+const PIVOT = 0.42, ARM = 0.36, FAR = 0.57; // metres: height of the pivot, pivot to camera, pivot to subject
+const SPRING = 7.3; // N·m/rad, the pull towards the subject
+const SHUTTER = 1.3; // seconds from the tap to the photo
+const SHARP = 3, STILL = 0.12; // degrees off target, rad/s
+const DEG = 180 / Math.PI;
+
+const stand = (deg: number, what: string) => {
+  const x = FAR * Math.sin(deg / DEG), z = PIVOT + FAR * Math.cos(deg / DEG);
+  return `
+    <geom type="cylinder" size=".09 .008" pos="${x} 0 ${z - 0.055}" material="wood"/>
+    <geom type="cylinder" size=".012 ${(z - 0.063) / 2}" pos="${x} 0 ${(z - 0.063) / 2}" material="graphite"/>
+    <geom type="cylinder" size=".1 .01" pos="${x} 0 .01" material="graphite"/>
+    <body pos="${x} 0 ${z - 0.047}">${what}</body>`;
+};
+const duck = `
+  <geom type="ellipsoid" size=".05 .035 .032" pos="0 0 .032" material="brass"/>
+  <geom type="sphere" size=".027" pos="-.03 0 .078" material="brass"/>
+  <geom type="ellipsoid" size=".014 .01 .006" pos="-.06 0 .075" material="rose"/>`;
+const plant = `
+  <geom type="cylinder" size=".03 .025" pos="0 0 .025" material="rose"/>
+  ${[-35, 0, 35].map((a) => `<geom type="ellipsoid" size=".012 .008 .04" pos="${0.045 * Math.sin(a / DEG)} 0 ${0.05 + 0.04 * Math.cos(a / DEG)}" euler="0 ${a} 0" material="mint"/>`).join('')}`;
+
+export default defineChallenge({
+  hook: 'This robot arm is on a spring. It swings and swings and swings.',
+  goal: 'Take three sharp photos: the camera must be on target and still at the flash.',
+  why: 'Every robot joint needs damping: too little and it shakes, too much and it is slow.',
+  hints: ['Damping works against the motion. Without it the spring never comes to rest.', 'Shaking? More damping. Not there in time? Less.', 'About 1.8 for the first camera, 3 for the heavy one, 1 for the light one.'],
+  camera: { from: [0, -2.35, 0.95], look: [0, 0, 0.5] },
+  mat: { size: [1.8, 1] },
+  controls: {
+    damping: { type: 'slider', label: 'Damping', min: 0, max: 6, step: 0.1, value: 0.2, unit: 'N·m·s', keys: ['ArrowLeft', 'ArrowRight'] },
+    shoot: { type: 'tap', label: 'Next photo', key: 'Space' },
+  },
+  // A servo that only acts as a spring (no kv), and a damper on the same joint that the player sets.
+  mjcf: bench(`
+    <default><geom contype="0" conaffinity="0"/></default>
+    <worldbody>
+      ${stand(-50, plant)}${stand(50, duck)}
+      <body name="robot" pos="0 0.09 0">
+        <geom type="box" size=".11 .07 .02" pos="0 0 .02" material="graphite"/>
+        <geom type="box" size=".08 .05 .09" pos="0 0 .13" material="shell"/>
+        <geom type="cylinder" size=".03 .02" pos="0 0 .235" material="graphite"/>
+        <geom type="box" size=".05 .045 ${(PIVOT - 0.2) / 2}" pos="0 0 ${(PIVOT + 0.29) / 2}" material="shell"/>
+        <geom type="cylinder" size=".045 .03" pos="0 -.05 ${PIVOT}" zaxis="0 1 0" material="iron"/>
+      </body>
+      <body name="arm" pos="0 0 ${PIVOT}" gravcomp="1">
+        <joint name="arm" axis="0 1 0"/>
+        <geom type="cylinder" size=".034 .02" zaxis="0 1 0" pos="0 -.02 0" mass=".1" material="steel"/>
+        <geom type="capsule" size=".014" fromto="0 -.02 .03 0 -.02 ${ARM - 0.03}" mass=".1" material="steel"/>
+        <body name="camera" pos="0 -.02 ${ARM}" gravcomp="1">
+          <inertial pos="0 0 0" mass="1" diaginertia=".002 .002 .002"/>
+          <geom type="box" size=".055 .035 .035" material="graphite"/>
+          <geom type="box" size=".014 .02 .01" pos=".03 0 -.043" material="rose"/>
+          <geom name="lens_0" type="cylinder" size=".018 .012" pos="0 0 .045" material="steel"/>
+          <geom name="lens_1" type="cylinder" size=".028 .03" pos="0 0 .06" material="steel"/>
+          <geom name="lens_2" type="cylinder" size=".045 .045" pos="0 0 .075" material="steel"/>
+          <geom name="weight_2" type="box" size=".085 .042 .042" material="iron"/>
+        </body>
+      </body>
+    </worldbody>
+    <actuator><position name="spring" joint="arm" kp="${SPRING}"/></actuator>`),
+  start({ sim, controls, viz, hud, tell, sfx }) {
+    const arm = sim.joint('arm'), spring = sim.actuator('spring'), camera = sim.body('camera'), robot = sim.body('robot');
+    const { damping, shoot } = controls, dof = sim.model.jnt_dofadr[arm.id];
+    const face = viz.face(robot, v(0, -0.053, 0.15), 0.066);
+    const zone = viz.zone('ball', v(0.095, 0, 0), v(0, 0, 0));
+    const speed = viz.arrow('velocity', { scale: 0.12 }), drag = viz.arrow('force', { scale: 0.015 });
+    const tag = viz.label('');
+    const plot = hud.plot({ label: 'Angle to target', unit: '°', min: -110, max: 110, seconds: 4, lines: [{ label: 'Angle', color: 'signal' }], goal: [-SHARP * 2, SHARP * 2] });
+    const timer = hud.gauge({ label: 'Flash in', unit: 's', min: 0, max: SHUTTER, digits: 1, color: 'electric' });
+    const lenses = ['lens_0', 'lens_1', 'lens_2', 'weight_2'].map((name) => ({ name, mesh: viz.scene.meshes[sim.geom(name).id]! }));
+    const at = v(0, 0, 0), f = v(0, 0, 0), flash = v(0, 0, 0);
+    let photo = 0, t = 0, from = START / DEG, brakes = 0;
+    let phase: 'ready' | 'swing' | 'after' | 'back' = 'ready';
+
+    const aim = (deg: number) => {
+      zone.pos.set(FAR * Math.sin(deg / DEG), 0, PIVOT + FAR * Math.cos(deg / DEG));
+    };
+    const load = () => {
+      const { kg, lens, at: deg } = PHOTOS[photo];
+      sim.model.body_mass[camera.id] = kg;
+      brakes = 1.8 * Math.sqrt(SPRING * (kg * ARM * ARM + 0.01));
+      for (const { name, mesh } of lenses) mesh.visible = name === lens || (name === 'weight_2' && lens === 'lens_2');
+      tag.text = `${kg} kg`;
+      aim(deg);
+    };
+    arm.pos = spring.ctrl = from;
+    load();
+
+    return {
+      photo: () => photo,
+      ready: () => phase === 'ready',
+      step(dt) {
+        const over = photo === PHOTOS.length;
+        const target = PHOTOS[Math.min(photo, PHOTOS.length - 1)].at / DEG;
+        damping.enabled = shoot.enabled = phase === 'ready' && !over;
+        // On the way back for another try the robot uses its own good brakes.
+        sim.model.dof_damping[dof] = phase === 'back' || over ? brakes : damping.value;
+        plot.push((arm.pos - target) * DEG);
+        if (over) return;
+        t += dt;
+        if (phase === 'ready') {
+          if (!shoot.value) return;
+          phase = 'swing';
+          t = 0;
+          spring.ctrl = target;
+          sfx('whoosh', 0.5);
+          face.mood = 'calm';
+        } else if (phase === 'swing') {
+          if (t < SHUTTER) return;
+          const off = (arm.pos - target) * DEG, moving = Math.abs(arm.vel) > STILL;
+          const sharp = Math.abs(off) < SHARP && !moving;
+          flash.x = camera.pos.x + 0.08 * Math.sin(arm.pos);
+          flash.y = -0.06;
+          flash.z = camera.pos.z + 0.08 * Math.cos(arm.pos);
+          viz.puff(flash, undefined, { count: 8, size: 0.04, spread: 0.5 });
+          plot.mark(sharp ? 'goal' : 'danger');
+          sfx('tap');
+          phase = 'after';
+          t = 0;
+          if (sharp) {
+            viz.pop('Sharp!', zone.pos, 'goal');
+            sfx('ding');
+            face.mood = 'happy';
+            from = target;
+            photo++;
+            if (photo === PHOTOS.length) return;
+          } else {
+            viz.pop('Blurred', zone.pos, 'danger');
+            face.mood = 'dizzy';
+            const late = Math.abs(off) >= SHARP && Math.sign(off) === Math.sign(from - target) && Math.sign(arm.vel) === Math.sign(target - from) && damping.value > 1.5;
+            tell(late ? 'Still on its way. Too much damping makes it slow.' : 'Still swinging. More damping calms it down.');
+          }
+        } else if (phase === 'after') {
+          if (t < 1) return;
+          phase = 'back';
+          t = 0;
+          spring.ctrl = from;
+          load();
+        } else if (Math.abs(arm.pos - from) < 0.01 && Math.abs(arm.vel) < 0.02) {
+          phase = 'ready';
+        }
+      },
+      progress: () => photo / PHOTOS.length,
+      frame() {
+        const { pos, vel } = camera;
+        at.x = pos.x;
+        at.y = -0.12;
+        at.z = pos.z;
+        speed.set(at, vel);
+        // The force of the damper as felt at the camera: against the motion, and bigger when it is faster.
+        const k = -sim.model.dof_damping[dof] / (ARM * ARM);
+        f.x = vel.x * k;
+        f.z = vel.z * k;
+        drag.set(at, f);
+        tag.at(pos, -0.13);
+        timer.set(phase === 'swing' ? SHUTTER - t : phase === 'ready' ? SHUTTER : 0);
+        zone.visible = photo < PHOTOS.length;
+      },
+    };
+  },
+  *solution(s) {
+    for (const [damping, text] of [
+      [0.2, 'Almost no damping: it is still swinging at the flash.'],
+      [1.8, 'More damping eats the motion, so it settles in time.'],
+      [1.8, 'A heavy camera: the same damping is not enough now.'],
+      [3, 'More mass needs more damping.'],
+      [1, 'A light one needs only a little, or it gets slow.'],
+    ] as const) {
+      s.say(text);
+      yield s.set('damping', damping, 0.6);
+      yield s.wait(0.6);
+      yield s.tap('shoot');
+      yield s.wait(1);
+      yield s.until(() => s.run.ready() || s.run.photo() === PHOTOS.length);
+    }
+  },
+});
