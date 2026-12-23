@@ -7,7 +7,7 @@ const BAR = 0.4; // m, the two long bars
 const POST = { x: -0.42, z: 0.2 }; // the only fixed pin
 const CENTRE = { x: 0.17, z: 0.38 }; // of the big star
 const OUTER = 0.14, INNER = 0.062;
-const NEAR = 0.02; // m, how close the pen must come to a point of the big star
+const NEAR = 0.028; // m, how close the pen must come to a point of the big star
 const PACE = 0.55; // m/s, top speed of the big end
 
 /** The same place, seen from the small end. */
@@ -29,8 +29,8 @@ export default defineChallenge({
   why: 'Surgical robots shrink big hand moves into tiny exact ones. The same bars can also enlarge.',
   hints: ['The green dot is the next point for the pen. Your hand is on the yellow knob.', 'Both ends go the same way, but not equally far: 2.5 to 1.', 'Follow the dots clockwise. On the small star, big calm moves work best.'],
   simplified: 'The bars are balanced, so they do not sag. The pen does not rub on the board.',
-  camera: { from: [-0.05, -1.75, 0.7], look: [-0.05, 0, 0.35] },
-  mat: { size: [1.3, 0.8] },
+  camera: { from: [-0.07, -1.1, 0.55], look: [-0.07, 0, 0.33] },
+  mat: { size: [1.1, 0.5] },
   controls: {
     little: { type: 'handle', label: 'Small end', at: [T.x, -0.05, T.z], x: [T.x - BOX / K, T.x + BOX / K], z: [T.z - BOX / K, T.z + BOX / K] },
     large: { type: 'handle', label: 'Big end', at: [CENTRE.x, -0.05, CENTRE.z], x: [CENTRE.x - BOX, CENTRE.x + BOX], z: [CENTRE.z - BOX, CENTRE.z + BOX] },
