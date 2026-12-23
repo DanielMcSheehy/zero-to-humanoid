@@ -1,4 +1,4 @@
-import { bench, defineChallenge, v } from '@kit';
+import { bench, defineChallenge, QOS, v } from '@kit';
 import { Bars, Tiles } from './l7b-plan-draw.ts';
 import { boxGeoms, FREE, GridMap, gridFrom, WALL, wallsOf } from './l7b-plan-map.ts';
 import type { Box, Spot } from './l7b-plan-map.ts';
@@ -51,14 +51,16 @@ export default defineChallenge({
     const face = viz.face(sim.body('rover_head'), v(0, -0.012, 0.004), 0.027), door = sim.actuator('door');
     const grid = new VoteMap(38, 22, 0.05), { map } = grid, blocked = new GridMap(38, 22, 0.05);
     const slam = mapFrame(ros, '/slam_toolbox'), origin = { x: 0, y: 0, yaw: 0 };
-    publishGrid(slam.node, grid);
+    publishGrid(slam.node, grid, 0.3);
     for (let i = 0; i < map.size; i++) if (Math.hypot(map.x(i) - START.x, map.y(i) - START.y) < 0.09) grid.vote(i, -2);
     slam.node.subscribe('/scan', 'sensor_msgs/msg/LaserScan', () => grid.scan(base.odom, base, FAN), { reliability: 'best_effort' });
     slam.node.timer(0.1, () => slam.send(origin));
 
     const view = new MapView(grid, WALL_HEIGHT + 0.012);
     for (const layer of view.layers) viz.add(layer);
-    const edges = viz.add(new Tiles(map, 0.006, 0.95)), path = viz.add(new Bars(60, 'goal', 0.005, 0.012));
+    const edges = viz.add(new Tiles(map, 0.006, 0.95));
+    edges.renderOrder = 2; // above the white floor, or the green is washed out
+    const path = viz.add(new Bars(60, 'goal', 0.005, 0.012));
     const halves = [0, 1].map((half) => truthOf(map, half ? WALLS : [...WALLS, DOOR], (x) => (half ? x > 0.06 : x < -0.04)));
     const gauges = ['Left half mapped', 'Right half mapped'].map((label) => hud.gauge({ label, unit: '%', min: 0, max: 100, color: 'signal', goal: [NEEDED * 100, 100] }));
     const battery = hud.gauge({ label: 'Battery', unit: '%', min: 0, max: 100, color: 'energy' });
@@ -99,8 +101,7 @@ export default defineChallenge({
         frontiers.push({ x, y, size: group.length });
       }
     };
-    const node = ros.node('/explore');
-    node.timer(0.3, findFrontiers);
+    ros.node('/explore').subscribe('/map', 'nav_msgs/msg/OccupancyGrid', findFrontiers, QOS.latched);
 
     /** Plans over squares that are known to be free, with room for the rover beside the full ones. */
     const plan = (to: Readonly<Spot>) => {

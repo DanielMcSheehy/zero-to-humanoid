@@ -89,14 +89,14 @@ export class MapView {
   }
 }
 
-/** Says the map on /map, twice a second. */
-export function publishGrid(node: RosNode, { map }: VoteMap): void {
+/** Says the map on /map, every few tenths of a second. */
+export function publishGrid(node: RosNode, { map }: VoteMap, every = 0.5): void {
   const topic = node.publisher('/map', 'nav_msgs/msg/OccupancyGrid', QOS.latched);
   topic.msg.header.frame_id = 'map';
   Object.assign(topic.msg.info, { resolution: map.cell, width: map.cols, height: map.rows });
   topic.msg.info.origin.position.x = (-map.cols * map.cell) / 2;
   topic.msg.info.origin.position.y = (-map.rows * map.cell) / 2;
-  node.timer(0.5, () => {
+  node.timer(every, () => {
     topic.msg.data = map.data as Int8Array<ArrayBuffer>;
     topic.publish();
   });

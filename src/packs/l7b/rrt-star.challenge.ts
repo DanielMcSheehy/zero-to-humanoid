@@ -1,6 +1,6 @@
 import { CircleGeometry, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
 import { bench, defineChallenge, QUANTITY, v } from '@kit';
-import { Bars } from './l7b-plan-draw.ts';
+import { Bars, goalMark } from './l7b-plan-draw.ts';
 import { distance, FREE, GridMap } from './l7b-plan-map.ts';
 import type { Box, Spot } from './l7b-plan-map.ts';
 import { Navigation, ROVER_RADIUS, roverBody, roverMotors } from './l7b-plan-rover.ts';
@@ -65,7 +65,7 @@ export default defineChallenge({
     const dot = viz.add(new Mesh(new CircleGeometry(0.06, 32), new MeshBasicMaterial({ color: QUANTITY.player, transparent: true, opacity: 0.6 })));
     const ring = viz.add(new Mesh(new RingGeometry(REACH - 0.006, REACH, 72),
       new MeshBasicMaterial({ color: QUANTITY.player, transparent: true, opacity: 0.8, depthWrite: false })));
-    const zone = viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03));
+    const zone = goalMark(viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03)), 0.085);
     const saves = viz.label('', 'goal'), length = viz.label('', 'signal');
 
     let trip = 0, goal = 0, points = POINTS, arrivals = 0, ended = false;

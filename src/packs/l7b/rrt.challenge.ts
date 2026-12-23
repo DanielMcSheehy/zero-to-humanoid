@@ -1,5 +1,5 @@
 import { bench, defineChallenge, v } from '@kit';
-import { Bars } from './l7b-plan-draw.ts';
+import { Bars, goalMark } from './l7b-plan-draw.ts';
 import { boxGeoms, distance, GridMap } from './l7b-plan-map.ts';
 import type { Box } from './l7b-plan-map.ts';
 import { Navigation, ROVER_RADIUS, roverBody, roverMotors } from './l7b-plan-rover.ts';
@@ -17,7 +17,7 @@ const RIM: Box[] = [
 const START = { x: -0.95, y: 0 };
 const GOALS = [{ x: 0.8, y: 0.35 }, { x: -0.3, y: 0 }, { x: 0.9, y: -0.4 }];
 const BRANCH = 0.2, NEAR = 0.05; // metres: longest branch, and how close counts as there
-const DARTS = 750, RATE = 35; // darts for all goals together, and per second
+const DARTS = 820, RATE = 35; // darts for all goals together, and per second
 
 export default defineChallenge({
   hook: 'Throw darts at the floor. Each one pulls a branch towards it.',
@@ -45,7 +45,7 @@ export default defineChallenge({
     const left = hud.gauge({ label: 'Darts left', min: 0, max: DARTS, color: 'signal', digits: 0 });
     const branches = viz.add(new Bars(DARTS, 'signal', 0.0045, 0.006)), route = viz.add(new Bars(60, 'goal', 0.01, 0.012));
     const blocked = viz.add(new Bars(6, 'danger', 0.005, 0.008)), darts = viz.trail('signal', { beads: 14, every: 1e-4, size: 0.013 });
-    const zone = viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03));
+    const zone = goalMark(viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03)), 0.085);
 
     const dart = v(0, 0, 0.012);
     let turn = 0, used = 0, before = 0, ended = false, credit = 0, hits = 0, arrivals = 0, nearest = 0, sees = false, turnAim = false;

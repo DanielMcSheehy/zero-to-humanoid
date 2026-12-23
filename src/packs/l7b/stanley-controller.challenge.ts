@@ -1,5 +1,5 @@
-import { bench, defineChallenge, v } from '@kit';
-import { Bars } from './l7b-plan-draw.ts';
+import { bench, defineChallenge, QOS, v } from '@kit';
+import { Bars, goalMark } from './l7b-plan-draw.ts';
 import { Car, carBody, carMotors, LOCK } from './l7b-follow-car.ts';
 import { limit, wrap } from './l7b-follow-base.ts';
 import { Line, servePlan, SPACING } from './l7b-follow-path.ts';
@@ -38,7 +38,7 @@ export default defineChallenge({
     const middle = viz.add(new Bars(260, 'signal', 0.006, 0.004)), edges = [viz.add(new Bars(260, 'signal', 0.0022, 0.003)), viz.add(new Bars(260, 'signal', 0.0022, 0.003))];
     const trail = viz.trail('velocity', { beads: 150, every: 0.04, size: 0.006 });
     const gapLine = viz.line('danger', { width: 0.007 }), looks = viz.arrow('velocity', { scale: 0.2, width: 0.007 }), should = viz.arrow('signal', { scale: 0.2, width: 0.005 });
-    const zone = viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03));
+    const zone = goalMark(viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03)), 0.085);
     const a = v(0, 0, 0), b = v(0, 0, 0);
     let run = 0, line = new Line(LINES[0]), going = false, won = false, lost = 0, off = 0, error = 0, swings = 0, side = 0;
     let startX = body.pos.x, startY = body.pos.y, startTurn = 0;
@@ -61,6 +61,7 @@ export default defineChallenge({
 
     // --- /stanley_controller: steering = heading error + arctan(gain x distance / speed) ---
     const node = ros.node('/stanley_controller'), command = node.publisher('/ackermann_cmd', 'ackermann_msgs/msg/AckermannDriveStamped');
+    node.subscribe('/plan', 'nav_msgs/msg/Path', null, QOS.latched);
     node.subscribe('/odom', 'nav_msgs/msg/Odometry', () => {
       line.track(car.nose.x, car.nose.y); // Stanley looks at the front axle
       off = line.off;

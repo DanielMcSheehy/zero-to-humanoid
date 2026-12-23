@@ -90,9 +90,11 @@ export class Base {
     const said = base.publisher('/odom', 'nav_msgs/msg/Odometry'), moved = base.transform('odom', 'base_link');
     said.msg.header.frame_id = 'odom';
     said.msg.child_frame_id = 'base_link';
-    const at = v(0, 0, 0), heading = new Quaternion();
+    const at = v(0, 0, 0), heading = new Quaternion(), { wheels } = this;
     base.timer(0.02, () => {
-      const { x, y, yaw } = this.odom;
+      const { x, y, yaw } = this.odom, left = wheels[0].vel * WHEEL * (1 + wear[0]), right = wheels[1].vel * WHEEL * (1 + wear[1]);
+      said.msg.twist.twist.linear.x = (left + right) / 2;
+      said.msg.twist.twist.angular.z = (right - left) / TRACK;
       said.msg.pose.pose.position = at.set(x, y, 0);
       said.msg.pose.pose.orientation = heading.setFromAxisAngle(UPRIGHT, yaw);
       said.publish();
@@ -158,8 +160,9 @@ export function steer(from: Readonly<Pose>, to: Readonly<Spot>): { x: number; y:
 }
 
 /**
- * /planner_server (says the /plan), /bt_navigator (navigate_to_pose) and /controller_server, which follows the plan by
- * /tf: when the robot is wrong about where it is, it really drives to the wrong place.
+ * /planner_server (/map to /plan; `map` is false where there is none), /bt_navigator (navigate_to_pose) and
+ * /controller_server, which follows the plan by /tf: when the robot is wrong about where it is, it really drives to the
+ * wrong place.
  */
 export class Autopilot {
   driving = false;
@@ -169,10 +172,11 @@ export class Autopilot {
   private readonly sendPlan: (path: readonly Readonly<Spot>[]) => void;
   private readonly halt: () => void;
 
-  constructor(ros: Ros, speed = 0.35) {
+  constructor(ros: Ros, speed = 0.35, map = true) {
     this.speed = speed;
     const planner = ros.node('/planner_server'), plan = planner.publisher('/plan', 'nav_msgs/msg/Path');
     plan.msg.header.frame_id = 'map';
+    if (map) planner.subscribe('/map', 'nav_msgs/msg/OccupancyGrid', null, QOS.latched);
     const goals = ros.node('/bt_navigator').actionServer('/navigate_to_pose', 'nav2_msgs/action/NavigateToPose', { onGoal: () => this.driving });
     const client = ros.node('/player').actionClient('/navigate_to_pose', 'nav2_msgs/action/NavigateToPose');
     this.sendPlan = (path) => {
@@ -196,8 +200,14 @@ export class Autopilot {
     };
     controller.timer(0.02, () => {
       const goal = goals.active, pose = where.lookup('map', 'base_link'), poses = heard.latest?.poses;
-      if (!this.driving || !goal || !pose || !poses?.length) return;
-      const { x, y } = pose.pos, { linear, angular } = velocity.msg;
+      if (!this.driving) return;
+      const { linear, angular } = velocity.msg;
+      if (!goal || !pose || !poses?.length) { // also when the player cancels the goal in the inspector
+        linear.x = angular.z = 0;
+        velocity.publish();
+        return;
+      }
+      const { x, y } = pose.pos;
       while (leg < poses.length - 1 && Math.hypot(poses[leg].pose.position.x - x, poses[leg].pose.position.y - y) < 0.05) leg++;
       const to = poses[leg].pose.position, dx = to.x - x, dy = to.y - y, far = Math.hypot(dx, dy), last = leg === poses.length - 1;
       nose.set(1, 0, 0).applyQuaternion(pose.quat);
@@ -205,6 +215,10 @@ export class Autopilot {
       linear.x = Math.abs(off) > 0.5 ? 0 : Math.min(this.speed, last ? 2 * far + 0.04 : this.speed) * Math.cos(off);
       angular.z = Math.max(-3, Math.min(3, 6 * off));
       goal.feedback.distance_remaining = far;
+      for (let i = leg + 1; i < poses.length; i++) {
+        const a = poses[i - 1].pose.position, b = poses[i].pose.position;
+        goal.feedback.distance_remaining += Math.hypot(b.x - a.x, b.y - a.y);
+      }
       goal.publishFeedback();
       if (last && far < 0.015) {
         linear.x = angular.z = 0;
