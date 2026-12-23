@@ -106,7 +106,7 @@ export default defineLesson({
       alt: 'A graph shows the distance for every angle as a hill. Its top lies inside a red area. A yellow knob moves along the hill, and below it the ball flies at that angle, or bumps into the bars.',
       seconds: 3,
       still: 2.2,
-      drag: { a: { label: 'Angle', min: 5, max: 75, value: 8, step: 1, unit: '°', digits: 0, at: ({ a }) => [-4.75 + (a / 85) * 10.2, 0.98 + (fly(a).far / 1.75) * 3.15] } },
+      drag: { a: { label: 'Angle', min: 5, max: 75, value: 8, step: 1, at: ({ a }) => [-4.75 + (a / 85) * 10.2, 0.98 + (fly(a).far / 1.75) * 3.15] } },
       draw(p, t, { a }) {
         const f = fly(a), hit = touch(f, LOW), { limit } = hill(p, LOW), s = Math.min(f.seconds, (t / 2.2) * fly(FREE).seconds);
         p.floor(SMALL.floor);
