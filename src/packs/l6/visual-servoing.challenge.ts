@@ -187,10 +187,11 @@ export default defineChallenge({
           }
           // No catch for a while: say which way the gain is wrong. A hand that keeps up moves about as fast as the part.
           pace += (speed.length() - pace) * dt / 1.5;
-          trying = ready ? trying + dt : 0;
+          trying = ready || (turn === 0 && !shot.seen) ? trying + dt : 0;
           if (trying > 6) {
             trying = -3;
-            tell(pace > Math.max(0.05, 1.4 * RIDE * Math.abs(rate)) ? 'It swings past the part: it still moves by an old picture. Lower the gain.' : 'It moves too slowly and stays behind the part. Raise the gain.');
+            tell(turn === 0 && !shot.seen ? 'The camera does not see the part, so the robot waits. Bring it between the dark lines.'
+              : pace > Math.max(0.05, 1.4 * RIDE * Math.abs(rate)) ? 'It swings past the part: it still moves by an old picture. Lower the gain.' : 'It moves too slowly and stays behind the part. Raise the gain.');
           }
           if (near > 0.15) {
             trying = 0;
