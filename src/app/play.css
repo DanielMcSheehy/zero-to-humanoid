@@ -96,6 +96,9 @@ b.q { font-weight: 700; }
   color: var(--ink); font: 700 0.85rem/1.3 var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; will-change: transform;
 }
 
+/* On a phone a label must not hide the small thing it names. */
+@media (max-width: 599px) { .label { padding: 1px 6px; font-size: 0.74rem; } }
+
 /* Plots and gauges */
 
 .readouts { grid-area: readouts; display: flex; flex-wrap: wrap; gap: 6px; }

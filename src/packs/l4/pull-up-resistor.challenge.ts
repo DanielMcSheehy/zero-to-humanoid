@@ -17,7 +17,7 @@ export default defineChallenge({
   goal: `Wire both pins so that it turns ${TURNS} times at the walls and nowhere else.`,
   why: 'An open switch connects a pin to nothing, so it picks up noise. Limit switches and emergency stops all need a defined level.',
   hints: [
-    'A pin that is connected to nothing drifts. Drag a part between it and a rail.',
+    'A pin that is connected to nothing drifts. Drag a part between it and a power rail.',
     'A pressed bumper pulls its pin to ground. So at rest something must hold it at 3.3 V.',
     'One 10 kΩ resistor from each pin up to 3.3 V. A bare wire there would be a short circuit.',
   ],

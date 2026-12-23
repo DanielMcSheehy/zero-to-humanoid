@@ -16,9 +16,9 @@ const LEVEL = DECK + 0.1; // height of the wrench when it is on a bolt
 
 export default defineChallenge({
   hook: 'One hand, three bolts. The big one does not care how hard you pull.',
-  goal: 'Turn each bolt until it clicks, then let go.',
+  goal: 'Drag a yellow ring to turn each bolt until it clicks, then let go.',
   why: 'A motor gives torque. The same motor pushes hard close to the joint and weakly at the end of a long arm.',
-  hints: ['Pull a yellow ring clockwise, across the wrench, not along it.', 'Bolt will not move? Hold the wrench further from it.', 'Big bolt: the end ring. Tiny bolt: the ring closest to it.'],
+  hints: ['Pull a yellow ring clockwise, across the wrench, not along it.', 'Bolt will not move? Torque is force times distance: hold the wrench further out.', 'Big bolt: the end ring. Tiny bolt: the ring closest to it.'],
   camera: { from: [-0.05, -0.92, 1.6], look: [-0.06, 0, 0.1] },
   mat: { size: [1.5, 0.9] },
   controls: {

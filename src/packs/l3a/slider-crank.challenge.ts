@@ -4,9 +4,10 @@ import { GHOST, pin, rod, v, ZERO } from './l3a-linkages-rods.ts';
 const AXLE = 0.25; // height of the crankshaft
 const R = 0.1, L = 0.24; // crank and rod in metres
 const TILT = 0.7; // rad from the top, clockwise: where the engine rests
-const PUSH = 38, BURN = 0.12, PAUSE = 0.3; // newtons at the start of a shot, seconds
+const PUSH = 44, BURN = 0.12, PAUSE = 0.3; // newtons at the start of a shot, seconds
 const RPM = 60 / (2 * Math.PI), FAST = 80;
 const KEEP = 1.5; // seconds at speed
+const BRAKE = 0.09, CALM = 45; // N·m per rad/s, and rpm: a brake shortens the wait before the second round
 
 const A = { x: R * Math.sin(TILT), z: R * Math.cos(TILT) };
 const UP = Math.sqrt(L * L - A.x * A.x); // from the crank pin up to the piston pin
@@ -66,7 +67,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Piston height', unit: 'cm', min: -12, max: 12, seconds: 5, lines: [{ label: 'Piston', color: 'signal' }] });
     const force = v(0, 0, 0), twist = v(0, 0, 0), centre = v(0, -0.06, AXLE), tip = v(0, 0, 0), at = v(0, 0, 0), jet = v(0, 0, -1.5);
     const held = hold(KEEP), middle = AXLE + L;
-    let left = 0, wait = 0, round = 0, kept = 0, said = -9;
+    let left = 0, wait = 0, round = 0, braked = false, kept = 0, said = -9;
 
     return {
       round: () => round,
@@ -94,6 +95,10 @@ export default defineChallenge({
         left -= dt;
         plot.push((piston.pos.z - middle) * 100);
         if (round === 2) return;
+        if (round === 1 && !braked) {
+          braked = crank.vel * RPM < CALM;
+          crank.push(-BRAKE * crank.vel);
+        }
         kept = held(crank.vel * way * RPM >= FAST);
         if (kept < 1) return;
         round++;

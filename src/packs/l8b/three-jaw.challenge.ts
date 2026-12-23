@@ -58,7 +58,7 @@ export default defineChallenge({
     const shaking = hud.plot({ label: 'Shake', unit: 'mm', min: -4, max: 4, seconds: 4, lines: [{ label: 'left-right', color: 'velocity' }, { label: 'front-back', color: 'signal' }] });
     const off = hud.gauge({ label: 'Off centre', unit: 'mm', min: 0, max: 15, color: 'danger', digits: 1, goal: [0, 1] });
     const speed = hud.gauge({ label: 'Speed', unit: 'turns/s', min: 0, max: 5, color: 'velocity', digits: 1, goal: [4, 5] });
-    const axis = v(0, 0, 0), seat = v(0, 0, 0), over = v(0, 0, 0), aside = v(0, 0, 0);
+    const axis = v(0, 0, 0), seat = v(0, 0, 0), over = v(0, 0, 0), aside = v(0, 0, 0), up = v(0, 0, 0), level = robot.quat.clone().identity();
     const middle = viz.line('signal', { width: 0.002 }), low = v(0, 0, 0), high = v(0, 0, 0);
     const jawBodies = controls.jaws.value === 'two' ? [0, 1] : [0, 1, 2];
     const jaws = jawBodies.map((i) => sim.geom(`pad_${i}`));
@@ -67,10 +67,10 @@ export default defineChallenge({
     const done = [-1, -1, -1]; // place in the rack of every finished wheel
     let turn = 0, now = 0, lane = false, shake = 0, wrong = 0, share = 0, error = 0;
     const away = (p: Vector3) => Math.hypot(p.x - robot.pos.x, p.y - robot.pos.y);
-    const rack = (i: number) => wheels[i].body.place(seat.set(RACK, 0, 0.022 + HALF + done[i] * (2 * HALF + 0.002)));
+    const rack = (i: number) => wheels[i].body.place(seat.set(RACK, 0, 0.022 + HALF + done[i] * (2 * HALF + 0.002)), level);
     const show = (i: number) => {
       const { body, error: y } = wheels[i];
-      body.place(seat.set(TRAY, y, FACE + HALF + 0.002));
+      body.place(seat.set(TRAY, y, FACE + HALF + 0.002), level);
       viz.puff(seat, undefined, { count: 6 });
       sfx('pop');
     };
@@ -82,13 +82,16 @@ export default defineChallenge({
           // Any wheel that still has to run may be next. The one it replaces goes to the front, out of the way.
           for (let i = 0; i < wheels.length; i++) {
             if (wheels[i].name !== hand.body || i === now || done[i] >= 0 || turn === wheels.length) continue;
-            wheels[now].body.place(seat.set(waitX(now), WAIT_Y, HALF + 0.002));
+            wheels[now].body.place(seat.set(waitX(now), WAIT_Y, HALF + 0.002), level);
             now = i;
           }
           // The front-to-back place is not up to the player: a lifted wheel always comes in a little beside the middle.
           hand.target.setY(hand.point.y);
-          const { name, body: { pos, vel }, error: y } = wheels[now];
+          const { name, body: { pos, vel, quat, spin: turns }, error: y } = wheels[now];
           if (hand.body === name) {
+            // Held by its rim it would hang down and land on its edge: keep it level.
+            up.set(0, 0, 1).applyQuaternion(quat);
+            wheels[now].body.twist(up.set(2 * up.y - 0.02 * turns.x, -2 * up.x - 0.02 * turns.y, 0));
             lane ||= pos.z > FACE + 0.03;
             if (lane) wheels[now].body.push(aside.set(0, Math.max(-6, Math.min(6, 80 * (y - pos.y))) - 8 * vel.y, 0));
           }
@@ -123,7 +126,7 @@ export default defineChallenge({
           return;
         }
         wrong = spin.vel > 8 && (shake > 1.2 || (error < 100 && !clamped)) ? wrong + dt : Math.min(0, wrong + dt);
-        if (wrong > 0.5) { wrong = -5; tell(clamped ? `The wheel sits ${error.toFixed(0)} mm off centre: it pulls the robot around.` : 'Close the jaws before you spin.'); }
+        if (wrong > 0.5) { wrong = -5; tell(clamped ? `The wheel sits ${error.toFixed(0)} mm off centre: it pulls the robot around.` : controls.grip.value ? 'Not every jaw reaches the wheel. Open them and lay it in the middle.' : 'Close the jaws before you spin.'); }
         // Flung off or dropped: back to the tray.
         if (hand.body === null && body.pos.z < FACE - 0.03) show(now);
       },

@@ -57,7 +57,7 @@ export default defineChallenge({
   goal: 'Set how far ahead the dot runs, and get the rover to the flag on the road.',
   why: 'Robot cars and mowers steer this way. Many change the look-ahead with their speed.',
   hints: ['A near dot: sharp steering, but nervous. A far dot: calm, but it cuts corners.', 'Far on the fast straights, near in the slow bends. Change it while driving.', 'About 0.45 m on the straights, 0.15 m from the first bend to the last.'],
-  simplified: 'The robot is simulated by MuJoCo. The ROS 2 graph is a small copy that runs in your browser.',
+  simplified: 'Many robots run on ROS 2: small programs that send each other messages. This is a small copy of it, in your browser.',
   camera: { from: [0, -1.9, 1.95], look: [0, -0.02, 0] },
   mat: { size: [2.5, 1.6] },
   controls: {

@@ -92,7 +92,7 @@ export default defineChallenge({
       viz.pop('Slipped off', l.body.pos, 'danger');
       sfx('whoosh', 0.6);
       sad = 1.5;
-      if (count < 3 && !spoiled) tell('The needles were not deep enough to carry it.');
+      if (count < 3 && !spoiled) tell(controls.needles.value / 1000 < out - 0.0005 ? 'Needles in too early: lay it on the green table first.' : 'The needles were not deep enough to carry it.');
     };
     return {
       count: () => count,
