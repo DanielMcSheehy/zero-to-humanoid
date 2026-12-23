@@ -1,14 +1,16 @@
 import { clamp, defineLesson, ease, mix, num, robot, rover, TAU } from '@lesson';
 import type { P, Paint, Pen } from '@lesson';
 
-// The rover, the hills and the motor of the game.
-const FULL = 40, KG = 2, ROTOR = 6, G = 9.81, LOSS = 0.012, PUSH = 20, END = 0.97;
-const HILLS = [{ x: -0.45, w: 0.45, h: 0.15 }, { x: 0.45, w: 0.45, h: 0.23 }] as const;
+// The rover, the hill and the motor of the game.
+const FULL = 50, KG = 2, ROTOR = 8, G = 9.81, LOSS = 0.012, PUSH = 20, END = 0.97;
+interface Hill { x: number; w: number; h: number } // middle, half of the width, height in metres
+const GAME: readonly Hill[] = [{ x: 0, w: 0.85, h: 0.22 }];
+const DIP: readonly Hill[] = [{ x: -0.45, w: 0.45, h: 0.15 }, { x: 0.45, w: 0.45, h: 0.22 }]; // to roll from one hill to the next
 const M = 5; // units of the picture for one metre
 
-function hills(x: number): { h: number; slope: number; bend: number } {
+function hills(x: number, all = GAME): { h: number; slope: number; bend: number } {
   let h = 0, slope = 0, bend = 0;
-  for (const { x: c, w, h: top } of HILLS) {
+  for (const { x: c, w, h: top } of all) {
     const u = (Math.PI * (x - c)) / w;
     if (Math.abs(u) >= Math.PI) continue;
     h += (top / 2) * (1 + Math.cos(u));
@@ -22,7 +24,7 @@ const DT = 0.02;
 /** Full power from the left station until the bumper on the right: the sums of the game, one moment every 0.02 s. */
 const RIDE = ((): readonly Moment[] => {
   const all: Moment[] = [], fine = 20, dt = DT / fine;
-  let x = -0.95, v = 0, B = FULL;
+  let x = -0.95, v = 0, B: number = FULL;
   for (let i = 0; x < END; i++) {
     const { h, slope, bend } = hills(x), run = Math.hypot(1, slope), speed = v * run, f = B > 0 ? PUSH : 0;
     const motion = 0.5 * (KG * speed ** 2 + ROTOR * v ** 2), height = KG * G * h;
@@ -32,11 +34,10 @@ const RIDE = ((): readonly Moment[] => {
     x += v * dt;
     B = Math.max(0, B - (f * speed + LOSS * f * f) * dt);
   }
-  all.push({ x: END, B: 0, M: 0, H: 0, Q: FULL }); // the bumper turns all the motion into heat
+  all.push({ x: END, B, M: 0, H: 0, Q: FULL - B }); // the bumper turns all the motion into heat
   return all;
 })();
 const CRASH = (RIDE.length - 1) * DT; // seconds
-const EMPTY = RIDE.findIndex((m) => m.B === 0) * DT;
 const at = (time: number) => RIDE[Math.round(clamp(time / DT, 0, RIDE.length - 1))];
 
 /** Marbles, one for each joule, in piles. `moves` are [time, from, to]; each flight takes a moment. */
@@ -100,21 +101,21 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'This battery holds 40 {energy:joules}, one marble each. Full power, two hills, and it is empty. Where did they all go?',
-      alt: 'A tray of forty marbles is the battery. While a rover races over two hills, the marbles fly into it. On the second hill the tray is empty.',
-      seconds: 7,
+      say: 'This battery holds 50 {energy:joules}, one marble each. Full power, one hill, and it is almost empty. Where did they go?',
+      alt: 'A tray of fifty marbles is the battery. While a rover races over a hill, the marbles fly into it. Behind the hill only a few are left.',
+      seconds: 8,
       still: 3,
       draw(p, t) {
-        const time = (t - START) / SLOW, { x } = at(Math.min(time, EMPTY)), empty = time >= EMPTY, y = -3.9;
+        const time = (t - START) / SLOW, { x } = at(time), empty = time >= CRASH, y = -3.9;
         p.floor(y - 0.35);
         ride(p, x, y, empty ? 'dizzy' : 'happy', 1.9);
         tray(p, 0, 0.9, 5.8, 2.9, 'energy');
-        const moves: Move[] = Array.from({ length: FULL }, (_, i) => [START + EMPTY * SLOW * ((i + 1) / FULL) ** 0.8, 0, 1]);
-        const left = FULL - moves.filter(([when]) => when <= t).length;
-        moves.forEach(([when], i) => {
+        const used = Math.round(FULL - RIDE[RIDE.length - 1].B), left = Math.round(at(time).B);
+        for (let i = 0; i < FULL; i++) {
+          const when = i < used ? START + RIDE.findIndex((m) => FULL - m.B >= i + 0.5) * DT * SLOW : 99;
           const from: P = [(((FULL - 1 - i) % 10) - 4.5) * 0.58, 0.9 + (Math.floor((FULL - 1 - i) / 10) + 0.5) * 0.58], k = ease(t, when, when + 0.5);
           if (k < 1) p.disc(mix(from[0], x * M, k), mix(from[1], y + hills(x).h * M + 1, k), 0.25 * (1 - 0.6 * k), { fill: 'energy', thick: 0.05 });
-        });
+        }
         p.label(`battery: ${left} J`, 0, 4, 'energy', 'up');
         if (empty) p.text('?', x * M, y + 3.5, { size: 1.2 });
       },
@@ -123,17 +124,17 @@ export default defineLesson({
       say: 'Motor off. Roll it from the hill and watch: {H:height} turns into {M:motion}, and back into height. The sum stays.',
       alt: 'A rover on a hill with a yellow knob, and two tubes. When it rolls down, the height tube empties into the motion tube. On the next hill part of it comes back.',
       seconds: 4,
-      drag: { x: { label: 'Place on the track', min: -0.45, max: 0.45, value: 0.45, step: 0.01, unit: 'm', digits: 2, at: ({ x }) => [x * 10.4, -2.85 + hills(x).h * 10.4] } },
-      numbers: ({ x }) => ({ m: KG, g: G, h: hills(x).h, H: KG * G * hills(x).h }),
+      drag: { x: { label: 'Place on the track', min: -0.45, max: 0.45, value: 0.45, step: 0.01, unit: 'm', digits: 2, at: ({ x }) => [x * 10.4, -2.85 + hills(x, DIP).h * 10.4] } },
+      numbers: ({ x }) => ({ m: KG, g: G, h: hills(x, DIP).h, H: KG * G * hills(x, DIP).h }),
       formula: 'm * g * h = H',
       twice: 'Twice as high: twice the {H:joules}. Twice as heavy: twice the joules too.',
       draw(p, t, { x, h, H }) {
-        const S = 10.4, y = -3.5, top = KG * G * 0.23, motion = top - H, X = x * S, Y = y + h * S;
-        const rail: P[] = Array.from({ length: 81 }, (_, i) => { const a = -0.56 + (1.12 * i) / 80; return [a * S, y + hills(a).h * S]; });
+        const S = 10.4, y = -3.5, top = KG * G * 0.22, motion = top - H, X = x * S, Y = y + h * S;
+        const rail: P[] = Array.from({ length: 81 }, (_, i) => { const a = -0.56 + (1.12 * i) / 80; return [a * S, y + hills(a, DIP).h * S]; });
         p.floor(y - 0.35);
         p.shape([...rail, [5.82, y - 0.35], [-5.82, y - 0.35]], { fill: 'wood', thick: 0.06 });
         p.line(rail, 'steel', { width: 0.12 });
-        p.at(X, Y, { turn: Math.atan(hills(x).slope) }, () => rover(p, 0, 0, { size: 2, wheels: -X / 0.36, mood: motion > 3 ? 'happy' : 'calm' }));
+        p.at(X, Y, { turn: Math.atan(hills(x, DIP).slope) }, () => rover(p, 0, 0, { size: 2, wheels: -X / 0.36, mood: motion > 3 ? 'happy' : 'calm' }));
         if (H > 0.4) p.measure([X + (X > 3 ? -1.5 : 1.5), y], [X + (X > 3 ? -1.5 : 1.5), Y], `${num(h, 2)} m`, 'signal', { side: X > 3 ? 'left' : 'right' });
         const unit = 0.62, base = 1;
         for (const [at, amount, color, name] of [[-1.5, H, 'signal', 'height'], [1.5, motion, 'velocity', 'motion']] as const) {
@@ -145,12 +146,12 @@ export default defineLesson({
       },
     },
     {
-      say: 'Two ways to stop. Hit a bumper, and the {M:motion} becomes {Q:heat}, gone for good. Brake with the motor, and most of it comes back.',
-      alt: 'Two rovers carry ten blue marbles of motion. One hits a bumper and all ten turn into red heat. The other brakes with its motor: eight go back into the battery, two become heat.',
+      say: 'Two ways to stop. Hit a bumper, and the {M:motion} becomes {Q:heat}, gone for good. Brake with the motor, and more than half comes back.',
+      alt: 'Two rovers carry ten blue marbles of motion. One hits a bumper and all ten turn into red heat. The other brakes with its motor: six go back into the battery, four become heat.',
       seconds: 7,
       still: 6.3,
       draw(p, t) {
-        // 10 J of motion, stopped by 9 N of the motor as in the game: 7.8 J come back, 2.2 J become heat.
+        // 10 J of motion, stopped by the motor as in the game: 5.8 J come back, 4.2 J become heat.
         const hit = 1.7, brake = 0.8, stop = 1.9, speed = 2.6;
         p.floor(-4);
         p.box(0, 0.58, 12, 0.24, { fill: 'steel', round: 0.08 });
@@ -160,7 +161,7 @@ export default defineLesson({
           rover(p, x, y, { size: 2.1, mood: color === 'danger' ? (t > hit ? 'dizzy' : 'calm') : t > brake ? 'happy' : 'calm' });
           tray(p, 4.2, y + 0.2, 2.3, 1.7, color);
           if (t < brake) p.label('motion', x, y + 2.75, 'velocity', 'up');
-          const moves: Move[] = Array.from({ length: 10 }, (_, i) => (color === 'danger' ? [hit + 0.04 * i, 0, 1] : [brake + 0.35 + (i * stop) / 11, 0, i % 5 === 2 ? 2 : 1]));
+          const moves: Move[] = Array.from({ length: 10 }, (_, i) => (color === 'danger' ? [hit + 0.04 * i, 0, 1] : [brake + 0.35 + (i * stop) / 11, 0, i % 5 === 1 || i % 5 === 3 ? 2 : 1]));
           const piles: Pile[] = [{ x, y: y + 1.85, cols: 5, color: 'velocity', count: 10 }, { x: 4.2, y: y + 0.2, cols: 5, color, count: 0 }];
           if (color === 'energy') {
             piles.push({ x: 1.75, y: y + 0.2, cols: 2, color: 'danger', count: 0 });
@@ -175,10 +176,10 @@ export default defineLesson({
     },
     {
       say: 'The first ride again, with every {energy:joule} counted. Racing made {M:motion}, and the bumper at the end turned it into {Q:heat}.',
-      alt: 'The rover races over the two hills. Marbles move from the battery tray to motion, height and heat. At the bumper all of them drop into heat.',
+      alt: 'The rover races over the hill. Marbles move from the battery tray to motion, height and heat. At the bumper the motion drops into heat.',
       seconds: 9,
       still: 4.4,
-      formula: 'B + M + H + Q = 40',
+      formula: 'B + M + H + Q = 50',
       twice: 'Twice as high: twice the {H:height} joules. Twice as fast: four times the {M:motion} joules.',
       numbers(_, t) {
         const { B, M: motion, H, Q } = at((t - START) / SLOW);
@@ -189,16 +190,16 @@ export default defineLesson({
         p.floor(y - 0.35);
         ride(p, x, y, time >= CRASH ? 'dizzy' : at(time).B > 0 ? 'happy' : 'worried');
         p.box(5.82, y + 0.6, 0.32, 1.2, { fill: 'rubber', round: 0.08 });
-        const piles = JARS.map(([, color], i): Pile => ({ x: -4.35 + 2.9 * i, y: -4.45, cols: 5, color, count: i === 0 ? FULL : 0 }));
+        const piles = JARS.map(([, color], i): Pile => ({ x: -4.35 + 2.9 * i, y: -4.45, cols: 6, color, count: i === 0 ? FULL : 0 }));
         piles.forEach((pile, i) => {
           tray(p, pile.x, pile.y, 2.35, 3.9, pile.color);
           p.label(JARS[i][0], pile.x, -0.55, JARS[i][1], 'up');
         });
-        marbles(p, piles, CHANGES, t - START, 0.46, 0.45);
+        marbles(p, piles, CHANGES, t - START, 0.39, 0.45);
       },
     },
     {
-      say: 'Even holding still, a motor makes {Q:heat}: twice the {force:force}, four times the heat. In the game, keep an eye on the red line.',
+      say: 'Even holding still, a motor makes {Q:heat}: twice the {force:force}, four times the heat. In the game, the motor is your only brake.',
       alt: 'Two robots stand still and hold a crate. The robot with twice the load loses four marbles to heat while the other one loses one.',
       seconds: 7,
       still: 6.6,
@@ -223,6 +224,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'B + M + H + Q ~ 40', say: () => 'Only {Q:heat} never comes back.' },
-  won: ({ B, Q, back }) => `Home with {B:${num(B, 1)} J} to spare. {Q:${num(Q)} J} became heat and are gone. ${back > 0.5 ? `Braking with the motor put {B:${num(back, 1)} J} back into the battery: motion, used twice.` : 'Motion that you brake with the motor comes back. Motion that hits the bumper does not.'}`,
+  live: { formula: 'B + M + H + Q = 50', say: () => 'Only {Q:heat} never comes back.' },
+  won: ({ B, Q, back }) => `Home with {B:${num(B, 1)} J} to spare. {Q:${num(Q)} J} became heat and are gone. Braking with the motor put {B:${num(back, 1)} J} back into the battery: motion, used twice.`,
 });
