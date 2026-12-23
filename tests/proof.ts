@@ -5,8 +5,9 @@ import { live, loadMujoco } from '../src/core/mujoco.ts';
 import { Rng } from '../src/core/rng.ts';
 import { loadFiles, Session } from '../src/core/session.ts';
 import type { Files } from '../src/core/session.ts';
-import { allEntries, loadChallenge } from '../src/packs/registry.ts';
+import { allEntries, hasLesson, loadChallenge, loadLesson } from '../src/packs/registry.ts';
 import type { Entry } from '../src/packs/registry.ts';
+import { LiveCheck, checkLesson } from './lesson-proof.ts';
 
 /**
  * The automated proof: what every challenge must do before a person plays it.
@@ -220,22 +221,33 @@ const prove = (entries: Entry[]) => describe.each(entries.map((e) => ({ id: e.id
     if (passed !== undefined) failWith(`random input passed it after ${passed.toFixed(1)} s`, 'ask for the state to be held longer (`hold`), or make the goal narrower.');
   }));
 
+  test.runIf(hasLesson(id))('its lesson is short, moves, stays in the picture and adds up', async () => {
+    const wrong = checkLesson((await loadLesson(id))!, mj);
+    if (wrong.length > 0) failWith(`the lesson of ${name}:\n- ${wrong.join('\n- ')}`, `src/packs/${name}.lesson.ts, see docs/LESSONS.md. Look at it with \`npm run lessons -- ${id}\`.`);
+  });
+
   test('its solution passes, also without its script and at 20 frames a second', async () => {
     let inputs: Input[] = [], steps = 0;
+    const lesson = await loadLesson(id), live = lesson && new LiveCheck(lesson);
     await attempt('solution', (session) => {
       session.startSolution();
       const player = new Player(session);
       inputs = record(player);
       let said = '';
       const over = () => session.state !== 'playing' || !session.solving;
-      const seconds = player.play(SOLVE, () => { said = session.solver?.caption || said; }, over);
+      const seconds = player.play(SOLVE, () => {
+        said = session.solver?.caption || said;
+        live?.look(session);
+      }, over);
       steps = player.steps;
-      if (session.state === 'passed') return;
+      if (session.state === 'passed') return live?.won(session);
       const where = `progress ${session.progress.toFixed(2)}, last caption "${said}"`;
       if (session.state === 'failed') failWith(`the solution ran into fail() (${where})`, 'the solution script.');
       if (seconds === undefined) failWith(`not solved within ${SOLVE} simulated seconds (${where})`, 'make the solution shorter.');
       failWith(`the solution ended without passing (${where})`, 'the solution script; end with `s.until` or `s.wait` if the goal must be held.');
     });
+
+    if (live && live.problems.size > 0) failWith(`the lesson of ${name} during the game:\n- ${[...live.problems].join('\n- ')}`, `\`live\` in the lesson and \`live(n)\` in the challenge.`);
 
     /** Does the same at the same steps, with no script. True when it passes at the same step again. */
     const replay = (frame: number) => attempt(`solution replayed at ${Math.round(1 / frame)} frames a second`, (session) => {

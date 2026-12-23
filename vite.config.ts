@@ -41,7 +41,7 @@ function licenses(): Plugin {
 export default defineConfig({
   base: './', // relative URLs: the same build works at a domain root or under any sub-path
   plugins: [curriculum(), licenses()],
-  resolve: { alias: { '@kit': at('./src/kit.ts') } },
+  resolve: { alias: { '@kit': at('./src/kit.ts'), '@lesson': at('./src/lesson-kit.ts') } },
   optimizeDeps: { exclude: ['@mujoco/mujoco'] }, // pre-bundling breaks its .wasm lookup
   build: { target: 'es2023', chunkSizeWarningLimit: 900 },
   test: { include: ['tests/**/*.test.ts'], testTimeout: 60_000 },

@@ -12,6 +12,7 @@ A browser game that teaches robotics by play, from physics up to a full humanoid
 6. **Contrast teaches.** Where possible let the player feel the failure first (stall, slip, overshoot, brown-out), then fix it.
 7. **Few words.** A one-line hook, a one-line goal, up to three hints, and one "why it matters on a real robot" line on success.
 8. **Distinct.** No two challenges in a level may be the same interaction with new labels.
+9. **Learn, then play, then know why.** Before the game, a lesson of 3 to 5 moving pictures shows how the thing works and what the formula says; it can always be skipped. During the game its formula runs along with live numbers. After a win one line says why it worked, with the player's own numbers. How to: [LESSONS.md](LESSONS.md).
 
 ## Structure
 
@@ -39,6 +40,7 @@ One headless test covers every registered challenge, with fixed seeds:
 - the MJCF compiles, and the simulation stays finite;
 - doing nothing does **not** pass;
 - the shown solution **does** pass, through the same controls as the player;
+- its lesson is short, moves, stays inside the picture on a desk and on a phone, has one thing to touch, and its sums are right, also live during the solution. A missing lesson is allowed until all are written: `npm run lessons` lists them;
 - repeated enter and exit does not leak MuJoCo objects.
 
 Each batch also has browser screenshots, which its builder looks at.

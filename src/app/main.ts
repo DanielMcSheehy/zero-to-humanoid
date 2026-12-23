@@ -23,7 +23,7 @@ function notice(title: string, text: string, ...actions: HTMLElement[]): Mounted
 }
 const menuLink = (text = 'Back to the menu') => h('a', { href: '#/' }, text);
 
-/** `#/`, `#/level/3`, `#/play/torque`. Anything after `?` is for the page, not the route. */
+/** `#/`, `#/level/3`, `#/play/torque`, `#/learn/torque` (the lesson, then the game). Anything after `?` is for the page, not the route. */
 const route = () => location.hash.replace(/^#?\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeSafely);
 function decodeSafely(part: string): string {
   try {
@@ -44,7 +44,7 @@ function warmUp(): void {
   if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
   setTimeout(() => {
     // A failure does not matter here: opening a challenge tries again and tells the player.
-    void Promise.all([import('./play.ts'), import('../core/mujoco.ts').then(({ loadMujoco }) => loadMujoco())]).catch(() => undefined);
+    void Promise.all([import('./play.ts'), import('./lesson.ts'), import('../core/mujoco.ts').then(({ loadMujoco }) => loadMujoco())]).catch(() => undefined);
   }, 1000);
 }
 
@@ -85,7 +85,7 @@ async function open(attempt = 0): Promise<void> {
       }
     }
 
-    if (place === 'play' && name) {
+    if ((place === 'play' || place === 'learn') && name) {
       if (!isBuilt(name)) {
         const lesson = lessonById.get(name);
         screen = lesson
@@ -99,7 +99,7 @@ async function open(attempt = 0): Promise<void> {
       const opened = await openStage().catch((error: unknown) => { console.warn(error); });
       if (mine !== visit) return;
       screen = opened
-        ? mountPlay(app, opened, name)
+        ? mountPlay(app, opened, name, place === 'learn')
         : notice('This game needs 3D graphics', 'Your browser could not start WebGL. Turn on hardware acceleration, or try another browser.', menuLink());
     } else if (toMenu) {
       const { mountMenu } = await import('./menu.ts');

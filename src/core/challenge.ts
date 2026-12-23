@@ -37,6 +37,8 @@ export interface Run {
   frame?(): void;
   /** After every physics step: 0 to 1. Reaching 1 passes the challenge. */
   progress(): number;
+  /** Fills in the numbers that the lesson shows during the game and after a win: `n.F = hand.force.length()`. Only reads. */
+  live?(n: Record<string, number>): void;
 }
 
 export interface Challenge<C extends ControlSpecs = ControlSpecs, R extends Run = Run> {
