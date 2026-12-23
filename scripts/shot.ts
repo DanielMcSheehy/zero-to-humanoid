@@ -82,6 +82,7 @@ try {
 
   // The page clock skips along with the simulation, so messages expire when they would in normal play.
   await page.evaluateOnNewDocument(() => {
+    localStorage.setItem('zero-to-humanoid', JSON.stringify({ version: 1, passed: {}, lessons: false })); // no lesson on top of the game
     window.skippedMs = 0;
     const now = performance.now.bind(performance), raf = requestAnimationFrame.bind(window);
     performance.now = () => now() + window.skippedMs;

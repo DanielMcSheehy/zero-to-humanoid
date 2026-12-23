@@ -68,6 +68,7 @@ export default defineChallenge({
     const need = viz.label('', 'torque');
     const gauge = hud.gauge({ label: 'Your torque', unit: 'N·m', min: 0, max: 32, digits: 1, color: 'torque' });
     const from = new Vector3(), to = new Vector3(), axis = new Vector3();
+    const reaches = [0, 0, 0]; // m from the bolt, when each one clicked
     let turn = 0, tight = 0, torque = 0, clicked = false, moving = 0, stuck = 0;
     bolts[0].socket.active = true;
 
@@ -101,6 +102,7 @@ export default defineChallenge({
         }
         if (!clicked && tight >= need) {
           clicked = true;
+          reaches[turn] = Math.hypot(hand.point.x - arm.pos.x, hand.point.y - arm.pos.y);
           sfx('ding');
           viz.pop('Click!', body.pos, 'goal');
           for (const a of [0, 60, 120]) viz.tint(`hex_${turn}_${a}`, QUANTITY.goal);
@@ -121,6 +123,15 @@ export default defineChallenge({
         }
       },
       progress: () => turn / bolts.length,
+      live(n) {
+        n.r = hand.body ? Math.hypot(hand.point.x - arm.pos.x, hand.point.y - arm.pos.y) : 0;
+        n.T = Math.max(0, torque);
+        n.F = n.r > 0.01 ? n.T / n.r : 0; // the part of the pull that goes across the wrench
+        n.need = bolts[Math.min(turn, 2)].need;
+        n.left = bolts.length - turn;
+        n.far = reaches[1];
+        n.near = reaches[2];
+      },
       frame() {
         face.mood = clicked || turn === bolts.length ? 'happy' : stuck > 0 ? 'worried' : 'calm';
         gauge.set(Math.max(0, torque));

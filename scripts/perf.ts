@@ -72,7 +72,7 @@ if (chosen.length === 0) { console.error(`No such challenge or pack: ${positiona
 /** Runs in the page before anything else. */
 function instrument(): void {
   // No reward screens on the way: every level already gave its reward.
-  localStorage.setItem('zero-to-humanoid', JSON.stringify({ version: 1, passed: {}, rewarded: [1, 2, 3, 4, 5, 6, 7, 8, 9] }));
+  localStorage.setItem('zero-to-humanoid', JSON.stringify({ version: 1, passed: {}, rewarded: [1, 2, 3, 4, 5, 6, 7, 8, 9], lessons: false }));
   const raf = requestAnimationFrame.bind(window), { instantiate, instantiateStreaming } = WebAssembly;
   const perf: typeof window.perf = window.perf = {
     seconds: 0, step: undefined, marking: false, openedMs: 0,

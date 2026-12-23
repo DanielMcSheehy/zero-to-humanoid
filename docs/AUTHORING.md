@@ -142,6 +142,10 @@ At any moment: `viz.pop('+0.4 J', point, 'goal')`, `viz.puff(point, velocity?, {
 - Look, do not cheat: read `s.sim`, and extra fields of `start` such as `landed: () => turn` as `s.run.landed()`. Change things only through the controls.
 - Prefer `until` over exact timing. End with a `wait` if the goal must be held. Limit: 120 simulated seconds; about 20 is pleasant.
 
+## The lesson
+
+Every challenge gets a lesson, `<id>.lesson.ts` next to it: moving pictures before the game, a strip with live numbers during it, and one line after a win. See [LESSONS.md](LESSONS.md). The challenge only reports its numbers: `live(n) { n.F = hand.force.length(); }` next to `step` and `frame`.
+
 ## The proof
 
 `npm run proof -- -t l1/lever` runs one challenge, `-t l1/` a whole pack. Before a pull request run `npm run check -- l1`: type check, unit tests, build and the proof of that pack, as CI does when you touch only `src/packs/l1/`.
@@ -163,7 +167,7 @@ It checks that texts and controls are complete, that 20 s of doing nothing and 3
 6. **At most 3 or 4 controls**, one or two is better: more hide the scene on a phone.
 7. **Phone framing.** Keep the action close to `look`, about 1.5 times as wide as high, on a `mat` of the same size. Check 390x844.
 
-Keys of the game: Esc, H hint, L slow, M mute, N next, P pause, R reset, S solution, V view. Avoid them. If a challenge uses one, the challenge wins and the player needs Shift for the game's action.
+Keys of the game: Esc, H hint, I lesson, L slow, M mute, N next, P pause, R reset, S solution, V view. Avoid them. If a challenge uses one, the challenge wins and the player needs Shift for the game's action.
 
 ## ROS
 

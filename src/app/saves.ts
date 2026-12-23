@@ -11,7 +11,7 @@ const BACKUP = `${KEY}.backup`;
 
 /**
  * Entry i turns a version i + 1 save into version i + 2; the current version follows from the length.
- * Never edit an entry that has shipped. Version 1: { version, muted, passed: { [id]: 'self' | 'solution' }, rewarded?: level[] }
+ * Never edit an entry that has shipped. Version 1: { version, muted, passed: { [id]: 'self' | 'solution' }, rewarded?: level[], learned?: id[], lessons?: boolean, folded?: boolean }
  */
 const UPGRADES: readonly Upgrade[] = [];
 
@@ -34,7 +34,11 @@ export class Saves {
   /** Levels whose reward the player has seen. */
   private readonly rewarded = new Set<number>();
   private readonly listeners = new Set<() => void>();
+  /** Challenges whose lesson has been opened. */
+  private readonly opened = new Set<string>();
   private quiet = false;
+  private auto = true;
+  private small = false;
   private unread: string | undefined;
   private written = true;
 
@@ -77,10 +81,32 @@ export class Saves {
     this.save();
   }
 
+  learned(id: string): boolean { return this.opened.has(id); }
+  markLearned(id: string): void {
+    if (this.opened.has(id)) return;
+    this.opened.add(id);
+    this.save();
+  }
+  /** Lessons open by themselves before a new challenge. */
+  get lessons(): boolean { return this.auto; }
+  set lessons(on: boolean) {
+    if (on === this.auto) return;
+    this.auto = on;
+    this.save();
+  }
+  /** The strip with the formula is folded away during the game. */
+  get folded(): boolean { return this.small; }
+  set folded(on: boolean) {
+    if (on === this.small) return;
+    this.small = on;
+    this.save();
+  }
+
   /** Forgets all progress. Settings stay. */
   reset(): void {
     this.passes.clear();
     this.rewarded.clear();
+    this.opened.clear();
     this.unread = undefined;
     try {
       this.storage?.removeItem(BACKUP);
@@ -103,7 +129,10 @@ export class Saves {
   private load(): void {
     this.passes.clear();
     this.rewarded.clear();
+    this.opened.clear();
     this.quiet = false;
+    this.auto = true;
+    this.small = false;
     this.unread = undefined;
     let text: string | null = null;
     try {
@@ -115,6 +144,9 @@ export class Saves {
     const data = this.parse(text);
     if (!data) return;
     this.quiet = data.muted === true;
+    this.auto = data.lessons !== false;
+    this.small = data.folded === true;
+    if (Array.isArray(data.learned)) for (const id of data.learned) if (typeof id === 'string') this.opened.add(id);
     if (Array.isArray(data.rewarded)) for (const n of data.rewarded) if (levelByNumber.has(n)) this.rewarded.add(n);
     if (!isObject(data.passed)) return;
     for (const [id, by] of Object.entries(data.passed)) if (by === 'self' || by === 'solution') this.passes.set(id, by);
@@ -140,7 +172,7 @@ export class Saves {
     try {
       if (this.unread !== undefined) this.storage?.setItem(BACKUP, this.unread);
       this.unread = undefined;
-      this.storage?.setItem(KEY, JSON.stringify({ version: this.upgrades.length + 1, muted: this.quiet, passed: Object.fromEntries(this.passes), rewarded: [...this.rewarded] }));
+      this.storage?.setItem(KEY, JSON.stringify({ version: this.upgrades.length + 1, muted: this.quiet, passed: Object.fromEntries(this.passes), rewarded: [...this.rewarded], learned: [...this.opened], lessons: this.auto, folded: this.small }));
       this.written = true;
     } catch {
       this.written = false;

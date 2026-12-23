@@ -26,8 +26,8 @@ test('the registry knows menu challenges from lab examples', async () => {
   await expect(loadChallenge('no-such-thing')).rejects.toThrow(/no-such-thing/);
 });
 
-test('every challenge has the file name that makes it one', () => {
+test('every challenge and lesson has the file name that makes it one', () => {
   const others = import.meta.glob<string>(['../src/packs/**/*.ts', '!**/*.challenge.ts'], { query: '?raw', import: 'default', eager: true });
-  const wrong = Object.keys(others).filter((path) => /^export default defineChallenge\(/m.test(others[path]));
-  expect(wrong, 'rename to <id>.challenge.ts, or nobody will find it').toEqual([]);
+  const wrong = Object.keys(others).filter((path) => /^export default define(Challenge|Lesson)\(/m.test(others[path]) && !path.endsWith('.lesson.ts'));
+  expect(wrong, 'rename to <id>.challenge.ts or <id>.lesson.ts, or nobody will find it').toEqual([]);
 });

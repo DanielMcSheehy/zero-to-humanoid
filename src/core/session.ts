@@ -59,6 +59,7 @@ export class Session {
   /** Added to the seed for this attempt. */
   private luck = 0;
   private ros_: Ros | undefined;
+  private live: Record<string, number> = {};
   private grabber!: Grabber;
   private script: SolutionScript | undefined;
   private action: Action | undefined;
@@ -140,6 +141,12 @@ export class Session {
     }
   }
 
+  /** The numbers of the lesson right now. The object is reused until the next attempt. */
+  numbers(): Record<string, number> {
+    this.run.live?.(this.live);
+    return this.live;
+  }
+
   frame(): void {
     this.run.frame?.();
     this.viz.sync();
@@ -166,6 +173,7 @@ export class Session {
   private begin(): void {
     this.state = 'playing';
     this.progress = 0;
+    this.live = {};
     this.ros_ = undefined;
     this.viz = new Viz(this.sim, this.controls);
     this.hud = new Hud(this.sim.dt);

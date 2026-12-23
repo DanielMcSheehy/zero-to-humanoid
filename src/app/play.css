@@ -71,6 +71,23 @@
 .simplified p { margin-top: 8px; }
 .goal:has(.simplified) .goal-name { padding-right: 82px; }
 
+/* The formula of the lesson with live numbers, folded away with the arrow next to the progress bar. */
+.strip { display: grid; gap: 3px; margin-top: 8px; padding-top: 7px; border-top: 1.5px solid #dfe5ef; font-size: 0.9rem; line-height: 1.35; }
+.strip-formula { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 1px; }
+.strip-formula .formula { display: inline math; }
+/* A fixed height, or the scene would move whenever a bracket comes or goes. */
+.strip-formula .words { color: var(--ink-soft); font-size: calc(0.8rem * var(--fit, 1)); }
+.strip-formula .numbers { min-height: 1.5rem; font-size: calc(1.04rem * var(--fit, 1)); font-weight: 600; white-space: nowrap; }
+.strip-toggle { display: grid; flex: none; place-items: center; width: 40px; height: 34px; margin: -12px -10px -12px -6px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink-soft); cursor: pointer; }
+.strip-toggle .icon { width: 1.25em; height: 1.25em; }
+.strip-toggle[aria-expanded='false'] .icon { rotate: 180deg; }
+
+/* A quantity in a sentence or a formula: the colour of its arrow, dark enough to read. */
+.q { color: color-mix(in oklab, var(--c, var(--ink)) 72%, #14182c); }
+b.q { font-weight: 700; }
+.formula { font-family: var(--display); font-variant-numeric: tabular-nums; }
+.formula mi, .formula mtext, .formula mn { font-family: inherit; }
+
 /* Labels in the scene */
 
 .labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -221,11 +238,15 @@
 
 /* Phones: the hook leaves once the player has started, so the scene gets the room. */
 @media (max-width: 859px) {
+  .play:has(.result:not([hidden])) .strip { display: none; }
   .goal-hook { max-height: 5em; transition: max-height 0.3s, opacity 0.3s; }
   .started .goal-hook { max-height: 0; opacity: 0; }
   .play:has(> .side:not([hidden])) .readouts { display: none; }
 }
 @media (max-width: 420px) {
+  /* Learn, Hint, Show solution and ROS 2 in one row */
+  .helpers:has(> :nth-child(4):not([hidden])) .icon { display: none; }
+  .helpers:has(> :nth-child(4):not([hidden])) .helper { padding: 0 9px; }
   .play { --edge: 10px; }
   .tool { width: 40px; }
   .tool.back { padding: 0 11px 0 5px; }
@@ -250,7 +271,7 @@
   .helper { min-height: 37px; }
   .dock { gap: 6px 12px; max-height: 31dvh; padding: 7px 12px 9px; }
   .scene-chip { min-height: 34px; }
-  .solving .dock { display: none; }
+  .solving .dock, .strip-formula .words { display: none; }
 }
 
 @media (min-width: 860px) and (min-height: 521px) {

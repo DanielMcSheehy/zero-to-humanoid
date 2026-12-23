@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { compute, parse, wrongIn } from '../src/lesson/formula.ts';
+import type { Lesson } from '../src/lesson/lesson.ts';
+import { defineLesson, numbersOf, words } from '../src/lesson/lesson.ts';
+import { checkLesson } from './lesson-proof.ts';
+import { noise, num, track } from '../src/lesson/time.ts';
+import { loadMujoco } from '../src/core/mujoco.ts';
+
+const symbols = { F: { name: 'pull', color: 'force' }, r: { name: 'distance', color: 'signal' }, T: { name: 'torque', color: 'torque' } } as const;
+const value = (source: string, n = {}) => compute(parse(source, Object.fromEntries(Object.keys(n).map((key) => [key, { name: key }]))), n);
+
+describe('formulas', () => {
+  it.each([
+    ['1 / 2 * m * v^2', { m: 4, v: 3 }, 18],
+    ['p + K * (z - p)', { p: 2, z: 2.4, K: 0.25 }, 2.1],
+    ['a - b - c', { a: 9, b: 3, c: 2 }, 4],
+    ['1 / (2 pi) * sqrt(k / m)', { k: 100, m: 1 }, 10 / (2 * Math.PI)],
+    ['-x^2', { x: 3 }, -9],
+    ['a / b / c', { a: 12, b: 3, c: 2 }, 2],
+    ['atan2(y, x)', { x: 0, y: 1 }, Math.PI / 2],
+  ])('%s', (source, n, result) => expect(value(source, n)).toBeCloseTo(result, 9));
+
+  it('says where it cannot read on', () => {
+    expect(() => parse('F * q', symbols)).toThrow(/"q" is not explained/);
+    expect(() => parse('F * (r', symbols)).toThrow(/"\)" is missing/);
+    expect(() => parse('F * ', symbols)).toThrow(/ends too early/);
+    expect(() => parse('F $ r', symbols)).toThrow(/cannot read/);
+  });
+  it('finds a sum that is wrong, and trusts a rough one', () => {
+    const n = { F: 60, r: 0.35, T: 21 };
+    expect(wrongIn(parse('T = F * r', symbols), n)).toBeUndefined();
+    expect(wrongIn(parse('T = F * r', symbols), { ...n, T: 24 })).toMatch(/24 = 21/);
+    expect(wrongIn(parse('T ~ F * r', symbols), { ...n, T: 24 })).toBeUndefined();
+    expect(wrongIn(parse('T > F * r', symbols), { ...n, T: 20 })).toMatch(/not true/);
+    expect(wrongIn(parse('T = F * r', symbols), { F: 60, r: 0.35 })).toMatch(/"T"/);
+  });
+});
+
+it('coloured words come out of a sentence', () => {
+  expect(words('Pull {r:further out}, {T}.')).toEqual([{ text: 'Pull ' }, { text: 'further out', key: 'r' }, { text: ', ' }, { text: 'T', key: 'T' }, { text: '.' }]);
+});
+
+it('time helpers are the same every time', () => {
+  expect(track(1, [[0, 0], [2, 4]])).toBe(2);
+  expect(track(9, [[0, 0], [2, 4]])).toBe(4);
+  expect(num(-0.04, 1)).toBe('0.0');
+  const many = Array.from({ length: 2000 }, (_, i) => noise(i)), mean = many.reduce((a, b) => a + b) / 2000;
+  expect(many[7]).toBe(noise(7));
+  expect(Math.abs(mean)).toBeLessThan(0.08);
+  expect(Math.sqrt(many.reduce((a, b) => a + (b - mean) ** 2, 0) / 2000)).toBeCloseTo(1, 1);
+});
+
+it('what the player drags goes over the start value, and numbers follow', () => {
+  const step = { say: '', alt: '', drag: { r: { label: 'r', min: 0, max: 1, value: 0.2 } }, numbers: ({ r }: Record<string, number>) => ({ T: 60 * r }) };
+  expect(numbersOf(step, 0)).toEqual({ r: 0.2, T: 12 });
+  expect(numbersOf(step, 0, { r: 0.5 })).toEqual({ r: 0.5, T: 30 });
+});
+
+describe('the proof of a lesson', async () => {
+  const mj = await loadMujoco();
+  const good: Lesson = defineLesson({
+    symbols,
+    steps: [0, 1, 2].map((i) => ({
+      say: 'The same {F:pull}, further out.', alt: 'An arrow moves along a wrench.', formula: 'T = F * r', twice: 'Twice the {r:distance}: twice the {T:torque}.',
+      drag: { r: { label: 'Distance', min: 0.1, max: 0.5, value: 0.2, at: ({ r }) => [10 * r, 0] as const } },
+      numbers: ({ r }) => ({ F: 60, T: 60 * r }),
+      draw(p, t, { r, T }) {
+        p.mat();
+        p.line([[0, 0], [10 * r, 0]], 'signal');
+        p.arrow(10 * r, 0, 0, -2 - 0.1 * t, 'force');
+        p.twist(0, 0, 1, 1, -T / 20, 'torque');
+        p.label(`step ${i}`, 0, 2);
+      },
+    })),
+    live: { formula: 'T = F * r' },
+    won: () => 'You did.',
+  });
+  const spoilt = (change: Partial<Lesson['steps'][number]>) => checkLesson({ ...good, steps: [{ ...good.steps[0], ...change }, ...good.steps.slice(1)] }, mj).join('\n');
+
+  it('accepts a good one', () => expect(checkLesson(good, mj)).toEqual([]));
+  it.each<[string, Partial<Lesson['steps'][number]>, RegExp]>([
+    ['a sum that is wrong', { numbers: ({ r }) => ({ F: 60, T: 50 * r }) }, /does not add up/],
+    ['NaN', { draw: (p, t) => p.disc(Math.sqrt(-1 - t), 0, 1) }, /draws at NaN/],
+    ['something outside', { draw: (p, t) => p.disc(6 + t, 0, 1) }, /leaves the picture/],
+    ['a picture that is not a function of time', { draw: (p) => p.disc(Math.random(), 0, 1) }, /differ/],
+    ['a colour that is missing in the picture', { draw: (p, t, { r }) => p.disc(r * 5, t / 3, 0.3) }, /nothing in the picture has that colour/],
+    ['a drag that does nothing', { draw: (p, t) => p.disc(t / 3, 0, 0.3) }, /dragging changes nothing/],
+    ['a still picture', { draw: (p) => p.disc(0, 0, 0.3) }, /hardly moves/],
+    ['a long text', { say: 'word '.repeat(40) }, /the limit is 140/],
+    ['an unknown colour', { say: 'A sentence with an {q:unknown} colour.' }, /no symbol/],
+    ['more labels than fit', { draw: (p, t) => { for (let i = 0; i < 40; i++) p.label(`label number ${i}`, t / 5, 0); } }, /overlap/],
+  ])('refuses %s', (_, change, message) => expect(spoilt(change)).toMatch(message));
+});

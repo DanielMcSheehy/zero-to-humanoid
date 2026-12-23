@@ -1,0 +1,130 @@
+import type { Node } from '../lesson/formula.ts';
+import { RELATIONS } from '../lesson/formula.ts';
+import type { Numbers, Sign, Symbols } from '../lesson/lesson.ts';
+import { words } from '../lesson/lesson.ts';
+import { num } from '../lesson/time.ts';
+import { h } from './dom.ts';
+import { Text, colorOf } from './hud-parts.ts';
+
+const MATH = 'http://www.w3.org/1998/Math/MathML';
+const m = (tag: string, ...children: (Element | Text | string)[]): Element => {
+  const el = document.createElementNS(MATH, tag);
+  for (const child of children) el.append(child instanceof Text ? child.node : child);
+  return el;
+};
+const TIMES = '\u00d7';
+/** An operator between two things, with the same room on both sides in every font. */
+function between(sign: string): Element {
+  const el = m('mo', sign);
+  for (const side of ['lspace', 'rspace']) el.setAttribute(side, '0.32em');
+  return el;
+}
+
+export const signOf = (key: string, symbols: Symbols) => symbols[key].sign ?? key;
+export const unitOf = ({ unit }: Sign) => (unit === undefined ? '' : unit === '°' ? unit : `\u00a0${unit}`);
+export const show = (value: number, { digits = 0, times = 1 }: Sign) => (Number.isFinite(value) ? num(value * times, digits) : '–');
+
+/** Words in a formula. Not `mtext`: MathML takes that for empty space and moves the signs next to it. */
+const named = (text: string): Element => {
+  const el = m('mi', text.replaceAll(' ', '\u00a0'));
+  el.setAttribute('mathvariant', 'normal'); // else single letters change to a font of their own
+  return el;
+};
+/** `t_rest` with a small "rest". */
+function letters(sign: string): Element {
+  const [base, sub] = sign.split('_');
+  const of = (text: string) => (/^\d/.test(text) ? m('mn', text) : named(text));
+  return sub === undefined ? of(base) : m('msub', of(base), of(sub));
+}
+
+export type Mode = 'words' | 'signs' | 'numbers';
+/** One formula as native MathML, which screen readers can read. `set` puts new numbers in. */
+export class FormulaView {
+  readonly el: Element;
+  private readonly symbols: Symbols;
+  private readonly mode: Mode;
+  private readonly live: { key: string; text: Text; open: Text | undefined; close: Text | undefined; always: boolean }[] = [];
+
+  constructor(node: Node, symbols: Symbols, mode: Mode) {
+    this.symbols = symbols;
+    this.mode = mode;
+    this.el = m('math', this.draw(node));
+    this.el.classList.add('formula', mode);
+  }
+  set(n: Numbers): void {
+    for (const { key, text, open, close, always } of this.live) {
+      const shown = show(n[key], this.symbols[key]), guard = always || shown.startsWith('\u2212');
+      text.set(shown);
+      open?.set(guard ? '(' : '');
+      close?.set(guard ? ')' : '');
+    }
+  }
+
+  /** Gives a long formula smaller letters, so that it stays within `room` pixels. The size is in the CSS as `--fit`. */
+  fit(room: number, onlySmaller = false): void {
+    const style = (this.el as MathMLElement).style, before = onlySmaller ? Number(style.getPropertyValue('--fit') || 1) : 1;
+    if (!onlySmaller) style.removeProperty('--fit');
+    const wide = this.el.firstElementChild!.getBoundingClientRect().width;
+    if (room > 0 && wide > room) style.setProperty('--fit', ((0.97 * before * room) / wide).toFixed(3));
+  }
+
+  /** `guard`: a negative number needs brackets here; `unit`: also a number with a unit. */
+  private draw(node: Node, guard = false, power = false): Element {
+    const all = (nodes: Node[]) => nodes.map((x) => this.draw(x));
+    switch (node.is) {
+      case 'number': return m('mn', node.text);
+      case 'word': return named(node.text);
+      case 'symbol': return this.symbol(node.key, guard, power);
+      case 'minus': return m('mrow', m('mo', '\u2212'), this.draw(node.of, true));
+      case 'brackets': return m('mrow', m('mo', '('), this.draw(node.of), m('mo', ')'));
+      case 'over': return m('mfrac', this.draw(node.top), this.draw(node.bottom));
+      case 'power': return m('msup', this.draw(node.base, true, true), this.draw(node.to));
+      case 'matrix': return m('mrow', m('mo', '['), m('mtable', ...node.rows.map((row) => m('mtr', ...row.map((x) => m('mtd', this.draw(x)))))), m('mo', ']'));
+      case 'call': {
+        if (node.name === 'sqrt') return m('msqrt', ...all(node.of));
+        if (node.name === 'sum') return m('mrow', m('mo', 'Σ'), ...all(node.of));
+        if (node.name === 'change') return m('mrow', m('mo', 'Δ'), ...all(node.of));
+        if (node.name === 'abs') return m('mrow', m('mo', '|'), ...all(node.of), m('mo', '|'));
+        const inside = node.of.flatMap((x, i) => (i === 0 ? [this.draw(x)] : [m('mo', ','), this.draw(x)]));
+        return m('mrow', m('mi', node.name), m('mo', '('), ...inside, m('mo', ')'));
+      }
+      case 'chain': {
+        const parts: Element[] = [];
+        node.of.forEach((x, i) => {
+          const op = node.ops[i - 1];
+          // Numbers side by side would run together: 2 pi f becomes 2 × π × 3.
+          if (i > 0) parts.push(op === '' && this.mode === 'signs' ? m('mspace') : between(op === '*' || op === '' ? TIMES : op === '-' ? '\u2212' : RELATIONS[op] ?? op));
+          parts.push(this.draw(x, i > 0 && !(op in RELATIONS)));
+        });
+        return m('mrow', ...parts);
+      }
+    }
+  }
+  private symbol(key: string, guard: boolean, power: boolean): Element {
+    const sign = this.symbols[key], parts: Element[] = [];
+    if (this.mode === 'words') parts.push(named(sign.name));
+    else if (this.mode === 'signs') parts.push(letters(signOf(key, this.symbols)));
+    else {
+      const text = new Text(), open = guard ? new Text() : undefined, close = guard ? new Text() : undefined, always = power && sign.unit !== undefined;
+      this.live.push({ key, text, open, close, always });
+      if (open) parts.push(m('mtext', open));
+      parts.push(m('mn', text));
+      if (sign.unit) parts.push(m('mtext', unitOf(sign)));
+      if (close) parts.push(m('mtext', close));
+    }
+    const el = m('mrow', ...parts);
+    el.classList.add('q');
+    if (sign.color) el.setAttribute('style', `--c: ${colorOf(sign.color)}`);
+    return el;
+  }
+}
+
+/** A line of text with its coloured words. */
+export function sentence(text: string, symbols: Symbols): (Node_ | string)[] {
+  return words(text).map(({ text: part, key }) => {
+    if (key === undefined) return part;
+    const color = key in symbols ? symbols[key].color : key;
+    return h('b', { class: 'q', style: color && `--c: var(--${color})` }, part === key && key in symbols ? signOf(key, symbols).replace('_', ' ') : part);
+  });
+}
+type Node_ = globalThis.Node;

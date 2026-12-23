@@ -2,7 +2,7 @@ import './tokens.css';
 import './menu.css';
 import { lessonById, lessons, lessonsOf, levels } from '../curriculum/index.ts';
 import type { Level, Place } from '../curriculum/index.ts';
-import { isBuilt } from '../packs/registry.ts';
+import { hasLesson, isBuilt } from '../packs/registry.ts';
 import { LEVEL_COLOR, css } from '../viz/palette.ts';
 import { h, reducedMotion } from './dom.ts';
 import type { Mounted } from './dom.ts';
@@ -24,6 +24,7 @@ const STATE_TEXT: Record<State, string> = {
 const ICONS = {
   play: 'M8 5.2v13.6a1 1 0 0 0 1.5.9l11-6.8a1 1 0 0 0 0-1.8l-11-6.8A1 1 0 0 0 8 5.2z',
   check: 'M9.6 18.9 3.4 12.7l2.4-2.4 3.8 3.8 8.6-8.6 2.4 2.4z',
+  book: 'M11 6.6C9.4 5.3 7 4.7 3.5 4.8A.9.9 0 0 0 2.6 5.7v12a.9.9 0 0 0 .9.9c3.3-.1 5.7.4 7.5 1.8zM13 6.6c1.6-1.3 4-1.9 7.5-1.8a.9.9 0 0 1 .9.9v12a.9.9 0 0 1-.9.9c-3.3-.1-5.7.4-7.5 1.8z',
   bulb: 'M12 2a7 7 0 0 0-4.2 12.6c.7.5 1.2 1.3 1.2 2.1V17h6v-.3c0-.8.5-1.6 1.2-2.1A7 7 0 0 0 12 2zM9 18.5h6V20a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z',
   sound: 'M4 9v6h4l5 4.5v-15L8 9zM15.5 8.2v7.6a4.5 4.5 0 0 0 0-7.6zM15.5 3.8v2.1a7 7 0 0 1 0 12.2v2.1a9 9 0 0 0 0-16.4z',
   mute: 'M4 9v6h4l5 4.5v-15L8 9zM22 9.6 20.4 8 18 10.4 15.6 8 14 9.6l2.4 2.4-2.4 2.4 1.6 1.6 2.4-2.4 2.4 2.4 1.6-1.6-2.4-2.4z',
@@ -75,7 +76,7 @@ export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, fo
       mark.replaceChildren(...(state === 'coming' ? [] : [icon(state === 'passed' ? 'check' : state === 'helped' ? 'bulb' : 'play')]));
       note.textContent = isNext ? 'next' : { coming: 'coming', ready: '', passed: '', helped: 'with help' }[state];
     });
-    return h('li', {}, el);
+    return h('li', {}, el, hasLesson(id) && h('a', { class: 'part-learn', href: `#/learn/${id}`, 'aria-label': `Learn about ${name}` }, icon('book'), 'Learn'));
   };
 
   const count = (ids: readonly { id: string }[], className: string) => {
@@ -128,6 +129,8 @@ export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, fo
   const nextText = h('span'), nextLink = h('a', { class: 'next-button' }, icon('play'), nextText);
   const soundText = h('span'), soundIcon = h('span', { class: 'bench-tool-icon' });
   const sound = h('button', { class: 'bench-tool', type: 'button', onclick: () => (saves.muted = !saves.muted) }, soundIcon, soundText);
+  const lessonsText = h('span');
+  const lessonsButton = h('button', { class: 'bench-tool', type: 'button', onclick: () => (saves.lessons = !saves.lessons), title: 'Whether a lesson opens by itself before a new game' }, h('span', { class: 'bench-tool-icon' }, icon('book')), lessonsText);
   const resetButton = h('button', { class: 'bench-tool', type: 'button', onclick: () => askReset() }, 'Reset progress');
   const warning = h('p', { class: 'warning', role: 'status' });
   updates.push(() => {
@@ -143,6 +146,7 @@ export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, fo
       nextText.textContent = `${n === 0 ? 'Start with' : saves.passed(next.id) ? 'Try alone' : 'Play next'}: ${next.name}`;
     }
     soundText.textContent = saves.muted ? 'Sound off' : 'Sound on';
+    lessonsText.textContent = saves.lessons ? 'Lessons on' : 'Lessons off';
     soundIcon.replaceChildren(icon(saves.muted ? 'mute' : 'sound'));
     resetButton.disabled = n === 0;
     warning.textContent = saves.durable ? '' : 'This browser does not store your progress. It is lost when you close the page.';
@@ -170,8 +174,9 @@ export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, fo
 
   const slipState = h('p', { class: 'slip-state' }), slipName = h('p', { class: 'slip-name' }), slipLesson = h('p', { class: 'slip-lesson' });
   const slipPlay = h('a', { class: 'next-button' }, icon('play'), 'Play');
+  const slipLearn = h('a', { class: 'slip-learn' }, icon('book'), 'Learn');
   const slipClose = h('button', { class: 'slip-close', type: 'button', 'aria-label': 'Close', onclick: () => hideSlip() }, '×');
-  const slip = h('div', { class: 'slip', hidden: true }, slipState, slipName, slipLesson, slipPlay, slipClose);
+  const slip = h('div', { class: 'slip', hidden: true }, slipState, slipName, slipLesson, h('div', { class: 'slip-buttons' }, slipPlay, slipLearn), slipClose);
   let slipId: string | undefined, slipTimer = 0;
 
   const showSlip = (id: string, touch: boolean) => {
@@ -190,6 +195,8 @@ export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, fo
     slip.classList.toggle('is-sheet', touch);
     slipPlay.hidden = !touch || !isBuilt(id);
     slipClose.hidden = !touch;
+    slipLearn.hidden = !touch || !hasLesson(id);
+    slipLearn.href = `#/learn/${id}`;
     slipPlay.href = `#/play/${id}`;
     if (touch) return;
     const box = tile.getBoundingClientRect(), gap = 12, edge = 8;
@@ -229,7 +236,7 @@ export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, fo
       h('div', { class: 'assembly' }, robotHost, h('nav', { 'aria-label': 'Levels' }, h('ol', { class: 'layers' }, ...levels.map(overview)))),
       h('div', { class: 'total' }, totalText, h('span', { class: 'total-bar', 'aria-hidden': 'true' }, totalFill)),
       nextLink,
-      h('div', { class: 'bench-tools' }, sound, resetButton),
+      h('div', { class: 'bench-tools' }, sound, lessonsButton, resetButton),
       warning),
     h('main', { class: 'trays' }, h('p', { class: 'sr-only' }, 'Every challenge can be opened in any order. Arrow keys move between them.'), ...levels.map(tray), smallPrint),
     slip, resetDialog);
