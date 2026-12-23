@@ -1,7 +1,7 @@
 import { bench, defineChallenge } from '@kit';
 import { GHOST, pin, rod, v, ZERO } from './l3a-linkages-rods.ts';
 
-const HAND = 80; // N
+const HAND = 100; // N
 const SCALE = 0.0007; // m per N, the same for hand and press
 const TOP = 0.62, L = 0.2; // height of the upper pivot, length of each link
 const BEND = 30, DEG = Math.PI / 180;
@@ -31,12 +31,12 @@ export default defineChallenge({
   hook: `You push with ${HAND} N. The nut needs 250 N.`,
   goal: 'Set the table height, then push the knee straight. Crack all three nuts.',
   why: 'Clamps and grippers use this: a small motor holds with a huge force, but only at the end of the stroke.',
-  hints: ['The press is only strong when the links are almost straight.', 'The nut should meet the ram just before the knee is straight.', 'Set the top of the nut about 12 mm above the dark line.'],
+  hints: ['The press is only strong when the links are almost straight.', 'The nut should meet the ram just before the knee is straight.', 'Set the top of the nut about 14 mm above the dark line.'],
   camera: { from: [0.08, -1.6, 0.6], look: [0.08, 0, 0.34] },
   mat: { size: [1.2, 0.8] },
   controls: {
     hand: { type: 'grab', label: 'Push', bodies: { knee: 'Knee' }, maxForce: HAND, arrowScale: SCALE },
-    table: { type: 'slider', label: 'Table height', min: 60, max: 150, value: TABLE, step: 1, unit: 'mm', keys: ['ArrowDown', 'ArrowUp'] },
+    table: { type: 'slider', label: 'Table height', min: 80, max: 140, value: TABLE, step: 1, unit: 'mm', keys: ['ArrowDown', 'ArrowUp'] },
   },
   mjcf: bench(`${GHOST}
     <worldbody>
@@ -174,7 +174,7 @@ export default defineChallenge({
     yield s.drop('hand');
     for (const [i, text] of ['Meet the nut just before the links are straight.', 'Smaller nut, higher table.', 'Big nut, lower table. Same trick.'].entries()) {
       s.say(text);
-      yield s.set('table', Math.round((LOW + 0.013 - 2 * NUTS[i].r) * 1000), 1.5);
+      yield s.set('table', Math.round((LOW + 0.014 - 2 * NUTS[i].r) * 1000), 1.5);
       yield s.until(() => s.run.loaded());
       yield s.wait(0.6);
       yield s.drag('hand', 'knee', [-0.15, 0, KNEE.z], 1.5);

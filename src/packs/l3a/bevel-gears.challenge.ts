@@ -10,7 +10,7 @@ const POSES = [
   { ask: '...and up.', nod: -20, turn: 0, hold: 0.5 },
   { ask: 'Are you a toaster? No: this way...', nod: 0, turn: 40, hold: 0.5 },
   { ask: '...and that way.', nod: 0, turn: -40, hold: 0.5 },
-  { ask: 'Look down at the ball!', nod: 20, turn: 35, hold: 1 },
+  { ask: 'Look down at the ball!', nod: 30, turn: 50, hold: 1 },
 ] as const;
 const NEAR = 5 * DEG;
 
@@ -18,13 +18,13 @@ export default defineChallenge({
   hook: 'Both motors lie flat. The neck stands upright between them.',
   goal: 'Match the green head: nod yes, shake no, then look at the ball.',
   why: 'Bevel gears send motion around a corner. In robot wrists and necks, two motors share both movements this way.',
-  hints: ['Move one motor alone and look what the head does.', 'Same way: the head nods. Opposite ways: the top gear spins and the head turns.', 'For the ball: left motor 55, right motor -15.'],
+  hints: ['Move one motor alone and look what the head does.', 'Same way: the head nods. Opposite ways: the top gear spins and the head turns.', 'For the ball: left motor 80, right motor -20.'],
   simplified: 'The teeth are drawn. The physics links the three gears with exact ratios, without play or friction.',
   camera: { from: [0.35, -1.55, 0.95], look: [0.04, 0, 0.39] },
-  mat: { size: [1.1, 0.8] },
+  mat: { size: [1.1, 0.95] },
   controls: {
-    left: { type: 'slider', label: 'Left motor', min: -60, max: 60, value: 0, step: 5, unit: '°', keys: ['KeyA', 'KeyD'] },
-    right: { type: 'slider', label: 'Right motor', min: -60, max: 60, value: 0, step: 5, unit: '°', keys: ['ArrowLeft', 'ArrowRight'] },
+    left: { type: 'slider', label: 'Left motor', min: -90, max: 90, value: 0, step: 5, unit: '°', keys: ['KeyA', 'KeyD'] },
+    right: { type: 'slider', label: 'Right motor', min: -90, max: 90, value: 0, step: 5, unit: '°', keys: ['ArrowLeft', 'ArrowRight'] },
   },
   mjcf: bench(`
     <default><geom contype="0" conaffinity="0"/></default>
@@ -57,8 +57,9 @@ export default defineChallenge({
           <geom type="sphere" size=".014" pos="0 0 .39" mass=".005" material="rose"/>
         </body>
       </body>
-      <geom type="cylinder" size=".045 .1" pos=".38 -.2 .1" material="graphite"/>
-      <geom type="sphere" size=".04" pos=".38 -.2 .24" material="rose"/>
+      <geom type="cylinder" size=".045 .012" pos=".383 -.4 .012" material="graphite"/>
+      <geom type="cylinder" size=".014 .21" pos=".383 -.4 .22" material="graphite"/>
+      <geom type="sphere" size=".04" pos=".383 -.4 .47" material="rose"/>
     </worldbody>
     <tendon>
       <fixed name="left"><joint joint="left" coef="1"/><joint joint="nod" coef="-1"/><joint joint="turn" coef="-1"/></fixed>
@@ -84,8 +85,8 @@ export default defineChallenge({
     top.geometry.rotateX(Math.PI).translate(0, 0, R);
     const face = viz.face(head, v(0, -0.09, 0.25), 0.09);
     const ghost = viz.ghost(head), ask = viz.label('', 'goal'), headSpin = viz.twist('velocity', { full: 1.5, radius: 0.13 });
-    const nodGauge = hud.gauge({ label: 'Nod', unit: '°', min: -60, max: 60, digits: 0, color: 'signal' });
-    const turnGauge = hud.gauge({ label: 'Turn', unit: '°', min: -60, max: 60, digits: 0, color: 'signal' });
+    const nodGauge = hud.gauge({ label: 'Nod', unit: '°', min: -90, max: 90, digits: 0, color: 'signal' });
+    const turnGauge = hud.gauge({ label: 'Turn', unit: '°', min: -90, max: 90, digits: 0, color: 'signal' });
     const X = new Vector3(1, 0, 0), UP = new Vector3(0, 0, 1), yaw = new Quaternion(), at = new Vector3(), collar = new Vector3(), askAt = v(0, 0, Z + 0.5);
     let step = 0, held = 0, alone = 0;
 
