@@ -76,7 +76,7 @@ export default defineChallenge({
     const warmth = hud.plot({ label: 'Wire', unit: '°C', min: 0, max: 180, seconds: 8, lines: [{ label: 'Temperature', color: 'danger' }], goal: [WARM[1], 150] });
     const length = hud.gauge({ label: 'Shorter by', unit: 'mm', min: 0, max: 50, color: 'signal' });
     const degrees = viz.label('', 'danger'), degreesAt = v(0.28, 0.07, 1.06);
-    let temperature = ROOM, shrunk = 0, turn = 0, wait = 1.2, right = 0, open = false;
+    let temperature = ROOM, shrunk = 0, turn = 0, wait = 1.2, right = 0, open = false, burnt = false;
 
     return {
       temperature: () => temperature,
@@ -89,7 +89,8 @@ export default defineChallenge({
         shrunk = Math.min(cooling, Math.max(warming, shrunk));
         wire.ctrl = full * (1 - SHRINK * shrunk) + (shrunk === 0 ? 0.004 : 0);
         warmth.push(temperature);
-        if (temperature > HOTTEST) {
+        if (temperature > HOTTEST && !burnt) {
+          burnt = true;
           viz.puff(tail.pos, undefined, { count: 8 });
           fail('Overheated: the wire forgot its shape. Use short bursts.');
         }

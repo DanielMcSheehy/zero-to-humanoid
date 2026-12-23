@@ -88,7 +88,7 @@ export default defineChallenge({
       k = n / (TEETH - n);
       motor.pos = 0;
       motor.vel = 0;
-      const at = 11 * mesh.id;
+      const at = mesh.address;
       sim.model.eq_data[at] = arm.pos;
       sim.model.eq_data[at + 1] = -k;
     }

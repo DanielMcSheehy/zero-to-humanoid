@@ -72,7 +72,7 @@ export default defineChallenge({
     const matrix = new Matrix4(), color = new Color(), calm = new Color(0xdfe6ee), dark = new Color(0xa8c8e8), live = new Color(QUANTITY.electric);
     plates.castShadow = true;
     plates.frustumCulled = false;
-    let applied = 0, pinned = 0, strides = 0, before = false, start = 0, told = 0, held = 0;
+    let applied = 0, pinned = 0, strides = 0, before = false, start = 0, told = 0, held = 0, backwards = false, over = false;
 
     return {
       grown: () => growth.length / UM,
@@ -102,7 +102,13 @@ export default defineChallenge({
           told = 1;
           tell('That is all it grows: 15 micrometres. Clamp the front before you let go.');
         }
-        if (x > TARGET + DEEP) {
+        if (!backwards && x < -5) {
+          backwards = true;
+          tell('Backwards! Clamp the front while the stack shrinks, not while it grows.');
+        }
+        if (rear.joint.pos / UM < -25) fail('It walked off the rail. Clamp the front only while the stack shrinks.');
+        if (x > TARGET + DEEP && !over) {
+          over = true;
           viz.pop('Pop!', tip.pos, 'danger');
           fail('Stabbed right through. Add the last voltage slowly.');
         }

@@ -70,9 +70,9 @@ export default defineChallenge({
     const drum = viz.add(new Mesh(new CylinderGeometry(DRUM, DRUM, 0.05, 28), new MeshStandardMaterial({ color: 0xb9c1cf, metalness: 0.7, roughness: 0.3 })));
     const pull = viz.arrow('force', { scale: 0.0016, unit: 'N' }), effort = viz.twist('torque', { full: MOTOR, radius: 0.08 });
     const turnsGauge = hud.gauge({ label: 'Twist', unit: 'turns', min: 0, max: 24, digits: 1, color: 'signal' });
-    const needGauge = hud.gauge({ label: 'Motor effort', unit: '%', min: 0, max: 150, color: 'torque', goal: [0, 100] });
+    const needGauge = hud.gauge({ label: 'Effort needed', unit: '%', min: 0, max: 150, color: 'torque', goal: [0, 100] });
     const first = hold(2), second = hold(2);
-    let ctrl = 0, tied: keyof typeof STRING = 'drum', tension = 0, gain = 0, stuck = 0, stage = 0, held = 0, warned = false;
+    let ctrl = 0, tied: keyof typeof STRING = 'drum', tension = 0, gain = 0, stuck = 0, stage = 0, held = 0, warned = false, knotted = false;
 
     return {
       stage: () => stage,
@@ -99,7 +99,8 @@ export default defineChallenge({
         rotor.push(ctrl * MOTOR - tension * gain);
         if (rotor.pos < 0) rotor.push(-0.5 * rotor.pos - 0.004 * rotor.vel);
 
-        if (tied !== 'drum' && wide / length > KNOT) {
+        if (tied !== 'drum' && wide / length > KNOT && !knotted) {
+          knotted = true;
           viz.pop('Knot!', hook.pos, 'danger');
           fail('Too many turns: the strings tied a knot. Use less motor.');
         }
