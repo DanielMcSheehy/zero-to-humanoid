@@ -77,6 +77,7 @@ Meshes: `files: { 'hand.stl': () => import('./hand.stl?inline') }`; text files u
 - `step` and `frame` go on after a pass or a fail, so `balls[turn]` must not run past the end.
 - Create nothing in `step` and `frame`: no `new`, `v()`, arrays or closures. Reuse vectors made in `start`. Use `rng`: the proof rejects `Math.random()`.
 - Also in the context: `tell(text)` shows a line for a few seconds, `fail(reason)` ends the attempt, `hold(seconds)` makes a meter that fills while its argument is true and empties when it is not (call it once per step), `sfx('tap' | 'pop' | 'thud' | 'ding' | 'whoosh')`. The page plays the win and fail sounds.
+- `camera: { ..., follow: 'torso' }` slides the view along with that body, for a robot that walks or drives away. Frame its start place, and make the mat as long as its way.
 
 ## Controls
 

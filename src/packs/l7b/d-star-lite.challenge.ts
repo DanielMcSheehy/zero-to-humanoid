@@ -65,7 +65,7 @@ export default defineChallenge({
     const target = v(PARK.x, PARK.y, 0), box = { x: PARK.x, y: PARK.y, ...CRATE };
     joints[0].pos = servos[0].ctrl = PARK.x;
     joints[1].pos = servos[1].ctrl = PARK.y;
-    const covered: number[] = [];
+    const covered: number[] = [], hand = { x: PARK.x, y: PARK.y };
 
     /** Plan again because the `covered` cells changed. */
     const mapChanged = () => {
@@ -115,7 +115,16 @@ export default defineChallenge({
     let ready: { x: number; y: number }[] | null = null;
 
     const moveCrate = (dt: number) => {
-      const { value: hand } = controls.crate, reach = 1.3 * dt;
+      const { value: knob } = controls.crate, reach = 1.3 * dt;
+      // A crate let go near a gap goes exactly into it: a finger is not that precise.
+      hand.x = knob.x;
+      hand.y = knob.y;
+      for (let i = 0; i < WALLS.length; i++) {
+        const side = Math.sign(knob.y) * GAP;
+        if (Math.abs(knob.x - WALLS[i]) > 0.2 || Math.abs(knob.y - side) > 0.2) continue;
+        hand.x = WALLS[i];
+        hand.y = side;
+      }
       box.x = drone.pos.x;
       box.y = drone.pos.y;
       const away = Math.hypot(hand.x - box.x, hand.y - box.y) > 0.02;

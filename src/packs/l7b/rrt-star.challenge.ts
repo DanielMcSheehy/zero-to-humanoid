@@ -1,18 +1,19 @@
-import { Mesh, MeshBasicMaterial, RingGeometry } from 'three';
+import { CircleGeometry, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
 import { bench, defineChallenge, QUANTITY, v } from '@kit';
 import { Bars } from './l7b-plan-draw.ts';
-import { boxGeoms, distance, GridMap } from './l7b-plan-map.ts';
+import { distance, FREE, GridMap } from './l7b-plan-map.ts';
 import type { Box, Spot } from './l7b-plan-map.ts';
 import { Navigation, ROVER_RADIUS, roverBody, roverMotors } from './l7b-plan-rover.ts';
 import { Tree } from './l7b-plan-tree.ts';
 
 const HALF = { x: 1.1, y: 0.6 }; // half the size of the room
+/** The walls of the first trip. For the second one each slides to the other side of the room. */
 const WALLS: Box[] = [
   { x: -0.45, y: -0.3, hx: 0.1, hy: 0.3 }, { x: 0, y: 0.275, hx: 0.1, hy: 0.325 }, { x: 0.5, y: -0.25, hx: 0.1, hy: 0.35 },
 ];
 const START = { x: -0.9, y: -0.4 };
-/** `battery` is the longest path (m) that the rover can drive. The shortest there is: 2.9 m, then 2.7 m. */
-const TRIPS = [{ to: { x: 0.9, y: -0.4 }, battery: 3.3 }, { to: { x: -0.85, y: 0.45 }, battery: 3.05 }];
+/** `battery` is the longest path (m) that the rover can drive.. */
+const TRIPS = [{ to: { x: 0.9, y: -0.4 }, battery: 3.3 }, { to: { x: -0.85, y: 0.2 }, battery: 2.85 }];
 const POINTS = 8, REACH = 0.6; // new points per trip, and how far (m) a point can connect
 const BRANCH = 0.2;
 
@@ -49,16 +50,19 @@ export default defineChallenge({
     point: { type: 'handle', label: 'New point', at: [-0.75, 0.3, 0.02], x: [-1, 1], y: [-0.5, 0.5] },
     add: { type: 'tap', label: 'Add point', key: 'Space' },
   },
-  mjcf: bench(`<worldbody>${boxGeoms(WALLS, 0.07)}${roverBody(START, 90)}</worldbody><actuator>${roverMotors}</actuator>`),
+  mjcf: bench(`<worldbody>${WALLS.map(({ x, y, hx, hy }, i) =>
+    `<body name="wall${i}" mocap="true" pos="${x} ${y} .035"><geom type="box" size="${hx} ${hy} .035" material="sky"/></body>`).join('')}${roverBody(START, 90)}</worldbody><actuator>${roverMotors}</actuator>`),
   start({ sim, controls, viz, hud, ros, rng, tell, fail, sfx }) {
-    const nav = new Navigation({ sim, ros, map: new GridMap(44, 24, 0.05).fill(WALLS) }), { rover } = nav;
-    const tree = new Tree(WALLS, HALF, ROVER_RADIUS + 0.005), { nodes } = tree, { point, add } = controls;
+    const walls = WALLS.map((wall) => ({ ...wall })), blocks = WALLS.map((_, i) => sim.body(`wall${i}`)), place = v(0, 0, 0.035);
+    const map = new GridMap(44, 24, 0.05).fill(walls), nav = new Navigation({ sim, ros, map }), { rover } = nav;
+    const tree = new Tree(walls, HALF, ROVER_RADIUS + 0.005), { nodes } = tree, { point, add } = controls;
     const face = viz.face(sim.body('rover_head'), v(0, -0.012, 0.004), 0.027);
     const need = hud.gauge({ label: 'Battery needed', unit: '%', min: 0, max: 150, color: 'energy', digits: 0, goal: [0, 100] });
     const left = hud.gauge({ label: 'Points left', min: 0, max: POINTS, color: 'signal', digits: 0 });
     const branches = viz.add(new Bars(100, 'signal', 0.004, 0.005));
     const long = viz.add(new Bars(100, 'danger', 0.009, 0.01)), good = viz.add(new Bars(100, 'goal', 0.01, 0.012));
     const joins = viz.add(new Bars(100, 'goal', 0.004, 0.018)), hook = viz.add(new Bars(1, 'player', 0.006, 0.02));
+    const dot = viz.add(new Mesh(new CircleGeometry(0.06, 32), new MeshBasicMaterial({ color: QUANTITY.player, transparent: true, opacity: 0.6 })));
     const ring = viz.add(new Mesh(new RingGeometry(REACH - 0.006, REACH, 72),
       new MeshBasicMaterial({ color: QUANTITY.player, transparent: true, opacity: 0.8, depthWrite: false })));
     const zone = viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03));
@@ -115,17 +119,28 @@ export default defineChallenge({
 
     return {
       trip: () => trip, planning: () => trip < TRIPS.length && !nav.driving && nav.arrivals === arrivals,
-      step() {
+      step(dt) {
         nav.step();
+        let sliding = false;
+        for (let i = 0; i < walls.length; i++) {
+          const { x, y } = blocks[i].pos, left = walls[i].y - y;
+          if (Math.abs(left) < 1e-6) continue;
+          sliding = true;
+          blocks[i].place(place.setX(x).setY(y + Math.max(-0.7 * dt, Math.min(0.7 * dt, left))));
+        }
         if (nav.arrivals > arrivals) {
           arrivals = nav.arrivals;
           if (++trip < TRIPS.length) {
+            for (const wall of walls) wall.y = -wall.y;
+            map.data.fill(FREE);
+            map.fill(walls);
+            nav.publishMap();
             plan();
             face.mood = 'calm';
-            tell('A new trip and a new crooked tree.');
+            tell('The walls have moved: a new trip and a new crooked tree.');
           }
         }
-        const busy = ended || nav.driving || trip === TRIPS.length;
+        const busy = ended || sliding || nav.driving || trip === TRIPS.length;
         point.enabled = add.enabled = !busy;
         if (add.value && !busy) addPoint();
       },
@@ -134,11 +149,12 @@ export default defineChallenge({
         const idle = !ended && !nav.driving && trip < TRIPS.length, { value: spot } = point;
         left.set(points);
         if (trip < TRIPS.length) need.set((100 * nodes[goal].cost) / TRIPS[trip].battery);
-        ring.visible = joins.visible = hook.visible = idle;
+        ring.visible = dot.visible = joins.visible = hook.visible = idle;
         saves.visible = false;
         if (!idle) return;
         // What this point would do: the same two rules as in addPoint, but only drawn.
         ring.position.set(spot.x, spot.y, 0.004);
+        dot.position.set(spot.x, spot.y, 0.005);
         const via = tree.bestParent(spot, REACH);
         joins.wipe();
         hook.wipe();
@@ -151,7 +167,7 @@ export default defineChallenge({
           if (tree.shorter(i, spot, cost, REACH)) gain = Math.max(gain, nodes[i].cost - cost - distance(spot, nodes[i]));
         }
         saves.visible = gain > 0.005;
-        if (saves.visible) saves.number(-100 * gain, 'cm').at(spot, 0.09);
+        if (saves.visible) saves.number(-100 * gain, 'cm').at(spot, 0.2);
       },
     };
   },
@@ -159,13 +175,13 @@ export default defineChallenge({
     const { run, controls } = s;
     const corners = [
       [[-0.64, 0.1], [-0.26, 0.1], [-0.17, -0.15], [0.17, -0.15], [0.3, 0.2], [0.69, 0.2]],
-      [[0.7, 0.2], [0.3, 0.2], [0.18, -0.15], [-0.18, -0.15], [-0.27, 0.1]],
+      [[0.3, -0.2], [0.17, 0.15], [-0.17, 0.15], [-0.26, -0.1], [-0.64, -0.1]],
     ];
     s.say('The red path is too long for the battery.');
     yield s.wait(1.5);
     for (let trip = 0; trip < TRIPS.length; trip++) {
       yield s.until(() => run.trip() === trip && run.planning() && controls.add.enabled);
-      s.say(trip ? 'Again: a point at each corner.' : 'A point at a corner: neighbours switch to it if that is shorter.');
+      s.say(trip ? 'The walls have moved, so there are new corners.' : 'A point at a corner: neighbours switch to it if that is shorter.');
       for (const [x, y] of corners[trip]) {
         if (!run.planning()) break;
         yield s.set('point', [x, y, 0.02], 0.8);

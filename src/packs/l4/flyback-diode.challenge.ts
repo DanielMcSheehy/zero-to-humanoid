@@ -33,7 +33,7 @@ export default defineChallenge({
       <geom name="switch" type="box" size=".035 .02 .045" pos="${SWITCH_X} ${BACK} ${(WIRE + LOW) / 2}" material="graphite"/>
       <geom type="box" size=".035 .006 .06" pos="${SWITCH_X} ${BACK + 0.02} ${(WIRE + LOW) / 2 + 0.015}" material="steel"/>
       <body name="diode" pos="${MIDDLE} ${BACK} ${LOOP}">
-        <joint name="fit" type="slide" axis="0 -1 0" range="0 .3" armature=".1"/><joint name="flip" axis="0 1 0" armature=".001"/>
+        <joint name="fit" type="slide" axis="0 0 1" range="0 .3" armature=".1"/><joint name="flip" axis="0 1 0" armature=".001"/>
         <geom type="capsule" size=".005" fromto="-.085 0 0 .085 0 0" mass=".01" material="steel"/>
         <geom name="diode" type="cylinder" size=".026 .05" euler="0 90 0" mass=".05" material="graphite"/>
         <geom type="cylinder" size=".0275 .009" pos="-.03 0 0" euler="0 90 0" mass=".01" material="shell"/></body>
@@ -68,7 +68,7 @@ export default defineChallenge({
       step(dt) {
         const on = controls.magnet.value && !dead, way = controls.diode.value, { cup: goal, speed } = ROUNDS[Math.min(turn, 2)];
         controls.diode.enabled = !controls.magnet.value && amps < 0.05;
-        fit.ctrl = way === 'none' ? 0.2 : 0;
+        fit.ctrl = way === 'none' ? 0.12 : 0;
         flip.ctrl = way === 'right' ? Math.PI : 0;
         // On, the current climbs towards V / R. Off, it can only fade through the diode.
         if (on) amps += (CELL / OHMS - amps) * dt / FADE;

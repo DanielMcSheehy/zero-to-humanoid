@@ -79,6 +79,8 @@ export class Pointer {
     this.solid = meshes.filter((m): m is NonNullable<typeof m> => m !== undefined && (!m.material.transparent || this.owner.has(m)));
   }
 
+  get holding(): boolean { return this.held !== undefined; }
+
   /** Lights up one thing, for a focused or hovered chip in the panel. */
   point(control: string | undefined, body?: string): void {
     this.pointed = control === undefined ? undefined : this.movables.find((m) => m.control === control && m.body === body);
