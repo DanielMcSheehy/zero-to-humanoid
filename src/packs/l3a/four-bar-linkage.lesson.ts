@@ -32,13 +32,14 @@ function wiper(turn: number): { a: P; b: P } {
   return { a, b: [x, -y] }; // the joint above the line between the pins
 }
 
-const LOW = -0.1, AWAY = 0.24; // where the pin of step 3 starts: height and distance from the motor
+const FAR = 0.36; // where the pin of step 3 starts, in metres from the motor
 
 export default defineLesson({
   symbols: {
     a: { name: 'crank to pin', color: 'signal', unit: 'cm', times: 100, digits: 1 },
     b: { name: 'pin to foot', color: 'velocity', unit: 'cm', times: 100, digits: 1 },
     c: { name: 'long rod', unit: 'cm', times: 100 },
+    gap: { name: 'gap', color: 'signal', unit: 'cm', times: 100 },
   },
 
   steps: [
@@ -94,24 +95,23 @@ export default defineLesson({
       },
     },
     {
-      say: 'Let one bar run on, and its end draws a {velocity:path}. Move the pin: the path does not just shift, it bends into a new shape.',
-      alt: 'A leg with a motor, a yellow pin and a foot that draws a closed blue curve. When the pin moves up, the curve leaves the dashed copy of the old one and tips over.',
+      say: 'Let one bar run on, and its end draws a {velocity:path}. Now change one length, the {gap:gap}. The path gets a whole new shape.',
+      alt: 'A leg with a motor, a yellow pin and a foot that draws a closed blue curve. Pin far from the motor: a small round curve. Pin close to it: a long flat one, quite unlike the dashed copy that is only shifted.',
       seconds: 5,
       still: 1.6,
-      drag: { h: { label: 'Pin height', min: -0.12, max: 0.13, value: LOW, step: 0.01, unit: 'cm', times: 100, at: ({ h }) => [-3 + AWAY * 12.6, 2.8 + h * 12.6] } },
-      draw(p, t, { h }) {
-        const pin: P = [AWAY, h], pose = leg((t / 5) * 2 * TAU, pin), now = path(pin);
+      drag: { gap: { label: 'Gap between the pins', min: 0.14, max: 0.36, value: FAR, step: 0.01, at: ({ gap }) => [-1.9 + gap * 12.4, 2.4] } },
+      draw(p, t, { gap }) {
+        const pin: P = [gap, 0], pose = leg((t / 5) * 2 * TAU, pin), now = path(pin);
         p.mat();
-        const on = (at: P): P => [-3 + at[0] * 12.6, 2.8 + at[1] * 12.6];
-        const moved = path([AWAY, LOW]).map(([x, y]): P => on([x, y + h - LOW]));
+        const on = (at: P): P => [-1.9 + at[0] * 12.4, 2.4 + at[1] * 12.4];
         p.line(now.map(on), 'velocity', { width: 0.17 });
-        if (Math.abs(h - LOW) > 0.025) {
-          p.line(moved, 'white', { width: 0.1, dash: true });
-          const [x, y] = moved[62];
-          p.label('only shifted', x, y - 0.1, 'danger', 'down');
+        if (FAR - gap > 0.025) {
+          p.line(path([FAR, 0]).map(([x, y]): P => on([x + gap - FAR, y])), 'white', { width: 0.1, dash: true });
+          p.label('only shifted', ...on([gap + 0.05, -0.25]), 'danger', 'right');
         }
-        drawLeg(p, -3, 2.8, 12.6, pose, pin);
-        p.label('real path', ...on(now[36]), 'velocity', 'left');
+        p.line([on([0, 0]), on(pin)], 'signal', { width: 0.12, dash: true });
+        drawLeg(p, -1.9, 2.4, 12.4, pose, pin);
+        p.label('real path', ...on([gap, -0.49]), 'velocity', 'down');
       },
     },
     {
@@ -182,5 +182,5 @@ export default defineLesson({
     every: 0.3,
     say: ({ gap }) => `The pin is {signal:${num(100 * gap, 1)} cm} from the motor.`,
   },
-  won: ({ up }) => `You left the motor and the rods alone. Moving one pin ${num(100 * up)} cm up changed the angles all the way round, so the same foot drew a new {velocity:path}.`,
+  won: ({ gap1, gap2, tip }) => `Same motor, same rods. You only moved a pin: the {gap:gap} went from ${num(100 * gap1)} to ${num(100 * gap2)} cm and tipped by ${num(tip / DEG)}°. So the {velocity:path} got a new shape, and tipped with it.`,
 });

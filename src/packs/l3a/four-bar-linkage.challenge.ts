@@ -73,7 +73,7 @@ export default defineChallenge({
     const distance = hud.gauge({ label: 'Motor to pin', unit: 'cm', min: 0, max: 40, color: 'signal', digits: 1 });
     const last = [-99, -99, -99]; // the crank angle at which the foot was last in each ring
     sim.actuator('motor').ctrl = SPEED;
-    const heights = [0, 0]; // m, where the pin was when each step was right
+    const gaps = [0, 0], tips = [0, 0]; // from the motor to the pin when each step was right: metres, and radians above level
     let round = 0, since = 0;
 
     return {
@@ -97,7 +97,8 @@ export default defineChallenge({
         if (angle - since < TURN) return; // every ring, and then all of them once more
         viz.pop(STEPS[round].text, rings[1].pos, 'goal');
         sfx('ding');
-        heights[round] = pin.pos.z;
+        gaps[round] = hip.distanceTo(knob);
+        tips[round] = Math.atan2(knob.z - hip.z, knob.x - hip.x);
         round++;
         since = angle;
         last.fill(-99);
@@ -111,7 +112,9 @@ export default defineChallenge({
         n.b = foot.pos.distanceTo(pin.pos);
         n.c = 2 * ROD;
         n.gap = hip.distanceTo(knob);
-        n.up = heights[1] - heights[0];
+        n.gap1 = gaps[0];
+        n.gap2 = gaps[1];
+        n.tip = tips[1] - tips[0];
       },
       frame() {
         let hits = 0;
