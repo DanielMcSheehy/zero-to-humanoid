@@ -25,7 +25,7 @@ const robot = (name: string, x: number, angle: number, look: string, weights: re
     <joint name="${name}" axis="0 0 1" armature=".004" damping=".002"/>
     <geom type="cylinder" size=".07 .075" pos="0 0 -.09" mass=".5" material="${look}"/>
     <geom type="capsule" size=".01" fromto="0 0 0 ${REACH - 0.02} 0 0" mass=".05" material="steel"/>
-    <geom name="${name}_palm" type="box" size=".02 .012 .05" pos="${REACH} 0 .01" mass=".03" contype="1" conaffinity="1" material="${look}"/>
+    <geom name="${name}_palm" type="box" size=".025 .017 .05" pos="${REACH} 0 .01" mass=".03" contype="1" conaffinity="1" material="${look}"/>
     ${weights.map((w) => `<body name="${w}"><joint name="${w}" type="slide" axis="1 0 0" range="0 .45"/>
       <geom type="cylinder" size=".045 .022" euler="0 90 0" mass="1" material="${w === 'mine' ? 'player' : 'iron'}"/></body>`).join('')}
   </body>`;
@@ -111,9 +111,9 @@ export default defineChallenge({
           return;
         }
 
-        // Turn slowly back to the start and hold still there.
+        // Turn slowly back to the start and hold still there. The partner goes last, or the hands would block each other.
         for (let i = 0; i < 2; i++) {
-          const speed = state === 'back' && t < 0.5 ? 0 : Math.max(-2.6, Math.min(2.6, -5 * arms[i].pos));
+          const speed = state === 'back' && (t < 0.5 || (i === 1 && arms[0].pos > SWEEP - 0.5)) ? 0 : Math.max(-2.6, Math.min(2.6, -5 * arms[i].pos));
           arms[i].push(8 * inertia(i) * (speed - arms[i].vel));
         }
         if (state === 'back' && t > 0.8 && Math.abs(arms[0].pos) + Math.abs(arms[1].pos) < 0.02) {

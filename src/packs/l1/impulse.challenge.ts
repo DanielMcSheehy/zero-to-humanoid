@@ -1,8 +1,8 @@
 import { bench, defineChallenge, v } from '@kit';
 
 /** Eggs in the order they come: the height (m) of the tube that drops them. */
-const EGGS = [0.92, 1.02, 1.12] as const;
-const KG = 0.3, LIMIT = 7; // mass of an egg, and the force (N) that breaks it
+const EGGS = [1, 1.08, 1.16] as const;
+const KG = 0.3, LIMIT = 9; // mass of an egg, and the force (N) that breaks it
 const LOW = 0.2, HIGH = 0.8; // reach of the tray
 const TRAY_SPEED = 2.2; // m/s
 const FOLLOW = 0.08; // seconds that the tray lags behind the hand
@@ -12,11 +12,11 @@ const R = 0.045;
 
 export default defineChallenge({
   hook: 'Hold the tray still and the egg breaks. Can you catch it softly?',
-  goal: 'Catch three eggs, each from higher up. Never press harder than 7 N.',
+  goal: 'Catch three eggs, each from higher up. Never press harder than 9 N.',
   why: 'A robot bends its knees when it lands: the same stop, spread over more time, needs less force.',
-  hints: ['Start high. Move the tray down together with the egg.', 'Slow down bit by bit. A sudden stop is a big force.', 'Start to move down just before the egg arrives, at least half as fast as the egg.'],
-  simplified: 'The egg does not really shatter: it counts as broken as soon as the force passes 7 N.',
-  camera: { from: [0, -2.5, 0.95], look: [0, 0, 0.6] },
+  hints: ['Start high. Move the tray down together with the egg.', 'Slow down bit by bit. A sudden stop is a big force.', 'Start down just before the egg arrives, half as fast as the egg. Slow motion helps.'],
+  simplified: 'The egg does not really shatter: it counts as broken as soon as the force passes 9 N.',
+  camera: { from: [0, -2.1, 0.9], look: [0, 0, 0.62] },
   mat: { size: [1.6, 1] },
   controls: {
     tray: { type: 'handle', label: 'Tray', at: [0.2, -0.1, 0.4], z: [LOW, HIGH], geoms: ['tray', 'rim_l', 'rim_r'] },
@@ -62,7 +62,7 @@ export default defineChallenge({
     const arms = [-1, 1].map((side) => ({ side, upper: viz.line('signal', { width: 0.012 }), fore: viz.line('signal', { width: 0.012 }) }));
     const a = v(0, 0, 0), b = v(0, 0, 0), c = v(0, 0, 0), up = v(0, 0, 0), at = v(0, 0, 0), tubeAt = v(0, 0, EGGS[0]);
     const zero = EGGS[0] + 0.07; // height of the egg when its joint reads 0
-    let turn = 0, t = 0, force = 0, given = 0, calm = 0, caught = false, peak = 0;
+    let turn = 0, t = 0, force = 0, given = 0, calm = 0, caught = false, peak = 0, landed = 0;
     let phase: 'ready' | 'count' | 'fall' | 'broken' | 'saved' = 'ready';
 
     servo.ctrl = trayJoint.pos = knob.value.z;
@@ -103,6 +103,7 @@ export default defineChallenge({
           peak = Math.max(peak, force);
           if (force > 0 && !caught) {
             caught = true;
+            landed = t;
             sfx('tap');
           }
           if (force > LIMIT || eggBody.pos.z < 0.07) {
@@ -114,7 +115,9 @@ export default defineChallenge({
             viz.puff(eggBody.pos, undefined, { count: 16, size: 0.03, spread: 1 });
             viz.tint('egg', 0xd8a13a);
             face.mood = 'dizzy';
-            tell(Math.abs(trayJoint.vel) < 0.15 ? 'The tray stood still: all the stopping happened in one moment.' : 'Stopped too suddenly. Give way for longer.');
+            tell(trayJoint.pos < LOW + 0.04 ? 'The tray was already down: nowhere left to give way. Start later.'
+              : Math.abs(trayJoint.vel) < 0.15 ? 'The tray stood still: all the stopping happened in one moment.'
+                : t - landed < 0.1 ? 'The tray was still too slow when the egg landed. Start a bit earlier.' : 'Stopped too suddenly. Give way for longer.');
             return;
           }
           calm = caught && force > 0 && Math.abs(egg.vel) < 0.04 ? calm + dt : 0;

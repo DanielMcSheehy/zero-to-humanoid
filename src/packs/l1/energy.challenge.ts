@@ -1,7 +1,7 @@
 import { CylinderGeometry, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { bench, defineChallenge, heat, QUANTITY, v } from '@kit';
 
-const FULL = 24; // J in the battery
+const FULL = 40; // J in the battery
 const KG = 2, CRATE = 1; // the robot, and what it carries home
 const MAX = 20; // N, the motor
 const LOSS = 0.012; // W per N²: the motor's heat grows with the square of its force
@@ -39,7 +39,7 @@ export default defineChallenge({
   hook: 'One small battery, two hills, and you have to come back.',
   goal: 'Fetch the crate on the right and bring it home on one charge.',
   why: 'Every joule in the battery ends up as motion, height or heat. Less heat means a longer day for the robot.',
-  hints: ['Full power makes mostly heat. Push only as hard as the hill needs.', 'Let it roll down by itself.', 'Pull the slider back downhill: the motor charges the battery.'],
+  hints: ['Full power makes mostly heat. Push only as hard as the hill needs.', 'About 10 N is enough on the way out, 13 N with the crate. Downhill: 0 N.', 'Pull the slider back downhill: the motor charges the battery.'],
   simplified: 'Motor heat and charging are computed by a formula. MuJoCo moves the cart along the track.',
   camera: { from: [0, -2.6, 1.05], look: [0, 0, 0.27] },
   mat: { size: [2.3, 0.9] },
