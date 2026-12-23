@@ -84,4 +84,8 @@ To see it, open the example `#/play/ros`, or press *ROS 2* in a challenge that u
 - [three.js](https://threejs.org): MIT
 - [Fredoka](https://github.com/hafontia/Fredoka-One) and [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) fonts: SIL Open Font License 1.1
 
-Every build carries the full licence texts in `licenses.txt`. The robots, scenes and sounds are made in code for this game. The code of this repository itself has no licence yet.
+Every build carries the full licence texts in `licenses.txt`. The robots, scenes and sounds are made in code for this game.
+
+## License
+
+No license is granted for this repository yet.
