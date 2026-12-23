@@ -12,17 +12,19 @@ const STOPS = [
 ] as const;
 const COMPASS = v(-0.52, 0, 0.42); // where the two arrows for down start
 // The elbow never gets straight: a hand cannot push a straight arm back in.
-const model = planarArm({ home: [40, -70], limits: [[-170, 170], [-150, -30]] });
+const model = planarArm({ home: [40, -70], limits: [[-170, 170], [-150, -30]],
+  tool: { body: '<geom type="capsule" fromto="0 0 0 0 0 .04" size=".012" mass=".02" material="steel"/><geom type="sphere" pos="0 0 .05" size=".032" mass=".02" material="player"/>', tip: [0, 0, 0.05] },
+});
 
 export default defineChallenge({
   hook: 'This arm can float in every pose. If it knows which way is down.',
   goal: 'Guide the hand into each green ball and let go. It must float there.',
   why: 'Arms on walls, ceilings and walking robots add this torque all the time. A wrong mounting angle makes them drift.',
   hints: ['One fixed torque fits one pose only. Let the motors use the joint angles.', 'When the base tilts, turn the dark arrow until it lies on the orange one.', 'Base angle: 0° for the first two balls, then 35°, then -40°.'],
-  camera: { from: [0, -2.3, 0.95], look: [0, 0, 0.55] },
-  mat: { size: [1.4, 0.8] },
+  camera: { from: [-0.02, -2, 0.9], look: [0, 0, 0.55] },
+  mat: { size: [1.2, 0.7] },
   controls: {
-    hand: { type: 'grab', label: 'Guide', bodies: { arm_mount: 'Robot hand' }, maxForce: 6, arrowScale: 0.02 },
+    hand: { type: 'grab', label: 'Guide', bodies: { arm_mount: 'Robot hand' }, maxForce: 6, arrowScale: 0.05 },
     motors: { type: 'choice', label: 'Motor torque', options: { off: 'Off', fixed: 'Fixed', angles: 'From joint angles' }, value: 'off' },
     base: { type: 'slider', label: 'Base angle in model', min: -60, max: 60, value: 0, step: 1, unit: '°', keys: ['ArrowLeft', 'ArrowRight'] },
   },
@@ -54,7 +56,7 @@ export default defineChallenge({
     const links = [sim.body('arm_link1'), sim.body('arm_link2')];
     const lean = sim.joint('lean'), leaning = sim.actuator('lean');
     const face = viz.face(sim.body('arm_base'), v(...model.face), 0.04);
-    const ball = viz.zone('ball', v(0.05, 0, 0), STOPS[0].at);
+    const ball = viz.zone('ball', v(0.055, 0, 0), STOPS[0].at);
     const real = viz.arrow('force', { scale: 1, width: 0.012 }), thought = viz.arrow('signal', { scale: 1, width: 0.009 });
     viz.label('gravity', 'force').at(COMPASS, 0.06);
     const thoughtText = viz.label('model', 'signal');

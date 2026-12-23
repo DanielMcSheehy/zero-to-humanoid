@@ -23,8 +23,8 @@ export default defineChallenge({
   goal: 'Press each red spot with its number of newtons, until all three are green.',
   why: 'Robots that sand, wipe or massage must hold a push, although the surface is never exactly where they think.',
   hints: ['Holding a height presses harder each time the bear breathes in.', 'Switch on force control and set the push. The hand then rides up and down.', 'Set 8 N, 20 N and 13 N. Stay on each spot for three seconds.'],
-  camera: { from: [0.08, -1.95, 0.85], look: [0.08, 0, 0.3] },
-  mat: { size: [1.3, 0.7] },
+  camera: { from: [0.08, -1.7, 0.8], look: [0.08, 0, 0.3] },
+  mat: { size: [1.2, 0.6] },
   controls: {
     hand: { type: 'handle', label: 'Hand', at: [SPOTS[0].x, -0.09, 0.45], x: [-0.12, 0.32], z: [0.2, 0.55] },
     force: { type: 'toggle', label: 'Force control', key: 'KeyF' },
