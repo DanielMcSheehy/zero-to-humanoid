@@ -2,7 +2,7 @@ import { BoxGeometry, Euler, Group, Mesh, MeshStandardMaterial, Quaternion } fro
 import { bench, defineChallenge, QUANTITY, v } from '@kit';
 import { BalanceView, RobotFace, humanoid } from '../../kits/legged/index.ts';
 import { clamp } from '../../kits/legged/robot.ts';
-import { BodyRobot } from './l9-body-robot.ts';
+import { BodyRobot, Cheer } from './l9-body-robot.ts';
 
 const RAD = Math.PI / 180;
 /** Degrees by which the chip sits crooked on the trunk, forward and to the left: first as built, then after the hit. */
@@ -34,7 +34,7 @@ export default defineChallenge({
     <body name="ball" pos="${POST.x} ${POST.y} ${BALL.z}"><freejoint/><geom name="ball" type="sphere" size=".08" mass="${BALL.mass}" contype="1" condim="6" friction=".8 .01 .004" material="rose"/></body>
   </worldbody>`),
   start({ sim, controls, viz, hud, fail, tell, sfx, hold }) {
-    const robot = new BodyRobot(sim), face = new RobotFace(viz, robot);
+    const robot = new BodyRobot(sim), cheer = new Cheer(robot), face = new RobotFace(viz, robot);
     const balance = new BalanceView(viz, robot, { pressure: false });
     const ball = sim.body('ball'), post = v(POST.x, POST.y, BALL.z), still = new Quaternion(), upright = hold(1.2);
     const plot = hud.plot({ label: 'Real lean of the trunk', unit: '°', min: -12, max: 12, seconds: 6, goal: [-FINE, FINE], lines: [{ label: 'forward', color: 'signal' }, { label: 'right', color: 'velocity' }] });
@@ -77,6 +77,7 @@ export default defineChallenge({
         error.forward = (fault.forward + controls.forward.value) * RAD;
         error.side = (fault.side - controls.side.value) * RAD;
         robot.command.forward = robot.command.side = robot.command.turn = 0;
+        if (round === 2) cheer.step(dt);
         robot.step();
         // What the trunk really does, in its own directions.
         dir.set(0, 0, 1).applyQuaternion(robot.trunk.quat);

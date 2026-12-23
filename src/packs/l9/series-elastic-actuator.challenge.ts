@@ -9,7 +9,7 @@ const BAND = 9; // N, more or less
 const OUCH = 110; // N
 const BREATH = 3.2; // seconds
 /** Wanted force in newtons, and how far the back goes up and down with each breath, in metres. */
-const ROUNDS = [{ want: 30, breath: 0.018 }, { want: 48, breath: 0.05 }] as const;
+const ROUNDS = [{ want: 30, breath: 0.018 }, { want: 48, breath: 0.042 }] as const;
 
 export default defineChallenge({
   hook: 'A strong motor with stiff gears gives a terrible massage.',
@@ -87,7 +87,7 @@ export default defineChallenge({
     /** One whole breath without a change: say what is wrong. */
     const advise = () => {
       const { want } = ROUNDS[turn];
-      if (high - low > 2 * BAND) tell('Each breath changes the force too much. A softer spring evens it out.');
+      if (high - low > 1.3 * BAND) tell('Each breath changes the force too much. A softer spring evens it out.');
       else if (high < want + BAND && motor.value > 72) tell('The motor is at its end and this spring still gives too little. A bit stiffer.');
       else if (low < want - BAND) tell(high < 1 ? 'Not touching yet. Turn the motor further down.' : 'Too light. Turn the motor further to twist the spring more.');
       else if (high > want + BAND) tell('Too hard. Turn the motor back a little.');
@@ -127,9 +127,11 @@ export default defineChallenge({
         const now = motor.value + spring.value;
         if (now !== before || Math.abs(motor.value * DEG - servo.ctrl) > 0.02) { before = now; still = 0; low = 999; high = 0; }
         still += dt;
-        low = Math.min(low, real);
-        high = Math.max(high, real);
-        if (still > BREATH + 0.3 && motor.value > -20) { advise(); still = -2; low = 999; high = 0; }
+        if (still > 0.5) { // the jump of the change itself does not count
+          low = Math.min(low, real);
+          high = Math.max(high, real);
+        }
+        if (still > BREATH + 0.5 && share === 0 && motor.value > -20) { advise(); still = -2; low = 999; high = 0; }
       },
       progress: () => (turn + share) / ROUNDS.length,
       frame() {

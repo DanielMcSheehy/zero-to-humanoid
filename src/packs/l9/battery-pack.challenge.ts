@@ -2,14 +2,14 @@ import { BoxGeometry, Mesh, MeshStandardMaterial } from 'three';
 import { bench, defineChallenge, QUANTITY, v } from '@kit';
 import { MotorHeat, RobotFace, humanoid } from '../../kits/legged/index.ts';
 import { clamp } from '../../kits/legged/robot.ts';
-import { BodyRobot } from './l9-body-robot.ts';
+import { BodyRobot, Cheer } from './l9-body-robot.ts';
 
 const RING = 0.7, SPEED = 0.5; // metres, m/s
 const FULL = 2 * Math.PI;
 /** Two jobs: a heavy crate once round, and a small one twice round. */
-const JOBS = [{ crate: 15, laps: 1 }, { crate: 2, laps: 2 }] as const;
+const JOBS = [{ crate: 12, laps: 1 }, { crate: 2, laps: 2 }] as const;
 const MOST = 24; // kg of battery
-const JOULES = 450; // that one kilogram of battery holds
+const JOULES = 370; // that one kilogram of battery holds
 const COMPUTER = 60; // W, also while the robot stands
 const KNEE = 90; // N·m, the most that these knee motors give
 /** Half sizes of 1 kg: the battery grows upwards on the back, the crate on the belly. */
@@ -28,7 +28,7 @@ export default defineChallenge({
   hints: [
     'Too small, and it runs empty on the way. Too big, and the knees give in.',
     'The heavy crate leaves little room: a small battery, just enough for one round.',
-    'First 5 kg with the heavy crate. Then about 10 kg for the two rounds.',
+    'First 6 kg with the heavy crate. Then about 12 kg for the two rounds.',
   ],
   simplified: 'The battery holds over a thousand times less than a real one, to empty in seconds. The robot knows its own state exactly.',
   camera: { from: [0, -3.3, 1.7], look: [0, 0, 0.54] },
@@ -39,7 +39,7 @@ export default defineChallenge({
   },
   mjcf: bench(MODEL),
   start({ sim, controls, viz, hud, fail, tell, sfx }) {
-    const robot = new BodyRobot(sim), face = new RobotFace(viz, robot), motors = new MotorHeat(viz, robot);
+    const robot = new BodyRobot(sim), cheer = new Cheer(robot), face = new RobotFace(viz, robot), motors = new MotorHeat(viz, robot);
     const knees = [robot.motor('left_knee'), robot.motor('right_knee')];
     for (const knee of knees) knee.limit = KNEE;
     const pack = sim.body('pack'), crate = sim.body('crate'), half = v(0, 0, 0);
@@ -50,7 +50,7 @@ export default defineChallenge({
     const gauge = hud.gauge({ label: 'Charge left', unit: '%', min: 0, max: 100, digits: 0, color: 'electric' });
     const plot = hud.plot({ label: 'Knee torque', unit: 'N m', min: 0, max: 100, seconds: 5, lines: [{ label: 'left', color: 'torque' }, { label: 'right', color: 'signal' }], goal: [0, KNEE] });
     const spot = v(0, 0, 0), up = v(0, 0, 0);
-    let job = 0, kg = 1, crateKg: number = JOBS[0].crate, joules = kg * JOULES, walked = 0, last = -Math.PI / 2, over = false, rest = 0;
+    let job = 0, kg = 1, crateKg: number = JOBS[0].crate, joules = kg * JOULES, walked = 0, strained = 0, last = -Math.PI / 2, over = false, rest = 0;
 
     const weigh = () => {
       half.set(CELL.x, CELL.y, CELL.z * kg);
@@ -82,18 +82,22 @@ export default defineChallenge({
         command.forward = go ? SPEED : 0;
         command.turn = go ? SPEED / RING + 0.8 * Math.atan2(Math.sin(along), Math.cos(along)) : 0;
         command.side = go ? clamp(Math.hypot(com.x, com.y) - RING, 0.15) : 0;
+        if (job === JOBS.length) cheer.step(dt);
         robot.step();
         plot.push(Math.abs(knees[0].torque), Math.abs(knees[1].torque));
         if (over || job === JOBS.length) return;
         if (walked > 0.05) {
           joules -= (robot.watts + COMPUTER) * dt;
+          const full = Math.max(Math.abs(knees[0].torque), Math.abs(knees[1].torque)) > KNEE - 1;
+          strained += ((full ? 1 : 0) - strained) * (dt / 3);
           trail.add(spot.copy(com).setZ(0.01), dt);
         }
         if (joules <= 0) {
           over = true;
           robot.powered = false;
           sfx('whoosh');
-          fail(`Empty after ${(walked / FULL).toFixed(1)} rounds. It needs more battery.`);
+          // Knees at their limit most of the time: it stumbled around, and more battery makes that worse.
+          fail(strained > 0.4 ? `It stumbled until it was empty: ${(kg + crateKg).toFixed(0)} kg is too much for the knees.` : `Empty after ${(walked / FULL).toFixed(1)} rounds. It needs more battery.`);
         } else if (robot.fallen) {
           over = true;
           fail(`${(kg + crateKg).toFixed(0)} kg on its back and belly: too much for the knees.`);
@@ -101,7 +105,7 @@ export default defineChallenge({
           job++;
           sfx('ding');
           viz.pop('Delivered', robot.head.pos, 'goal');
-          walked = 0;
+          walked = strained = 0;
           rest = 1;
           joules = kg * JOULES;
           trail.clear();
@@ -122,7 +126,7 @@ export default defineChallenge({
         load.quaternion.copy(crate.quat);
         load.scale.set(2 * CRATE.x, 2 * CRATE.y, 2 * CRATE.z * crateKg);
         packLabel.text = `Battery ${kg.toFixed(1)} kg, crate ${crateKg.toFixed(0)} kg`;
-        packLabel.at(robot.head.pos, 0.3);
+        packLabel.at(robot.head.pos, 0.42);
         home.fill = job < JOBS.length ? Math.max(0, walked / (JOBS[job].laps * FULL)) : 1;
         gauge.set(100 * share);
         motors.update();
@@ -134,12 +138,12 @@ export default defineChallenge({
   },
   *solution(s) {
     s.say('A heavy crate and a short way: just enough battery.');
-    yield s.set('battery', 5, 1);
+    yield s.set('battery', 6, 1);
     yield s.wait(0.6);
     yield s.hold('walk', () => s.run.job() === 1);
     s.say('A light crate leaves room for a bigger battery.');
     yield s.until(() => s.controls.battery.enabled);
-    yield s.set('battery', 10, 1);
+    yield s.set('battery', 12, 1);
     yield s.wait(0.8);
     s.say('Heavier, so each round costs more. It still lasts for two.');
     yield s.hold('walk', 10);
