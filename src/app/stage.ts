@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, CircleGeometry, Color, DirectionalLight, ExtrudeGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping,
+  CanvasTexture, CircleGeometry, Color, DirectionalLight, ExtrudeGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, Shape, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import type { BufferGeometry, Material, Object3D, Texture } from 'three';
@@ -12,7 +12,7 @@ import { reducedMotion } from './dom.ts';
 export interface StageView {
   /** What to draw. The stage never disposes it. */
   root: Object3D;
-  camera: { from: Point; look: Point; fov?: number };
+  camera: { from: Point; look: Point; fov?: number; follow?: string };
   /** Cutting mat with its top at z = 0. Leave out for none. Sizes in metres. */
   mat?: { size: readonly [x: number, y: number]; grid?: number };
   /** Colour of the mat, from LEVEL_COLOR. The backdrop is a pale tint of it. */
@@ -26,9 +26,14 @@ export interface Insets { top: number; right: number; bottom: number; left: numb
 
 const WHITE = new Color(0xffffff);
 const MAT_THICKNESS = 0.014;
-/** The framing of a challenge holds down to this shape; narrower screens zoom out instead of cropping. */
-const MIN_ASPECT = 1.45;
+/**
+ * The framing of a challenge holds down to this shape; narrower screens zoom out instead of cropping.
+ * A scene that is taller than wide holds down to a square, which leaves it some room to move sideways.
+ */
+const MIN_ASPECT = 1.45, MIN_ASPECT_TALL = 1;
 const SLOW_MS = 21, WATCH_MS = 1000, LEAST_RATIO = 0.6;
+
+const FOLLOW_S = 0.45; // how far behind the view follows a body: long enough to smooth out the sway of a walk
 
 /** Owns the only WebGL context of the app. Screens borrow the canvas with `show` and give it back with `clear`. */
 export class Stage {
@@ -50,7 +55,13 @@ export class Stage {
   private view: StageView | undefined;
   private props: Object3D[] = [];
   private fov = 40;
+  private minAspect = MIN_ASPECT;
   private reach = 2;
+  /** How far the view has slid along with what it follows. */
+  private readonly slid = new Vector3();
+  /** The part of the scene that has shadows: its radius, and how far it has slid. It moves in steps, or shadow edges would shimmer. */
+  private lit = 2;
+  private readonly litSlid = new Vector3();
   private ratio = 1;
   private lastFrame = 0;
   private readonly speed = { ms: 0, frames: 0, warmup: true, settled: false, mean: 0, ratio: 1 };
@@ -111,12 +122,15 @@ export class Stage {
     this.scene.add(view.root);
 
     this.fov = view.camera.fov ?? 40;
+    this.minAspect = MIN_ASPECT;
+    this.slid.set(0, 0, 0);
     this.resetCamera();
     const distance = this.camera.position.distanceTo(this.orbit.target);
     this.camera.near = distance * 0.02;
     this.camera.far = distance * 40;
     this.reach = mat ? Math.hypot(...mat.size) / 2 : distance * 0.45;
-    this.placeSun(mat ? 0 : view.camera.look[0], mat ? 0 : view.camera.look[1]);
+    this.lit = view.camera.follow === undefined ? this.reach : Math.min(this.reach, distance * 0.9); // sharp shadows on a long mat
+    this.placeSun();
 
     if (mat) this.props.push(...cuttingMat(mat.size, mat.grid ?? 0.1, levelColor));
     this.props.push(...backdrop(this.reach, background === undefined, mat ? -MAT_THICKNESS : 0));
@@ -148,10 +162,51 @@ export class Stage {
     const { from, look } = this.view.camera;
     this.orbit.enableDamping = false; // drops the remaining swing
     this.orbit.update();
-    this.orbit.target.set(...look);
-    this.camera.position.set(...from);
+    this.orbit.target.set(...look).add(this.slid);
+    this.camera.position.set(...from).add(this.slid);
     this.orbit.update();
     this.orbit.enableDamping = !reducedMotion();
+  }
+
+  /** Frames a scene by its shape, once it stands in its first view: the things in `root`, and other points it needs. */
+  measure(root: Object3D, points: readonly Vector3[]): void {
+    const { from, look } = this.view!.camera, camera = new PerspectiveCamera(this.fov, 1), at = new Vector3();
+    camera.up.set(0, 0, 1);
+    camera.position.set(...from);
+    camera.lookAt(...look);
+    camera.updateMatrixWorld();
+    let wide = 0, low = 1, high = -1;
+    const add = (point: Vector3) => {
+      const { x, y, z } = point.project(camera);
+      if (z > 1) return; // behind the viewer
+      wide = Math.max(wide, Math.abs(x));
+      low = Math.max(-1, Math.min(low, y));
+      high = Math.min(1, Math.max(high, y));
+    };
+    for (const point of points) add(at.copy(point));
+    root.updateMatrixWorld(true);
+    root.traverseVisible((o) => {
+      if (!(o instanceof Mesh) || o instanceof InstancedMesh) return;
+      const geometry = o.geometry as BufferGeometry;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      const { min, max } = geometry.boundingBox!;
+      if (min.x <= max.x) for (let k = 0; k < 8; k++) add(at.set(k & 1 ? max.x : min.x, k & 2 ? max.y : min.y, k & 4 ? max.z : min.z).applyMatrix4(o.matrixWorld));
+    });
+    if ((high - low) / 2 > wide) this.minAspect = MIN_ASPECT_TALL;
+    this.frame();
+  }
+
+  /**
+   * Slides the view towards `x`, `y` metres from its first place, `dt` seconds after the last call. The player's own
+   * angle and zoom stay. With reduced motion it does not glide: it cuts to the new place when that is far enough away.
+   */
+  follow(x: number, y: number, dt: number): void {
+    const { slid, orbit, camera } = this, dx = x - slid.x, dy = y - slid.y;
+    let k = 1 - Math.exp(-dt / FOLLOW_S);
+    if (reducedMotion()) k = dt === Infinity || Math.hypot(dx, dy) > camera.position.distanceTo(orbit.target) * 0.25 ? 1 : 0;
+    this.corner.set(dx * k, dy * k, 0);
+    for (const point of [slid, camera.position, orbit.target, orbit.cursor]) point.add(this.corner);
+    if (slid.distanceTo(this.litSlid) > this.lit * 0.2) this.placeSun();
   }
 
   /** Turns the camera by angles in radians and moves it closer or away: the keyboard's way to orbit. */
@@ -165,11 +220,11 @@ export class Stage {
 
   /** Pixels from the top of the host to the front edge of the mat, once the view has settled in its insets. */
   matBottom(): number {
-    const { view, camera, corner } = this, [w, d] = view?.mat?.size ?? [0, 0];
+    const { view, camera, corner, slid } = this, [w, d] = view?.mat?.size ?? [0, 0];
     this.frame(this.insets);
     camera.updateMatrixWorld();
     let bottom = 0;
-    for (const x of [-w / 2, w / 2]) for (const y of [-d / 2, d / 2]) bottom = Math.max(bottom, this.project(corner.set(x, y, 0), corner).y);
+    for (const x of [-w / 2, w / 2]) for (const y of [-d / 2, d / 2]) bottom = Math.max(bottom, this.project(corner.set(x, y, 0).add(slid), corner).y);
     this.frame();
     return bottom;
   }
@@ -247,7 +302,7 @@ export class Stage {
   private frame({ top, right, bottom, left } = this.shown): void {
     const { width, height, camera } = this;
     const freeW = Math.max(80, width - left - right), freeH = Math.max(80, height - top - bottom);
-    const zoomOut = Math.max(1, MIN_ASPECT / (freeW / freeH));
+    const zoomOut = Math.max(1, this.minAspect / (freeW / freeH));
     camera.fov = (2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) * zoomOut * (height / freeH)) * 180) / Math.PI;
     camera.aspect = width / height;
     camera.setViewOffset(width, height, (right - left) / 2, (bottom - top) / 2, width, height);
@@ -312,8 +367,10 @@ export class Stage {
     }
   }
 
-  private placeSun(x: number, y: number): void {
-    const { sun, reach } = this, { camera } = sun.shadow;
+  private placeSun(): void {
+    const { sun, lit: reach, slid } = this, { camera } = sun.shadow, { mat, camera: { look, follow } } = this.view!;
+    const [x, y] = mat && follow === undefined ? [0, 0] : [look[0] + slid.x, look[1] + slid.y];
+    this.litSlid.copy(slid);
     sun.target.position.set(x, y, 0);
     sun.position.set(x - reach * 1.1, y - reach * 1.3, reach * 2.9);
     camera.left = camera.bottom = -reach * 1.25;

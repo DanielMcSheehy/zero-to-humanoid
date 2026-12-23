@@ -5,13 +5,12 @@ import { CartPoleLqr } from './l6-models-lqr.ts';
 const DECK = 0.13; // height of the hinge
 const CART = 1, TIP = 0.25; // kg
 const GUST = 0.4, BLOW = 0.2, EVERY = 1.7; // newtons, seconds, seconds
-const HOLD = 5; // seconds in the green
-const FORCE = 1.5; // newtons on average, what the battery can give
-/** What each round asks for: how far off place at most, whether the battery is low, and how long the pole is. */
+const HOLD = 7; // seconds in the green
+/** What each round asks for: how far off place at most, the newtons on average that the battery gives, and how long the pole is. */
 const ROUNDS = [
-  { place: 0.155, save: false, pole: 0.6, text: 'Stay in the green box.' },
-  { place: Infinity, save: true, pole: 0.6, text: 'Low battery now: use little force. The place is not important.' },
-  { place: 0.24, save: true, pole: 0.8, text: 'Longer pole. Stay in the box and save force: find the middle.' },
+  { place: 0.155, force: Infinity, pole: 0.6, text: 'Stay in the green box.' },
+  { place: Infinity, force: 1.2, pole: 0.6, text: 'Low battery now: use little force. The place is not important.' },
+  { place: 0.235, force: 2, pole: 0.8, text: 'Longer pole. Stay in the box and save force: find the middle.' },
 ] as const;
 const RAIL = 0.95;
 const NAMES = ['Place', 'Lean', 'Speed', 'Sway'] as const;
@@ -19,9 +18,9 @@ const TICK = 0.01, SHAKE = 0.06; // the controller runs 100 times a second; nois
 
 export default defineChallenge({
   hook: 'You say what matters. The computer works out how to balance.',
-  goal: 'Balance in the wind: stay in place, then save force, then do both. 5 s each.',
+  goal: 'Balance in the wind: stay in place, then save force, then do both. 7 s each.',
   why: 'From a model and your wishes, LQR computes the best gains at once. Balancing robots use it.',
-  hints: ['Place: it hurries back. Save force: it moves lazily. You cannot have it all.', 'Stay in place? Place up, save force down. Low battery? The other way round.', 'About 9 and 1, then 1 and 9. For both at once: 4 and 8.'],
+  hints: ['Place: it hurries back. Save force: it moves lazily. You cannot have it all.', 'Stay in place? Place up, save force down. Low battery? The other way round.', 'About 9 and 1, then 1 and 9. For both at once: 5 and 7.'],
   camera: { from: [0, -2.6, 1], look: [0, 0, 0.5] },
   mat: { size: [2.2, 1] },
   controls: {
@@ -69,10 +68,10 @@ export default defineChallenge({
     const lqr = new CartPoleLqr(), model = { cart: CART, tip: TIP, length: ROUNDS[0].pole as number };
     const wishes = { place: 1, lean: 100, speed: 1, spin: 1, force: 1 };
     const face = viz.face(base, v(0, -0.063, 0.085), 0.05);
-    const push = viz.arrow('force', { scale: 0.04, unit: 'N', digits: 1 }), wind = viz.arrow('force', { scale: 0.2 });
+    const push = viz.arrow('force', { scale: 0.04 }), wind = viz.arrow('force', { scale: 0.2 });
     const spot = viz.zone('box', v(1, 0.09, 0.045), v(0, 0, 0.08));
     const plot = hud.plot({ label: 'Off place', unit: 'cm', min: -40, max: 40, seconds: 8, lines: [{ label: 'Cart', color: 'signal' }] });
-    const effort = hud.gauge({ label: 'Force used', unit: 'N', min: 0, max: 4, digits: 1, color: 'force', goal: [0, FORCE] });
+    const effort = hud.gauge({ label: 'Battery load', unit: '%', min: 0, max: 250, color: 'force', goal: [0, 100] });
     // The four gains that LQR computes, as bars on the board.
     const bars = NAMES.map((name, i) => {
       const bar = viz.add(new Mesh(new BoxGeometry(0.1, 0.02, 1).translate(0, 0, 0.5), new MeshStandardMaterial({ color: QUANTITY.signal, roughness: 0.5 })));
@@ -81,7 +80,7 @@ export default defineChallenge({
     });
     viz.label('Gains from LQR', 'signal').at(v(-0.62, 0.385, 0.46), 0.05);
     const steady = hold(HOLD), at = v(0, 0, 0), force = v(0, 0, 0), gust = v(0, 0, 0), breeze = v(0, 0, 0);
-    let turn = 0, asked = NaN, solved = 0, next = 1, blow = 0, used = 2, held = 0, puffIn = 0, rest = 0, tick = 0;
+    let turn = 0, asked = NaN, solved = 0, next = 1, blow = 0, used = 2, held = 0, puffIn = 0, rest = 0, tick = 0, gusts = 0, quiet = 5;
 
     const solve = () => {
       model.length = ROUNDS[0].pole + reach.pos;
@@ -111,7 +110,7 @@ export default defineChallenge({
         if ((next -= dt) <= 0) {
           next = EVERY;
           blow = BLOW;
-          gust.set(rng.next() < 0.5 ? -GUST : GUST, 0, 0);
+          gust.set(gusts++ % 4 < 2 ? GUST : -GUST, 0, 0); // two from each side: a hold always meets all four
           sfx('whoosh', 0.25);
         }
         if (blow > 0) {
@@ -125,11 +124,16 @@ export default defineChallenge({
         if (Math.abs(pole.pos) > 0.9) fail('The pole fell over.');
         if (turn === ROUNDS.length) return;
         if (rest > 0) { rest -= dt; held = steady(false); return; }
-        held = steady(Math.abs(cart.pos) < round.place && (!round.save || used < FORCE));
+        held = steady(Math.abs(cart.pos) < round.place && used < round.force);
+        if ((quiet -= dt) <= 0 && held === 0) {
+          quiet = 8;
+          tell(used >= round.force ? 'Too much force: place matters too much, or saving force too little.' : 'Out of the green box: place matters too little, or saving force too much.');
+        }
         if (held < 1) return;
         held = 0;
         turn++;
         rest = 1.5;
+        quiet = 6;
         sfx('ding');
         viz.pop('Well done!', at.copy(tip.pos).setZ(tip.pos.z + 0.12), 'goal');
         if (turn < ROUNDS.length) tell(ROUNDS[turn].text);
@@ -140,7 +144,7 @@ export default defineChallenge({
         spot.visible = box < Infinity;
         spot.object.scale.x = box < Infinity ? box + 0.1 : 1; // the whole cart stays inside
         spot.fill = held;
-        effort.set(used);
+        effort.set((100 * used) / Math.min(2, ROUNDS[Math.min(turn, ROUNDS.length - 1)].force)); // round one only shows it
         for (let i = 0; i < 4; i++) bars[i].bar.scale.z = Math.min(0.27, 0.027 * Math.log2(1 + Math.abs(lqr.gains[i])));
         push.set(at.copy(base.pos).setY(-0.09).setZ(0.085), force.set(drive.ctrl, 0, 0));
         wind.set(at.copy(tip.pos).addScaledVector(gust, -0.3 / GUST), gust);
@@ -160,7 +164,7 @@ export default defineChallenge({
     yield s.all(s.set('place', 1, 1), s.set('save', 9, 1));
     yield round(2);
     s.say('Both wishes: find the middle. LQR does the rest.');
-    yield s.all(s.set('place', 4, 1), s.set('save', 8, 1));
+    yield s.all(s.set('place', 5, 1), s.set('save', 7, 1));
     yield round(3);
   },
 });

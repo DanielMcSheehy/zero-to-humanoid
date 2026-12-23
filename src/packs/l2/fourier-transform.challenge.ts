@@ -162,7 +162,7 @@ export default defineChallenge({
         a.z = BASE - 0.025;
         b.z = BASE;
         cursor.set(a, b);
-        now.number(heard[bin], 'mm', 1).at(b, Math.min(0.28, heard[bin] * 0.033) + 0.045);
+        now.number(heard[bin], 'mm', 1).at(b, 0.27);
         for (let i = 0; i < springs.length; i++) springs[i].line.set(springs[i].a.pos, springs[i].b.pos);
         if (fixed === 3) face.mood = 'happy';
         else if (wrong === 0) face.mood = fixed === 0 ? 'dizzy' : 'worried';

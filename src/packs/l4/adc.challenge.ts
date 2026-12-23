@@ -166,7 +166,8 @@ export default defineChallenge({
         let text = '';
         for (const w of weights) {
           w.label.at(w.body.pos, w.half + 0.03);
-          if (w.body.pos.z > 0.15) text += (text && ' + ') + w.value;
+          w.label.visible = w.body.pos.z > 0.15; // on a phone, four more labels on the shelf land on the wrong weights
+          if (w.label.visible) text += (text && ' + ') + w.value;
         }
         const tilt = beam.pos;
         sum.text = phase === 'look' && clock > LOOK ? (tilt > 0 ? 'Too heavy' : 'Not heavy enough') : text || 'Weighing';

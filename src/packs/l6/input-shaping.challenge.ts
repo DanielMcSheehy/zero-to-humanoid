@@ -3,9 +3,9 @@ import { bench, defineChallenge, v } from '@kit';
 const RAIL = 1.12; // height of the crane rail
 const FROM = -0.28, WAY = 0.56; // the trip; each step is half of it
 const STEP = 0.45; // seconds for one step
-const ROPES = [0.5, 0.85, 0.4]; // metres from the trolley to the middle of the load
+const ROPES = [0.45, 0.95, 0.35]; // metres from the trolley to the middle of the load
 const LATE = 2.6; // the second step must come within this time
-const CALM = 8; // degrees of swing that count as still
+const CALM = 9; // degrees of swing that count as still
 const DEG = 180 / Math.PI, G = 9.81;
 
 /** Share of one step done after `t` seconds, its speed and its acceleration. */
@@ -16,7 +16,7 @@ export default defineChallenge({
   hook: 'Move a crane fast, and its load swings for ages.',
   goal: 'Two steps per trip. Time the second so the load arrives still, on three ropes.',
   why: 'Cranes and long robot arms split their moves like this: no swing, and no extra sensor needed.',
-  hints: ['One step starts a swing. A second step starts another. Let them cancel.', 'Step again just before the load swings forward past the crane: half a swing.', 'Wait 0.7 s on the first rope, 0.9 s on the long one, 0.65 s on the short one.'],
+  hints: ['One step starts a swing. A second step starts another. Let them cancel.', 'Step again just after the load swings forward past the crane: half a swing.', 'Wait 0.7 s on the first rope, 1 s on the long one, 0.62 s on the short one.'],
   camera: { from: [0, -2.4, 0.95], look: [0, 0, 0.62] },
   mat: { size: [1.5, 0.9] },
   controls: { step: { type: 'tap', label: 'Step', key: 'Space' } },

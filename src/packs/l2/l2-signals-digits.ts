@@ -46,7 +46,8 @@ export class Digits extends InstancedMesh<BoxGeometry, MeshBasicMaterial> {
     this.shown[cell] = key;
     const { high } = this, wide = high * 0.5, thick = high * 0.15, base = cell * PER_CELL;
     const size = Math.min(999, Math.abs(all));
-    this.bar(base, cell, -1.55 * high, 0, all < 0 ? wide * 0.8 : 0, thick);
+    const skipped = !whole || size > 99 ? 0 : size > 9 ? 1 : 2; // the minus stands right before the first digit
+    this.bar(base, cell, (skipped === 0 ? -1.55 : skipped * 0.82 - 1.37) * high, 0, all < 0 ? wide * 0.8 : 0, thick);
     for (let d = 0; d < 3; d++) {
       const blank = Number.isNaN(all) || (whole && d < 2 && size < 10 ** (2 - d));
       const lit = blank ? BLANK : LIT[Math.floor(size / 10 ** (2 - d)) % 10], x = (d === 0 ? -0.8 : d * 0.82 - 0.62) * high;

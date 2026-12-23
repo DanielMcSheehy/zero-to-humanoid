@@ -9,7 +9,7 @@ const TASKS = [
 ] as const;
 const MASS = 2, RING = 0.5, WIDE = 0.07; // the ring to skate in, metres
 const EDGE_X = 1.02, EDGE_Y = 0.72; // the snow around the ice
-const GATE = 0.15; // half the width of the gate at the right end of the ice, in front
+const GATE = 0.2; // half the width of the gate at the right end of the ice, in front
 const SCALE = 0.035; // m per N
 const LIFT = 0.14; // height of the rope
 

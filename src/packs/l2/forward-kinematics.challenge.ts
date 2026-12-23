@@ -5,6 +5,8 @@ import { openArm, planarArm } from '../../kits/arm/index.ts';
 const RAD = Math.PI / 180;
 /** Where the floor of the bowl stands, first low, then high. It goes round the arm, or the tray would scoop the ball out. */
 const LOW = v(0.42, 0, 0.1), WAY = [LOW, v(0.57, 0, 0.1), v(0.57, 0, 0.47), v(0.28, 0, 0.47)];
+/** From the bowl to the place where the level tray must stop before it pours, or any wild throw could win. */
+const ABOVE = v(-0.06, 0, 0.21);
 const HOME = [100, -95, -5];
 const BALL = 0.018;
 const PACE = 1.3; // rad/s of the joint that has the longest way
@@ -26,9 +28,10 @@ const ball = (i: number) => `<body name="ball${i}" pos="${-0.52 + 0.06 * i} -.12
 
 export default defineChallenge({
   hook: 'You set three angles. Where does the hand end up?',
-  goal: 'Pour a ball into the bowl twice. Plan the angles, then press Move.',
+  goal: 'Plan and Move the level tray into the green ball, then tip it. Twice.',
   why: 'A robot has no eyes in its hand. It works out where the hand is from its joint angles, a thousand times a second.',
-  hints: ['The green arm shows where your three angles put the hand.', 'The tray angle is the sum of the three. Keep it near 0 while the ball rides.', 'Bring the level tray just above and left of the bowl. Then turn only the wrist down.'],
+  hints: ['The green arm shows where your three angles put the hand.', 'The tray angle is the sum of the three. Keep it near 0 while the ball rides.',
+    'Tray in the green ball, sum near 0: press Move. Then turn only the wrist down, and Move.'],
   simplified: 'While the bowl moves to its new place, the ball inside is simply carried along. All else is simulated.',
   camera: { from: [0.12, -1.75, 0.75], look: [0.08, 0, 0.42] },
   mat: { size: [1.2, 0.6] },
@@ -54,12 +57,13 @@ export default defineChallenge({
     const ghost = arm.show.ghost(), planned = viz.label('', 'goal');
     const face = viz.face(sim.body('arm_base'), v(...model.face), 0.04), bowlFace = viz.face(sim.body('bowl'), v(0, -0.078, 0.035), 0.04);
     const angle = hud.gauge({ label: 'Planned tray angle = sum', unit: '°', min: -90, max: 90, color: 'signal', goal: [-15, 15] });
+    const park = viz.zone('ball', v(0.05, 0, 0), v(0, 0, 0));
     const bowl = sim.body('bowl'), balls = [sim.body('ball0'), sim.body('ball1')], floor = sim.geom('floor');
     const post = viz.add(new Mesh(new CylinderGeometry(0.018, 0.018, 1, 24).rotateX(Math.PI / 2).translate(0, 0, 0.5), new MeshStandardMaterial({ color: 0x343b52, roughness: 0.45 })));
     post.castShadow = true;
     const plan = new Float64Array(3), from = arm.goal.slice(), to = arm.goal.slice(), q = arm.goal.slice();
     const at = new Vector3(), stand = new Vector3().copy(LOW as Vector3), lying = new Vector3(), inside = hold(0.4), settled = hold(0.3);
-    let leg = 0, way = 1, seconds = 1, turn = 0, riding = false, text = '';
+    let leg = 0, way = 1, seconds = 1, turn = 0, riding = false, parked = false, text = '';
 
     const tilt = () => arm.joints[0].pos + arm.joints[1].pos + arm.joints[2].pos;
     return {
@@ -95,6 +99,7 @@ export default defineChallenge({
         }
         else if (turn > 0 && leg < WAY.length - 1) leg++;
         bowl.place(stand);
+        park.pos.copy(stand).add(ABOVE as Vector3);
         if (turn > 0 && (left > 1e-6 || leg < WAY.length - 1)) balls[0].place(at.copy(stand).add(lying)); // a moving bowl would shake it out
         if (turn === balls.length) return;
 
@@ -108,11 +113,22 @@ export default defineChallenge({
             viz.puff(at, undefined, { count: 5 });
             sfx('pop');
             riding = true;
+            parked = false;
           }
           return;
         }
+        if (!parked && way === 1 && Math.abs(tilt()) < 12 * RAD && park.contains(arm.tip.pos)) {
+          parked = true;
+          sfx('tap');
+          viz.pop('Parked', park.pos, 'goal');
+        }
         const caught = Math.abs(pos.x - stand.x) < 0.07 && Math.abs(pos.y) < 0.07 && pos.z > stand.z && pos.z < stand.z + 0.07;
-        if (inside(caught) === 1) {
+        const landed = inside(caught) === 1;
+        if (landed && !parked) {
+          riding = false;
+          sfx('thud');
+          tell('A lucky throw does not count. First park the level tray in the green ball.');
+        } else if (landed) {
           if (turn === 0) lying.copy(pos).sub(stand);
           turn++;
           riding = false;
@@ -140,6 +156,8 @@ export default defineChallenge({
         post.scale.z = stand.z;
         face.mood = turn === 2 ? 'happy' : riding && Math.abs(tilt()) > 0.35 ? 'worried' : 'calm';
         bowlFace.mood = turn > 0 ? 'happy' : 'calm';
+        park.visible = turn < balls.length;
+        park.fill = riding && parked ? 1 : 0;
       },
     };
   },
@@ -151,7 +169,7 @@ export default defineChallenge({
       yield s.wait(0.2);
     };
     yield s.until(() => s.run.riding());
-    for (const [i, x, z] of [[0, 0.27, 0.32], [1, 0.13, 0.69]] as const) {
+    for (const [i, x, z] of [[0, 0.23, 0.31], [1, 0.09, 0.68]] as const) {
       // The two angles that put the wrist there; the third makes the sum 0.
       const dx = x + 0.25, dz = z - 0.4, d2 = dx * dx + dz * dz;
       const elbow = -Math.acos((d2 - 0.3 ** 2 - 0.26 ** 2) / (2 * 0.3 * 0.26)), shoulder = Math.atan2(dz, dx) - Math.atan2(0.26 * Math.sin(elbow), 0.3 + 0.26 * Math.cos(elbow));

@@ -6,7 +6,7 @@ const COUNT = 1000; // guesses
 const HALF_X = 0.85, HALF_Y = 0.5; // the lawn
 const EVERY = 0.2; // seconds between two readings
 const NOISE = 0.03, DOUBT = 0.045; // spread of the sensor, and the slightly larger one the filter assumes
-const REACH = 0.1, TRIES = 3;
+const REACH = 0.12, SMALL = 0.12, TRIES = 3; // m: how far a dig reaches, and the cloud that is small enough
 /** Where each mole hides, how fast it digs, and how far the guesses spread per reading to keep up with it. */
 const MOLES = [{ x: 0.52, y: 0.27, speed: 0, blur: 0.006 }, { x: -0.55, y: -0.24, speed: 0.07, blur: 0.02 }] as const;
 const STONES = [[0.02, -0.02, 0.06], [0.36, -0.36, 0.05], [-0.7, 0.32, 0.045]] as const;
@@ -36,7 +36,7 @@ export default defineChallenge({
     const face = viz.face(rover, v(0, -0.046, 0.03), 0.034), moleFaces = bodies.map((b) => viz.face(b, v(0, -0.034, 0.022), 0.022));
     const dots = viz.add(new Dots(COUNT, 0.0065, 'signal', { flat: true, opacity: 0.75 }));
     const ring = viz.add(new Mesh(new RingGeometry(0.991, 1.009, 96), new MeshBasicMaterial({ color: QUANTITY.player, transparent: true, opacity: 0.9, depthWrite: false })));
-    const size = hud.gauge({ label: 'Size of the cloud', unit: 'cm', min: 0, max: 60, color: 'signal', goal: [0, 8] });
+    const size = hud.gauge({ label: 'Size of the cloud', unit: 'cm', min: 0, max: 60, color: 'signal', goal: [0, SMALL * 100] });
     const distance = hud.gauge({ label: 'Sensor: distance', unit: 'cm', min: 0, max: 180, color: 'signal' });
     const tries = viz.label('', 'player');
     // Guesses (px, py), their weights, and room for the next generation.
@@ -127,10 +127,10 @@ export default defineChallenge({
           sfx('ding');
           up = 1;
           left = TRIES;
-        } else if (--left === 0) fail(spread > 0.12 ? 'Three empty holes. Wait until the cloud is small.' : 'Three empty holes. Dig right on the cloud.');
+        } else if (--left === 0) fail(spread > SMALL ? 'Three empty holes. Wait until the cloud is small.' : 'Three empty holes. Dig where the cloud is small and the distance is near 0.');
         else {
           sfx('thud');
-          tell(spread > 0.12 ? 'Empty hole. The cloud is still too big to know.' : 'Empty hole. Stop on the middle of the cloud.');
+          tell(spread > SMALL ? 'Empty hole. The cloud is still too big to know.' : `Empty hole. The sensor still hears it ${Math.round(reading * 100)} cm away. Step aside and look again.`);
         }
       },
       progress: () => (up > 0 ? turn + 0.99 : turn + 0.8 * Math.max(0, 1 - spread / 0.6)) / MOLES.length,

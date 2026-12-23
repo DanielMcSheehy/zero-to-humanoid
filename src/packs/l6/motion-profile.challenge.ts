@@ -6,8 +6,8 @@ const DECK = 0.17; // height of the tray
 /** What to carry, in order. `limit` is the longest time in seconds that the trip may take. */
 const LOADS = [
   { name: 'jar', limit: 1.5, up: 0.09 },
-  { name: 'tower', limit: 1.85, up: 0.15 },
-  { name: 'dish', limit: 2.5, up: 0.012 },
+  { name: 'tower', limit: 1.8, up: 0.15 },
+  { name: 'dish', limit: 2.1, up: 0.012 },
 ] as const;
 const PEAS = 3, PEA = 0.016;
 // The board behind the track: time runs to the right, speed runs up.
@@ -25,7 +25,7 @@ export default defineChallenge({
   hook: 'This waiter robot starts and stops like a hammer.',
   goal: 'Deliver all three loads in time. Nothing may fall.',
   why: 'Robot arms and lifts ramp their speed up and down, so that nothing shakes, spills or wears out.',
-  hints: ['A steep line is a hard push. A flat ramp is a gentle one.', 'Drag the yellow corner to the right for a longer ramp. Too late? Raise it.', 'Corner at about 0.5 s, then 0.8 s, then 1.2 s, always near 1.4 m/s.'],
+  hints: ['A steep line is a hard push. A flat ramp is a gentle one.', 'Drag the yellow corner to the right for a longer ramp. Too late? Raise it.', 'Corner at about 0.5 s and 1.5 m/s, then 0.8 s and 1.4 m/s, then 0.85 s and 1.1 m/s.'],
   camera: { from: [0, -2.1, 0.95], look: [0, 0, 0.4] },
   mat: { size: [1.9, 1.1] },
   controls: {
@@ -77,7 +77,7 @@ export default defineChallenge({
     const peas = Array.from({ length: PEAS }, (_, i) => sim.body(`pea${i}`));
     const face = viz.face(cart, v(0, -0.078, 0.085), 0.05);
     const bay = viz.zone('disc', v(0.14, 0, 0.012), v(TO, 0, 0.012));
-    const pull = viz.arrow('acceleration', { scale: 0.05, unit: 'm/s²', digits: 1, labelAt: 'tail' });
+    const pull = viz.arrow('acceleration', { scale: 0.05 });
     const curve = viz.add(new Lines(12)), limit = viz.line('goal', { width: 0.006 }), now = viz.line('velocity', { width: 0.007 });
     const limitTag = viz.label('', 'goal'), endTag = viz.label('', 'signal');
     viz.label('Speed', 'velocity').at(v(boardX(0), BOARD.y, boardZ(2.1)), 0.05);
@@ -94,6 +94,8 @@ export default defineChallenge({
       ramp = top / slope;
       trip = WAY / top + ramp;
     };
+    /** Judged by the tenths of a second that the board shows. */
+    const isLate = (i: number) => Math.round(10 * trip) > Math.round(10 * LOADS[i].limit);
     const travelled = (s: number): number => {
       if (s <= 0) return 0;
       if (s >= trip) return WAY;
@@ -156,10 +158,10 @@ export default defineChallenge({
         }
         if (phase === 'run' && t > trip) {
           phase = 'judge';
-          if (!fell && trip > LOADS[turn].limit) tell(`Safe, but late: ${trip.toFixed(1)} s. The limit is ${LOADS[turn].limit.toFixed(1)} s.`);
+          if (!fell && isLate(turn)) tell(`Safe, but late: ${trip.toFixed(1)} s. The limit is ${LOADS[turn].limit.toFixed(1)} s.`);
         }
         if (phase !== 'judge' || t < trip + 0.7) return;
-        if (!fell && trip <= LOADS[turn].limit) {
+        if (!fell && !isLate(turn)) {
           viz.pop('Served!', at.copy(cart.pos).setZ(0.45), 'goal');
           sfx('ding');
           put(turn, 0.3 * turn - 0.3, -0.3, 0.001);
@@ -172,7 +174,7 @@ export default defineChallenge({
       },
       progress: () => turn / LOADS.length,
       frame() {
-        const { limit: most } = LOADS[Math.min(turn, LOADS.length - 1)], late = trip > most;
+        const load = Math.min(turn, LOADS.length - 1), { limit: most } = LOADS[load], late = isLate(load);
         const y = BOARD.y - 0.004;
         curve.empty();
         curve.piece(a.set(boardX(0), y + 0.008, BOARD.z), b.set(boardX(3.1), y + 0.008, BOARD.z), 0.003, QUANTITY.signal);
@@ -205,7 +207,7 @@ export default defineChallenge({
     for (const [ramp, speed, text] of [
       [0.5, 1.5, 'A longer ramp pushes more gently.'],
       [0.8, 1.4, 'A tall tower tips sooner: flatter ramps.'],
-      [1.2, 1.15, 'Peas roll at the smallest push: one long, gentle hill.'],
+      [0.85, 1.08, 'Peas roll at the smallest push: one long, gentle hill.'],
     ] as const) {
       s.say(text);
       yield s.wait(0.05);

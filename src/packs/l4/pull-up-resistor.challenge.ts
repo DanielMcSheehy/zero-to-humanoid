@@ -84,7 +84,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Pin voltage', unit: 'V', min: 0, max: 3.3, lines: [{ label: 'Left', color: 'electric' }, { label: 'Right', color: 'signal' }] });
     const above = new Vector3(0, -0.17, 0.2);
     for (const side of sides) side.pin.pos = SPAN / 2;
-    let turns = 0, going = 1, quiet = 0, lastWall = 0;
+    let turns = 0, going = 1, quiet = 0, lastWall = 0, dead = 0;
     return {
       turns: () => turns,
       step(dt) {
@@ -156,6 +156,12 @@ export default defineChallenge({
         }
         // Both bumpers at once makes no sense, so the robot waits.
         const stuck = sides[0].low && sides[1].low;
+        // A part that holds a pin low hides every bump.
+        dead = turns < TURNS && sides.some((side) => side.low && side.down > side.pull) ? dead + dt : 0;
+        if (dead > 1.5) {
+          dead = -4;
+          tell('A pin tied to ground reads 0 V all the time, so a bump changes nothing.');
+        }
         drive.ctrl = stuck ? 0 : going * 0.42;
         if (last !== going) sfx('whoosh', 0.2);
         plot.push(sides[0].u * 3.3, sides[1].u * 3.3);
