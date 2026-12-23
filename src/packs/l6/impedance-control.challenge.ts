@@ -152,7 +152,7 @@ export default defineChallenge({
             hurt = true;
             viz.pop('Ouch!', visitors[from].body.pos.setZ(HOME.z + 0.3), 'danger');
             sfx('thud');
-            tell(from === 'side' ? 'Too hard for the visitor. Make the sideways spring softer.' : 'Too hard for the visitor. Make the up-down spring softer.');
+            tell(damping.value * PACE > OUCH / 2 ? 'Too hard for the visitor. So much damping pushes back like a stiff spring.' : from === 'side' ? 'Too hard for the visitor. Make the sideways spring softer.' : 'Too hard for the visitor. Make the up-down spring softer.');
             next('leave');
           }
         } else if (phase === 'leave') {

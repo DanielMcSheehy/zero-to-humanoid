@@ -263,6 +263,24 @@ test('a weld with an anchor takes the same pose as MuJoCo itself would', () => {
   sim.model.eq_data.forEach((x, i) => expect(x).toBeCloseTo(compiled[i], 9));
 });
 
+test.each(['body1="part"', 'body1="world" body2="part"', 'body1="part" body2="wall"', 'body1="wall" body2="part"'])('a weld with something that stands still holds the present pose: %s', (bodies) => {
+  const sim = make(bench(`<worldbody>
+      <body name="wall" pos="-2 0 0" euler="0 0 40"/>
+      <body name="part" pos="1.5 .5 .1"><freejoint/><geom type="box" size=".05 .1 .03" mass=".5"/></body>
+    </worldbody>
+    <equality><weld name="hold" ${bodies} active="false"/></equality>`));
+  const part = sim.body('part'), hold = sim.equality('hold');
+  for (const there of [new Vector3(1.2, -0.4, 0.9), new Vector3(-0.8, 0.6, 1.4)]) { // twice: the second time it was anchored before
+    const turn = new Quaternion().setFromAxisAngle(new Vector3(1, 2, 3).normalize(), there.z);
+    hold.active = false;
+    part.place(there, turn);
+    hold.active = true;
+    run(sim, 1);
+    near(part.pos, there, 0.002);
+    expect(part.quat.angleTo(turn)).toBeLessThan(0.01);
+  }
+});
+
 test('constraints after the first use their own numbers', () => {
   const sim = make(bench(`<worldbody>
       <body name="a" pos="-1 0 1"><joint name="ja" axis="0 1 0" damping="1"/><geom size=".05" mass="1"/></body>

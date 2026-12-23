@@ -9,13 +9,13 @@ const GEARS = {
   wide: { half: 0.042, rollers: [-0.12, -0.08, -0.04, 0, 0.04, 0.08, 0.12], belt: true },
 } as const;
 const R = 0.042, LINK = 0.008, SPEED = 0.2; // metres: roller radius, belt thickness (part of the radius), top speed
-const GAUGE = 0.115, KG = 4, TORQUE = 0.35; // from the middle to each track, robot mass, motor torque on each side
+const GAUGE = 0.125, KG = 4, TORQUE = 0.35; // from the middle to each track, robot mass, motor torque on each side
 
 // The swamp: 9 x 16 blocks of mud, each on its own spring and damper. More weight on a block pushes it deeper.
 const NX = 9, NY = 16, DX = 0.1, DY = 0.05, X0 = -0.4, DEPTH = 0.08;
 const X1 = X0 + NX * DX, WIDTH = NY * DY;
-const STIFF = 85, AREA = DX * DY; // newtons per metre for a block
-const START = -0.72, POST = X1 + 0.1, GATE = 0.19, END = 0.83;
+const STIFF = 74, AREA = DX * DY; // newtons per metre for a block
+const START = -0.72, POST = X1 + 0.1, GATE = 0.23, END = 0.83;
 const blocks = Array.from({ length: NX * NY }, (_, i) => ({ name: `mud${i}`, x: X0 + ((i % NX) + 0.5) * DX, y: -WIDTH / 2 + (Math.floor(i / NX) + 0.5) * DY }));
 
 export default defineChallenge({
@@ -40,7 +40,7 @@ export default defineChallenge({
       <geom type="box" size="${(1.02 - X1) / 2} ${WIDTH / 2 + 0.04} ${DEPTH / 2}" pos="${(1.02 + X1) / 2} 0 ${DEPTH / 2}" material="stone"/>
       ${blocks.map(({ name, x, y }) => `<body name="${name}" pos="${x} ${y} ${DEPTH / 2}" gravcomp="1"><joint name="${name}" type="slide" axis="0 0 1" range="-.075 .004" limited="true" damping="60"/>
         <geom name="${name}" type="box" size="${DX / 2 - 0.0005} ${DY / 2 - 0.0005} ${DEPTH / 2}" mass=".1" contype="0" conaffinity="2" friction=".8 .005 .0001" material="card"/></body>`).join('')}
-      <body name="robot" pos="${START} .16 ${DEPTH + R}"><freejoint/>
+      <body name="robot" pos="${START} .15 ${DEPTH + R}"><freejoint/>
         <geom type="box" size=".13 .06 .02" pos="0 0 .02" mass="${KG - 0.6}" contype="3" conaffinity="0" material="shell"/>
         <geom class="show" type="box" size=".06 .05 .025" pos="-.04 0 .065" material="mint"/>
         <body name="head" pos=".05 0 .07"><geom class="show" type="box" size=".025 .03 .022" material="graphite"/></body>
@@ -70,6 +70,7 @@ export default defineChallenge({
     const belts = gear.belt ? viz.add(new InstancedMesh(new BoxGeometry((loop / LINKS) * 0.82, 2 * gear.half, LINK), new MeshStandardMaterial({ color: 0x23283a, roughness: 0.9 }), 2 * LINKS)) : null;
     if (belts) belts.frustumCulled = belts.castShadow = false;
     const m = new Matrix4(), base = new Matrix4(), one = v(1, 1, 1), up = v(0, 1, 0), at = v(0, 0, 0), tilt = new Quaternion();
+    const posts = [sim.geom('post-1'), sim.geom('post1')];
     let deep = 0, held = 0, stuck = 0, told = false;
 
     return {
@@ -90,7 +91,7 @@ export default defineChallenge({
         if (stuck > 1 && !told) {
           told = true;
           sfx('whoosh', 0.4);
-          tell(gear.belt ? 'Stuck. The mud still sinks too much under this track.' : 'Stuck. The wheels dig four deep holes and cannot climb out.');
+          tell(sim.touching(robot, posts[0]) || sim.touching(robot, posts[1]) ? 'A gate post is in the way. Back up and line up.' : gear.belt ? 'Stuck. The mud still sinks too much under this track.' : 'Stuck. The wheels dig four deep holes and cannot climb out.');
         }
         held = arrived(zone.contains(p) && robot.vel.length() < 0.25);
         if (held < 1 && (Math.abs(p.y) > 0.62 || Math.abs(p.x) > 1.1)) fail('It drove off the ground.');

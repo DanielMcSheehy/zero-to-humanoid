@@ -85,10 +85,10 @@ export default defineChallenge({
     const crate = viz.label('', 'signal'), stock = hud.gauge({ label: 'Tests left', min: 0, max: TESTS, digits: 0, color: 'player' });
     viz.label('Keep', 'goal').at(v(-BIN, TABLE, 0.15));
     viz.label('Scrap', 'danger').at(v(BIN, TABLE, 0.15));
-    viz.label('good', 'goal').at(v(-0.2, BACK, PIVOT + NEEDLE));
-    viz.label('cracked', 'danger').at(v(0.215, BACK, PIVOT + NEEDLE));
+    viz.label('good', 'goal').at(v(-0.27, BACK, PIVOT + NEEDLE));
+    viz.label('cracked', 'danger').at(v(0.3, BACK, PIVOT + NEEDLE));
     const at = new Vector3(), upright = halves[0].quat.clone(), apart = v(0.35, 0, 0), back = v(-0.35, 0, 0);
-    let part = 0, heard = 0, beeped = 0, quieted = 0, left = TESTS, busy = 0, moving = 0, choice = 0, lamp = 0, loud = false;
+    let part = 0, heard = 0, beeped = 0, quieted = 0, left = TESTS, busy = 0, moving = 0, choice = 0, lamp = 0, loud = false, opened = false;
 
     const drop = (body: typeof prior, side: 'good' | 'bad', slot: number) => {
       at.copy(cups[side].pos);
@@ -103,6 +103,7 @@ export default defineChallenge({
       drop(prior, share < 0.5 ? 'good' : 'bad', 0);
       halves.forEach((h, i) => h.place(at.set(i ? 0.0225 : -0.0225, TABLE, HOME + 0.05), upright));
       whole.active = true;
+      opened = false;
       crate.text = share < 0.5 ? 'Crate 1: 1 in 10 is cracked' : 'Crate 2: 9 in 10 are cracked';
       heard = beeped = quieted = choice = moving = 0;
       busy = 0.9;
@@ -122,7 +123,8 @@ export default defineChallenge({
         if (choice) {
           moving += dt;
           arms.ctrl = choice * 0.45 * Math.min(1, moving / 0.6);
-          if (moving > 1.4 && whole.active) {
+          if (moving > 1.4 && !opened) {
+            opened = true;
             whole.active = !cracked;
             if (cracked) {
               halves[0].push(back);

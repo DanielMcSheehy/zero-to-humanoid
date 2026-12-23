@@ -11,6 +11,7 @@ const TOTAL = LEGS.reduce((sum, leg) => sum + leg.seconds, 0);
 const GPS = 1 / 8; // seconds between two GPS dots
 const WHEEL = 0.045, SPEED = 0.45, TURN = 0.55; // wheel radius, speed in m/s, where the rover turns round
 const GRIP = 1, SLIP = 0.05; // friction of the road, dry and icy
+const CREEP = 0.03; // m/s that the wheel count is off on any road, so the wheels alone never do
 const DROPS = 54, CLOUD = 1.15; // raindrops, and the height they fall from
 const DRY = 2.5; // seconds without rain when the weather changes
 const SOAKED = 14; // drops that are too many
@@ -24,8 +25,8 @@ export default defineChallenge({
   hook: 'The umbrella robot is blind. It must guess where its friend is.',
   goal: 'Set the trust so that the umbrella keeps the rover dry to the end.',
   why: 'A Kalman filter does this by itself: it trusts each source by how noisy it is right now.',
-  hints: ['Wheel counts are smooth but drift when wheels slip. GPS dots jump but never drift.', 'Dots all over the place? Trust the wheels: slider left.', 'On ice, trust the GPS: slider past the middle.'],
-  simplified: 'You set the blend by hand. A real Kalman filter computes it from how uncertain each source is. The GPS noise is a random number.',
+  hints: ['Wheel counts are smooth but creep away. GPS dots jump but never drift.', 'Dots all over the place? Trust the wheels: slider left, but never all the way.', 'On ice, trust the GPS: slider past the middle.'],
+  simplified: 'You set the blend; a real Kalman filter computes it from the noise. GPS noise is a random number, and the wheel count creeps 3 cm a second.',
   camera: { from: [0, -2.15, 0.85], look: [0, 0, 0.4] },
   mat: { size: [1.9, 0.9] },
   controls: { trust: { type: 'slider', label: 'Trust the GPS', min: 0, max: 100, value: 50, step: 1, unit: '%', keys: ['ArrowLeft', 'ArrowRight'] } },
@@ -88,7 +89,7 @@ export default defineChallenge({
         for (let i = 0; i < 2; i++) motors[i].ctrl = (way * SPEED * (1 + 0.3 * Math.sin(2.1 * sim.time))) / WHEEL;
 
         // Predict from the wheels at every step; correct with a share of the error when a GPS dot arrives.
-        rolled = ((wheels[0].vel + wheels[1].vel) / 2) * WHEEL;
+        rolled = ((wheels[0].vel + wheels[1].vel) / 2) * WHEEL + CREEP;
         guess += rolled * dt;
         if ((gps -= dt) <= 0) {
           gps += GPS;
@@ -117,7 +118,8 @@ export default defineChallenge({
         }
         hits = Math.max(0, hits - 0.2 * dt); // it dries slowly
         if (hits > SOAKED && leg < LEGS.length) {
-          fail(LEGS[leg].ice ? 'Soaked! The wheels slip here: their count is wrong.' : 'Soaked! The umbrella chased the jumping GPS dots.');
+          fail(LEGS[leg].ice ? 'Soaked! The wheels slip here: their count is wrong.'
+            : controls.trust.value < 4 ? 'Soaked! The wheel count crept away. It needs a little GPS.' : 'Soaked! The umbrella chased the jumping GPS dots.');
         }
       },
       progress: () => Math.min(1, sim.time / TOTAL),
@@ -137,7 +139,7 @@ export default defineChallenge({
   },
 
   *solution(s) {
-    s.say('The GPS dots jump. Trust the wheels.');
+    s.say('The GPS dots jump. Trust the wheels, with a pinch of GPS.');
     yield s.set('trust', 6, 0.5);
     yield s.until(() => s.run.leg() === 1);
     s.say('Now the wheels slip. Trust the GPS.');

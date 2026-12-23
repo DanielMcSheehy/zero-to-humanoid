@@ -64,7 +64,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Shoulder torque', unit: 'N m', min: -12, max: 12, seconds: 8, lines: [{ label: 'Gravity', color: 'force' }, { label: 'Motor', color: 'torque' }] });
     const torque = new Float64Array(2), needed = new Float64Array(2), down = v(0, 0, -1), believed = new Vector3();
     const at = new Vector3(), dir = new Vector3(), floats = hold(1.5);
-    let stop = 0, held = 0, mode = '', hinted = 0;
+    let stop = 0, held = 0, mode = '', hinted = 0, stuck = 0, drift = 0;
 
     /** Motor torques that hold the arm up when gravity pulls along `pull`. Joints turn from x towards z. */
     const weigh = (pull: Vector3, out: Float64Array) => {
@@ -98,9 +98,15 @@ export default defineChallenge({
         const inside = ball.contains(arm.tip.pos);
         held = floats(inside && !guide.body && arm.tip.vel.length() < 0.04);
         hinted -= dt;
-        if (hinted < 0 && guide.body && guide.force.length() > 5.7 && arm.tip.vel.length() < 0.03) {
+        // Only a real difference counts: a hand also pulls hard for a moment when it starts to move the arm.
+        const wrong = Math.max(Math.abs(needed[0] - torque[0]), Math.abs(needed[1] - torque[1])) > 0.4, speed = arm.tip.vel.length();
+        stuck = wrong && guide.body && guide.force.length() > 5.7 && speed < 0.03 ? stuck + dt : 0;
+        drift = wrong && !guide.body && mode !== 'off' && speed > 0.08 ? drift + dt : 0;
+        if (hinted < 0 && (stuck > 0.4 || drift > 0.4)) {
           hinted = 6;
-          tell(mode === 'off' ? 'Too heavy for your hand. Let the motors carry the arm.' : 'The motor torque does not match gravity here.');
+          tell(mode === 'off' ? 'Too heavy for your hand. Let the motors carry the arm.'
+            : mode === 'fixed' ? 'This fixed torque belongs to another pose.'
+              : 'The model has the wrong idea of down, so its torque does not fit.');
         }
         if (held < 1) return;
         viz.pop('It floats!', now.at, 'goal');
@@ -110,6 +116,7 @@ export default defineChallenge({
           ball.pos.copy(STOPS[stop].at);
           if (STOPS[stop].lean !== now.lean) {
             tell('The base tilts. The model does not know that yet.');
+            hinted = 5;
             sfx('whoosh');
           }
         }

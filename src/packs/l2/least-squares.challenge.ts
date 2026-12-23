@@ -35,7 +35,7 @@ export default defineChallenge({
     <body name="robot" pos="${FROM} 0 0"><geom type="box" size=".06 .06 .025" pos="0 0 .025" material="graphite" contype="0" conaffinity="0"/>
       <geom type="box" size=".045 .04 .04" pos="-.03 0 .09" material="shell" contype="0" conaffinity="0"/>
       <geom type="capsule" size=".03" fromto="${-0.06 * Math.cos(ANGLE)} -.0 ${HEIGHT - 0.06 * Math.sin(ANGLE)} ${0.035 * Math.cos(ANGLE)} 0 ${HEIGHT + 0.035 * Math.sin(ANGLE)}" material="iron" contype="0" conaffinity="0"/></body>
-    <body name="cup" mocap="true" pos="0 0 -1"><geom type="cylinder" size="${MOUTH} .004" pos="0 0 .006" material="brass"/>
+    <body name="cup" mocap="true" pos="0 -6 0"><geom type="cylinder" size="${MOUTH} .004" pos="0 0 .006" material="brass"/>
       ${Array.from({ length: 16 }, (_, i) => { const a = (i * Math.PI) / 8; return `<geom type="box" size=".004 ${MOUTH * 0.2} ${WALL}" pos="${MOUTH * Math.cos(a)} ${MOUTH * Math.sin(a)} ${WALL}" euler="0 0 ${i * 22.5}" material="brass"/>`; }).join('')}</body>
     ${[0, 1, 2].map((i) => `<body name="ball_${i}" pos="${i} -6 .03"><joint type="free" damping=".00002"/><geom type="sphere" size=".022" mass=".04" material="rubber" solref=".006 1"/></body>`).join('')}
   </worldbody>`),
@@ -109,7 +109,7 @@ export default defineChallenge({
           practice = true;
           dots = 0;
           wait = 0.8;
-          cup.place(at.set(0, 0, -1));
+          cup.place(at.set(0, -6, 0));
           tell('A new launcher! It throws in its own way.');
           sfx('whoosh');
           return;

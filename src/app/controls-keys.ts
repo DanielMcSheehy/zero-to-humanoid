@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import type { Camera } from 'three';
-import type { ControlSet, GrabState, HandleSpec, Range, SliderSpec } from '../core/controls.ts';
+import type { ControlSet, GrabSpec, GrabState, HandleSpec, Range, SliderSpec } from '../core/controls.ts';
 import type { Sim } from '../core/sim.ts';
 
 export interface KeyAction { down(): void; up?(): void }
@@ -311,6 +311,7 @@ export class HandleMover extends PointMover {
 }
 
 export class GrabMover extends PointMover {
+  private readonly level: boolean;
   private readonly name: string;
   private readonly body: string;
   private readonly sim: Sim;
@@ -320,6 +321,7 @@ export class GrabMover extends PointMover {
   constructor(hands: Hands, camera: Camera, sim: Sim, name: string, body: string, reach: () => number) {
     super(hands, camera);
     this.sim = sim;
+    this.level = (hands.controls.get(name).spec as GrabSpec).plane === 'level';
     this.name = name;
     this.body = body;
     this.reach = reach;
@@ -344,8 +346,8 @@ export class GrabMover extends PointMover {
   protected override begin(): void {
     if (!this.holding) this.hands.grab(this.name, this.body, this.at.set(0, 0, 0), this.sim.body(this.body).pos);
   }
-  protected free(): boolean {
-    return true;
+  protected free(axis: Axis): boolean {
+    return axis !== 'z' || !this.level;
   }
   protected advance(): void {
     if (!this.holding) return;

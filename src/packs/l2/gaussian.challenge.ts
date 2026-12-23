@@ -8,7 +8,7 @@ const BINS = 13, BIN = 0.3; // bins and their height
 const BALLS = 50, R = 0.0125, EVERY = 0.1; // balls in a batch, their radius, seconds between two of them
 const LAYER = R; // a bin holds two balls side by side, so each ball adds about half a ball of height
 /** The bells to fill: middle and spread in metres. */
-const BELLS = [{ mid: 0.08, wide: 0.1 }, { mid: -0.15, wide: 0.055 }] as const;
+const BELLS = [{ mid: 0.08, wide: 0.1 }, { mid: -0.15, wide: 0.065 }] as const;
 const MID_OFF = 0.03, WIDE_OFF = 0.26; // metres, and a share of the width: 50 balls never make a perfect bell
 
 const xs = (n: number) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * DX);
@@ -21,7 +21,7 @@ export default defineChallenge({
   goal: 'Pour the balls so that the pile fills the green bell. Twice.',
   why: 'Sensor noise is many small errors added up. So it makes a bell: a middle and a width.',
   hints: ['Left and right moves the middle of the pile.', 'More rows of pegs make a wider pile.', 'For a narrow bell, pour low, just above the last few rows.'],
-  camera: { from: [0, -2.15, 0.72], look: [0, 0, 0.5] },
+  camera: { from: [0, -1.9, 0.7], look: [0, 0, 0.5] },
   mat: { size: [1.3, 0.7] },
   controls: {
     spout: { type: 'handle', label: 'Spout', at: [0, -0.1, dropHeight(6)], x: [-0.3, 0.3], z: [dropHeight(1), dropHeight(ROWS)], geoms: ['spout'], knob: false },
@@ -52,6 +52,7 @@ export default defineChallenge({
     mine.position.set(0, 0.026, 0.02);
     const left = viz.label('', 'player'), aim = viz.label('', 'goal'), rowsTag = viz.label('', 'signal');
     const middle = hud.gauge({ label: 'Your middle', unit: 'cm', min: -30, max: 30, digits: 1, color: 'signal' });
+    middle.set(0);
     const width = hud.gauge({ label: 'Your width', unit: 'cm', min: 0, max: 15, digits: 1, color: 'signal' });
     const at = new Vector3(0, -0.06, dropHeight(6)), tag = new Vector3();
     let turn = 0, poured = 0, wait = 0, settle = 0, mean = 0, spread = 0, landed = 0;
@@ -68,7 +69,7 @@ export default defineChallenge({
       const { mid, wide } = BELLS[Math.min(turn, BELLS.length - 1)];
       target.position.x = mid;
       target.scale.set(wide, 1, (BALLS * DX * LAYER) / (wide * Math.sqrt(2 * Math.PI)));
-      aim.text = `middle ${(mid * 100).toFixed(0)} cm, width ${(wide * 100).toFixed(0)} cm`;
+      aim.text = `middle ${(mid * 100).toFixed(0)} cm, width ${+(wide * 100).toFixed(1)} cm`;
     };
     park();
     show();
@@ -119,7 +120,7 @@ export default defineChallenge({
       frame() {
         const rows = rowsBelow(controls.spout.value.z);
         left.number(BALLS - poured, 'balls').at(tag.copy(at), 0.21).visible = poured < BALLS;
-        rowsTag.number(rows, rows === 1 ? 'row of bumps' : 'rows of bumps').at(tag.set(at.x < 0 ? 0.27 : -0.27, -0.03, at.z));
+        rowsTag.number(rows, rows === 1 ? 'row of bumps' : 'rows of bumps').at(tag.set(at.x < 0 ? 0.4 : -0.4, -0.03, at.z));
         aim.at(tag.set(target.position.x, -0.25, -0.03));
         mine.visible = landed > 7 && spread > 0.005;
         if (mine.visible) {
