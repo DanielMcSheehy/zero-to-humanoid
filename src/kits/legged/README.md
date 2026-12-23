@@ -51,5 +51,6 @@ Foot placement from the capture point, then inverse dynamics with contact forces
 - Set the command on every step. It speeds up by itself, at 0.6 m/s², and needs up to 1.5 s to stop: leave room on the mat.
 - A steady load belongs in `payload`. Weight added in another way is a push that the robot does not understand.
 - `reset()` moves only the robot. "Try again" builds everything anew and needs no `reset()`.
+- `BalanceView` is for the eyes: it updates in `frame`. A rule reads `robot.fallen`, or its own `viz.support()` patch updated in `step`.
 - Keep the 2 ms timestep: the gaits were tuned and tested with it.
 - A wildly shaken stick at 1 m/s trips the humanoid about once in 25 minutes. At 0.6 m/s it did not fall in 48 minutes.

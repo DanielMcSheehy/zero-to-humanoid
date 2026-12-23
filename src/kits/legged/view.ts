@@ -24,7 +24,7 @@ export interface BalanceParts {
 
 /** Shows why the robot stands, or why it is about to fall. Create it in `start`, call `update()` in `frame`. */
 export class BalanceView {
-  /** The centre of mass is above the feet. */
+  /** The centre of mass is above the feet, as of the last drawn frame. For looks, not for game rules. */
   safe = true;
   private readonly robot: LeggedRobot;
   private readonly com: ReturnType<Viz['com']> | undefined;
