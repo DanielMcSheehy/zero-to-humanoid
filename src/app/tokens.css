@@ -1,0 +1,27 @@
+/* Design tokens shared by every screen. Quantity colours match src/viz/palette.ts. */
+@import '@fontsource-variable/fredoka/wght.css';
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+
+:root {
+  --ink: #1f2743;
+  --ink-soft: #566080;
+  --line: #d5dbe8;
+  --paper: #ffffff;
+  --wash: #e9eef6;
+  --force: #ff6a13;
+  --torque: #8a4dff;
+  --velocity: #1487ff;
+  --acceleration: #19b5d8;
+  --energy: #f0479a;
+  --electric: #00a896;
+  --signal: #27304f;
+  --goal: #1fae63;
+  --danger: #d81f45;
+  --player: #ffc21a;
+  --level: #5f86ab; /* set per screen from LEVEL_COLOR */
+  --round: 18px;
+  --round-small: 11px;
+  --lift: 0 1px 0 rgb(31 39 67 / 0.12), 0 6px 18px rgb(31 39 67 / 0.12);
+  --display: 'Fredoka Variable', system-ui, sans-serif;
+  --body: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+}
