@@ -126,7 +126,7 @@ export default defineLesson({
       alt: 'The blue line is the real path, the dark beads are the forecast. With big slices the forecast ends far from the real path. A yellow knob makes the slices smaller, and the two come together.',
       seconds: 5,
       still: 3.5,
-      drag: { dt: { label: 'Time slice', min: 0.02, max: 0.4, value: 0.4, step: 0.01, unit: 's', digits: 2, at: ({ dt }) => on(TABLE, START.x + START.vx * dt, START.y) } },
+      drag: { dt: { label: 'Time slice', min: 0.02, max: 0.4, value: 0.4, step: 0.01, at: ({ dt }) => on(TABLE, START.x + START.vx * dt, START.y) } },
       draw(p, t, { dt }) {
         const all = walk(dt), y = exit(all), off = Math.abs(y - exit(TRUE)) * 100, spots = all.map((s) => on(TABLE, s.x, s.y)), end: P = on(TABLE, GATE, y), s = real(clamp((t - 0.3) / 3.4) * TIME);
         p.mat();
