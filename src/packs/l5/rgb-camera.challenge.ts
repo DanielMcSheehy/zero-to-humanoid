@@ -90,7 +90,7 @@ export default defineChallenge({
       image.publish();
       for (let b = 0; b < balls.length; b++) {
         const ball = balls[b], photo = PHOTOS[round][b], n = ball.pixels || 1;
-        const fits = Math.abs(Math.sqrt(n / Math.PI) - photo.r) < 0.9 && Math.hypot(ball.column / n - photo.x, ball.row / n) < 2;
+        const fits = Math.abs(Math.sqrt(n / Math.PI) - photo.r) < 0.9 && Math.hypot(ball.column / n - photo.x, ball.row / n) < 0.4 * photo.r; // one finger pixel on a phone is 2 picture pixels
         if (fits && !ball.fits) sfx('tap');
         ball.fits = fits;
       }
@@ -116,7 +116,7 @@ export default defineChallenge({
       frame() {
         for (const { geom, ray, far, r } of balls) {
           ray.set(lens.pos, geom.pos);
-          far.number(lens.pos.distanceTo(geom.pos), 'm', 2).at(geom.pos, r + 0.05);
+          far.number(lens.pos.distanceTo(geom.pos), 'm', 2).pos.copy(geom.pos).x += r + 0.19; // beside the ball: above or below it hides others
         }
       },
     };

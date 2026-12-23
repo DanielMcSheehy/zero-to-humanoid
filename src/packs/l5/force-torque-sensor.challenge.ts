@@ -22,7 +22,7 @@ export default defineChallenge({
   hints: [
     'The bit only passes on twist while you push. More twist needs more push.',
     'The screw sinks away from the hand, so the push fades. Keep lowering the hand.',
-    'At the end, push with 32 N on wood, 55 N on steel and 28 N on glass. Glass cracks at 34 N.',
+    'About 24 N on wood, 45 N on steel, 21 N on glass: there the bit slips in the green range.',
   ],
   simplified: 'The friction of each screw thread is a computed value. The push, the twist and the slipping are simulated.',
   camera: { from: [0, -1.5, 0.78], look: [0, 0, 0.22] },
@@ -100,7 +100,7 @@ export default defineChallenge({
     const pushArrow = viz.arrow('force', { scale: 0.004, unit: 'N', width: 0.013, labelAt: 'tail' }), twistArrow = viz.twist('torque', { full: 2.5, radius: 0.09 });
     const face = viz.face(hand, v(0, -0.062, 0.37), 0.06);
     const from = v(0, 0, 0), down = v(0, 0, 0), axis = v(0, 0, 0), sparks = v(0, 0, 0.4);
-    let turn = 0, push = 0, twist = 0, peak = 0, still = 0, slip = 0, slipTold = -9, sad = 0, waiting = 0, lift = false;
+    let turn = 0, push = 0, twist = 0, peak = 0, still = 0, slip = 0, slipTold = -9, sad = 0, waiting = 0, lift = false, idle = 0;
 
     const spoil = (why: string) => {
       tell(why);
@@ -128,7 +128,10 @@ export default defineChallenge({
         if (waiting > 0 && (waiting -= dt) <= 0) { now.joint.pos = now.sink.pos = 0; peak = 0; }
         if (lift) {
           if (lower.ctrl >= 0.03) along.ctrl += MathUtils.clamp(now.x - SCREWS[0].x - along.ctrl, -0.4 * dt, 0.4 * dt);
-          if (waiting <= 0 && controls.lower.value === 0 && !controls.turn.value && Math.abs(hand.pos.x - now.x) < 0.003) lift = false;
+          const back = controls.lower.value === 0 && !controls.turn.value;
+          if (waiting <= 0 && back && Math.abs(hand.pos.x - now.x) < 0.003) lift = false;
+          idle = back ? 0 : idle + dt;
+          if (idle > 4 && idle - dt <= 4) tell('To go on, set the hand back to 0 mm and switch Turn off.');
           return;
         }
 
@@ -141,12 +144,12 @@ export default defineChallenge({
         slip = slipping ? slip + dt : 0;
         if (slip > 0.25 && sim.time - slipTold > 5) {
           slipTold = sim.time;
-          tell(`The bit slips: ${push.toFixed(0)} N of push cannot pass on more twist.`);
+          tell(peak < now.tight[0] ? `The bit slips: ${push.toFixed(0)} N of push cannot pass on more twist.` : 'The bit slips in the green range. Switch Turn off now.');
           sfx('tap');
           sad = 1;
         }
         if (push > now.crack) return spoil(`Crack! ${now.crack} N is all this glass can take.`);
-        if (peak > now.tight[1]) return spoil('Too much twist: the screw broke. Stop in the green range.');
+        if (peak > now.tight[1]) return spoil('Too much twist: the screw broke. Push less, and the bit slips in time.');
 
         still = controls.turn.value ? 0 : still + dt;
         if (still < 0.25 || peak < now.tight[0]) return;
@@ -179,9 +182,9 @@ export default defineChallenge({
     yield s.set('turn', true);
     yield s.wait(1.6);
     for (const [i, [near, far, text]] of ([
-      [24, 45, 'More push. The screw sinks, so follow it down.'],
-      [30, 57, 'A stronger screw needs twice the twist, so twice the push.'],
-      [22, 41, 'Glass: enough push to turn, but never above 34 N.'],
+      [24, 41.5, 'More push. The screw sinks, so follow it down.'],
+      [30, 51, 'A stronger screw needs twice the twist, so twice the push.'],
+      [22, 39, 'Glass: enough push to turn, but never above 34 N.'],
     ] as const).entries()) {
       s.say(text);
       yield s.set('lower', near, 0.6);
