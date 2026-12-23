@@ -31,6 +31,7 @@ export class Pointer {
 
   private over: Movable | undefined;
   private pointed: Movable | undefined;
+  private pointedUntil = 0;
   private lit: Movable | undefined;
   private held: { movable: Movable; id: number } | undefined;
   private mouse: { x: number; y: number; fresh: boolean } = { x: 0, y: 0, fresh: false };
@@ -88,8 +89,9 @@ export class Pointer {
 
   get holding(): boolean { return this.held !== undefined; }
 
-  /** Lights up one thing, for a focused or hovered chip in the panel. */
-  point(control: string | undefined, body?: string): void {
+  /** Lights up one thing, for a focused or hovered chip in the panel, or for a while after a tap on it. */
+  point(control: string | undefined, body?: string, ms = Infinity): void {
+    this.pointedUntil = performance.now() + ms;
     this.pointed = control === undefined ? undefined : this.movables.find((m) => m.control === control && m.body === body);
   }
 
@@ -99,6 +101,7 @@ export class Pointer {
       this.mouse.fresh = false;
       this.over = this.pick(this.mouse.x, this.mouse.y, 7);
     }
+    if (this.pointed && performance.now() > this.pointedUntil) this.pointed = undefined;
     const lit = this.held?.movable ?? this.over ?? this.pointed;
     if (lit !== this.lit) {
       if (this.lit) this.light(this.lit, false);

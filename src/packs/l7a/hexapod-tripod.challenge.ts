@@ -47,7 +47,7 @@ export default defineChallenge({
   camera: { from: [0.1, -1.55, 1.25], look: [0, 0, 0.02] },
   mat: { size: [1.55, 0.9] },
   controls: {
-    legs: { type: 'grab', label: 'On the robot, tap', bodies: Object.fromEntries(LEGS.map((l) => [l.name, l.label])), maxForce: 0.05, arrowScale: 0.001 },
+    legs: { type: 'grab', label: 'Tap', bodies: Object.fromEntries(LEGS.map((l) => [l.name, l.label])), tap: true, maxForce: 0.05, arrowScale: 0.001 },
     move: { type: 'tap', label: 'Move', key: 'Space' },
   },
   mjcf: bench(`

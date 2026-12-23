@@ -47,6 +47,8 @@ export interface GrabSpec extends Base {
   type: 'grab';
   bodies: Readonly<Record<string, string>>;
   maxForce: number;
+  /** A touch alone counts, nothing is dragged. The page then does not ask the player to drag. */
+  tap?: boolean;
   /**
    * The plane a pointer drags in: `level` for things that slide or turn flat, `upright` to lift and lower.
    * Left out, it is upright, or level when the camera looks down steeply.
