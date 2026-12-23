@@ -81,7 +81,7 @@ export default defineChallenge({
     const firm = hud.gauge({ label: 'Firmness', unit: 'N/cm', min: 0, max: 4, digits: 1, color: 'force' });
 
     const nest = v(FOREARM, -0.008, DROP), knockAt = new Vector3();
-    let wait = 0.9, falling = false, hit = false, held = 0, wasIn = false;
+    let wait = 0.9, falling = false, hit = false, held = 0, wasIn = false, low = 0;
     return {
       step(dt) {
         front.kpa += ((controls.front.value - front.kpa) * dt) / FILL;
@@ -93,9 +93,15 @@ export default defineChallenge({
           m.force = pull(m.kpa, m.short);
           elbow.push(m.side * m.force * PULLEY);
         }
-        const inside = zone.contains(hand.pos);
+        const inside = zone.contains(hand.pos), full = controls.front.value > 285;
+        low = full && !inside && !falling && hand.pos.z < target.z ? low + dt : 0;
+        if (low > 1.5) {
+          low = -6;
+          tell('The front is full and the hand hangs too low. Let air out of the back.');
+        }
         if (wasIn && !inside && falling && hit) {
-          tell(controls.back.value < 60 ? 'Knocked away: one muscle alone is springy.' : 'Knocked away: more air in both makes it firmer.');
+          tell(controls.back.value < 60 ? 'Knocked away: one muscle alone is springy.'
+            : full ? 'Knocked away: the front is full. Let a little air out of the back.' : 'Knocked away: more air in both makes it firmer.');
           sfx('whoosh', 0.4);
           viz.pop('Too soft', hand.pos, 'danger');
         }

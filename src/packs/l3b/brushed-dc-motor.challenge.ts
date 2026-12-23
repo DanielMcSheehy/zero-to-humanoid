@@ -131,8 +131,9 @@ export default defineChallenge({
         }
         plot.push(current[0]);
         if (stage === 0) {
-          stuck = Math.abs(rotor.vel) < 0.3 ? stuck + dt : 0;
-          if (stuck > 1.5) { tell('Stuck upright: the push must change direction.'); stuck = -6; }
+          // It swings around upright for a long time before it rests there: that is stuck as well.
+          stuck = Math.abs(Math.cos(angle)) < 0.5 && !controls.flip.value ? stuck + dt : 0;
+          if (stuck > 2.5) { tell('Stuck upright: the push must change direction.'); stuck = -6; }
           if (lift.pos > SHELF) {
             stage = 1;
             controls.ring.enabled = true;

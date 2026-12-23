@@ -6,7 +6,8 @@ const THREADS = { coarse: { lead: 96, starts: 4 }, medium: { lead: 32, starts: 2
 const CLICKS = 8; // steps of the motor per turn: it cannot stop in between
 const RATE = 24, REPEAT = 0.25; // clicks per second while a button is held, after this many seconds
 const START = -0.33, END = 0.34, HALF = 0.44; // reach of the nut, half the length of the rod
-const HOLES = [START + 0.149, START + 0.329, START + 0.605] as const;
+/** Halfway between two clicks of the coarse thread, so that it can only jump over them. */
+const HOLES = [START + 0.15, START + 0.33, START + 0.606] as const;
 const PIN = 0.01, HOLE = 0.013, TOP = 0.13, ROD = 0.33, UP = TOP + 0.035; // sizes and heights in metres
 
 class Helix extends Curve<Vector3> {
@@ -59,13 +60,13 @@ export default defineChallenge({
         <geom class="ghost" type="cylinder" size=".018 .025" pos="0 -.045 -.03" mass=".1" material="graphite"/>
         <body name="pin" pos="0 -.045 0">
           <joint name="pin" type="slide" axis="0 0 1" damping="2"/>
-          <geom type="capsule" size="${PIN}" fromto="0 0 0 0 0 ${UP + PIN - ROD}" mass=".1" material="player" friction=".1" priority="1" solref=".004 1"/>
+          <geom type="capsule" size="${PIN}" fromto="0 0 0 0 0 ${UP + PIN - ROD}" mass=".1" material="player" condim="1" priority="1" solref=".004 1"/>
         </body>
       </body>
     </worldbody>
-    <equality><joint joint1="nut" joint2="screw" polycoef="0 ${THREADS[thread.value].lead / 2000 / Math.PI} 0 0 0" solref=".004 1"/></equality>
+    <equality><joint joint1="nut" joint2="screw" polycoef="0 ${THREADS[thread.value].lead / 2000 / Math.PI} 0 0 0" solref=".004 1" solimp=".99 .999 .001"/></equality>
     <actuator>
-      <position name="motor" joint="screw" kp="8" dampratio="1"/>
+      <position name="motor" joint="screw" kp="40" dampratio="1"/>
       <position name="pin" joint="pin" kp="400" dampratio="1" forcerange="-12 12"/>
     </actuator>`),
 
