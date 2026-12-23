@@ -1,8 +1,8 @@
-import { axes, clamp, crate, cross, defineLesson, during, ease, face, mix, num, robot, rope, spring, tick, track } from '@lesson';
+import { axes, clamp, crate, defineLesson, ease, mix, num, robot, rope, spring, track } from '@lesson';
 import type { P, Pen } from '@lesson';
 
-const SOFT = 90; // N/m, one spring of the game
-const WEIGHT = 9; // N, stretches it by 10 cm
+const SOFT = 100; // N/m, one spring of the game: 1 N for every centimetre
+const WEIGHT = 10; // N, stretches it by 10 cm
 
 /** A spring that swings a little before it hangs still. `s` seconds after the weight was let go. */
 const settle = (s: number) => (s <= 0 ? 0 : 1 - Math.exp(-3.5 * s) * Math.cos(11 * s));
@@ -21,15 +21,11 @@ function cup(p: Pen, stretch: number, y: number, springs: number): number {
 const graphOf = (p: Pen, y: number, h: number, top: number, marksY: readonly number[]) =>
   axes(p, { x: 0.07, y, w: 8.24, h, from: [0, 0], to: [44, top], names: ['stretch, cm', 'force, N'], marksX: [0, 10, 20, 30], marksY });
 
-// The shot, in the measures of the game: the ball falls 0.35 m to the rim and 0.57 m to the floor.
-const S = 6.5, REST = -2.6, BALL = 1.1, BUCKET = 1.75, FLOOR = BALL - 0.62 * S, SLOW = 4;
-/** Speed of ball and cup, 0.57 kg, after a stretch of 0.2 m. */
-const speed = (springs: number) => 0.2 * Math.sqrt((SOFT * springs) / 0.57);
-
 export default defineLesson({
   symbols: {
     F: { name: 'force', color: 'force', unit: 'N' },
-    k: { name: 'stiffness', unit: 'N/m' },
+    n: { name: 'springs' },
+    k: { name: 'stiffness', unit: 'N/cm', digits: 1, times: 0.01 },
     x: { name: 'stretch', color: 'signal', unit: 'cm', times: 100 },
   },
 
@@ -76,87 +72,79 @@ export default defineLesson({
     {
       say: 'Pull the cup. {x:Stretch} and {F:force} grow in step, so the line is straight.',
       alt: 'A cup on a spring, and a graph right below it. The further the cup is pulled, the longer the orange arrow and the higher the point on a straight line.',
-      drag: { x: { label: 'Stretch', min: 0, max: 0.4, value: 0.06, step: 0.01, unit: 'm', digits: 2, at: ({ x }) => [FREE + x * WIDE, 2.3] } },
-      numbers: ({ x }) => ({ k: SOFT, F: SOFT * x }),
+      drag: { x: { label: 'Stretch', min: 0, max: 0.4, value: 0.06, step: 0.01, at: ({ x }) => [FREE + x * WIDE, 2.3] } },
+      numbers: ({ x }) => ({ F: SOFT * x }),
       draw(p, t, { x, F }) {
         p.floor(1.45);
-        const at = cup(p, x, 2.3, 1), graph = graphOf(p, -1.95, 5.1, 44, [0, 9, 18, 27, 36]), [gx, gy] = graph.at(x * 100, F);
-        graph.line([[0, 0], [40, 36]], 'force', { width: 0.07, dash: true, alpha: 0.4 });
-        graph.under((a) => a * 0.9, 'force', 0.15, 0, x * 100);
-        graph.curve((a) => a * 0.9, 'force', { until: x * 100, width: 0.15 });
+        const at = cup(p, x, 2.3, 1), graph = graphOf(p, -1.95, 5.1, 48, [0, 10, 20, 30, 40]), [gx, gy] = graph.at(x * 100, F);
+        graph.line([[0, 0], [40, 40]], 'force', { width: 0.07, dash: true, alpha: 0.4 });
+        graph.under((a) => a, 'force', 0.15, 0, x * 100);
+        graph.curve((a) => a, 'force', { until: x * 100, width: 0.15 });
         p.line([[at, 1.3], [gx, gy]], 'signal', { width: 0.06, dash: true });
         p.disc(gx, gy, 0.2, { fill: 'force' });
-        const pull = F * 0.1 * (1 + 0.02 * Math.sin(t * 9));
+        const pull = F * 0.09 * (1 + 0.02 * Math.sin(t * 9));
         p.arrow(at, 3.6, -pull, 0, 'force', { width: 0.34 });
         p.label(`${num(F)} N`, at, 3.6, 'force', 'right');
         p.label(`${num(x * 100)} cm`, gx, gy, 'signal', 'right');
       },
     },
     {
-      say: 'A second spring beside the first adds its own {F:force}. Same {x:stretch}, and now the ball flies too far.',
-      alt: 'One spring throws a ball into a bucket with 18 newtons. Two springs, stretched just as far, pull with 36 newtons, and the ball flies over the bucket.',
-      seconds: 10,
-      still: 6.6,
+      say: 'The same {F:weight} on two springs: each one carries half, so it {x:stretches} only half as far.',
+      alt: 'Two equal boxes of 30 newtons are let go. On one spring the box stops at 30 centimetres. On two springs side by side it stops at 15 centimetres.',
+      seconds: 7,
+      still: 5,
       draw(p, t) {
-        const two = t >= 4.6, s = two ? t - 4.6 : t, count = two ? 2 : 1, off = s - 2.4, v = speed(count);
-        const back = 0.2 * (off < 0 ? ease(s, 0.4, 1.5) : 1 - ease(off, 0, 0.3)), x = REST - back * S;
-        p.floor(FLOOR);
-        p.box(-3.5, BALL - 0.5, 3.1, 0.26, { fill: 'shell', round: 0.08 });
-        for (const leg of [-4.6, -2.5]) p.box(leg, (BALL - 0.63 + FLOOR) / 2, 0.24, BALL - 0.63 - FLOOR, { fill: 'graphite', round: 0.05, thick: 0.04 });
-        // The ball: it leaves the cup where the spring is relaxed, then falls.
-        const tau = Math.max(0, (off - 0.2) / SLOW), end = two ? 0.341 : 0.3, fly = Math.min(tau, end), landed = tau >= end;
-        const bx = off < 0.2 ? x + 0.05 : Math.min(REST + v * S * fly, two ? 6 : BUCKET + 0.25), by = BALL - 4.905 * S * fly * fly;
-        if (two) for (let i = 1; i / 60 < 0.27; i++) p.disc(REST + (speed(1) * S * i) / 60, BALL - 4.905 * S * (i / 60) ** 2, 0.06, { fill: 'stone', thick: 0 });
-        for (let i = 1; i / 60 < Math.min(fly, two ? 1 : 0.27); i++) p.disc(REST + (v * S * i) / 60, BALL - 4.905 * S * (i / 60) ** 2, 0.06, { fill: 'velocity', thick: 0 });
-        // Springs run from the post to the cup. The second one lies beside the first.
-        for (let i = 0; i < count; i++) spring(p, [REST + 0.45, BALL + 0.15 + i * 0.5], [x - 0.38, BALL + 0.15 + i * 0.5], { turns: 4, width: 0.42 });
-        p.box(REST + 0.5, BALL + 0.15, 0.24, 1.1, { fill: 'iron', round: 0.08 });
-        p.box(x - 0.45, BALL + 0.2, 0.22, 1.35, { fill: 'graphite', round: 0.08 });
-        p.disc(bx + 0.02, by, 0.05 * S, { fill: 'steel' });
-        // Bucket on its robot, as in the game.
-        const rim = BALL - 0.35 * S;
-        p.shape([[BUCKET - 0.72, FLOOR + 0.75], [BUCKET + 0.72, FLOOR + 0.75], [BUCKET + 0.92, rim], [BUCKET - 0.92, rim]], { fill: 'mint', round: 0.08 });
-        p.box(BUCKET, FLOOR + 0.42, 1.5, 0.78, { fill: 'shell', round: 0.16 });
-        face(p, BUCKET, FLOOR + 0.42, 0.95, landed ? (two ? 'worried' : 'happy') : 'calm');
-        const force = SOFT * back, hold = during(s, 0.5, 2.5, 0.15);
-        for (let i = 0; i < count; i++) p.arrow(-4.6 + i * force * 0.12, 3, force * 0.12, 0, 'force', { width: 0.36, alpha: hold });
-        p.fade(hold, () => {
-          p.label(two ? `${num(force)} N + ${num(force)} N` : `${num(force)} N`, -4.6 + force * 0.06 * count, 3.15, 'force', 'up');
-          p.measure([x, BALL - 1.15], [REST, BALL - 1.15], `${num(back * 100)} cm`, 'signal', { side: 'down' });
-        });
-        p.label(two ? 'two springs' : 'one spring', BUCKET, 3.4, 'signal', 'up');
-        if (landed && two) cross(p, BUCKET, 1.9, (tau - end) * SLOW, 0.6);
-        if (landed && !two) tick(p, BUCKET, 1.9, (tau - end) * SLOW, 0.6);
+        const top = 4.3, long = 2, cm = 0.13, fall = settle((t - 0.9) * 0.8) * (1 - ease(t, 6.2, 6.8));
+        p.floor(-4.5);
+        p.box(0, top + 0.15, 11, 0.35, { fill: 'graphite' });
+        p.line([[-5.4, top - long], [5.4, top - long]], 'signal', { width: 0.06, dash: true });
+        // What one would guess for both: the stretch of one spring.
+        p.line([[-1.6, top - long - 30 * cm], [5.4, top - long - 30 * cm]], 'danger', { width: 0.06, dash: true, alpha: 0.6 * ease(t, 2.4, 3) * (1 - ease(t, 6.2, 6.6)) });
+        for (const [x, n] of [[-3, 1], [2.6, 2]] as const) {
+          const stretch = (30 / n) * fall, end = top - long - stretch * cm;
+          for (let i = 0; i < n; i++) {
+            const sx = x + (n > 1 ? i * 1.3 - 0.65 : 0);
+            spring(p, [sx, top], [sx, end], { turns: 8, width: 0.7 });
+            p.arrow(sx + (i || n < 2 ? 0.75 : -0.75), end - 0.1, 0, Math.max(0, stretch) * 0.075, 'force', { width: 0.3 });
+          }
+          p.box(x, end - 0.1, n > 1 ? 2.1 : 0.9, 0.22, { fill: 'graphite', round: 0.08 });
+          crate(p, x, end - 0.98, 1.55, '30 N');
+          if (t > 2.4 && t < 6.2) {
+            const side = n > 1 ? 1 : -1;
+            p.measure([x + side * 1.75, end], [x + side * 1.75, top - long], `${num(stretch)} cm`, 'signal', { side: n > 1 ? 'right' : 'left' });
+            p.label(n > 1 ? '15 N + 15 N' : '30 N', x + (n > 1 ? 0 : 0.75), end + (30 / n) * 0.075, 'force', n > 1 ? 'up' : 'right');
+          }
+        }
       },
     },
     {
-      say: '{k:Stiffness} says how steep the line is: the {F:force} for every metre of {x:stretch}. Two springs make it twice as steep.',
+      say: '{k:Stiffness} is the {F:force} for every centimetre of {x:stretch}. It makes the line steep, and a second spring doubles it.',
       alt: 'A graph of force against stretch. The line of two springs climbs twice as steeply as the line of one spring.',
       seconds: 10,
       still: 8.4,
-      formula: 'F = k * x',
-      twice: 'Twice the {x:stretch}: twice the {F:force}. Twice the {k:stiffness}: twice the {F:force} too.',
+      formula: 'F = n * k * x',
+      twice: 'Twice the {x:stretch}: twice the {F:force}. Twice as many {n:springs}: twice the {F:force} too.',
       numbers: (_, t) => {
         const two = t >= 4.6, x = 0.01 * Math.round(30 * (two ? ease(t, 5, 7.6) : ease(t, 0.4, 3)));
-        const k = two ? 2 * SOFT : SOFT;
-        return { k, x, F: k * x };
+        const n = two ? 2 : 1;
+        return { n, k: SOFT, x, F: n * SOFT * x };
       },
-      draw(p, _, { k, x, F }) {
-        const two = k > SOFT;
+      draw(p, _, { n, k, x, F }) {
+        const two = n > 1;
         p.floor(2.35);
-        const at = cup(p, x, 3.2, two ? 2 : 1), graph = graphOf(p, -1.55, 6.3, 62, [0, 27, 54]);
-        if (two) graph.line([[0, 0], [30, 27]], 'force', { width: 0.1, alpha: 0.45 });
-        if (two) p.label('one spring', ...graph.at(30, 27), 'force', 'right');
-        graph.curve((a) => (a * k) / 100, 'force', { until: x * 100, width: 0.17 });
+        const at = cup(p, x, 3.2, n), graph = graphOf(p, -1.55, 6.3, 68, [0, 30, 60]);
+        if (two) graph.line([[0, 0], [30, 30]], 'force', { width: 0.1, alpha: 0.45 });
+        if (two) p.label('one spring', ...graph.at(30, 30), 'force', 'right');
+        graph.curve((a) => (a * n * k) / 100, 'force', { until: x * 100, width: 0.17 });
         const [gx, gy] = graph.at(x * 100, F);
         p.line([[at, 2.2], [gx, gy]], 'signal', { width: 0.06, dash: true });
         p.disc(gx, gy, 0.22, { fill: 'force' });
-        p.arrow(at, 4.45, -F * 0.06, 0, 'force', { width: 0.3 });
+        p.arrow(at, 4.45, -F * 0.055, 0, 'force', { width: 0.3 });
         p.label(`${num(F)} N`, gx, gy, 'force', 'left');
       },
     },
     {
-      say: 'Many robot joints hide a spring. Its {x:stretch} tells how hard the robot pulls. In the game, watch the {F:orange arrow}.',
+      say: 'Many robot joints hide a spring. Its {x:stretch} tells how hard the robot pulls. In the game, say first where a load will stop.',
       alt: 'A robot pulls a heavy box with a rope. A magnifier shows the spring inside its arm: the harder the pull, the longer the spring.',
       seconds: 7,
       still: 3.2,
@@ -184,8 +172,8 @@ export default defineLesson({
   ],
 
   live: {
-    formula: 'F = k * x',
-    say: ({ springs, away, left }) => (left ? `${springs === 1 ? 'One spring' : 'Two springs'}, bucket {x:${num(away * 100)} cm} away.` : 'All four balls are in.'),
+    formula: 'F = n * k * x',
+    say: ({ n, weight, left }) => (left ? `Weight: {F:${num(weight)} N}, on ${n === 1 ? 'one spring' : 'two springs'}.` : 'All four stopped in the ring.'),
   },
-  won: ({ one, two }) => `For the same far bucket, one spring needed {x:${num(one * 100)} cm} and two only {x:${num(two * 100)} cm}. Double {k:stiffness} gives double {F:force} for every centimetre, so you pulled less.`,
+  won: ({ n, k, weight, set }) => `The last ${num(weight)} N hung on ${n} springs of ${num(k / 100)} N/cm: ${num(weight)} ÷ ${num((n * k) / 100)} = ${num((weight * 100) / n / k)} cm. You said {x:${num(set * 100)} cm}. There the {F:springs} pull up as hard as the weight pulls down.`,
 });

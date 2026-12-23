@@ -1,170 +1,201 @@
-import { bench, defineChallenge, heat, v } from '@kit';
-import { ART, Flow, wire } from './l4-power-parts.ts';
-import type { Path } from './l4-power-parts.ts';
+import { BoxGeometry, InstancedMesh, Matrix4, MeshStandardMaterial } from 'three';
+import { bench, defineChallenge, heat, QUANTITY, v } from '@kit';
+import type { Quantity } from '@kit';
+import { ART } from './l4-power-parts.ts';
 
-const BATTERY = 12, OUT = 5; // volts
-const ROOM = 25, PER_WATT = 30, WARM_UP = 5, LIMIT = 150, AGAIN = 110; // degrees, degrees per watt, seconds, switches off, and on again
-/** What hangs on each cable: amperes, and whether it starts on the quiet rail. */
-const PLUGS = [
-  { name: 'gyro', label: 'Gyro', x: -0.36, amps: 0.02, quiet: false },
-  { name: 'eyes', label: 'Camera', x: 0.02, amps: 0.15, quiet: false },
-  { name: 'hoist', label: 'Motor', x: 0.4, amps: 2, quiet: true },
-] as const;
-const Y = -0.24, QUIET = 0.31, STRONG = 0.09, SOURCE = -0.64; // the two rails in front of the table
-const TABLE = 0.4, TRAY = TABLE + 0.2, RISE = 0.26;
-const rail = (z: number): Path => [[SOURCE, Y + 0.03, z], [0.58, Y + 0.03, z]];
+const OUT = 5, DROPOUT = 0.3; // volts: what the chip makes, and how much more it must get
+const ROOM = 25, PER_WATT = 110, WARM_UP = 2, LIMIT = 150, AGAIN = 90; // degrees, degrees per watt, seconds, switches off, and on again
+const TALL = 0.055; // metres of height for one volt
+const LEFT = -0.8, RIGHT = 0.62, FLOW = 0.3, BARS = 26; // the river of current: its ends, metres per second, slices
+const STEP = (RIGHT - LEFT) / BARS;
+const CART = 0.28, AXLES = 0.07; // where the robot rides, and half the distance between its axles
+const LIVES = 2;
+
+/** What happens on the robot. `ripple` is how deep the input dips, in volts. */
+const JOBS = {
+  calm: { seconds: 2.5, ripple: 0.12, amps: 0.1, say: '' },
+  motor: { seconds: 6.5, ripple: 1.8, amps: 0.1, say: 'A big motor starts upstream: deep ripples come down the river.' },
+  camera: { seconds: 6.5, ripple: 0.12, amps: 0.8, say: 'The camera wakes up: eight times the current.' },
+  both: { seconds: 6.5, ripple: 0.6, amps: 0.4, say: 'A small motor, and a dim camera.' },
+} as const;
+type Job = keyof typeof JOBS;
+const EDGE = 1.4; // seconds of quiet at the start of each job
+const ease = (k: number) => { const x = Math.max(0, Math.min(1, k)); return x * x * (3 - 2 * x); };
 
 export default defineChallenge({
-  hook: 'Two power rails: one is quiet but weak, one is strong but noisy.',
-  goal: 'Drag the plugs so that ball and camera are steady while the crate is up.',
-  why: 'Robots feed motors from switching converters, and give gyros, cameras and radios a small quiet LDO.',
-  hints: ['See what shakes, and see which box gets hot.', 'An LDO burns off the extra 7 volts as heat. More current, more heat.', 'Motor on the strong rail below, gyro and camera on the quiet rail above.'],
-  simplified: 'Volts, noise and heat are a small model, slowed down so that you can see it. Tray, ball, head and hoist are MuJoCo.',
-  camera: { from: [0, -2.3, 1], look: [-0.06, 0, 0.43] },
-  mat: { size: [1.6, 1] },
-  controls: {
-    hand: { type: 'grab', label: 'Move a plug', bodies: { gyro: 'Gyro plug', eyes: 'Camera plug', hoist: 'Motor plug' }, maxForce: 12, arrowScale: 0.008 },
-  },
+  hook: 'This little chip shaves the bumps off a voltage. The shavings burn.',
+  goal: 'Set the input so that the robot rides smoothly and the LDO stays cool.',
+  why: 'Robots let a buck converter do the big step. A small LDO just above its output then feeds gyro, radio and camera.',
+  hints: ['A dip below the red line goes right through the chip: raise the input.', 'All pink above 5 V turns into heat. A wide river makes more of it.', 'Deep ripples: about 7.6 V. Wide river: about 5.8 V.'],
+  simplified: 'Height is voltage, width is current. Ripple, chip and heat are a small model, slowed down. Cart and ball are MuJoCo.',
+  camera: { from: [-0.05, -2.05, 0.95], look: [-0.08, 0, 0.3] },
+  mat: { size: [1.7, 0.8] },
+  controls: { input: { type: 'slider', label: 'Input voltage', min: 5, max: 10, value: 9, step: 0.1, unit: 'V', keys: ['ArrowLeft', 'ArrowRight'] } },
   mjcf: bench(`${ART}
     <worldbody>
-      <geom type="box" size=".62 .16 .015" pos=".02 .12 ${TABLE - 0.015}" material="wood"/>
-      <geom class="art" type="box" size=".6 .13 ${TABLE / 2 - 0.02}" pos=".02 .14 ${TABLE / 2 - 0.02}" material="shell"/>
-      ${wire(rail(QUIET), 'brass', 0.009)}${wire(rail(STRONG), 'brass', 0.014)}
-      <geom name="ldo" class="art" type="box" size=".05 .03 .04" pos="${SOURCE} ${Y} ${QUIET}" material="graphite"/>
-      <geom class="art" type="box" size=".07 .05 .055" pos="${SOURCE} ${Y} ${STRONG}" material="iron"/>
-      ${PLUGS.map(({ name, x, quiet }) => `
-        <body name="${name}" pos="${x} ${Y} ${quiet ? QUIET : STRONG}" gravcomp="1">
-          <joint name="${name}" type="slide" axis="0 0 1" range="${quiet ? STRONG - QUIET : 0} ${quiet ? 0 : QUIET - STRONG}" limited="true" damping="6" armature=".2"/>
-          <geom class="art" type="box" size=".05 .024 .03" mass=".2" material="player"/>
-          <geom class="art" type="box" size=".022 .04 .012" pos="0 .02 0" material="graphite"/>
-          <site name="${name}_plug" pos="0 .02 .02"/>
-        </body>
-        <site name="${name}_edge" pos="${x} -.06 ${TABLE + 0.008}"/>`).join('')}
-
-      <geom class="art" type="box" size=".018 .018 .1" pos="${PLUGS[0].x} .1 ${TABLE + 0.1}" material="graphite"/>
-      <body name="tray" pos="${PLUGS[0].x} .1 ${TRAY}">
-        <joint name="tray" axis="0 -1 0" armature=".02" range="-30 30" limited="true"/>
-        <geom type="box" size=".15 .05 .006" mass=".15" material="sky"/>
-        <geom type="box" size=".15 .004 .012" pos="0 -.05 .01" mass=".02" material="glass"/><geom type="box" size=".15 .004 .012" pos="0 .05 .01" mass=".02" material="glass"/>
+      <geom class="art" type="box" size=".05 .11 .3" pos="${LEFT - 0.05} 0 .3" material="iron"/>
+      <geom name="ldo" class="art" type="box" size=".035 .012 .2" pos="0 -.12 .2" material="graphite"/>
+      <geom class="art" type="box" size=".035 .012 .2" pos="0 .12 .2" material="graphite"/>
+      <geom name="blade" class="art" type="box" size=".045 .13 .006" pos="0 0 ${OUT * TALL + 0.008}" material="steel"/>
+      <body name="cart" pos="${CART} 0 ${OUT * TALL}">
+        <joint name="lift" type="slide" axis="0 0 1" range="-1 1" armature=".3"/>
+        <joint name="tilt" axis="0 1 0" armature=".003"/>
+        <geom class="art" type="box" size=".085 .055 .022" pos="0 0 .056" material="shell"/>
+        ${[-1, 1].map((s) => `<geom class="art" type="cylinder" size=".026 .062" pos="${s * AXLES} 0 .026" euler="90 0 0" material="rubber"/>`).join('')}
+        <geom class="art" type="box" size=".05 .045 .042" pos="0 0 .118" material="shell"/>
+        <geom type="cylinder" size=".062 .004" pos="0 0 .166" mass=".05" material="sky" friction=".8"/>
+        ${Array.from({ length: 12 }, (_, i) => `<geom type="box" size=".0175 .003 .005" pos="${(0.062 * Math.sin(i * Math.PI / 6)).toFixed(4)} ${(0.062 * Math.cos(i * Math.PI / 6)).toFixed(4)} .173" euler="0 0 ${-30 * i}" mass=".002" material="sky"/>`).join('')}
       </body>
-      <body name="ball" pos="${PLUGS[0].x} .1 ${TRAY + 0.04}"><freejoint/><geom type="sphere" size=".032" mass=".08" material="rose" condim="4" friction="1 .005 .0005"/></body>
-
-      <geom class="art" type="box" size=".07 .05 .07" pos="${PLUGS[1].x} .1 ${TABLE + 0.07}" material="shell"/><geom class="art" type="cylinder" size=".02 .03" pos="${PLUGS[1].x} .1 ${TABLE + 0.16}" material="graphite"/>
-      <body name="head" pos="${PLUGS[1].x} .1 ${TABLE + 0.25}">
-        <joint name="head" axis="0 0 1" armature=".01"/>
-        <geom class="art" type="box" size=".085 .06 .065" mass=".3" material="shell"/><geom class="art" type="cylinder" size=".02 .012" pos="0 -.03 .075" euler="90 0 0" material="graphite"/>
-      </body>
-
-      <geom class="art" type="box" size=".012 .02 .28" pos="${PLUGS[2].x - 0.13} .14 ${TABLE + 0.28}" material="shell"/><geom class="art" type="box" size=".012 .02 .28" pos="${PLUGS[2].x + 0.13} .14 ${TABLE + 0.28}" material="shell"/>
-      <geom class="art" type="box" size=".142 .02 .012" pos="${PLUGS[2].x} .14 ${TABLE + 0.56}" material="shell"/><geom class="art" type="cylinder" size=".035 .05" pos="${PLUGS[2].x} .11 ${TABLE + 0.5}" euler="90 0 0" material="steel"/>
-      <site name="reel" pos="${PLUGS[2].x} .05 ${TABLE + 0.5}"/>
-      <body name="crate" pos="${PLUGS[2].x} .06 ${TABLE + 0.063}">
-        <joint name="crate" type="slide" axis="0 0 1" range="0 ${RISE}" limited="true" damping="30"/>
-        <geom class="art" type="box" size=".07 .06 .06" mass="1.5" material="card"/><site name="lug" pos="0 -.01 .06"/>
-      </body>
+      <body name="ball" pos="${CART} 0 ${OUT * TALL + 0.202}"><freejoint/><geom type="sphere" size=".03" mass=".05" material="rose" condim="4" friction=".8 .004 .0004"/></body>
     </worldbody>
-    <tendon>
-      <spatial width=".004" material="graphite"><site site="reel"/><site site="lug"/></spatial>
-      ${PLUGS.map(({ name }) => `<spatial width=".006" material="rubber"><site site="${name}_plug"/><site site="${name}_edge"/></spatial>`).join('')}
-    </tendon>
-    <actuator>
-      <position name="tray" joint="tray" kp="8" dampratio="1"/><position name="head" joint="head" kp="4" dampratio=".7"/>
-      <motor name="crate" joint="crate" ctrlrange="0 40" ctrllimited="true"/>
-    </actuator>`),
+    <actuator><position name="lift" joint="lift" kp="3000" dampratio="1"/><position name="tilt" joint="tilt" kp="40" dampratio="1"/></actuator>`),
 
-  start({ sim, controls, viz, hud, tell, sfx, hold, rng }) {
-    const hand = controls.hand.value;
-    const plugs = PLUGS.map((spec) => ({ ...spec, body: sim.body(spec.name), slide: sim.joint(spec.name), rail: 'none' as 'none' | 'quiet' | 'strong', live: false, sign: viz.label(spec.label, 'player') }));
-    const [gyro, eyes, hoist] = plugs;
-    const tray = sim.actuator('tray'), head = sim.actuator('head'), motor = sim.actuator('crate'), lift = sim.joint('crate'), ball = sim.body('ball');
-    const face = viz.face(sim.body('head'), v(0, -0.062, 0), 0.06), goal = viz.zone('box', v(0.1, 0.08, 0.07), v(PLUGS[2].x, 0.06, TABLE + 0.063 + RISE));
-    const flows = [new Flow(viz, rail(QUIET), { size: 0.013 }), new Flow(viz, rail(STRONG), { size: 0.019 })];
-    const signs = [viz.label('LDO', 'electric'), viz.label('Buck', 'electric')];
-    signs[0].at(v(SOURCE - 0.02, Y - 0.05, QUIET), 0.085);
-    signs[1].at(v(SOURCE - 0.05, Y - 0.05, STRONG), 0);
-    const plot = hud.plot({ label: 'Volts on each rail', unit: 'V', min: 3.5, max: 6, seconds: 4, lines: [{ label: 'Buck', color: 'danger' }, { label: 'LDO', color: 'electric' }] });
+  start({ sim, controls, viz, hud, tell, sfx, fail, rng }) {
+    const ball = sim.body('ball'), cart = sim.body('cart'), lift = sim.actuator('lift'), tilt = sim.actuator('tilt');
+    const face = viz.face(cart, v(0, -0.047, 0.12), 0.05);
     const gauge = hud.gauge({ label: 'LDO heat', unit: '°C', min: 0, max: 200, color: 'danger', goal: [0, LIMIT] });
-    const steady = hold(4), start = v(PLUGS[0].x, 0.1, TRAY + 0.04), hot = v(SOURCE, Y, QUIET + 0.04), up = v(0, 0, 0.5), smoke = { count: 8, size: 0.035, spread: 0.2 };
-    let kept = 0, temp = ROOM, cooling = false, noise = 0, slow = 0, lost = 0, told = 0;
+    const spare = hud.gauge({ label: 'Balls left', unit: '', min: 0, max: LIVES, color: 'signal', digits: 0 });
+    const river = (color: Quantity, glow: number) => {
+      const mesh = viz.add(new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ color: QUANTITY[color], emissive: QUANTITY[color], emissiveIntensity: glow, roughness: 0.5 }), BARS));
+      mesh.frustumCulled = false;
+      return mesh;
+    };
+    const flow = river('electric', 0.15), waste = river('energy', 0.35), m = new Matrix4();
+    // The least input: from here down to the blade there must always be some river left.
+    const least = viz.line('danger', { width: 0.005 }), leastZ = (OUT + DROPOUT) * TALL;
+    least.set(v(LEFT, -0.13, leastZ), v(-0.05, -0.13, leastZ));
+    viz.label(`${OUT + DROPOUT} V: least input`, 'danger').at(v(-0.42, -0.14, leastZ - 0.07));
+    viz.label('Buck converter', 'electric').at(v(LEFT + 0.05, -0.14, 0.05));
+    const chip = viz.label('LDO', 'electric').at(v(0, -0.13, 0.05)), out = viz.label('', 'electric').at(v(0.5, -0.12, 0.13));
+
+    // Two loud motors, two hungry cameras and one of both, in an order that nobody knows.
+    const plan: Job[] = rng.next() < 0.5 ? ['camera', 'motor', 'camera', 'motor'] : ['motor', 'camera', 'motor', 'camera'];
+    plan.splice(1 + rng.int(4), 0, 'both');
+    plan.unshift('calm');
+    const starts: number[] = [];
+    let total = 0;
+    for (const job of plan) {
+      starts.push(total);
+      total += JOBS[job].seconds;
+    }
+    const wobble = rng.range(0, 6);
+    const jobAt = (t: number) => {
+      let i = starts.length - 1;
+      while (i > 0 && t < starts[i]) i--;
+      return i;
+    };
+    /** How far the input is above its average when this bit of river reaches the chip. It is seen seconds before. */
+    const rippleAt = (t: number) => {
+      const i = jobAt(t), { seconds, ripple } = JOBS[plan[i]], since = t - starts[i];
+      const size = 0.12 + (ripple - 0.12) * ease((since - EDGE) / 0.6) * ease((seconds - since) / 0.6), a = 6.6 * t + wobble;
+      return size * (0.88 * Math.sin(a) + 0.12 * Math.sin(2.3 * a));
+    };
+    // The output on its way to the robot, one value per physics step.
+    const past = new Float32Array(Math.ceil((RIGHT + 0.1) / FLOW / sim.dt)).fill(OUT);
+    let head = 0;
+    const outAt = (x: number) => past[(head - Math.min(past.length - 1, Math.max(0, Math.round(x / FLOW / sim.dt))) + past.length) % past.length];
+
+    const start = v(CART, 0, 0), smoke = { count: 6, size: 0.035, spread: 0.2 }, hot = v(0, -0.05, OUT * TALL + 0.05), up = v(0, 0, 0.5);
+    let now = 0, job = -1, amps: number = JOBS.calm.amps, vin = 9, vout = OUT, watts = 0, temp = ROOM, off = false, left = LIVES, lost = 0, sag = 0, why = '', low = 99;
+
     return {
+      /** What the player can see: how deep the next ripples are, and how wide the river is. */
+      look: () => {
+        let dip = 0;
+        for (let x = 0; x < 0.7; x += 0.03) dip = Math.max(dip, -rippleAt(now + x / FLOW));
+        return { dip, amps };
+      },
       step(dt) {
-        // The switching rail: a ripple plus random spikes. The LDO holds its output flat.
-        noise += -noise * 12 * dt + rng.range(-1, 1) * 9 * Math.sqrt(dt);
-        slow = Math.sin(sim.time * 21) * 0.5 + Math.max(-1, Math.min(1, noise)) * 0.8;
-        let load = 0, strong = 0;
-        for (const plug of plugs) {
-          const { z } = plug.body.pos, seat = z > (QUIET + STRONG) / 2 ? QUIET : STRONG;
-          if (hand.body === plug.name) hand.target.setX(hand.point.x).setY(hand.point.y); // it only goes up and down
-          else plug.slide.push(Math.max(-8, Math.min(8, 90 * (seat - z)))); // clicks into the nearest rail
-          const now = Math.abs(z - seat) > 0.03 ? 'none' : seat === QUIET ? 'quiet' : 'strong';
-          if (now !== plug.rail && now !== 'none' && sim.time > 0.1) sfx('tap');
-          plug.rail = now;
-          if (now === 'quiet') load += plug.amps;
-          if (now === 'strong') strong += plug.amps;
+        now += dt;
+        const i = jobAt(now);
+        if (i !== job) {
+          job = i;
+          if (JOBS[plan[i]].say && now < total) tell(JOBS[plan[i]].say);
         }
-        const watts = cooling ? 0 : (BATTERY - OUT) * load;
+        const since = now - starts[i], { seconds, amps: need } = JOBS[plan[i]];
+        amps = 0.1 + (need - 0.1) * ease((since - EDGE) / 0.5) * ease((seconds - since) / 0.5);
+
+        vin = controls.input.value + rippleAt(now);
+        // In regulation the output is flat. With too little input it can only follow, one dropout lower.
+        const target = off ? 0 : Math.min(OUT, vin - DROPOUT);
+        vout += Math.max(-9 * dt, Math.min(9 * dt, target - vout));
+        watts = off ? 0 : Math.max(0, vin - vout) * amps;
         temp += ((ROOM + PER_WATT * watts - temp) / WARM_UP) * dt;
-        if (temp > LIMIT && !cooling) {
-          cooling = true;
+        if (temp > LIMIT && !off) {
+          off = true;
+          why = `Too hot: ${watts.toFixed(1)} W went up in heat, so the LDO switched itself off.`;
           viz.puff(hot, up, smoke);
           sfx('pop');
-          tell(`LDO too hot: ${watts.toFixed(0)} W of heat. It switched itself off.`);
-        } else if (temp < AGAIN) cooling = false;
-        flows[0].move(cooling ? 0 : (load > 0 ? 0.03 : 0) * dt + load * 0.12 * dt);
-        flows[1].move((strong > 0 ? 0.03 : 0) * dt + strong * 0.12 * dt);
-        plot.push(OUT + 0.6 * slow, cooling ? 3.5 : OUT);
+        } else if (off && temp < AGAIN) off = false;
+        if (!off && vin - DROPOUT < OUT - 0.15) {
+          if (sag <= 0) low = 99;
+          sag = 1.5;
+          low = Math.min(low, vin);
+          why = `Dropout: the input dipped to ${low.toFixed(1)} V, but 5 V out needs 5.3 V in.`;
+        } else sag -= dt;
+        head = (head + 1) % past.length;
+        past[head] = vout;
 
-        for (const plug of plugs) plug.live = plug.rail === 'strong' || (plug.rail === 'quiet' && !cooling);
-        // The gyro tells the tray how it is tilted. Noise on its supply becomes a wrong tilt.
-        const off = ball.pos.x - PLUGS[0].x, balance = Math.max(-0.2, Math.min(0.2, 1.6 * off + 0.7 * ball.vel.x));
-        tray.ctrl = gyro.live ? balance + (gyro.rail === 'strong' ? 0.45 * slow : 0) : 0.3;
-        if (ball.pos.z < TRAY - 0.06) {
-          lost += dt;
-          if (lost > dt && lost < 2.5 * dt && gyro.rail === 'strong') {
-            told++;
-            tell(told % 2 ? 'The gyro reads noise, so the tray shakes.' : 'Give the gyro a quiet supply.');
+        const back = outAt(CART - AXLES), front = outAt(CART + AXLES);
+        lift.ctrl = ((back + front) / 2 - OUT) * TALL;
+        tilt.ctrl = Math.atan2((back - front) * TALL, 2 * AXLES);
+
+        if (lost > 0) {
+          lost -= dt;
+          if (lost <= 0 && (outAt(CART) < OUT - 0.1 || off)) lost = 0.1; // wait for a smooth road
+          else if (lost <= 0) {
+            ball.place(start.set(CART, 0, cart.pos.z + 0.205));
+            sfx('tap');
           }
-          if (lost > 1.2 && gyro.live) {
-            lost = 0;
-            ball.place(start);
-          }
+        } else if (now < total && ball.pos.z < cart.pos.z + 0.15) {
+          left--;
+          lost = 1.4;
+          sfx('thud');
+          if (left === 0) fail(why);
+          else tell(why);
         }
-        head.ctrl = eyes.rail === 'strong' ? 0.55 * slow : 0;
-        motor.ctrl = hoist.live ? 1.5 * 9.81 + 30 * 0.13 : 0;
       },
-      progress() {
-        const right = Number(gyro.rail === 'quiet') + Number(eyes.rail === 'quiet') + Number(hoist.rail === 'strong');
-        const good = right === 3 && !cooling && lift.pos > RISE - 0.02 && ball.pos.z > TRAY - 0.02;
-        goal.fill = kept = steady(good && hand.body === null);
-        return right * 0.2 + 0.4 * kept;
+      live(n) {
+        n.Vin = vin;
+        n.Vout = vout;
+        n.drop = vin - vout;
+        n.I = amps;
+        n.P = watts;
+        n.T = temp;
+        n.least = OUT + DROPOUT;
       },
+      progress: () => (lost > 0 ? Math.min(0.99, now / total) : Math.min(1, now / total)),
       frame() {
-        for (const flow of flows) flow.draw();
-        for (const plug of plugs) plug.sign.at(plug.body.pos, -0.055);
-        viz.tint('ldo', heat((temp - ROOM) / (LIMIT - ROOM)), Math.max(0, Math.min(1, (temp - 60) / 90)));
-        signs[0].text = cooling ? 'LDO: off' : 'LDO';
-        signs[0].color = cooling ? 'danger' : 'electric';
+        const wide = 0.05 + 0.2 * amps, shift = (now * FLOW) % STEP;
+        for (let i = 0; i < BARS; i++) {
+          const x = LEFT + i * STEP + shift, volts = x < 0 ? controls.input.value + rippleAt(now - x / FLOW) : outAt(x), kept = Math.min(OUT, volts);
+          flow.setMatrixAt(i, m.makeScale(STEP * 0.92, wide, Math.max(0.002, kept * TALL)).setPosition(x, 0, (kept * TALL) / 2));
+          const extra = x < -0.02 ? Math.max(0, volts - OUT) * TALL : 0;
+          waste.setMatrixAt(i, m.makeScale(extra ? STEP * 0.92 : 0, wide, extra).setPosition(x, 0, OUT * TALL + extra / 2));
+        }
+        flow.instanceMatrix.needsUpdate = waste.instanceMatrix.needsUpdate = true;
+        viz.tint('blade', heat((temp - ROOM) / (LIMIT - ROOM)), Math.max(0, Math.min(1, (temp - 60) / 90)));
+        chip.text = off ? 'LDO: too hot, off' : sag > 0.9 ? 'LDO: dropout!' : 'LDO';
+        chip.color = off || sag > 0.9 ? 'danger' : 'electric';
+        out.number(vout, 'V out', 1);
         gauge.set(temp);
-        face.mood = eyes.rail === 'strong' ? 'dizzy' : cooling ? 'worried' : kept > 0 ? 'happy' : 'calm';
+        spare.set(left);
+        face.mood = lost > 0 ? 'dizzy' : off || sag > 0 || temp > 120 ? 'worried' : now >= total ? 'happy' : 'calm';
       },
     };
   },
+
   *solution(s) {
-    const { sim } = s, lift = sim.joint('crate');
-    s.say('The motor cooks the little LDO, and noise shakes the rest.');
-    yield s.wait(3);
-    const move = function* (name: 'gyro' | 'eyes' | 'hoist', z: number) {
-      yield s.drag('hand', name, [sim.body(name).pos.x, Y, z], 0.8);
-      yield s.until(() => Math.abs(sim.body(name).pos.z - z) < 0.02);
-      yield s.drop('hand');
-    };
-    s.say('Two amperes belong on the strong rail.');
-    yield* move('hoist', STRONG);
-    s.say('Gyro and camera need little current, but a quiet one.');
-    yield* move('gyro', QUIET);
-    yield* move('eyes', QUIET);
-    yield s.until(() => lift.pos > RISE - 0.02);
-    s.say('Small loads: the LDO stays cool.');
-    yield s.wait(8);
+    let done = false;
+    while (!done) {
+      const { dip, amps } = s.run.look();
+      if (dip > 1) s.say('Deep ripples are coming: raise the input, so that no dip reaches the red line.');
+      else if (dip > 0.4) s.say('Small ripples: a little higher, so that the dips stay above the red line.');
+      else if (amps > 0.6) s.say('A wide river makes more heat: lower the input to just above the red line.');
+      else s.say('Input just above the red line: smooth and cool.');
+      yield s.set('input', OUT + DROPOUT + dip * 1.05 + 0.25, 0.4);
+      yield s.wait(0.3);
+      done = s.sim.time > 60;
+    }
   },
 });
