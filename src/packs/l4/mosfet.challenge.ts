@@ -8,7 +8,7 @@ const HOT = 150, AIR = 25, WARMS = 8, SWAP = 2.5; // degrees C, degrees per joul
 const X = 0.42, BACK = 0.06; // x of the pole, y of the circuit
 const HOME = 0.1, TOP = 0.67, REACH = 0.655; // height of the robot at rest, how far it can rise, and where it takes the egg
 const TRAY = 0.2, HOOK = 0.842, SOFT = 0.27; // x of the tray next to the robot, height of the hook, m/s that an egg survives
-const EGGS = [{ r: 0.028, tall: 0.036, kg: 0.08 }, { r: 0.036, tall: 0.046, kg: 0.66 }, { r: 0.031, tall: 0.04, kg: 0.25 }] as const;
+const EGGS = [{ r: 0.028, tall: 0.036, kg: 0.08 }, { r: 0.036, tall: 0.046, kg: 0.8 }, { r: 0.031, tall: 0.04, kg: 0.25 }] as const;
 const waits = (i: number) => [X + 0.18 + 0.1 * i, 0.2] as const, nest = (i: number) => [X + 0.04 + 0.11 * i, -0.2] as const; // where the eggs wait, and where they end
 // An N-channel MOSFET sits behind the motor, on the minus side: there 3.3 V is enough to open it.
 const POWER = [[-0.55, 0.24], [-0.55, 0.1], [0.2, 0.1], [0.2, 0.42], [-0.55, 0.42], [-0.55, 0.24]] as const;
@@ -73,7 +73,7 @@ export default defineChallenge({
     const sinking = hud.gauge({ label: 'Speed down', unit: 'm/s', min: 0, max: 0.7, digits: 2, color: 'velocity', goal: [0, SOFT] });
     const pin = viz.label('', 'signal'), pinAt = v(-0.55, BACK, CHIP), degrees = viz.label('', 'danger'), caseAt = v(-0.17, BACK, 0.42);
     let turn = 0, carrying = false, cracked = 0, down = 0, current = 0, across: number = CELL, warmth: number = AIR, warned = false, swap = 0;
-    const top = { I: 0, V: 0, warmest: AIR as number }; // the most current through the open MOSFET, for the line after a win
+    const climb = { I: 0, V: 0, warmest: AIR as number }; // through the open MOSFET at the end of a climb, for the line after a win
     /** Puts an egg somewhere and keeps it there. */
     const put = ({ body, rest, hold }: (typeof eggs)[number], x: number, y: number, z: number) => {
       rest.active = hold.active = false;
@@ -93,8 +93,9 @@ export default defineChallenge({
         current = Math.min(wish, most);
         across = wish <= most ? current * OPEN_OHMS : Math.max(0, CELL - emf - current * OHMS);
         warmth += (across * current * WARMS - (warmth - AIR) / 6) * dt;
-        if (wish <= most && current > top.I) Object.assign(top, { I: current, V: across });
-        top.warmest = Math.max(top.warmest, warmth);
+        // Not the start: a fan that stands still draws several times its normal current.
+        if (!carrying && rise.pos > REACH / 2 && current > 0 && wish <= most) Object.assign(climb, { I: current, V: across });
+        climb.warmest = Math.max(climb.warmest, warmth);
         motor.ctrl = KT * current - DRAG * fan.vel * Math.abs(fan.vel);
         up.z = LIFT * fan.vel * fan.vel;
         robot.push(up);
@@ -146,10 +147,10 @@ export default defineChallenge({
         n.I = current;
         n.V = across;
         n.P = across * current;
-        n.I_top = top.I;
-        n.V_top = top.V;
-        n.P_top = top.V * top.I;
-        n.warmest = top.warmest;
+        n.I_climb = climb.I;
+        n.V_climb = climb.V;
+        n.P_climb = climb.V * climb.I;
+        n.warmest = climb.warmest;
       },
       frame() {
         const { pos } = robot;

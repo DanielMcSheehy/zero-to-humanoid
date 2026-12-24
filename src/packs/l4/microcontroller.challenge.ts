@@ -56,7 +56,7 @@ export default defineChallenge({
     const gauge = hud.gauge({ label: 'One pass', unit: 'ms', min: 0, max: 80, color: 'signal', goal: [0, LATE] });
     const limit = viz.line('danger', { width: 0.006 }), limitX = LEFT + LATE * MM;
     limit.set(v(limitX, BOARD - 0.02, ROW - 0.07), v(limitX, BOARD - 0.02, ROW + 0.07));
-    viz.label('Too late', 'danger').at(v(limitX, BOARD, ROW - 0.12));
+    viz.label('Too late', 'danger').at(v(limitX, BOARD, ROW - 0.21));
     const blocks = [
       { ms: JOBS.balance, on: () => true, body: sim.body('balance'), at: v(LEFT, BOARD, ROW), shelf: LEFT, tag: undefined },
       { ms: JOBS.radio, on: () => controls.radio.value, body: sim.body('radio'), at: v(LEFT, BOARD, SHELF), shelf: LEFT, tag: viz.label('Radio 20 ms', 'signal') },

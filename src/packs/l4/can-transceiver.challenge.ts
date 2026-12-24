@@ -81,7 +81,7 @@ export default defineChallenge({
     const slots = Array.from({ length: BITS }, () => viz.add(new Mesh(new BoxGeometry(SLOT - 0.012, 0.02, 1), new MeshStandardMaterial({ roughness: 0.4 }))));
     const slotX = (i: number) => (i - (BITS - 1) / 2) * SLOT;
     const bits = new Int8Array(BITS), read = new Int8Array(BITS); // read: -1 not yet
-    const plot = hud.plot({ label: 'Wires at the motor', unit: 'V', min: -1, max: 6, seconds: 5, lines: [{ label: 'High', color: 'electric' }, { label: 'Low', color: 'signal' }] });
+    const plot = hud.plot({ label: 'Wires at the motor', unit: 'V', min: -2, max: 7, seconds: 5, lines: [{ label: 'High', color: 'electric' }, { label: 'Low', color: 'signal' }] });
     const noisy = viz.label('Noise', 'danger').at(v(0.08, 0.2, 0.13), 0.1), to = viz.label('', 'goal');
     let done = 0, messages = 0, over = false, clock = 0, noise = 0, worst = 0, high = 0, low = 0, heldHigh = 0, heldLow = 0; // `held`: volts when the last bit was read
     noisy.visible = false;
@@ -114,7 +114,7 @@ export default defineChallenge({
         // The noisy motor pushes both wires alike, because they lie side by side.
         noise += ((messages > 0 ? 1 : 0) - noise) * dt * 2;
         fan.ctrl = 25 * noise;
-        const t = sim.time, force = noise * 0.05 * (Math.sin(4.3 * t) + 0.7 * Math.sin(7.9 * t + 1));
+        const t = sim.time, force = noise * 0.065 * (Math.sin(4.3 * t) + 0.7 * Math.sin(7.9 * t + 1));
         for (let i = 1; i < N; i++) {
           beads[i].h.push(force);
           beads[i].l.push(force);

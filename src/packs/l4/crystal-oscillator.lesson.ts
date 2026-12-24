@@ -168,7 +168,7 @@ export default defineLesson({
     },
   ],
 
-  live: { formula: 'e = r * a', every: 0.4, say: () => 'Last turn. The cup keeps what it has gathered.' },
+  live: { formula: 'e = r * a', every: 0.4, say: () => 'The cup keeps what it has gathered.' },
   won: () => 'You first stopped the drift, then brought the cup back. With the clock exact, a turn added almost nothing, so ball after ball met the cup.',
 });
 
