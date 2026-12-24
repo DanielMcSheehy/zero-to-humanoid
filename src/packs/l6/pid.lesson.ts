@@ -138,7 +138,7 @@ export default defineLesson({
         return { k_P: 0.5, k_I: 0.3, k_D: 0.4, e, A, v, u: 0.5 * e + 0.3 * A + 0.4 * v };
       },
       formula: 'u = k_P * e + k_I * A + k_D * v',
-      twice: 'Twice the {e:gap}: P tilts twice as much. Twice as steep: D brakes twice as hard.',
+      twice: 'Twice the {e:gap}: P tilts twice as much. A line that trembles is steep everywhere: D trembles too.',
       draw(p, clock, { t, e, A, v }) {
         p.floor(-4.35);
         const graph = axes(p, { ...CARD, from: [0, -5], to: [LONG, 22], names: ['time', 'gap in cm'], marksY: [0, 10, 20] });
@@ -182,5 +182,5 @@ export default defineLesson({
     every: 0.3,
     say: ({ u }) => (Math.abs(u) > MOST ? 'The beam tilts 12° at most.' : 'Plus tilts to the right.'),
   },
-  won: ({ I, k_P, k_D }) => `Now {I:I} alone holds the beam at {I:${num(I, 1)}°}: just what the crooked floor needs. {P:P} (${num(k_P, 2)}) brought the ball there, {D:D} (${num(k_D, 2)}) stopped it, and both rest again.`,
+  won: ({ I, inGusts, inFog }) => `In gusts you braked with {D:${num(inGusts, 2)}}. In fog only with {D:${num(inFog, 2)}}, or D would shake with every wrong guess. And {I:I} held {I:${num(I, 1)}°} all the time, just what the crooked floor needs.`,
 });
