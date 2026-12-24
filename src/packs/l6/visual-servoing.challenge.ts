@@ -99,6 +99,7 @@ export default defineChallenge({
     // The last few images: where the part's middle and corners are. A ring that is written over and over.
     const shots = Array.from({ length: Math.max(...LATE) + 1 }, () => ({ seen: false, x: 0, y: 0, corners: new Float32Array(8) }));
     let newest = 0, clock = 0, turn = 0, mode: 'look' | 'carry' | 'back' = 'look', t = 0, near = 0, off = 1, rate = 0, told = 0, trying = 0, pace = 0;
+    const gains = [0, 0, 0]; // at each catch, for the line after a win
     const speed = new Vector3();
     let shot = shots[0];
 
@@ -195,6 +196,7 @@ export default defineChallenge({
           }
           if (near > 0.15) {
             trying = 0;
+            gains[turn] = controls.gain.value;
             cup.active = true;
             mode = 'carry';
             t = 0;
@@ -223,6 +225,18 @@ export default defineChallenge({
         plot.push(mode === 'look' ? (100 * off) / VIEW : 0);
       },
       progress: () => turn / parts.length,
+      live(n) {
+        const now = Math.min(turn, parts.length - 1), seen = mode === 'look' && shot.seen;
+        n.K = controls.gain.value;
+        n.e = seen ? off * FAR : 0; // as far as it is on the table when the hand is up
+        n.v = n.K * n.e;
+        n.delay = (LATE[now] + 0.5) * FRAME;
+        n.pace = RIDE * Math.abs(SPIN[now]);
+        n.left = parts.length - turn;
+        n.calm = gains[1];
+        n.quick = gains[2];
+        return seen ? undefined : { note: mode === 'look' ? 'Nothing seen' : 'Carrying', unknown: ['e', 'v'] };
+      },
       frame() {
         // What the camera can see: four rays down to the mat.
         const h = tip.pos.z + EYE, eye = a.copy(tip.pos).setZ(h);

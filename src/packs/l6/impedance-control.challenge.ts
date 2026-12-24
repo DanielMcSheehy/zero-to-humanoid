@@ -102,6 +102,9 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Hand off its place', unit: 'cm', min: -12, max: 12, seconds: 8, goal: [-100 * OFF, 100 * OFF], lines: [{ label: 'Sideways', color: 'signal' }, { label: 'Up-down', color: 'velocity' }] });
     const torque = new Float64Array(2), at = new Vector3(), end = new Vector3(), dir = new Vector3(), still = hold(1);
     let turn = 0, phase: 'wait' | 'come' | 'stay' | 'leave' | 'settle' = 'wait', t = 0, felt = 0, calm = 0, hurt = false;
+    // For the line after a win: what the visitor felt, and the settings and the sag of the last turn.
+    let peak = 0;
+    const last = { peak: 0, soft: 0, stiff: 0, sag: 0 };
 
     // The tug stands outside until it is needed.
     tug.pos = AWAY;
@@ -142,6 +145,7 @@ export default defineChallenge({
         const { from, pull } = TURNS[turn], { motor, joint } = visitors[from], reach = GAP[from] + LEAN;
         t += dt;
         calm = 0;
+        peak = phase === 'wait' ? 0 : Math.max(peak, felt);
         if (phase === 'wait') {
           if (t > 1.2) { next('come'); hurt = false; }
         } else if (phase === 'come' || phase === 'stay') {
@@ -164,6 +168,11 @@ export default defineChallenge({
             viz.pop('Gentle, and back in place', HOME, 'goal');
             sfx('ding');
             calm = 0;
+            const across = from === 'side';
+            last.peak = peak;
+            last.soft = across ? sideways.value : upright.value;
+            last.stiff = across ? upright.value : sideways.value;
+            last.sag = Math.abs(across ? pos.z - HOME.z : pos.x - HOME.x);
             if (++turn < TURNS.length) {
               load(TURNS[turn].pull);
               tell(TURNS[turn].news);
@@ -178,6 +187,18 @@ export default defineChallenge({
         }
       },
       progress: () => (turn + 0.99 * calm) / TURNS.length,
+      live(n) {
+        const { sideways, upright, damping } = controls;
+        const { from, pull } = TURNS[Math.min(turn, TURNS.length - 1)], side = from === 'side', { pos, vel } = tip;
+        n.k = side ? sideways.value : upright.value;
+        n.b = damping.value;
+        n.x = side ? HOME.x - pos.x : HOME.z - pos.z;
+        n.v = side ? -vel.x : -vel.z;
+        n.F = n.k * n.x + n.b * n.v;
+        n.side = side ? 1 : 0;
+        n.load = pull === 'none' ? 0 : pull === 'crate' ? 1 : 2;
+        Object.assign(n, last);
+      },
       frame() {
         const { pos } = tip, won = turn === TURNS.length;
         ring.fill = calm;
