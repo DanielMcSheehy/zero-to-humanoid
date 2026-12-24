@@ -11,6 +11,7 @@ const TOO_HARD = 28, CLOSE = 1.5; // N: wakes the bear; how near the push must b
 const REACH = 0.028; // m along the back
 /** Sore spots: where along the back, and the push each one needs. */
 const SPOTS = [{ x: -0.06, push: 8 }, { x: 0.11, push: 20 }, { x: 0.27, push: 13 }] as const;
+const GAIN = 6; // per second, how quickly the hand corrects its push
 const R = 0.035;
 const top = (x: number) => BACK.high * Math.sqrt(1 - ((x - BACK.x) / BACK.long) ** 2);
 const model = planarArm({
@@ -62,6 +63,8 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Push', unit: 'N', min: 0, max: 32, seconds: 8, lines: [{ label: 'Spot needs', color: 'goal' }, { label: 'Measured', color: 'force' }] });
     const torque = new Float64Array(2), at = new Vector3(), dir = new Vector3(), pressed = hold(3);
     let ax = tip.pos.x, az = tip.pos.z, sum = 0, felt = 0, spot = 0, held = 0, away = 0, puff = 0;
+    // For the line after a win: how far the hand rode up and down on a spot, and the push meanwhile.
+    const now = { bottom: 0, top: 0, low: 0, high: 0 }, last = { ride: 0, low: 0, high: 0 };
 
     return {
       spot: () => spot,
@@ -82,7 +85,7 @@ export default defineChallenge({
         const fx = 1500 * (ax - pos.x) - 60 * vel.x;
         let fz: number;
         if (force.value && away === 0) {
-          sum = touching ? Math.max(-10, Math.min(10, sum + 6 * (push.value - felt) * dt)) : 0;
+          sum = touching ? Math.max(-10, Math.min(10, sum + GAIN * (push.value - felt) * dt)) : 0;
           fz = -push.value - sum - 25 * vel.z;
           az = pos.z;
         } else {
@@ -108,7 +111,15 @@ export default defineChallenge({
         if (spot === SPOTS.length) return;
         const { x, push: need } = SPOTS[spot];
         held = pressed(Math.abs(pos.x - x) < REACH && Math.abs(felt - need) < CLOSE);
+        if (held < 0.02) Object.assign(now, { bottom: pos.z, top: pos.z, low: felt, high: felt });
+        now.bottom = Math.min(now.bottom, pos.z);
+        now.top = Math.max(now.top, pos.z);
+        now.low = Math.min(now.low, felt);
+        now.high = Math.max(now.high, felt);
         if (held < 1) return;
+        last.ride = now.top - now.bottom;
+        last.low = now.low;
+        last.high = now.high;
         held = 0;
         spot++;
         pressed(false);
@@ -117,6 +128,18 @@ export default defineChallenge({
         if (spot < SPOTS.length) tell('Next spot: it needs another push.');
       },
       progress: () => (spot + 0.99 * held) / SPOTS.length,
+      live(n) {
+        const { force, push } = controls;
+        n.K = GAIN;
+        n.F = felt;
+        n.w = push.value;
+        n.c = GAIN * (n.w - n.F);
+        n.need = spot < SPOTS.length ? SPOTS[spot].push : 0;
+        n.rising = Math.cos((2 * Math.PI * sim.time) / BREATH.every) > 0 ? 1 : 0;
+        Object.assign(n, last);
+        if (!force.value) return { note: 'By height', unknown: ['w', 'c'] };
+        return felt > 0.3 ? undefined : { note: 'No touch', unknown: ['c'] };
+      },
       frame() {
         const { pos } = tip;
         for (let i = 0; i < SPOTS.length; i++) {
