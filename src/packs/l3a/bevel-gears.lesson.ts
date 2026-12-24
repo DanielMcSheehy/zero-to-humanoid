@@ -181,5 +181,5 @@ export default defineLesson({
     formula: 'nod = (left + right) / 2',
     say: ({ turn }) => `The turn is half of their difference: {goal:${num(turn)}°}.`,
   },
-  won: ({ left, right, nod, turn }) => `At the end, ${num(left)}° and ${num(right)}°: their middle is a {nod:nod} of ${num(nod)}°, and half of their difference a {goal:turn} of ${num(turn)}°. Both motors worked for both moves.`,
+  won: ({ left, right, nod, turn }) => `Your last pair was ${num(left)}° and ${num(right)}°. Their middle is a {nod:nod} of ${num(nod)}°, half of their difference a {goal:turn} of ${num(turn)}°. Both motors worked for both moves.`,
 });

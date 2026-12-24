@@ -154,7 +154,7 @@ export default defineLesson({
 
   live: {
     formula: 'x = 2 pi * r * n',
-    say: ({ ball, left }) => (left > 0 ? `The ball will drop at {x:${num(100 * ball)} cm}.` : 'All six balls are in the basket.'),
+    say: ({ ball, left }) => (left > 0 ? `The ball will drop at {x:${num(100 * ball)} cm}.` : 'Four balls in a row.'),
   },
-  won: ({ last, C }) => `The last ball fell ${num(100 * Math.abs(last))} cm from the middle. That is ${num(Math.abs(last) / C, 2)} {n:turns} of the small gear, and only ${num(Math.abs(last) / C / 2, 2)} of the big one, with twice the rim.`,
+  won: ({ last, C }) => `The last ball fell ${num(100 * Math.abs(last))} cm from the middle, and your gear had a rim of ${num(100 * C)} cm. The rim fits in ${num(Math.abs(last) / C, 2)} times, so that many {n:turns} brought you there.`,
 });

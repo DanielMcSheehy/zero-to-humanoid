@@ -56,7 +56,7 @@ function blades(p: Pen, x: number, y: number, r: number, turn: number): void {
 export default defineLesson({
   symbols: {
     F: { name: 'strongest pull', color: 'force', unit: 'N', digits: 1 },
-    mu: { name: 'grip', sign: 'μ', digits: 1 },
+    mu: { name: 'grip', sign: 'μ', digits: 2 },
     T: { name: 'tension', color: 'force', unit: 'N' },
   },
 
@@ -172,7 +172,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Belts move printer heads and far robot joints. In the game, compare motor and fan: if one runs ahead, the belt {danger:slips}.',
+      say: 'Belts move printer heads and far robot joints. In the game, look at both: the {F:pull} a fan needs, and how well its belt grips.',
       alt: 'A printer head is clamped to a belt between two wheels. The belt carries it left and right while it prints a small robot, layer by layer.',
       seconds: 8,
       still: 6,
@@ -199,7 +199,7 @@ export default defineLesson({
 
   live: {
     formula: 'F = mu * T',
-    say: ({ need }) => `In the green band, the fan needs {F:${num(need)} N} of pull.`,
+    say: ({ need }) => `This fan needs {F:${num(need)} N} of pull.`,
   },
-  won: ({ need, held }) => `The heavy fan took {F:${num(need)} N} of pull. Your ${num(held)} N of {T:tension} could grip ${num(GRIP * held)} N, so nothing slipped, and the bearings left the motor enough strength.`,
+  won: ({ need, held, mu }) => `The last fan needed {F:${num(need)} N} of pull. With a grip of ${mu}, your ${num(held)} N of {T:tension} could give ${num(mu * held, 1)} N: enough not to slip, and not so tight that the bearings rub.`,
 });

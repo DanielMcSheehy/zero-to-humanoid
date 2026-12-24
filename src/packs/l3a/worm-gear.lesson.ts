@@ -150,7 +150,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Lifts and strong robot arms {goal:hold} a load like this, with no power at all. In the game, watch what happens when you let go.',
+      say: 'Lifts and strong robot arms {goal:hold} a load like this, with no power at all. In the game, look at the ramp before you choose a thread.',
       alt: 'A robot arm lifts a crate with a worm gear at its shoulder. Then the robot falls asleep, its motor is off, and the arm stays up.',
       seconds: 9,
       still: 6.5,
@@ -183,7 +183,7 @@ export default defineLesson({
 
   live: {
     formula: 'n_wheel = n_motor / N',
-    say: ({ worm, pulling, giant }) => `${pulling ? 'Motor on' : worm ? 'Motor off, the thread holds' : 'Motor off, nothing holds'}. He pulls {force:${num(giant)} N}.`,
+    say: ({ power, off, angle, slip }) => (power ? 'Power on: the screw turns the wheel.' : off ? `Power off: can {force:he} turn a ${num(angle)}° thread?` : `This thread slips from {danger:${num(slip)}°}.`),
   },
-  won: ({ rests, n_motor, n_wheel }) => `${rests > 0 ? `Your motor was off for ${num(rests)} s, and the thread held the giant alone. ` : ''}It made ${num(n_motor)} {n_motor:turns} for ${num(n_wheel, 1)} of the wheel: slow, but strong enough for him.`,
+  won: ({ angle, slip, n_motor, N }) => `Your last thread was ${num(angle)}°, flatter than its slip angle of ${num(slip)}°, so it held the giant without power. It took ${num(n_motor)} {n_motor:motor turns}, ${num(N)} for each one of the wheel.`,
 });
