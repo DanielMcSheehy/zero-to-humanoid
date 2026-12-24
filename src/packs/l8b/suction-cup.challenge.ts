@@ -1,13 +1,14 @@
 import { bench, defineChallenge, QUANTITY, v } from '@kit';
 import { CLASSES, Crane, crane, craneMotors, Load, planar } from './l8b-stick-parts.ts';
 
-/** Half sizes in metres. `smooth`: how far from its middle the top is flat and airtight. */
+/** Half sizes in metres. The top is flat and airtight for `smooth` to both sides of `spot`. Every try mirrors `spot` and `hole` by chance. */
 const LOADS = [
-  { name: 'tile', kg: 10, w: 0.16, h: 0.03, smooth: 0.16, material: 'sky', text: 'Smooth tile, 10 kg.' },
-  { name: 'crate', kg: 2.5, w: 0.14, h: 0.06, smooth: 0.045, material: 'card', text: 'Ribbed crate, 2.5 kg. Only the light spot is flat.' },
-  { name: 'slab', kg: 17, w: 0.18, h: 0.045, smooth: 0.18, material: 'stone', text: 'Stone slab, 17 kg: close to the limit. No jerks.' },
+  { name: 'tile', kg: 10, w: 0.16, h: 0.03, spot: 0, smooth: 0.16, hole: 0.04, material: 'sky', text: 'Smooth tile with a hole, 10 kg.' },
+  { name: 'crate', kg: 1.2, w: 0.14, h: 0.06, spot: 0.03, smooth: 0.036, hole: Infinity, material: 'card', text: 'Ribbed crate, 1.2 kg. Only the light spot is flat.' },
+  { name: 'slab', kg: 17, w: 0.18, h: 0.045, spot: 0, smooth: 0.18, hole: Infinity, material: 'stone', text: 'Stone slab, 17 kg: close to the limit. No jerks.' },
 ] as const;
 const CUPS = { small: 0.022, big: 0.05 } as const; // lip radius
+const HOLE = 0.013;
 const VACUUM = 30; // kPa below the air outside
 const HOME = -0.29, BAY = 0.29, LIPS = 12;
 const LIFT = 0.07; // how far the cup that is not used is pulled up
@@ -26,16 +27,18 @@ const cup = (name: keyof typeof CUPS) => {
       return `<geom name="${name}_${i}" class="tool" type="sphere" size=".007" mass=".04" pos="${(r - 0.003) * Math.cos(a)} ${(r - 0.003) * Math.sin(a)} .007" material="rubber"/>`;
     }).join('')}</body>`;
 };
-const ribs = (h: number, smooth: number) => [-1, 1].flatMap((side) => [0, 1, 2]
-  .map((i) => `<geom type="box" size=".008 .1 .004" pos="${side * (smooth + 0.012 + i * 0.032)} 0 ${h + 0.002}" mass=".01" material="wood"/>`)).join('')
-  + `<geom class="ghost" type="box" size="${smooth} .1 .0005" pos="0 0 ${h}" material="shell"/>`;
+const RIBS = [-0.129, -0.097, -0.065, -0.033, 0.093, 0.125];
+/** Parts that `start` may mirror. */
+const MARKS = ['hole', 'spot', ...RIBS.map((_, i) => `rib_${i}`)];
+const ribs = (h: number, spot: number, smooth: number) => RIBS.map((x, i) => `<geom name="rib_${i}" type="box" size=".008 .1 .004" pos="${x} 0 ${h + 0.002}" mass=".001" material="wood"/>`).join('')
+  + `<geom name="spot" class="ghost" type="box" size="${smooth} .1 .0005" pos="${spot} 0 ${h}" material="shell"/>`;
 
 export default defineChallenge({
   hook: 'No fingers. The air around you does the lifting.',
   goal: 'Carry all three loads over the fence into the green bay.',
   why: 'Most warehouse robots pick with suction. They look for a flat, smooth, airtight spot near the middle.',
   simplified: 'Pressure times cup area gives the pull. Leaks follow a simple rule, no airflow is simulated.',
-  hints: ['The whole lip must lie on a flat, smooth top. A red lip leaks.', 'A big cup holds more. A small cup fits on small flat spots.', 'Big cup, small cup, big cup. Lift the slab in the middle, and slowly.'],
+  hints: ['The whole lip must lie on a flat, smooth top. A red lip leaks.', 'A big cup holds more. A small cup fits on small flat spots.', 'Big cup beside the hole, small cup on the light spot, big cup in the middle of the slab.'],
   camera: { from: [0, -1.4, 0.6], look: [0, 0, 0.2] },
   mat: { size: [1.04, 0.5] },
   controls: {
@@ -49,13 +52,15 @@ export default defineChallenge({
     <geom type="box" size=".012 .13 .06" pos="0 0 .06" material="graphite"/>
     <geom type="box" size=".22 .13 .006" pos="${BAY} 0 .006" material="mint"/>
     <geom type="box" size=".22 .13 .006" pos="${HOME} 0 .006" material="graphite"/>
-    ${LOADS.map(({ name, kg, w, h, smooth, material }, i) => `<body name="${name}" pos="${8 + i} 0 ${h}">${planar(name)}
-      <geom type="box" size="${w} .11 ${h}" mass="${kg}" material="${material}"/>${name === 'crate' ? ribs(h, smooth) : ''}</body>`).join('')}
+    ${LOADS.map(({ name, kg, w, h, spot, smooth, hole, material }, i) => `<body name="${name}" pos="${8 + i} 0 ${h}">${planar(name)}
+      <geom type="box" size="${w} .11 ${h}" mass="${kg}" material="${material}"/>${name === 'crate' ? ribs(h, spot, smooth) : name === 'tile' ? `<geom name="hole" class="ghost" type="cylinder" size="${HOLE} .0006" pos="${hole} 0 ${h}" material="graphite"/>` : ''}</body>`).join('')}
   </worldbody><actuator>${craneMotors()}
     ${Object.keys(CUPS).map((name) => `<position name="${name}" joint="${name}" kp="20000" dampratio="1"/>`).join('')}</actuator>`),
 
-  start({ sim, controls, viz, hud, tell, sfx }) {
-    const arm = new Crane(sim), loads = LOADS.map((l) => ({ ...l, load: new Load(sim, l.name) }));
+  start({ sim, controls, viz, hud, rng, tell, sfx }) {
+    const side = rng.next() < 0.5 ? -1 : 1;
+    for (const name of MARKS) sim.model.geom_pos[3 * sim.geom(name).id] *= side;
+    const arm = new Crane(sim), loads = LOADS.map((l) => ({ ...l, spot: side * l.spot, hole: side * l.hole, load: new Load(sim, l.name) }));
     const cups = (['small', 'big'] as const).map((name) => ({ name, r: CUPS[name], body: sim.body(name), site: sim.site(name), motor: sim.actuator(name) }));
     const face = viz.face(arm.body, v(0, -0.064, 0.14), 0.04);
     const zone = viz.zone('box', v(0.21, 0.13, 0.07), v(BAY, 0, 0.082));
@@ -70,7 +75,7 @@ export default defineChallenge({
       if (turn === loads.length) return;
       const { load, h, text } = loads[turn];
       load.place(HOME, h + 0.013);
-      if (turn > 0) tell(text);
+      tell(text);
       still = 0;
     };
     bring();
@@ -78,6 +83,8 @@ export default defineChallenge({
     return {
       turn: () => turn,
       holding: () => holding,
+      /** A good place for the cup, from the middle of the load. */
+      best: () => (turn === 0 ? -side * 0.03 : turn === 1 ? side * 0.03 : 0),
       step(dt) {
         const knob = controls.tool.value;
         arm.step(knob.x, knob.z - TOP, dt);
@@ -86,15 +93,16 @@ export default defineChallenge({
         for (const c of cups) c.motor.ctrl = c === active ? 0 : LIFT;
         if (turn === loads.length) return;
 
-        const { load, kg, w, h, smooth } = loads[turn], { x, z } = active.site.pos;
+        const { load, kg, w, h, spot, smooth, hole } = loads[turn], { x, z } = active.site.pos, off = load.find(x, z).lx;
+        const holed = Math.abs(off - hole) < active.r + HOLE; // the cup is over the hole
         let sealed = 0;
-        near = Math.abs(load.find(x, z).lx) < w && Math.abs(load.lz - h) < 0.02;
+        near = Math.abs(off) < w && Math.abs(load.lz - h) < 0.02;
         for (let i = 0; i < LIPS; i++) {
           load.find(x + active.r * lipAt[i], z);
-          open[i] = Math.abs(load.lx) > smooth || Math.abs(load.lz - h) > 0.0025;
+          open[i] = holed || Math.abs(load.lx - spot) > smooth || Math.abs(load.lz - h) > 0.0025;
           if (!open[i]) sealed++;
         }
-        const leak = 1 - sealed / LIPS, goal = on ? VACUUM / (1 + 20 * leak) : 0;
+        const leak = 1 - sealed / LIPS, goal = on ? VACUUM / (1 + 80 * leak) : 0;
         kPa += (goal - kPa) * Math.min(1, dt / 0.08);
         const limit = kPa * 1000 * area(active.r);
         if (sealed > 0) load.pull(active.body, x, z, limit);
@@ -104,12 +112,12 @@ export default defineChallenge({
         holding = sealed === LIPS && kPa > 0.8 * VACUUM;
         if (was && !holding && on) {
           lost++;
-          tell(VACUUM * 1000 * area(active.r) < 9.81 * kg ? 'Torn off: this small cup pulls less than the load weighs.' : share > 0.6 || leak > 0.5 ? 'Torn off: the load pulled harder than the vacuum.' : 'The lip opened and air rushed in.');
+          tell(VACUUM * 1000 * area(active.r) < 9.81 * kg ? 'Torn off: this small cup pulls less than the load weighs.' : Math.abs(off) > 0.045 ? 'Torn off: the load tipped over. Grab it closer to the middle.' : share > 0.6 || leak > 0.5 ? 'Torn off: the load pulled harder than the vacuum.' : 'The lip opened and air rushed in.');
           sfx('whoosh');
         }
         const leaked = leaking;
         leaking = on && !holding && sim.touching(active.body, load.body) ? leaking + dt : 0;
-        if (leaked < 0.35 && (leaking >= 0.35 || (leaked > 0.08 && leaking === 0 && on && !holding))) tell('Air leaks in: part of the lip is not on a flat spot.');
+        if (leaked < 0.35 && (leaking >= 0.35 || (leaked > 0.08 && leaking === 0 && on && !holding))) tell(holed ? 'Air comes in through the hole under the cup.' : 'Air leaks in: part of the lip is not on a flat spot.');
 
         const resting = load.speed < 0.02 && !holding;
         still = resting ? still + dt : 0;
@@ -120,8 +128,8 @@ export default defineChallenge({
           turn++;
           bring();
         } else if (still > 1.2 && (Math.abs(pos.x - HOME) > 0.05 || Math.abs(load.turn) > 0.1)) {
-          tell('Dropped outside the bay. Here it is again.');
           bring();
+          tell('Dropped outside the bay. Here it is again.');
         }
       },
       progress: () => turn / loads.length,
@@ -154,11 +162,12 @@ export default defineChallenge({
 
   *solution(s) {
     const pick = function* (top: number, slow = 1) {
-      yield s.set('tool', [HOME, 0, 0.35 + TOP], 0.9);
-      yield s.set('tool', [HOME, 0, top + TOP - 0.004], 0.8);
+      const x = HOME + s.run.best();
+      yield s.set('tool', [x, 0, 0.35 + TOP], 0.9);
+      yield s.set('tool', [x, 0, top + TOP - 0.004], 0.8);
       yield s.set('vacuum', true);
       yield s.wait(0.5);
-      yield s.set('tool', [HOME, 0, 0.36 + TOP], 1.1 * slow);
+      yield s.set('tool', [x, 0, 0.36 + TOP], 1.1 * slow);
     };
     const put = function* (top: number, slow = 1) {
       const turn = s.run.turn();
@@ -169,7 +178,7 @@ export default defineChallenge({
       yield s.set('vacuum', false);
       yield s.until(() => s.run.turn() > turn);
     };
-    s.say('The small cup is too weak for 10 kg: little area, little force.');
+    s.say('Beside the hole. But the small cup is too weak for 10 kg: little area, little force.');
     yield* pick(0.072);
     yield s.set('vacuum', false);
     yield s.set('cup', 'big');

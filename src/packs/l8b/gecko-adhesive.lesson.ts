@@ -4,7 +4,7 @@ import { bell } from './learn-l8b-stick.ts';
 
 // The rule of the game: six rows of hairs on the pad.
 const REST = 3.6, SHARE = 0.8; // N away from the glass without any pull along it, and more for every newton along
-const ROW = 4.6; // N along the hairs for a row on clean glass
+const ROW = 5.6; // N along the hairs for a row on clean glass
 const GLASS = 19.6; // N
 const PULL = 12; // N in the step with the knob
 

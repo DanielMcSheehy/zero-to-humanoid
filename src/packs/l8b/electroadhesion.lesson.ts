@@ -4,7 +4,7 @@ import { cup, housing, stream, tryAll } from './learn-l8b-stick.ts';
 
 // The numbers of the game, for a whole cloth of eleven strips.
 const PULL = 0.77; // N at 1 kV
-const DENIM = { weight: 4.3, sparks: 4.7 };
+const DENIM = { weight: 5.4, sparks: 4.1 };
 const FADE = 2.5; // s
 
 const FLOOR = -3.4;
@@ -126,7 +126,7 @@ export default defineLesson({
         graph.under(() => 18, 'danger', 0.18, DENIM.sparks, 5.4);
         graph.curve((v) => PULL * v * v, 'force', { until: DENIM.sparks });
         graph.line([[0, DENIM.weight], [5.4, DENIM.weight]], 'signal', { width: 0.07, dash: true });
-        p.label('jeans 4.3 N', ...graph.at(0.95, DENIM.weight), 'signal', 'up');
+        p.label('jeans 5.4 N', ...graph.at(0.95, DENIM.weight), 'signal', 'up');
         p.label(sparks ? 'spark!' : holds ? `${num(F, 1)} N: holds` : `${num(F, 1)} N: too weak`, 4, 2.6, sparks || !holds ? 'danger' : 'goal', 'up');
       },
     },
@@ -168,6 +168,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'F = c * V^2', say: ({ weight, denim }) => (weight > 0 ? `This ${denim ? 'denim' : 'cotton'} weighs ${num(weight, 1)} N.` : '') },
-  won: ({ first, second, release }) => `Denim is four times as heavy, but {V:${num(second, 1)} kV} after {V:${num(first, 1)} kV} was enough: the pull grows with voltage squared. You waited until only {V:${num(release, 1)} kV} was left.`,
+  live: { formula: 'F = c * V^2', say: ({ weight, cloth }) => (weight > 0 ? `This ${['silk', 'cotton', 'denim'][cloth]} weighs ${num(weight, 1)} N.` : '') },
+  won: ({ cotton, denim, release }) => `Denim is five times as heavy as cotton, but {V:${num(denim, 1)} kV} after {V:${num(cotton, 1)} kV} was enough: the pull grows with voltage squared. You waited until only {V:${num(release, 1)} kV} was left.`,
 });

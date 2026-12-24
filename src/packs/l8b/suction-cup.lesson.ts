@@ -100,12 +100,12 @@ export default defineLesson({
       },
     },
     {
-      say: 'Here the lip sits on a rib. Air slips in and the {p:vacuum} is gone. A smaller cup finds a spot that is flat all around.',
+      say: 'Here the lip sits on a rib. Air rushes in and the {p:vacuum} is gone. A smaller cup finds a spot that is flat all around.',
       alt: 'A wide cup stands on the ribs of a crate. Air streams in under its lip, the gauge stays low, and the cup goes up alone. A small cup fits on the flat spot, the gauge fills, and the crate comes up.',
       seconds: 10, still: 3,
       draw(p, t) {
         const small = t >= 5, s = small ? t - 5 : t, top = FLOOR + 3, y = small ? track(s, [[0, 5], [1, 0], [2.4, 0], [3.8, 1.1]]) : track(s, [[0, 1.2], [0.8, 0], [3, 0], [4.2, 5.2], [5, 5.2]]);
-        const lift = small && s > 2.4 ? y : 0, on = small ? ease(s, 1.2, 1.7) : ease(s, 1, 1.4) - ease(s, 3, 3.2), vacuum = on * (small ? 30 : 4);
+        const lift = small && s > 2.4 ? y : 0, on = small ? ease(s, 1.2, 1.7) : ease(s, 1, 1.4) - ease(s, 3, 3.2), vacuum = on * (small ? 30 : 1.1);
         p.floor(FLOOR);
         crate(p, -0.6, top + lift);
         const r = small ? 0.72 : 1.75, lip = top + y + (small ? 0 : 0.27);

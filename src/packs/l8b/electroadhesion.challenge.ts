@@ -5,20 +5,21 @@ const STRIPS = 11, LONG = 0.034, THICK = 0.0014; // the cloth: strips, metres, h
 const AXIS = 0.14, DECK = 0.02; // height of the plate's hinge, and of its upper side above the hinge
 const BED = AXIS - DECK - 4 * THICK - 0.01; // top of the table that the cloth is laid on
 const EDGE = 0.028; // from the hinge to the cloth
-/** `sparks` in kV. A thin cloth weighs little, but sparks jump through it sooner. */
+/** `sparks` in kV, `volts` holds it well. A thin cloth weighs little, but sparks jump through it sooner. */
 const CLOTHS = [
-  { name: 'cotton', kg: 0.01, sparks: 2.6, color: 0xe8b4b8 },
-  { name: 'denim', kg: 0.04, sparks: 4.7, color: 0x6f8fc4 },
+  { name: 'silk', kg: 0.005, sparks: 1.3, volts: 1.1, color: 0xf0dfa8, text: '' },
+  { name: 'cotton', kg: 0.01, sparks: 2.1, volts: 1.8, color: 0xe8b4b8, text: 'Now cotton: twice as heavy. Swing the plate back.' },
+  { name: 'denim', kg: 0.05, sparks: 4.1, volts: 3.6, color: 0x6f8fc4, text: 'Now denim: five times as heavy. Swing the plate back.' },
 ] as const;
 const PULL = 0.07; // N per strip at 1 kV; grows with voltage squared
 const FILL = 0.25, FADE = 2.5; // seconds: charging is quick, losing the charge is slow
 
 export default defineChallenge({
   hook: 'Static electricity lifts a shirt. It does not let go at once.',
-  goal: 'Turn both cloths over and lay them flat on the green table.',
+  goal: 'Turn all three cloths over and lay them flat on the green table.',
   why: 'Cloth leaks air and is not magnetic. Electric pads hold it with very little power, but only light things.',
   simplified: 'The cloth is a chain of strips. Pull, sparks and fading charge follow simple rules, no field is computed.',
-  hints: ['Charge the plate before you swing it over.', 'Over the table, set 0 kV. Then wait until the charge has faded.', 'About 2.2 kV for cotton, 4 kV for heavy denim. Swing back only when it lies flat.'],
+  hints: ['Charge the plate before you swing it over.', 'Over the table, set 0 kV. Then wait until the charge has faded.', 'About 1.1 kV for silk, 1.8 kV for cotton, 3.6 kV for denim. Swing back when it lies flat.'],
   camera: { from: [0, -1.1, 0.64], look: [0, 0, 0.22] },
   mat: { size: [0.86, 0.36] },
   controls: {
@@ -130,7 +131,7 @@ export default defineChallenge({
           sfx('ding');
           state = 'done';
           waiting = 0;
-          if (++turn < CLOTHS.length) tell('Now denim: four times as heavy. Swing the plate back.');
+          if (++turn < CLOTHS.length) tell(CLOTHS[turn].text);
         } else if (lost > 1) {
           state = 'lost';
           waiting = -0.6;
@@ -142,9 +143,9 @@ export default defineChallenge({
         n.V = charge;
         n.c = PULL * STRIPS;
         n.F = n.c * n.V ** 2;
-        n.denim = turn === 1 ? 1 : 0;
+        n.cloth = turn;
         n.weight = turn < CLOTHS.length ? 9.81 * CLOTHS[turn].kg * STRIPS : 0;
-        [n.first, n.second] = used;
+        [n.silk, n.cotton, n.denim] = used;
         n.release = release;
       },
       progress: () => (turn + (turn < CLOTHS.length ? flat * 0.5 : 0)) / CLOTHS.length,
@@ -184,11 +185,14 @@ export default defineChallenge({
     yield s.until(() => !s.run.ready());
     yield s.set('swing', 0, 1.2);
     yield s.until(() => s.run.ready());
-    s.say('2.2 kV holds light cotton, even upside down.');
-    yield* flip(2.2);
+    s.say('1.1 kV holds thin silk, even upside down.');
+    yield* flip(CLOTHS[0].volts);
     yield s.until(() => s.run.ready());
-    s.say('Denim is heavier: 4 kV.');
-    yield* flip(4);
+    s.say('Cotton is heavier: 1.8 kV.');
+    yield* flip(CLOTHS[1].volts);
+    yield s.until(() => s.run.ready());
+    s.say('Denim weighs five times as much. Twice the voltage pulls four times as hard.');
+    yield* flip(CLOTHS[2].volts);
     yield s.wait(1);
   },
 });

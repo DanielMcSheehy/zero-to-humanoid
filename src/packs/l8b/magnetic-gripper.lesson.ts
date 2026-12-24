@@ -7,7 +7,7 @@ const FULL = 3; // N for every ampere squared, on very thick steel that touches 
 const FADE = 100; // 1/m
 /** N/A² on a sheet between the depths `gap` and `gap + thick`, in metres. */
 const grip = (gap: number, thick: number) => FULL * (Math.exp(-FADE * gap) - Math.exp(-FADE * (gap + thick)));
-const THICK = { t: 0.02, weight: 29.4 }, THIN = { t: 0.009, weight: 7.16 };
+const THICK = { t: 0.012, weight: 17.7 }, THIN = { t: 0.007, weight: 5.6 };
 
 /** The magnet of the game: iron pole below, coil above it. `on` from 0 to 1 is its glow. */
 function magnet(p: Pen, x: number, y: number, on: number, { w = 3.2, mood = 'calm' as Mood } = {}): void {
@@ -87,14 +87,14 @@ export default defineLesson({
     },
     {
       say: 'What the first sheet cannot catch goes on into the next. Turn down the {I:current} until only one sheet comes up.',
-      alt: 'A magnet over a stack of steel sheets, cut open. Lines run from the magnet through the first sheet, and some reach the second. With much current both sheets come up, with less only the first, with little none.',
+      alt: 'A magnet over a stack of steel sheets, cut open. Lines run from the magnet through the first sheet, and some reach the second. With much current all sheets come up, with less only the first, with little none.',
       seconds: 4, still: 2,
       drag: { I: { label: 'Current', min: 1, max: 10, value: 10, step: 0.1, at: ({ I }) => [-4.5 + I * 0.9, 4.4] } },
       numbers: ({ I }) => ({ k: grip(0, THICK.t), F_1: grip(0, THICK.t) * I ** 2, F_2: grip(THICK.t, THICK.t) * I ** 2 }),
       formula: 'F_1 = k * I^2',
       twice: 'Twice the {I:current}: four times the {F_1:pull}, on every sheet.',
       draw(p, t, { I, F_1, F_2 }) {
-        const cm = 0.55, high = THICK.t * 100 * cm, w = 6.4, up = F_2 > THICK.weight ? 2 : F_1 > THICK.weight ? 1 : 0, floor = -4, x = -1, u = 0.0115;
+        const cm = 0.85, high = THICK.t * 100 * cm, w = 6.4, up = [0, 1, 2].filter((i) => grip(i * THICK.t, THICK.t) * I ** 2 > THICK.weight).length, floor = -4, x = -1, u = 0.0115;
         const y = up ? 0.6 + 0.08 * Math.sin((t / 4) * Math.PI * 2) : floor + 3 * high; // too weak: all of them stay
         p.floor(floor);
         for (let i = 2; i >= 0; i--) p.box(x, i < up ? y - (i + 0.5) * high : floor + (2.5 - i) * high, w, high - 0.06, { fill: i % 2 ? 'stone' : 'steel', round: 0.05, thick: 0.05 });
@@ -106,18 +106,18 @@ export default defineLesson({
         p.arrow(x - 2.3, y - 1.8 * high, 0, F_2 * u, 'danger', { width: 0.34 });
         p.label(`sheet 1: ${num(F_1)} N`, x + w / 2, y - 0.5 * high, 'force', 'right');
         p.label(`sheet 2: ${num(F_2)} N`, x + w / 2, y - 1.5 * high, 'danger', 'right');
-        p.label(up === 1 ? 'just one!' : up ? 'two at once' : 'too weak', 3.9, 2.4, up === 1 ? 'goal' : 'danger', 'up');
-        p.label('each weighs 29 N', x, floor + 0.1, 'signal', 'down');
+        p.label(['too weak', 'just one!', 'two at once', 'three at once'][up], 3.9, 2.4, up === 1 ? 'goal' : 'danger', 'up');
+        p.label('each weighs 18 N', x, floor + 0.1, 'signal', 'down');
       },
     },
     {
-      say: 'The same {I:4 A} on three stacks. A thin sheet catches less, so more reaches the next one. Through cardboard, every pull is weak.',
-      alt: 'Three magnets with the same current. From thick steel one sheet comes up. From thin steel two come up. With cardboard on top of the thin steel, only one.',
+      say: 'The same {I:4 A} on three stacks. Thin sheets catch little, so it reaches all three. Through cardboard, every pull is weak.',
+      alt: 'Three magnets with the same current. From thick steel one sheet comes up. From thin steel all three come up. With cardboard on top of the thin steel, only one.',
       seconds: 7, still: 5,
       draw(p, t) {
-        const cm = 0.62, up = 1.7 * (ease(t, 1.6, 3) - ease(t, 6.3, 7)), floor = FLOOR;
+        const cm = 0.95, up = 1.7 * (ease(t, 1.6, 3) - ease(t, 6.3, 7)), floor = FLOOR;
         p.floor(floor);
-        [{ ...THICK, gap: 0, takes: 1, name: 'thick' }, { ...THIN, gap: 0, takes: 2, name: 'thin' }, { ...THIN, gap: 0.012, takes: 1, name: 'cardboard' }].forEach(({ t: thick, gap, takes, name }, k) => {
+        [{ ...THICK, gap: 0, takes: 1, name: 'thick' }, { ...THIN, gap: 0, takes: 3, name: 'thin' }, { ...THIN, gap: 0.012, takes: 1, name: 'cardboard' }].forEach(({ t: thick, gap, takes, name }, k) => {
           const x = (k - 1) * 3.8, high = thick * 100 * cm, card = gap * 100 * cm, top = floor + 3 * high, y = top + card + up;
           for (let i = 2; i >= 0; i--) p.box(x, floor + (2.5 - i) * high + (i < takes ? up : 0), 3.3, high - 0.05, { fill: i % 2 ? 'stone' : 'steel', round: 0.04, thick: 0.05 });
           if (card) p.box(x, top + card / 2 + up, 3.3, card - 0.04, { fill: 'card', round: 0.03, thick: 0.04 });
