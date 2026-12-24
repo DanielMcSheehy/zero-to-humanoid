@@ -3,7 +3,8 @@ import { bench, defineChallenge, v } from '@kit';
 /** Half the size of each robot in metres. Robot 0 needs two strands, robot 4 needs all six. */
 const SIZES = [0.055, 0.065, 0.075, 0.085, 0.095] as const;
 const spot = (i: number) => (i - 2) * 0.2; // x of its place in the row behind the machine
-const NEED = 4; // robots to lift
+const ROUNDS = [[2, 3], [0, 1], [3, 4]] as const; // robots to choose from: a heavy one, a light one that goes far up, a heavier one
+const NEED = ROUNDS.length;
 const BASKET = 2, HAND = 60, SCALE = 0.0012; // kilograms, newtons, metres of arrow per newton
 const MOST = 6, GRIP = 0.36, STEP = 0.1, WHEEL = STEP / 2; // strands, x of the hand's rope, metres from strand to strand
 const TOP = 1, BAR = 0.42, FLOOR = 0.03; // heights of the upper wheels, the lower wheels and the basket's floor
@@ -24,9 +25,9 @@ const odd = range.filter((i) => i % 2), even = range.filter((i) => i % 2 === 0);
 
 export default defineChallenge({
   hook: 'You can pull with 60 N. Some of these robots weigh five times as much.',
-  goal: 'Choose the strands, then lift the robot to the green line. Four robots.',
+  goal: 'Choose the strands, then lift the robot to the green line. Three robots.',
   why: 'Cable robots use the same trick: a small motor lifts a big load, but must wind in more rope.',
-  hints: ['Every strand on the basket pulls up as hard as your hand pulls down.', 'How many times 60 N does the load need?', 'Take just enough strands. Each one more costs more rope, and you have 78 cm.'],
+  hints: ['Every strand on the basket pulls up as hard as your hand pulls down.', 'It does not move? Let go, and hang it on more strands.', 'More strands are lighter to pull, but eat more rope. Try one strand less when it runs out.'],
   simplified: 'The rope has no weight and the wheels no friction. Real pulleys lose a little force at every wheel.',
   camera: { from: [0.03, -1.8, 0.77], look: [0.03, 0, 0.52] },
   mat: { size: [1.1, 0.9] },
@@ -79,8 +80,8 @@ export default defineChallenge({
     const gauge = hud.gauge({ label: 'Pull in the rope', unit: 'N', min: 0, max: 70, digits: 0, color: 'force' });
     const a = v(0, 0, 0), b = v(0, 0, 0), seat = v(0, 0, 0), middle = v(0, 0, 0), over = v(0, 0, BAR + 0.2);
     let done = 0, n = 1, stuck = 0;
-    let who = -1, before = -1, load = 0, height = 0; // the robot whose turn it is, newtons with the basket, metres to lift it
-    let loaded = false, tried = false; // in the basket, and pulled at: from then on the strands stay as they are
+    let who = -1, load = 0, height = 0; // the robot whose turn it is, newtons with the basket, metres to lift it
+    let loaded = false; // in the basket
     let shared = 0; // strands that lifted the last robot
     const choose = () => {
       for (let i = 0; i < MOST; i++) sim.model.tendon_range[2 * ropes[i].id + 1] = i + 1 === n ? tight[i] + SLACK : 100;
@@ -97,9 +98,9 @@ export default defineChallenge({
     };
     /** Another robot, weight and height. One number of strands fits, and never the one that is set now: with one less it is too heavy, with one more the rope runs out. */
     const enter = () => {
-      const last = who, start = who < 0;
-      while (who === last || who === before || who + 2 === controls.strands.value) who = rng.int(start ? 3 : robots.length);
-      before = last;
+      const last = who, now = controls.strands.value;
+      do who = rng.pick(ROUNDS[done]);
+      while (who === last || who + 2 === now);
       const { body, half } = robots[who], strands = who + 2;
       load = HAND * strands - rng.range(25, 38);
       height = (REACH * rng.range(0.96, 0.98)) / (strands + 0.45);
@@ -111,7 +112,6 @@ export default defineChallenge({
       sfx('pop');
       high.text = `${(height * 100).toFixed(0)} cm`;
       loaded = true;
-      tried = false;
     };
     return {
       done: () => done, ready: () => loaded && lift.pos < 0.005, weight: () => load,
@@ -120,24 +120,21 @@ export default defineChallenge({
         hand.target.y = hand.point.y;
         const parked = lift.pos < 0.005 && hand.body === null && pulled.pos < 0.05;
         if (parked && !loaded && done < NEED) enter();
-        controls.strands.enabled = parked && !tried;
+        controls.strands.enabled = parked;
         if (controls.strands.enabled && controls.strands.value !== n) {
           n = controls.strands.value;
           choose();
           sfx('tap');
         }
         if (!loaded) return;
-        if (hand.body !== null && hand.force.length() > 15) tried = true;
         const trouble = lift.pos >= height || Math.abs(pulled.vel) > 0.02 || hand.body === null ? ''
-          : pulled.pos > REACH - 0.01 ? `All 78 cm of rope pulled: ${n} strands only lift it ${((100 * REACH) / n).toFixed(0)} cm.`
-            : hand.force.length() > 0.97 * HAND ? `${n} × ${HAND} N = ${n * HAND} N. That does not lift ${load.toFixed(0)} N.` : '';
+          : pulled.pos > REACH - 0.01 ? 'All your rope is pulled in, and it still hangs too low. Each strand eats rope.'
+            : hand.force.length() > 0.97 * HAND ? (n === 1 ? 'It does not move. One strand must carry it all.' : `It does not move. ${n} strands are not enough to share this load.`) : '';
         stuck = trouble ? stuck + dt : 0;
         if (stuck < 0.7) return;
-        stuck = 0;
-        done = Math.max(0, done - 1);
-        tell(`${trouble} Let go: another robot.`);
+        stuck = -4;
+        tell(trouble);
         sfx('thud');
-        leave();
       },
       live(numbers) {
         numbers.n = n;
@@ -204,17 +201,21 @@ export default defineChallenge({
         goal.visible = high.visible = loaded;
         goal.pos.z = side.z = FLOOR - 0.01 + height;
         high.at(side, 0);
-        for (let i = 0; i < faces.length; i++) faces[i].mood = i !== who || !loaded ? 'calm' : stuck > 0 ? 'worried' : lift.pos > 0.02 ? 'happy' : 'calm';
+        for (let i = 0; i < faces.length; i++) faces[i].mood = i !== who || !loaded ? 'calm' : stuck !== 0 ? 'worried' : lift.pos > 0.02 ? 'happy' : 'calm';
       },
     };
   },
 
   *solution(s) {
-    for (const text of ['Each strand carries 60 N at most. Count how many it takes.', 'Another weight: divide again, and round up.', 'More strands, more rope: just enough is best.', 'And once more: the load, shared by 60 N.']) {
+    s.say('One strand: your hand must carry all the weight.');
+    yield s.until(() => s.run.ready());
+    yield s.drag('hand', 'grip', [GRIP, 0, 0.6], 1);
+    yield s.wait(1);
+    yield s.drop('hand');
+    for (const text of ['More strands share it. Now it is light, but the way is long.', 'A light robot, far up: fewer strands, or the rope runs out.', 'The heaviest: many strands, and rope for a small lift.']) {
       const before = s.run.done();
-      yield s.until(() => s.run.ready());
+      yield s.until(() => s.run.ready() && s.controls.strands.enabled);
       s.say(text);
-      yield s.wait(1.2);
       yield s.set('strands', Math.ceil(s.run.weight() / HAND), 0.6);
       yield s.wait(0.6);
       yield s.drag('hand', 'grip', [GRIP, 0, 0.01], 2.2);
