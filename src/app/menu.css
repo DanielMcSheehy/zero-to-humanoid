@@ -250,6 +250,7 @@
   background: var(--ink);
   box-shadow: 0 12px 30px rgb(31 39 67 / 0.35);
   color: white;
+  pointer-events: none; /* it covers other parts: the mouse goes through to them */
 }
 .slip::after {
   position: absolute;
@@ -266,6 +267,7 @@
 .slip-lesson { margin-top: 3px !important; font-size: 1.05rem; }
 .slip.is-sheet {
   right: 0;
+  pointer-events: auto;
   bottom: 0;
   left: 0;
   width: auto;

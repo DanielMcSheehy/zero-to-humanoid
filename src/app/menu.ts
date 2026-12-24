@@ -256,8 +256,6 @@ export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, fo
   trays.addEventListener('pointerout', (e) => {
     if (e.pointerType !== 'touch' && tileAt(e)) leaveSlip();
   });
-  slip.addEventListener('pointerenter', () => clearTimeout(slipTimer));
-  slip.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') leaveSlip(); });
   trays.addEventListener('focusin', (e) => {
     const tile = tileAt(e);
     if (tile?.matches(':focus-visible')) showSlip(tile.dataset.id!, false);

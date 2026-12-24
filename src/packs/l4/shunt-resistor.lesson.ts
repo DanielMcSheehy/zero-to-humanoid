@@ -49,7 +49,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Make it cross a tiny resistor, a shunt. On the way it loses a few thousandths of a {V:volt}: a small step down. Send more {I:current}!',
+      say: 'Make it cross a tiny resistor, a shunt. Every ohm on the way costs some {V:voltage}: here, thousandths of a volt. Send more {I:current}!',
       alt: 'Beads of current run along a road, down a slope through a piece of steel, and on. The more current, the deeper the step. A chip measures its height in millivolts.',
       seconds: 4,
       still: 2,
