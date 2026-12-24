@@ -42,6 +42,7 @@ describe('formulas', () => {
 
 it('coloured words come out of a sentence', () => {
   expect(words('Pull {r:further out}, {T}.')).toEqual([{ text: 'Pull ' }, { text: 'further out', key: 'r' }, { text: ', ' }, { text: 'T', key: 'T' }, { text: '.' }]);
+  expect(words('{θ:lean} and {Δx_1}')).toEqual([{ text: 'lean', key: 'θ' }, { text: ' and ' }, { text: 'Δx_1', key: 'Δx_1' }]);
 });
 
 it('time helpers are the same every time', () => {
@@ -124,6 +125,7 @@ describe('the proof of a lesson', async () => {
     ['a bar that vanishes between the start and the end', { draw: (p, t, { r }) => p.bar([t / 3, 0], [Math.sqrt(Math.abs(r - 0.2) - 0.05), 0], 0.3) }, /draws at NaN/],
     ['an alpha of NaN', { draw: (p, t) => p.fade(NaN, () => p.disc(t / 3, 0, 0.3)) }, /an alpha of NaN/],
     ['an arc of NaN', { draw: (p, t) => p.arc(t / 3, 0, 1, NaN, 1) }, /without points/],
+    ['a loose bracket', { say: 'A sentence with a {θ lean} in it.' }, /loose bracket/],
     ['a still picture', { draw: (p) => p.disc(0, 0, 0.3) }, /hardly moves/],
     ['a long text', { say: 'word '.repeat(40) }, /the limit is 140/],
     ['an unknown colour', { say: 'A sentence with an {q:unknown} colour.' }, /no symbol/],

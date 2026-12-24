@@ -56,7 +56,7 @@ export default defineChallenge({
     const order = [straight[first], leaning[0], straight[1 - first], leaning[1]];
     const slipped = hud.gauge({ label: 'Slips', min: 0, max: SLIPS, digits: 0, color: 'danger' });
     const flat = hud.gauge({ label: 'Pad against face', unit: '°', min: 0, max: 45, digits: 0, color: 'signal' });
-    let turn = 0, slips = 0, state: 'aim' | 'close' | 'lift' | 'carry' | 'drop' | 'slip' | 'done' = 'aim', t = 0, grip = -10, off = NaN, apart = NaN, from = 0, start = 0, squeeze = 0, askew = 0;
+    let turn = 0, slips = 0, state: 'aim' | 'close' | 'lift' | 'carry' | 'drop' | 'slip' | 'done' = 'aim', t = 0, grip = -10, off = NaN, apart = NaN, from = 0, start = 0, squeeze = 0, askew = 0, firm = 0, worst = 0;
     const enter = (next: typeof state) => { state = next; t = 0; };
     const put = () => {
       bodies[order[turn]].place(here.set(0, 0, 0.0005), upright);
@@ -117,6 +117,8 @@ export default defineChallenge({
             sfx('ding');
             viz.pop('Firm!', pads[0].pos, 'goal');
             face.mood = 'happy';
+            firm = squeeze;
+            worst = Math.max(worst, off);
             enter('carry');
           }
         } else if (state === 'carry') {
@@ -156,10 +158,11 @@ export default defineChallenge({
         n.mu = FRICTION;
         n.limit = Math.atan(FRICTION); // a face that leans further against the pad slides
         n.off = Number.isNaN(off) ? 0 : off;
-        n.apart = Number.isNaN(apart) ? 0 : apart;
         n.hold = 2 * FRICTION * squeeze;
         n.need = piece.kg * 9.81;
         n.slips = slips;
+        n.firm = firm; // the squeeze on the last piece that held, and the worst angle of all that did
+        n.worst = worst;
       },
     };
   },

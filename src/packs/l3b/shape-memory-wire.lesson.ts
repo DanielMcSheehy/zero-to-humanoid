@@ -190,6 +190,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'c = (T - T_room) / tau', every: 0.3, say: ({ on }) => (on ? '{electric:Current on}: +125 °C each second, minus this.' : 'No current: only the air cools the wire.') },
+  live: { formula: 'c = (T - T_room) / tau', every: 0.3, say: ({ on }) => (on ? '{electric:Current on}: +90 °C each second, minus this.' : 'No current: only the air cools the wire.') },
   won: ({ hottest, open }) => `The last time you let go at {T:${num(hottest)} °C}, and the wire took ${num(open, 1)} s to cool and shut the door. You were that much ahead of the red ball.`,
 });
