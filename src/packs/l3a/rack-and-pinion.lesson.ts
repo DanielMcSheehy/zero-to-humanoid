@@ -108,7 +108,7 @@ export default defineLesson({
       drag: { n: { label: 'Turns', min: 0, max: 1, value: 0.1, step: 0.05, at: ({ n }) => [-4.1 + n * 0.5 * M, -0.6 + radius(20) * M] } },
       numbers: ({ n }) => ({ r: radius(20), x: TAU * radius(20) * n }),
       formula: 'x = 2 pi * r * n',
-      twice: 'Twice the {n:turns}, or twice the {r:radius}: twice the {x:way}.',
+      twice: 'Twice the {r:radius}: twice the {x:way} in every turn, but only half the push.',
       draw(p, _, { n, x, r }) {
         const x0 = -4.1, y = -0.6, at = [x0 + x * M, y + r * M] as const;
         p.mat();
@@ -127,7 +127,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Printers, lifts and car steering slide this way. In the game, check first {x:how far} one turn of your gear goes.',
+      say: 'Printers, lifts and car steering slide this way. In the game, a big gear runs {x:far}, a small one pushes {force:hard}.',
       alt: 'A robot head hangs from a cart. The gear of the cart rolls along a long toothed bar under the ceiling, and the cart carries a box from left to right.',
       seconds: 8,
       still: 2.6,
@@ -154,7 +154,7 @@ export default defineLesson({
 
   live: {
     formula: 'x = 2 pi * r * n',
-    say: ({ ball, left }) => (left > 0 ? `The ball will drop at {x:${num(100 * ball)} cm}.` : 'Four balls in a row.'),
+    say: ({ windy }) => (windy ? 'Wind: who pushes harder, the {force:gust} or your gear?' : 'Calm: every turn of the motor rolls one rim.'),
   },
-  won: ({ last, C }) => `The last ball fell ${num(100 * Math.abs(last))} cm from the middle, and your gear had a rim of ${num(100 * C)} cm. The rim fits in ${num(Math.abs(last) / C, 2)} times, so that many {n:turns} brought you there.`,
+  won: ({ last }) => `The big rim rolls 50 cm a turn, so it was in time for the far balls. The small one rolls only 20 cm, but pushes 2.5 times as hard: that held you in the wind${last > 0.3 ? ' before' : ''}.`,
 });

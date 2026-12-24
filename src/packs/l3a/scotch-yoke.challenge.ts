@@ -74,6 +74,7 @@ export default defineChallenge({
     const ink = strip(QUANTITY.signal, 0.0055), ghost = strip(QUANTITY.goal, 0.009);
     const m = new Matrix4(), inkZ = new Float64Array(DOTS).fill(NaN);
     const held = hold(1);
+    const radii = [0, 0], speeds = [0, 0]; // what matched each wave, in m and rpm
     let head = 0, wait = 0, round = 0, match = 0, kept = 0;
     const wave = (age: number) => {
       const { mm, rpm } = WAVES[Math.min(round, WAVES.length - 1)];
@@ -99,6 +100,8 @@ export default defineChallenge({
         if (round === WAVES.length) return;
         kept = held(match === 1 && wheel.vel > 1);
         if (kept < 1) return;
+        radii[round] = START / 1000 + servo.ctrl;
+        speeds[round] = motor.ctrl * RPM;
         round++;
         kept = match = 0;
         held(false);
@@ -107,6 +110,17 @@ export default defineChallenge({
         if (round < WAVES.length) tell('A taller and shorter wave. Change both.');
       },
       progress: () => round === WAVES.length ? 1 : (round + 0.6 * match + 0.35 * kept) / WAVES.length,
+      live(n) {
+        n.r = START / 1000 + servo.ctrl;
+        n.a = wheel.pos % (2 * Math.PI);
+        n.y = n.r * Math.sin(n.a);
+        n.n = motor.ctrl * RPM;
+        n.T = n.n > 1 ? 60 / n.n : 0;
+        n.r1 = radii[0];
+        n.r2 = radii[1];
+        n.n1 = speeds[0];
+        n.n2 = speeds[1];
+      },
       frame() {
         for (let i = 0; i < DOTS; i++) {
           const age = i * EVERY + EVERY - wait, x = PEN + age * PAPER, z = inkZ[(head - i + DOTS) % DOTS];

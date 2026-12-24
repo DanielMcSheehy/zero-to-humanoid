@@ -10,6 +10,8 @@ const HOISTS = [
   { x: 0.42, kg: 9, ohm: 2.4, grip: 46, half: 0.1 },
 ] as const;
 const FUSE_Y = -0.32, FUSE_Z = 0.1, SLOW = 1.5; // seconds a fuse wire takes to warm up
+/** Amperes while a hoist lifts at a steady speed, and while it is stuck. */
+const WORK = HOISTS.map(({ kg, grip }) => (kg * 9.81) / grip), JAM = HOISTS.map(({ ohm }) => VOLTS / ohm);
 const BURN = 1.1; // seconds a stuck motor survives
 const FLOOR = 0.012, DRUM = 0.68;
 const paths = HOISTS.map(({ x }): Path => [[Math.sign(x) * 0.13, FUSE_Y, FUSE_Z], [Math.sign(x) * 0.66, FUSE_Y, FUSE_Z], [Math.sign(x) * 0.66, 0.05, FUSE_Z], [Math.sign(x) * 0.66, 0.05, DRUM], [x + Math.sign(x) * 0.09, 0.05, DRUM]]);
@@ -68,6 +70,7 @@ export default defineChallenge({
     const temp = hud.gauge({ label: 'Motor heat', unit: '%', min: 0, max: 100, color: 'danger' });
     const middle = v(0, FUSE_Y, FUSE_Z), price = viz.label('', 'electric'), spark = { count: 12, size: 0.025, spread: 0.6 }, smoke = { count: 1, size: 0.04, spread: 0.2 }, up = v(0, 0, 0.7);
     let turn = 0, melt = 0, whole = true, stuck = 0, amps = 0, burned = false, puffIn = 0;
+    const sizes = [0, 0]; // of the two fuses that did their job
     return {
       turn: () => turn,
       ready: () => whole && hoists[Math.min(turn, 1)].joint.pos < 0.01,
@@ -103,6 +106,7 @@ export default defineChallenge({
           if (stuck > 0) {
             viz.pop('Motor saved!', h.top, 'goal');
             sfx('ding');
+            sizes[turn] = fuse.value;
             if (++turn === 1) tell('Saved. Now the big hoist: it needs more current.');
           } else tell('The fuse blew during normal work: too small.');
         }
@@ -115,6 +119,15 @@ export default defineChallenge({
           puffIn = 0.12;
           viz.puff(h.top, up, smoke);
         }
+      },
+      live(n) {
+        n.I = amps;
+        n.F = fuse.value;
+        n.h = (amps / fuse.value) ** 2;
+        n.melt = whole ? Math.min(1, melt) : 1;
+        [n.small, n.big] = sizes;
+        [n.work1, n.work2] = WORK;
+        [n.jam1, n.jam2] = JAM;
       },
       progress: () => (turn === 2 ? 1 : (turn + Math.min(0.9, (3 * hoists[turn].joint.pos))) / 2),
       frame() {

@@ -132,7 +132,10 @@ try {
       if (state !== 'passed') problems++;
       await sleep(700); // the card slides in
     } else await page.waitForFunction((s) => window.zth!.seconds >= s, { timeout: LONGEST_S * 4000 }, Number(moment));
-    if (playing && !values.realtime) await sleep(500); // captions and the camera settle while the scene is held
+    if (playing && !values.realtime) { // captions and the camera settle while the scene is held; just after loading, frames can take long
+      await sleep(500);
+      await page.evaluate(async () => { for (let i = 0; i < 10; i++) await new Promise((done) => requestAnimationFrame(done)); });
+    }
     const file = join(out, `${target}-${width}x${height}-${moment}.png`);
     await page.screenshot({ path: file as `${string}.png` });
     console.log(file);
