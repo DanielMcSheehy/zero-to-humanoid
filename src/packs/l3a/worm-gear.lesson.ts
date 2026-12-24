@@ -4,7 +4,7 @@ import type { P, Pen } from '@lesson';
 // The worm gear of the game, in metres: a wheel with 24 teeth and a screw with one thread.
 const WHEEL = 0.12, SCREW = 0.028, TEETH = 24, RATIO = 24, PITCH = (TAU * WHEEL) / TEETH;
 const THREAD = Math.atan(PITCH / (TAU * SCREW)); // about 10 degrees
-const SLIP = 14 * DEG; // from here on, things slide on the thread of the game
+const SLIP = 15 * DEG; // from here on, things slide on dry steel, as in the game
 
 /** A screw that lies level. One thread crest is at `crest` on the edge that touches the wheel: `side` 1 is the top, -1 the bottom. */
 function screw(p: Pen, x: number, y: number, length: number, r: number, pitch: number, crest: number, side: 1 | -1): void {
@@ -128,9 +128,9 @@ export default defineLesson({
     },
     {
       say: 'Tilt the {a:ramp}. As long as it is flat, rubbing holds the tooth. Make it steep, and the load {danger:spins the screw}.',
-      alt: 'A ramp with a tooth on it, next to a screw with the same thread angle. Below 14 degrees the tooth stays. Above, it slides down again and again, and the threads of the screw run.',
+      alt: 'A ramp with a tooth on it, next to a screw with the same thread angle. Below 15 degrees the tooth stays. Above, it slides down again and again, and the threads of the screw run.',
       drag: { a: { label: 'Thread angle', min: 4 * DEG, max: 30 * DEG, value: 25 * DEG, step: DEG, at: ({ a }) => [-1.9 + 6.6 * Math.cos(a), -2.4 + 6.6 * Math.sin(a)] } },
-      rule: 'A thread flatter than the slip angle carries its load with the motor off.',
+      rule: 'A thread flatter than the slip angle carries its load with the motor off. Oil makes that angle smaller, rubber bigger.',
       seconds: 6,
       still: 2,
       draw(p, t, { a }) {
@@ -145,7 +145,7 @@ export default defineLesson({
         p.at(x0, y0, { turn: a }, () => p.shape([[along - 0.55, 1.35], [along - 0.4, 0.05], [along + 0.4, 0.05], [along + 0.55, 1.35]], { fill: 'brass', round: 0.12 }));
         p.arc(x0, y0, 2.2, 0, a, 'signal', { width: 0.12 });
         p.label(`${num(a / DEG)}°`, x0 + 1.5, y0 - 0.5, 'signal', 'down');
-        p.label('slips from 14°', 3.4, y0 - 0.5, 'danger', 'down');
+        p.label('dry steel slips from 15°', 3.4, y0 - 0.5, 'danger', 'down');
         p.label(slips ? 'the load drives the screw' : 'it holds', 0.9, 4.2, slips ? 'danger' : 'goal', 'down');
       },
     },

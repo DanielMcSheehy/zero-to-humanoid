@@ -1,4 +1,4 @@
-import { clamp, cross, DEG, defineLesson, during, ease, face, gear, mix, num, TAU, tick } from '@lesson';
+import { clamp, cross, DEG, defineLesson, during, ease, face, gear, num, TAU, tick } from '@lesson';
 import type { P, Paint, Pen } from '@lesson';
 
 // The gears of the game: 2.5 cm of bar for every tooth. The big one has 20 teeth, the small one 10.
@@ -127,27 +127,29 @@ export default defineLesson({
       },
     },
     {
-      say: 'Printers, lifts and car steering slide this way. In the game, a big gear runs {x:far}, a small one pushes {force:hard}.',
-      alt: 'A robot head hangs from a cart. The gear of the cart rolls along a long toothed bar under the ceiling, and the cart carries a box from left to right.',
+      say: 'Printers, lifts and steering use this. Against {force:wind} the small gear is stronger: a shorter lever. In the game, watch the weather.',
+      alt: 'Two carts with the same motor drive against the same wind. A green line shows the lever from the middle of each gear to the bar. The cart with the big gear is blown back. The one with the small gear and the short lever moves on.',
       seconds: 8,
-      still: 2.6,
+      still: 5,
       draw(p, t) {
-        const go = ease(t, 0.8, 3) - ease(t, 4.6, 6.8), x = mix(-3.4, 3.4, go), y = 3.2, r = radius(20) * M, held = t < 3.7, down = during(t, 3, 4.5, 0.6), gone = ease(t, 7.2, 7.9);
-        p.floor(-4);
-        bar(p, -5.8, 5.8, y, 0, -1);
-        p.box(x, y - r, 1.5, 0.9 + 2 * r, { fill: 'shell', round: 0.3 });
-        gear(p, x, y - r, 20, MODULE, 90 * DEG + x / r, { fill: 'player' });
-        // The cart hangs under the bar and lets a gripper down.
-        const hand = -1 - 1.55 * down;
-        p.box(x, hand / 2, 0.34, 0.4 - hand, { fill: 'steel', round: 0.1 });
-        const boxY = held ? hand - 1.05 : -3.35;
-        p.fade(1 - gone, () => p.box(held ? x : 3.4, boxY, 1.3, 1.3, { fill: 'wood', round: 0.1 }));
-        p.fade(gone, () => p.box(-3.4, -2.05, 1.3, 1.3, { fill: 'wood', round: 0.1 }));
-        p.box(x, hand - 0.3, 1.7, 0.3, { fill: 'graphite', round: 0.1 });
-        for (const side of [-1, 1]) p.box(x + side * (held || gone > 0 ? 0.76 : 0.95), hand - 0.8, 0.2, 1, { fill: 'graphite', round: 0.08 });
-        const speed = during(t, 0.8, 3, 0.5) - during(t, 4.6, 6.8, 0.5);
-        p.arrow(x + Math.sign(speed) * 1.1, -0.2, 1.7 * speed, 0, 'velocity', { width: 0.3 });
-        p.twist(x, y - r, 0.85, (90 - 60 * Math.sign(speed)) * DEG, 200 * DEG * speed, 'velocity', { width: 0.24 });
+        const go = ease(t, 0.8, 5.5) * (1 - ease(t, 7.3, 8)), blow = during(t, 0.6, 7.4, 0.4);
+        p.mat();
+        for (const [y, teeth, from, way] of [[0.4, 20, 1.2, -3.6], [-4.1, 10, -2.6, 3.2]] as const) {
+          const r = radius(teeth) * M, x = from + way * go, top = y + 2 * r + 0.75;
+          bar(p, -5.8, 5.8, y, from);
+          for (let i = 0; i < 4; i++) {
+            const k = (t * 0.7 + i * 0.37) % 1, wx = 5.4 - 10 * k, wy = top - 0.4 + 0.45 * ((i * 2) % 4 - 1);
+            p.line([[wx, wy], [wx + 1.1, wy]], 'white', { width: 0.07, alpha: 0.8 * blow * Math.sin(Math.PI * k) });
+          }
+          p.box(x, top, 2, 1.1, { fill: 'shell', round: 0.25 });
+          face(p, x, top, 1.5, way < 0 && go > 0.1 ? 'worried' : way > 0 && go > 0.1 ? 'happy' : 'calm');
+          roll(p, from, y, teeth, (way * go) / (TAU * r));
+          p.line([[x, y + r], [x, y]], 'goal', { width: 0.2 });
+          p.arrow(x + 1.2 + 1.7 * blow, top, -1.7 * blow, 0, 'force', { width: 0.34 });
+          if (go > 0.5) (way < 0 ? cross : tick)(p, way < 0 ? 3.6 : -3.4, y + 1.3, t - 3.2, 0.5);
+        }
+        p.label('long lever', 1.2 - 3.6 * go + 1.5, 1.2, 'goal', 'right');
+        p.label('short lever', -2.6 + 3.2 * go + 0.9, -3.4, 'goal', 'right');
       },
     },
   ],
@@ -156,5 +158,5 @@ export default defineLesson({
     formula: 'x = 2 pi * r * n',
     say: ({ windy }) => (windy ? 'Wind: who pushes harder, the {force:gust} or your gear?' : 'Calm: every turn of the motor rolls one rim.'),
   },
-  won: ({ last }) => `The big rim rolls 50 cm a turn, so it was in time for the far balls. The small one rolls only 20 cm, but pushes 2.5 times as hard: that held you in the wind${last > 0.3 ? ' before' : ''}.`,
+  won: ({ last }) => `The big rim rolls 50 cm a turn, so it was in time for the far balls. The small one rolls only 25 cm, but pushes twice as hard: that held you in the wind${last > 0.3 ? ' before' : ''}.`,
 });

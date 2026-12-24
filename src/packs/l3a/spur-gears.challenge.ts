@@ -6,9 +6,9 @@ import { gear } from './l3a-gears-parts.ts';
 const LOADS = [
   { r: 0.04, of: [0.4, 0.5, 0.6], best: 24 },
   { r: 0.06, of: [1.8, 2, 2.2], best: 16 },
-  { r: 0.085, of: [4.2, 4.5], best: 8 },
+  { r: 0.085, of: [5.2, 5.6], best: 8 },
 ] as const;
-const ORDER = [0, 1, 0, 2, 0, 1, 0] as const, TIME = 34; // what comes, and the seconds for all of it
+const ORDER = [0, 1, 0, 2, 0, 1, 0] as const, TIME = 40; // what comes, and the seconds for all of it
 const TEETH = 48, SIZES = [8, 12, 16, 20, 24]; // teeth of both gears together, and the motor gears to choose from
 const GAP = 0.3; // metres between the two shafts
 const ARM = 0.42, LOW = -50, TOP = 58, DEG = Math.PI / 180;
@@ -122,7 +122,7 @@ export default defineChallenge({
         }
         if (over) return;
         if (started && (left -= dt) <= 0) {
-          fail(`Time is up after ${turn} bells. Every load has a gear that lifts it fastest.`);
+          fail(`Time is up after ${turn} of ${ORDER.length} bells. Every load has a gear that lifts it fastest.`);
           return;
         }
         if (phase !== 'lift') return;
