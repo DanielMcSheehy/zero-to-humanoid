@@ -123,7 +123,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Most robot joints hide gears like these. In the game, look at each load first: does it need {T_arm:torque} or {velocity:speed}?',
+      say: 'Most robot joints hide gears like these. In the game, feel each load: does the arm lack {T_arm:torque}, or {velocity:speed}?',
       alt: 'A robot lifts a crate. A round window at its shoulder shows a small gear that turns a big one.',
       seconds: 7,
       still: 3.2,
@@ -146,10 +146,7 @@ export default defineLesson({
 
   live: {
     formula: 'T_arm = T_motor * N_arm / N_motor',
-    say: ({ kg, need, time, won }) => (won ? 'Three bells in a row.' : `${num(kg, 1)} kg: more than {T_arm:${num(need)} N·m}, within ${num(time, 1)} s.`),
+    say: ({ kg, need, won }) => (won ? 'Seven bells.' : `${num(kg, 1)} kg on the arm: level, it takes {T_arm:${num(need)} N·m}.`),
   },
-  won: ({ lastKg, lastTeeth }) => {
-    const strong = (TEETH - lastTeeth) / lastTeeth;
-    return `The last one weighed ${num(lastKg, 1)} kg. ${lastTeeth} : ${TEETH - lastTeeth} teeth gave the arm ${num(strong, 1)} times the {T_arm:torque} of the motor${strong > 1.05 ? ` and divided its {velocity:speed} by the same number: enough of both` : ' and all of its {velocity:speed}: a light load needs no more'}.`;
-  },
+  won: ({ left }) => `Seven bells with ${num(left, 0)} s to spare. The heavy one needed the small gear for its {T_arm:torque}. The light ones flew with a big one: for them, strength would only have cost {velocity:speed}.`,
 });
