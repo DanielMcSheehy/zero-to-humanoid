@@ -124,7 +124,7 @@ export default defineChallenge({
         // The player squeezes, and a loose hand slowly eases off. Once the chip knows the grip, it keeps it.
         const holding = phase === 'close' || phase === 'lift' || phase === 'hold' || phase === 'lower';
         if (!holding) command = 0;
-        else if (phase === 'close') command = Math.max(0, command + (controls.grip.value ? pace : -0.2) * item.want * dt);
+        else if (phase === 'close') command = Math.max(0, command + (controls.grip.value ? pace : -0.1) * item.want * dt);
         const pull = holding ? -Math.max(0.12, command) : 0.8;
         for (let i = 0; i < 2; i++) fingers[i].ctrl = pull;
         const height = phase === 'down' || phase === 'close' || phase === 'lower' || phase === 'open' && clock < 0.35 ? GRIP - HIGH : 0;
