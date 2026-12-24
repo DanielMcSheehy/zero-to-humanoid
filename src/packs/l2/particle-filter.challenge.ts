@@ -6,14 +6,14 @@ const COUNT = 1000; // guesses
 const HALF_X = 0.85, HALF_Y = 0.5; // the lawn
 const EVERY = 0.2; // seconds between two steps of the guesses, which drift like the mole
 const NOISE = 0.03, DOUBT = 0.045; // spread of the sensor, and the slightly larger one the filter assumes
-const REACH = 0.12, SMALL = 0.12, PINGS = 4; // m: how far a dig reaches, and the cloud that is small enough; readings for each mole
+const REACH = 0.15, SMALL = 0.12, PINGS = 3; // m: how far a dig reaches, and the cloud that is small enough; readings for each mole
 /** How fast each mole digs, and how far the guesses drift in one step to keep up with it. */
-const MOLES = [{ speed: 0, blur: 0 }, { speed: 0, blur: 0 }, { speed: 0.02, blur: 0.006 }] as const;
+const MOLES = [{ speed: 0, blur: 0 }, { speed: 0, blur: 0 }, { speed: 0.015, blur: 0.008 }] as const;
 const START = { x: -0.55, y: -0.3 }, NEAR = 0.5; // the rover's first place, and how close to the rover a new mole may hide
 
 export default defineChallenge({
   hook: 'Three moles hide under the lawn. You only hear how far away.',
-  goal: 'Find each mole. You can listen 4 times, but dig only once.',
+  goal: 'Find each mole. You can listen 3 times, but dig only once.',
   why: 'Robots track people and lost objects like this: guess often, keep the guesses that fit the sensor.',
   hints: ['Every dot is a guess. Listening keeps the dots on the ring.', 'Listen from places that do not lie on one straight line.', 'Dig when only one small cloud is left, in the middle of it. The last mole moves.'],
   simplified: 'The sensor is a true distance plus a random error. The mole under the lawn is a moving point until you dig it out.',
@@ -208,21 +208,16 @@ export default defineChallenge({
       yield s.wait(0.5);
       yield s.tap('listen');
       yield s.wait(1);
-      const { x, y } = rover.pos, side = y < 0 ? 1 : -1;
+      const { x, y } = rover.pos;
       s.say('A second ring from the side. Look which clouds are left.');
-      yield* go(x > 0 ? x - 0.2 : x + 0.2, y + 0.45 * side);
+      yield* go(x > 0 ? x - 0.25 : x + 0.25, y > 0 ? -0.38 : 0.38);
       yield s.tap('listen');
       yield s.wait(0.8);
-      if (s.run.spread() > 0.1) {
-        s.say('Still too many places. Leave the line, and listen again.');
-        yield* go(x > 0 ? x - 0.55 : x + 0.55, y + 0.15 * side);
-        yield s.tap('listen');
-        yield s.wait(0.8);
-      }
+      s.say('The third one off the line of the first two, so that one place fits.');
+      yield* go(rover.pos.x > 0 ? rover.pos.x - 0.55 : rover.pos.x + 0.55, 0.3 * rover.pos.y);
+      yield s.tap('listen');
+      yield s.wait(0.8);
       s.say('One small cloud. Its middle is the best place to dig.');
-      yield* go(middle.x, middle.y, 0.1);
-      if (s.run.left() > 0) yield s.tap('listen');
-      yield s.wait(0.2);
       yield* go(middle.x, middle.y);
       yield s.tap('dig');
       yield s.wait(0.2);
