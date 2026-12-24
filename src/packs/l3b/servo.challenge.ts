@@ -101,7 +101,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Angle', unit: '°', min: -50, max: 50, seconds: 6, lines: [{ label: 'Sent', color: 'player' }, { label: 'Measured', color: 'signal' }] });
     const effort = hud.gauge({ label: 'Motor torque', unit: 'N m', min: -1.5, max: 1.5, digits: 1, color: 'torque' });
     const feed = v(0, 0, PIVOT + 0.17), hub = v(0, -0.045, PIVOT), tip = new Vector3(), axis = v(0, 0, 0);
-    let hits = 0, next = 0, flying = -1, wait = EVERY + 0.6, sad = 0;
+    let hits = 0, next = 0, flying = -1, wait = EVERY + 0.6, sad = 0, hardest = 0;
     return {
       hits: () => hits,
       waiting: () => wait > 0.3 && flying < 0,
@@ -124,6 +124,7 @@ export default defineChallenge({
           if (z > 0.05 && flying < 1.8) return;
           const cup = CUPS[ORDER[hits]];
           if (z < 0.05 && Math.abs(x - cup) < 0.073) {
+            if (hits >= LOADED) hardest = Math.max(hardest, Math.abs(servo.force));
             viz.pop(`${hits + 1} of ${ORDER.length}`, ball.pos, 'goal');
             sfx('ding');
             if (++hits === LOADED) {
@@ -143,6 +144,14 @@ export default defineChallenge({
         }
       },
       progress: () => hits / ORDER.length,
+      live(n) {
+        n.k = 2 * SWING;
+        n.p_mid = 1.5;
+        n.p = controls.pulse.value;
+        n.a = n.k * (n.p - n.p_mid);
+        n.measured = MathUtils.radToDeg(shaft.pos);
+        n.T = hardest;
+      },
       frame() {
         const a = MathUtils.degToRad((controls.pulse.value - 1.5) * 2 * SWING);
         tip.set(0.3 * Math.sin(a), -0.045, PIVOT - 0.3 * Math.cos(a));

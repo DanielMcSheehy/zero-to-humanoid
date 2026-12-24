@@ -62,7 +62,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Speed', unit: 'm/s', min: -1.4, max: 1.4, seconds: 6, lines: [{ label: 'Wave', color: 'electric' }, { label: 'Cart', color: 'velocity' }] });
     const clock = hud.gauge({ label: 'Trip time', unit: 's', min: 0, max: 8, digits: 1, color: 'signal', goal: [0, LIMIT] });
     const force = v(0, 0, 0), at = v(0, 0, 0), seat = v(0, 0, 0), parked = hold(1);
-    let wave = cart.pos.x, slipped = 0, trip = 0, quiet = 0, stopped = false, time = 0, slips = 0;
+    let wave = cart.pos.x, slipped = 0, trip = 0, quiet = 0, stopped = false, time = 0, slips = 0, allSlips = 0;
     return {
       trip: () => trip,
       step(dt) {
@@ -77,6 +77,7 @@ export default defineChallenge({
         if (Math.round(lag) !== slipped) {
           slipped = Math.round(lag);
           slips++;
+          allSlips++;
           plot.mark('danger');
           sfx('tap', 0.6);
           if (quiet <= 0) tell('It slipped: the wave ran away from the cart.');
@@ -109,6 +110,14 @@ export default defineChallenge({
           }
         }
         return (trip + (trip < TRIPS.length ? 0.99 * full : 0)) / TRIPS.length;
+      },
+      live(n) {
+        n.F = force.x;
+        n.F_max = PULL;
+        n.m = 1 + TRIPS[Math.min(trip, TRIPS.length - 1)].kg; // the empty cart weighs 1 kg
+        n.a = n.F_max / n.m;
+        n.took = time;
+        n.slips = allSlips;
       },
       frame() {
         for (let i = 0; i < coils.length; i++) viz.tint(coils[i].name, current(Math.cos((TURN * (coils[i].x - wave)) / POLES)), 0.25);

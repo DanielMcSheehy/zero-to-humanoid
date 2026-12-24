@@ -175,8 +175,8 @@ export default defineLesson({
   ],
   live: {
     formula: 'F = m * v^2 / r',
-    say: ({ pull, r, ring, next, plan, open }) => (plan ? `Last lap above. Now {v:${num(next, 2)} m/s} on {r:${num(ring, 2)} m}.`
-      : pull <= 0 ? 'No {F:pull}: it goes straight on.' : open ? 'Let go, and it follows the {v:blue arrow}.' : `This pull makes a circle of {r:${num(r, 2)} m}.`),
+    say: ({ free, r, ring, next, plan, open }) => (plan ? `Last lap above. Now {v:${num(next, 2)} m/s} on {r:${num(ring, 2)} m}.`
+      : free ? 'Last lap above. Now no {F:pull}: it goes straight on.' : open ? 'Let go, and it follows the {v:blue arrow}.' : `This pull makes a circle of {r:${num(r, 2)} m}.`),
   },
   won: ({ v1, F1, v2, F2 }) => `On the same ring {v:${num(v1, 2)} m/s} took {F:${num(F1, 1)} N} and {v:${num(v2, 2)} m/s} took {F:${num(F2, 1)} N}: ${num(v2 / v1, 1)} times the speed, ${num(F2 / F1, 1)} times the pull. You set it before the lap: that is what the formula is for.`,
 });

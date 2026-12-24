@@ -87,6 +87,7 @@ export default defineChallenge({
     const nozzle = new Vector3(), at = new Vector3(), dir = new Vector3(), hub = v(MX, -0.045, MZ);
     let round = 0, playing = 0, leg = -1; // -1 waits for Go, 0..2 goes to a cup, 3 goes home, 4 has finished
     let count = 0, rate = 0, phase = 0, rest = 0, clockTime = 0, slipped = false, real = 0, shownCount = 0, shownReal = 0;
+    const rates = [0, 0]; // of the rounds that were won
     return {
       ready: () => controls.go.enabled && leg === -1,
       round: () => round,
@@ -134,6 +135,15 @@ export default defineChallenge({
         if (leg === 3 && round === playing) judge();
       },
       progress: () => (round === 2 ? 1 : (round + 0.3 * Math.max(0, Math.min(3, leg))) / 2),
+      live(n) {
+        n.N = count;
+        n.s = STEP * PULLEY;
+        n.x = n.N * n.s;
+        n.lost = slipped ? Math.abs(count - real) : 0;
+        n.first = rates[0];
+        n.heavy = rates[1];
+        n.ramp = controls.ramp.value ? 1 : 0;
+      },
       frame() {
         if (count !== shownCount || real !== shownReal) {
           shownCount = count; shownReal = real;
@@ -163,6 +173,7 @@ export default defineChallenge({
       if (landed < 3) return;
       if (clockTime > LIMIT) return fail(`Too slow: ${clockTime.toFixed(2)} s. The limit is ${LIMIT} s.`);
       if (slipped) return fail('The motor missed steps, but it counted them.');
+      rates[round] = controls.rate.value;
       for (const zone of zones) zone.fill = round === 0 ? 0 : 1;
       viz.pop(round === 0 ? 'All in!' : 'Heavy and exact!', trolley.pos, 'goal');
       sfx('ding');

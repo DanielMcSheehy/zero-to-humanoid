@@ -80,6 +80,7 @@ export default defineChallenge({
 
     const place = robot.pos.clone(), lamp = v(0, 0, 0), hit = v(0, 0, 0), chip = v(CHIP, 0, 0), arrowAt = v(0, -0.15, 0.03), force = v(0, 0, 0), post = v(-0.241, 0, 0.068);
     const shot = hold(0.8);
+    const shots = [0, 0, 0]; // amperes at each click
     let film = 0, photos = 0, off = 1, walk = 0, sharp = false;
     return {
       photos: () => photos,
@@ -100,7 +101,7 @@ export default defineChallenge({
         if (last) film = clamp(film + ((sharp ? 1 : -0.5) * sim.dt) / FILM, 0, 1);
         const full = last ? film : still;
         if (full === 1) {
-          photos++;
+          shots[photos++] = coil.ctrl;
           sfx('ding');
           viz.pop('Click!', card.position, 'goal');
           if (photos === 1) tell('Now it comes closer. The lens must move away from the chip.');
@@ -108,6 +109,14 @@ export default defineChallenge({
           return photos / 3;
         }
         return (photos + full) / 3;
+      },
+      live(n) {
+        n.K = BL;
+        n.I = coil.ctrl;
+        n.F = n.K * n.I;
+        n.x = joint.pos;
+        n.far = shots[0];
+        n.near = shots[1];
       },
       frame() {
         const { x } = lens.pos, out = place.x - x, image = 1 / (1 / FOCAL - 1 / out), back = x - CHIP;

@@ -83,6 +83,7 @@ export default defineChallenge({
     const drag = new Vector3(), at = v(0, 0, MOTOR + 0.085), dir = v(0, 0, 0);
     const rounds = [hold(3), hold(3)];
     let angle = 0, slip = 0, round = 0, share = 0, lost = 0, brake = 0;
+    const slips = [0, 0]; // of the rounds that were won
     return {
       round: () => round,
       speed: () => rotor.vel / TURN,
@@ -106,6 +107,7 @@ export default defineChallenge({
           const speed = rotor.vel / TURN;
           share = rounds[round]((round === 0 || brake === BRAKE) && speed > BAND[0] && speed < BAND[1]);
           if (share === 1) {
+            slips[round] = slip;
             round++;
             share = 0;
             sfx('ding');
@@ -114,6 +116,14 @@ export default defineChallenge({
           }
         }
         return (round + share) / 2;
+      },
+      live(n) {
+        n.n_f = controls.field.value;
+        n.n_r = rotor.vel / TURN;
+        n.s = n.n_f - n.n_r;
+        n.pull = motor.ctrl;
+        n.slip_1 = slips[0];
+        n.slip_2 = slips[1];
       },
       frame() {
         for (let i = 0; i < 6; i++) lightCoil(viz, `coil_${i}`, controls.field.value > 0 ? Math.cos(angle - (i * TURN) / 6) : 0);
