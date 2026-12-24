@@ -1,5 +1,7 @@
 # Zero to Humanoid
 
+![Zero to Humanoid: learn robotics by playing with it. In the lesson on bevel gears, one motor turns 56 degrees and the other stands still, so the gears between them make the robot's head nod and turn by 28 degrees each](docs/images/hero.webp)
+
 Learn robotics by playing with it. A 3D browser game on real [MuJoCo](https://mujoco.org) physics that goes from "why does anything move?" to a full humanoid, in nine levels and 179 hands-on challenges. No quizzes and no maths problems: every challenge is something you drag, drive, tune or build.
 
 ![The menu: a robot on a stand gets one more layer for each finished level](docs/images/menu.webp)
