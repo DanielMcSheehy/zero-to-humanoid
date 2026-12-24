@@ -48,7 +48,7 @@ export default defineChallenge({
     const zone = goalMark(viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03)), 0.085);
 
     const dart = v(0, 0, 0.012);
-    let turn = 0, used = 0, before = 0, ended = false, credit = 0, hits = 0, arrivals = 0, nearest = 0, sees = false, turnAim = false;
+    let turn = 0, used = 0, before = 0, ended = false, credit = 0, hits = 0, arrivals = 0, nearest = 0, sees = false, turnAim = false, stopped = false, far = 0, lost = 0;
     const plant = () => {
       tree.plant(rover.pos);
       branches.wipe();
@@ -68,8 +68,11 @@ export default defineChallenge({
       else dart.setX(rng.range(-HALF.x, HALF.x)).setY(rng.range(-HALF.y, HALF.y));
       darts.add(dart, 1);
       used++;
+      far = distance(nodes[tree.nearest(dart)], dart);
       const node = tree.grow(dart, BRANCH);
+      stopped = node < 0;
       if (node < 0) {
+        lost++;
         blocked.set(used % 6, nodes[tree.nearest(dart)], tree.tip);
         if (atGoal && ++hits === 20) tell('Stuck: a wall is between the nearest branch and the goal.');
         return;
@@ -124,6 +127,14 @@ export default defineChallenge({
         }
       },
       progress: () => turn / GOALS.length,
+      live(n) {
+        n.d = far; // the last dart
+        n.s = BRANCH;
+        n.b = Math.min(far, BRANCH);
+        n.used = used;
+        n.lost = lost;
+        return used === 0 ? { unknown: ['b', 'd'] } : stopped ? { note: 'Wall!' } : undefined;
+      },
       frame() { left.set(DARTS - used); },
     };
   },
