@@ -162,6 +162,15 @@ export default defineChallenge({
         }
       },
       progress: () => ((six ? 1 : 0) + plugged + share) / 4,
+      live(n) {
+        n.n = 6;
+        n.p = 3;
+        n.k = 3;
+        n.d = angle;
+        n.six = six ? 1 : 0;
+        n.tilt = tilt;
+        n.a = 0;
+      },
       frame() {
         arm.frame();
         number.visible = !six;

@@ -126,6 +126,13 @@ export default defineChallenge({
         if (bad > SPOIL) fail('Too much wrong cut. Go above a corner first, then lower z and move one slider at a time.');
       },
       progress: () => done / CELLS.length,
+      live(n) {
+        n.s = axes[0].joint.pos;
+        n.x = n.s;
+        n.y = axes[1].joint.pos;
+        n.z = axes[2].joint.pos;
+        n.bad = bad;
+      },
       frame() {
         const { pos } = bit, next = `x ${mm(axes[0].joint.pos)}  y ${mm(axes[1].joint.pos)}  z ${mm(axes[2].joint.pos)}`;
         if (next !== text) label.text = text = next;

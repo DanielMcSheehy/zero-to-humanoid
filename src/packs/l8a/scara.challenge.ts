@@ -88,7 +88,7 @@ export default defineChallenge({
     const press = viz.arrow('force', { scale: 0.0018, unit: 'N' }), plumb = viz.line('signal', { width: 0.002, shadow: false });
     const next = viz.zone('box', v(0.026, 0.026, 0.02), waiting(0)), clicked = hold(0.15), stuck = hold(0.7);
     const from = v(0, 0, 0), to = v(0, 0, 0), seat = v(0, 0, 0), feeder = waiting(0);
-    let turn = 0, holding = false, placed = 0, force = 0, warned = -10, over = -1, seen = -10, pressing = 0;
+    let turn = 0, holding = false, placed = 0, force = 0, warned = -10, over = -1, seen = -10, pressing = 0, lastF = 0, lastT = 0;
     /** The socket below the hand, or -1. */
     const below = (x: number, y: number) => {
       for (let i = 0; i < 3; i++) if (!full[i] && Math.hypot(x - SOCKETS[i].x, y - SOCKETS[i].y) < 0.02) return i;
@@ -161,6 +161,8 @@ export default defineChallenge({
         sfx('ding');
         viz.pop('Click!', body.pos, 'goal');
         viz.tint(`lamp${over}`, QUANTITY.goal, 0.6);
+        lastF = force;
+        lastT = Math.abs(arm.motors[0].force);
         turn++;
         if (placed === 1) {
           trail.clear();
@@ -172,6 +174,14 @@ export default defineChallenge({
         }
       },
       progress: () => placed / 3,
+      live(n) {
+        n.F = placed === 3 ? lastF : force;
+        n.T = placed === 3 ? lastT : Math.abs(arm.motors[0].force);
+        n.a = arm.joints[0].pos;
+        n.L_1 = L1;
+        n.L_2 = L2;
+        n.r = L1 + L2;
+      },
       frame() {
         arrows.visible = placed === 0;
         arm.frame();

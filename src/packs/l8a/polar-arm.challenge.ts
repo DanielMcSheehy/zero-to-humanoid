@@ -141,6 +141,13 @@ export default defineChallenge({
         }
       },
       progress: () => (cooled + (held >= 0 ? 0.4 : 0)) / OVENS.length,
+      live(n) {
+        n.a = turned.pos / DEG;
+        n.b = tilted.pos;
+        n.r = out.pos + START;
+        n.d = n.r;
+        n.held = held >= 0 ? 1 : 0;
+      },
       frame() {
         // A straight line from the tip along the boom, as deep as a casting sits.
         end.set(0, SEAT - CAST - STUB, 0).applyQuaternion(housing.quat).add(housing.pos);

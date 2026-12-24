@@ -139,6 +139,12 @@ export default defineChallenge({
         }
       },
       progress: () => (goals[0].fill + goals[1].fill) / 2,
+      live(n) {
+        n.a = joints[0].pos;
+        n.r = joints[2].pos;
+        n.h = joints[1].pos;
+        n.x = n.r * Math.cos(n.a);
+      },
       frame() {
         const { pos } = fork;
         angle.set(joints[0].pos / RAD);
