@@ -70,7 +70,7 @@ export function goose(p: Pen, x: number, y: number, flap: number): void {
   p.shape([[x + 0.1, y + 0.14], [x + 0.145, y + 0.126], [x + 0.1, y + 0.118]], { fill: 'brass', thick: 0.003 });
   p.disc(x + 0.09, y + 0.13, 0.027, { fill: 'shell', thick });
   p.disc(x + 0.097, y + 0.137, 0.006, { fill: 'ink', thick: 0 });
-  p.shape([[x + 0.04, y + 0.01], [x - 0.05, y + 0.01], [x - 0.075, y + 0.01 + 0.1 * flap]], { fill: 'steel', thick, round: 0.01 });
+  p.shape([[x + 0.04, y + 0.01], [x - 0.05, y + 0.01], [x - 0.075, y + 0.01 + 0.1 * flap]], { fill: 'steel', thick });
 }
 
 /** Feet of a trot, seen from the middle of the body. `phase` counts steps: in even ones front left and rear right swing. */

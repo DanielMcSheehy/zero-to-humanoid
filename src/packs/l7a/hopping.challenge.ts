@@ -34,7 +34,7 @@ export default defineChallenge({
   hook: 'This motor is far too weak for a high jump. Its spring is not.',
   goal: 'Ring the left bell, the right one, then the left one again. Mind the lamps!',
   why: 'A running robot stores each landing in springs, so that its motors only replace what one bounce loses.',
-  hints: ['One push is not enough. Tap once for every landing.', 'Each landing without a push loses a third of the hop. Use that before the lamps.', 'Stop pushing well before the lamps, slip through, then push at every landing again.'],
+  hints: ['One push is not enough. Tap once for every landing.', 'Each landing without a push loses a third of the energy. Use that before the lamps.', 'Stop pushing well before the lamps, slip through, then push at every landing again.'],
   simplified: 'A rail keeps the body upright. The foot feels the floor, so each push waits for the next landing.',
   camera: { from: [0, -3.2, 1.1], look: [0, 0, 0.46] },
   mat: { size: [2 * EDGE, 0.9] },
@@ -156,7 +156,7 @@ export default defineChallenge({
           x.vel = side;
           z.vel = -Math.abs(z.vel);
           sfx('thud', 0.6);
-          tell('Too high for the lamps! A landing without a push loses a third of the hop.');
+          tell('Too high for the lamps! A landing without a push loses a third of the energy.');
           viz.pop('Bonk!', robot.pos, 'danger');
         }
         const now = ORDER[turn];
