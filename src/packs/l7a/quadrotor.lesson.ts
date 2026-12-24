@@ -185,6 +185,6 @@ export default defineLesson({
     formula: 'T * cos(a) = L',
     say: ({ L, weight }) => (L < weight - 0.05 ? `Weight {signal:${num(weight, 1)} N}: it sinks.` : L > weight + 0.05 ? `Weight {signal:${num(weight, 1)} N}: it climbs.` : `Weight {signal:${num(weight, 1)} N}: just held.`),
   },
-  won: ({ most, spare, heavy }) => `You leaned up to {a:${num(most / DEG)}°}. There only ${num(100 * spare)} % of the {T:thrust} still lifts, so it sank until you boosted both sides. With the parcel it had to hold {signal:${num(heavy, 1)} N}.`,
+  won: ({ most, spare, heavy }) => `You leaned up to {a:${num(most / DEG)}°}. There only ${num(100 * spare)} % of the {T:thrust} still lifts, so it sank until you sped up all four. With the parcel it had to hold {signal:${num(heavy, 1)} N}.`,
 });
 

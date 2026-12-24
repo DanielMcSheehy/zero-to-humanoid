@@ -36,7 +36,7 @@ export default defineChallenge({
   controls: {
     left: { type: 'hold', label: 'Head left', key: 'ArrowLeft' },
     right: { type: 'hold', label: 'Head right', key: 'ArrowRight' },
-    wheels: { type: 'choice', label: 'Wheels', options: { along: 'Along', across: 'Across' }, value: 'along' },
+    wheels: { type: 'choice', label: 'Belly', options: { along: 'Wheels along', across: 'Wheels across' }, value: 'along' },
   },
   mjcf: (_, rng) => {
     const lane = LANE * rng.pick([1, -1]);

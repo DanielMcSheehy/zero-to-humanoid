@@ -15,12 +15,13 @@ export default defineChallenge({
   goal: 'Hover 1 s in the green ball, fetch the parcel, bring it to the pad.',
   why: 'A drone steers with rotor speed alone: tilt to move, tilt back to stop, and add thrust, because tilting costs lift.',
   simplified: 'Rotor thrust and air drag are a small force model. The drone can only fly in one plane, left, right, up and down.',
-  hints: ['Left rotors faster, right ones slower: that side rises, and it slides to the right.', 'To stop, let go or tap the other side. Both together climb over the wall.', 'With the parcel it sinks faster: hold both, and let go of one for short moments to move.'],
+  hints: ['Left rotors faster, right ones slower: that side rises, and it slides to the right.', 'To stop, tap the other side. All four faster climb over the wall.', 'Leaning costs lift. Climb high first, then lean, and climb again when it sinks.'],
   camera: { from: [0, -2.75, 1.0], look: [0, 0, 0.42] },
   mat: { size: [2.4, 0.8] },
   controls: {
-    left: { type: 'hold', label: 'Left rotors faster', key: 'ArrowLeft' },
-    right: { type: 'hold', label: 'Right rotors faster', key: 'ArrowRight' },
+    left: { type: 'hold', label: 'Left faster', key: 'ArrowLeft' },
+    right: { type: 'hold', label: 'Right faster', key: 'ArrowRight' },
+    all: { type: 'hold', label: 'All four faster', key: 'ArrowUp' },
   },
   mjcf: bench(`${SHOW}<default><default class="part"><geom contype="1" conaffinity="0"/></default></default>
   <worldbody>
@@ -75,8 +76,8 @@ export default defineChallenge({
         const fix = -(LEVEL * a + STEADY * tilt.vel) / (4 * ARM);
         up.set(Math.sin(a), 0, Math.cos(a));
         sum = 0;
-        // Both sides together climb. One side alone only tilts it: the other side slows down as much.
-        const l = Number(controls.left.value), lean = l - Number(controls.right.value), rise = l && !lean ? 0.5 : 0;
+        // All together climb. One side alone only tilts it: the other side slows down as much.
+        const l = Number(controls.left.value), lean = l - Number(controls.right.value), rise = controls.all.value || (l && !lean) ? 0.5 : 0;
         for (const r of rotors) {
           const boost = BOOST * (rise - 0.25 * r.sx * lean);
           const want = flying * Math.max(0, (IDLE * KG * G) / 4 + boost - r.sx * fix);
@@ -91,8 +92,8 @@ export default defineChallenge({
         const { x, z } = drone.pos;
         if (over > 0 || phase === 3) return;
         most = Math.max(most, Math.abs(a));
-        const why = sim.touching(drone, wall) ? 'It hit the wall. Boost both sides to climb over it.'
-          : z > 1.4 ? 'Too high. Let go of both sides, and it sinks.'
+        const why = sim.touching(drone, wall) ? 'It hit the wall. Speed up all four to climb over it.'
+          : z > 1.4 ? 'Too high. Let go, and it sinks.'
             : Math.abs(x) > 1.35 ? 'It flew away. Tap the other side earlier to stop.'
               : Math.abs(a) > 1.2 ? 'It turned over.' : '';
         if (why) {
@@ -127,7 +128,7 @@ export default defineChallenge({
           const home = Math.abs(parcel.pos.x - DROP) < 0.17;
           if (low > 1 && !home && !told) {
             told = true;
-            tell('Not on the pad yet. Hold both to lift off again.');
+            tell('Not on the pad yet. Speed up all four to lift off again.');
           }
           held = down(home && low > 0);
           if (held === 1) {
@@ -171,11 +172,11 @@ export default defineChallenge({
         const side = Math.max(-0.7, Math.min(0.7, 2 * (x - pos.x))) - vel.x, climb = Math.max(-0.35, Math.min(0.5, 2.5 * (z - pos.z))) - vel.z;
         // Height first; sideways whenever there is height to spare, and at least every third moment.
         const both = climb > 0.05 && (i % 3 !== 0 || Math.abs(side) < 0.1);
-        yield s.all(s.set('left', both || side > 0.12), s.set('right', both || side < -0.12), s.wait(0.07));
+        yield s.all(s.set('all', both), s.set('left', !both && side > 0.12), s.set('right', !both && side < -0.12), s.wait(0.07));
       }
-      yield s.all(s.set('left', false), s.set('right', false));
+      yield s.all(s.set('all', false), s.set('left', false), s.set('right', false));
     };
-    s.say('Both sides faster: it climbs. Left side faster: it tilts and slides to the right.');
+    s.say('All four faster: it climbs. Left side faster: it tilts and slides to the right.');
     yield* flyTo(RING.x, RING.z, () => run.phase() > 0);
     s.say('Climb first, then tilt over the wall. Tilt back to stop.');
     yield* flyTo(RING.x, 0.8, () => drone.pos.z > 0.74);
