@@ -154,7 +154,7 @@ export default defineLesson({
   live: {
     formula: 'I = V / R',
     every: 0.4,
-    say: ({ hangs, still, full, wild }) => (!hangs ? 'Nothing hangs on the motor yet.' : !still ? 'It moves: speeding up takes {I:current} too.' : full ? 'Stuck at 150 mV: the chip can read no more.' : wild ? 'Mostly hiss. Is that the load, or the shunt?' : 'It hangs still: the {I:current} only carries the weight.'),
+    say: ({ hangs, full, wild }) => (!hangs ? 'Nothing hangs on the motor yet.' : full ? 'Stuck at 150 mV: the chip can read no more.' : wild ? 'Mostly hiss. Is the crate empty, or is it the shunt?' : 'More sand, more {I:current}, more {V:voltage}.'),
   },
-  won: ({ I_small, R_small, I_big, R_big }) => `A heavy small crate took only {I:${num(I_small, 1)} A}, a heavy big one {I:${num(I_big, 1)} A}. You read them on {R:${num(R_small * 1000)} mΩ} and {R:${num(R_big * 1000)} mΩ}: little current needs more ohms to show.`,
+  won: ({ I_small, R_small, I_big, R_big }) => `A full small crate took only {I:${num(I_small, 1)} A}, a full big one {I:${num(I_big, 1)} A}. Yet both reached the green band: on {R:${num(R_small * 1000)} mΩ} and on {R:${num(R_big * 1000)} mΩ}. Little current needs more ohms.`,
 });
