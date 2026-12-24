@@ -11,7 +11,7 @@ const TABLE = 80; // mm, start height of the table
 const PAD = 80000; // N/m, the stiff spring under the table's plate
 const CRACK = 250; // N, for every nut
 const NUTS = [0.031, 0.025, 0.037, 0.022, 0.034, 0.028].map((r, i) => ({ name: `nut_${i}_`, r })); // half their heights
-const FIRST = 0, TO_CRACK = 3;
+const FIRST = 0, TO_CRACK = 5;
 
 const KNEE = { x: L * Math.sin(BEND * DEG), z: TOP - L * Math.cos(BEND * DEG) };
 const RAM_TOP = TOP - 2 * L * Math.cos(BEND * DEG);
@@ -27,9 +27,9 @@ const half = (name: string, r: number, side: 1 | -1, x: number, y: number) => `
 
 export default defineChallenge({
   hook: `You push with ${HAND} N. A nut needs ${CRACK} N.`,
-  goal: 'Set the table for the nut, then push the knee. One push per nut: crack three.',
+  goal: 'Set the table height, then push the knee straight. Crack five nuts.',
   why: 'Clamps and grippers use this: a small motor holds with a huge force, but only at the end of the stroke.',
-  hints: ['The press is only strong when the links are almost straight.', 'Table height plus nut height: that is where the top of the nut stands.', 'The ram stops at 160 mm. The top of the nut belongs 5 to 9 mm above that.'],
+  hints: ['The press is only strong when the links are almost straight.', 'Watch the links when the ram touches the nut. Still bent? Then the nut stands too high.', 'The top of the nut belongs just above the dark line, less than a centimetre.'],
   camera: { from: [0.08, -1.6, 0.6], look: [0.08, 0, 0.34] },
   mat: { size: [1.2, 0.8] },
   controls: {
@@ -85,35 +85,34 @@ export default defineChallenge({
     const nuts = NUTS.map((nut) => ({ ...nut, left: sim.body(`${nut.name}l`), right: sim.body(`${nut.name}r`), shell: sim.equality(nut.name) }));
     const face = viz.face(sim.body('frame'), v(0, -0.012, TOP + 0.055), 0.05);
     const press = viz.arrow('force', { scale: SCALE, unit: 'N', labelAt: 'tail' });
-    const stop = viz.line('signal', { width: 0.004 }), stopText = viz.label(`Ram stops: ${Math.round(1000 * LOW)} mm`), size = viz.label('');
-    const stopA = v(-0.12, -0.05, LOW), stopB = v(0.12, -0.05, LOW), textAt = v(-0.3, -0.05, LOW), sizeAt = v(0, -0.05, 0);
+    const stop = viz.line('signal', { width: 0.004 }), stopText = viz.label('Ram stops here');
+    const stopA = v(-0.12, -0.05, LOW), stopB = v(0.12, -0.05, LOW), textAt = v(-0.3, -0.05, LOW);
     const gauge = hud.gauge({ label: 'Press force', unit: 'N', min: 0, max: 400, color: 'force', goal: [CRACK, 400] });
     const seat = v(0, 0, 0), down = v(0, 0, 0), from = v(0, 0, 0), kick = v(0, 0, 0), whole = new Quaternion(); // both shells upright: a cracked nut may come back as a new one
-    let which = FIRST, cracked = 0, pushes = 0, loaded = false, idle = 0.4, burst = 0;
-    let pushed = false, judged = false, still = 0, force = 0, steady = 0, most = 0, over = 0; // the one push that every nut gets
+    let which = FIRST, cracked = 0, loaded = false, idle = 0.4, burst = 0;
+    let still = 0, wait = 0, force = 0, steady = 0, most = 0, over = 0; // `most` is the best squeeze of this push
     let met = 0, crackAt = 0, crackForce = 0; // angles of the links when the ram met the nut, and when it cracked
 
-    /** This nut is done: cracked, or back on the shelf. The next one differs by 12 mm or more, so the same table never fits twice. */
+    /** This nut is done: cracked. The next one differs by 12 mm or more, so the same table never fits twice. */
     const next = () => {
-      loaded = pushed = judged = false;
-      still = force = steady = most = over = 0;
+      loaded = false;
+      still = wait = force = steady = most = over = 0;
       which = rng.pick(NUTS.map((_, i) => i).filter((i) => Math.abs(NUTS[i].r - NUTS[which].r) > 0.0055));
     };
-    const judge = () => {
-      judged = true;
-      cracked = Math.max(0, cracked - 1);
-      sfx('thud');
-      tell(most < 5 ? 'The links were straight before the ram touched the nut. Let go: another nut comes.'
-        : knee.pos < (BEND - 2) * DEG ? `The ram met the nut with bent links: only ${Math.round(most)} N. Let go: another nut comes.`
-        : `The ram met the nut too late to squeeze it: only ${Math.round(most)} N. Let go: another nut comes.`);
+    /** What happened, not what to do: the player sees the links and the table. */
+    const explain = () => {
+      wait = 4;
+      tell(most < 5 ? 'Straight links, but the ram never touched the nut.'
+        : knee.pos < (BEND - 2) * DEG ? `Stuck with bent links: your ${HAND} N became only ${Math.round(steady)} N.`
+        : `Straight links, but hardly any squeeze: only ${Math.round(steady)} N.`);
     };
 
     return {
       size: () => 2 * NUTS[which].r,
       cracked: () => cracked,
-      loaded: () => loaded && !pushed,
+      loaded: () => loaded,
       step(dt) {
-        controls.table.enabled = !pushed; // first set up, then press
+        controls.table.enabled = hand.body === null; // first set up, then press
         hand.target.setY(hand.point.y).setZ(hand.point.z); // a push straight at the knee
         if (knee.vel > 0) knee.push(-3.5 * knee.vel); // a one-way damper: no slamming, but a quick way back
         const goal = (controls.table.value - TABLE) / 1000;
@@ -150,13 +149,10 @@ export default defineChallenge({
         force = sim.contactForce(ram, left) + sim.contactForce(ram, right);
         steady += (force - steady) * Math.min(1, dt / 0.15); // the first bump does not count as squeezing
         most = Math.max(most, steady);
-        if (force > 5 && met === 0) met = BEND * DEG - knee.pos;
-        if (!pushed && hand.body !== null && knee.pos > 5 * DEG) {
-          pushed = true;
-          pushes++;
-        }
+        if (hand.body === null) most = met = still = 0;
+        else if (force > 5 && met === 0) met = BEND * DEG - knee.pos;
         over = force > CRACK ? over + dt : 0;
-        if (over > 0.04 && !judged) {
+        if (over > 0.04) {
           shell.active = false;
           burst = 0.05;
           crackAt = BEND * DEG - knee.pos;
@@ -174,14 +170,9 @@ export default defineChallenge({
           if (cracked < TO_CRACK) tell('Let go. The next nut has another size.');
           return;
         }
-        if (!pushed) return;
-        still = Math.abs(knee.vel) < 0.05 ? still + dt : 0;
-        if (!judged && (still > 0.6 || hand.body === null)) judge();
-        if (!judged || !open) return;
-        seat.set(shelf(which).x, shelf(which).y, 0.052 + r);
-        left.place(seat);
-        right.place(seat);
-        next();
+        wait -= dt;
+        still = hand.body !== null && hand.force.length() > 20 && Math.abs(knee.vel) < 0.05 ? still + dt : 0;
+        if (still > 0.6 && wait <= 0) explain();
       },
       progress: () => cracked / TO_CRACK,
       live(n) {
@@ -192,7 +183,6 @@ export default defineChallenge({
         n.met = met;
         n.at = crackAt;
         n.force = crackForce;
-        n.pushes = pushes;
       },
       frame() {
         gauge.set(force);
@@ -201,17 +191,13 @@ export default defineChallenge({
         press.set(from, down);
         stop.set(stopA, stopB);
         stopText.at(textAt);
-        size.visible = loaded && !pushed;
-        size.number(2000 * NUTS[which].r, 'mm nut');
-        sizeAt.set(0.17, -0.05, pad.pos.z + 0.007 + NUTS[which].r);
-        size.at(sizeAt);
-        face.mood = burst > 0 || cracked === TO_CRACK ? 'happy' : judged ? 'worried' : 'calm';
+        face.mood = burst > 0 || cracked === TO_CRACK ? 'happy' : still > 0.6 ? 'worried' : 'calm';
       },
     };
   },
 
   *solution(s) {
-    const why = ['Table plus nut: its top must end a little above the place where the ram stops.', 'Another size, another table. The ram should touch when the links are almost straight.', 'Same sum again.'];
+    const why = ['The top of the nut must stand just above the place where the ram stops.', 'Another size, another table.', 'The ram should touch when the links are almost straight.', 'Then a small push becomes a big one.', 'Same last step, whatever the size.'];
     for (let i = 0; i < TO_CRACK; i++) {
       s.say(why[i]);
       yield s.until(() => s.run.loaded());

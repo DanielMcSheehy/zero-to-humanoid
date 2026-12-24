@@ -177,5 +177,5 @@ export default defineLesson({
     formula: 'P = F / (2 * tan(a))',
     say: ({ need }) => `The most it can press here. A nut needs {P:${num(need)} N}.`,
   },
-  won: ({ met, at, force, pushes }) => `Three nuts in ${num(pushes)} pushes. The ram met the last one with the links bent by only {a:${num(met / DEG)}°}. At {a:${num(at / DEG)}°} your 100 N had become {P:${num(force)} N}.`,
+  won: ({ met, at, force }) => `Five nuts, always the same last step. The ram met the last nut with the links bent by only {a:${num(met / DEG)}°}. At {a:${num(at / DEG)}°} your 100 N had become {P:${num(force)} N}.`,
 });

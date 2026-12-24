@@ -9,21 +9,20 @@ const EVERY = 0.02, DOTS = Math.round(SEEN / EVERY);
 const PIN = 0.012, SLOT = 0.0124; // radius of the pin, half height of the slot
 const START = 40; // mm
 const RPM = 60 / (2 * Math.PI);
-// The waves of the cards: pin distance in mm and wheel speed in rpm that draw them. Each speed makes a round number of seconds.
-const PINS = [40, 55, 70, 85, 100, 115], SPEEDS = [30, 40, 50, 60, 100];
-const WAVES = 3, LOOK = 2; // seconds to compare after a drawing
+const CLOSE = 0.024, FIT = Math.round(1.5 / EVERY); // m between ink and green wave, and the dots behind the pen that must lie on it
+const WAVES = 5;
+const PINS = [40, 60, 80, 100, 120], SPEEDS = [40, 60, 80, 100]; // mm and rpm: every step can be seen
 
 export default defineChallenge({
   hook: 'A pin in a slot turns a wheel into a perfect wave.',
-  goal: 'Set pin and speed to fit the green wave. Only then draw. Match three.',
+  goal: 'Keep the pen on the green wave. It changes five times.',
   why: 'A pin in a slot moves with no jerks, so shake tables and valve drives use it. Side load wears the slot.',
-  hints: ['Height and length of the wave are two different things: one slider for each.', 'The pin goes up AND down by its distance: a wave of 100 mm needs half of that.', 'One turn is one wave. Set the speed until one turn takes as long as the green wave.'],
+  hints: ['Look what is wrong: the height of your wave, or its length?', 'Pin further out: taller wave. Wheel faster: shorter wave.', 'Get the height right first. Then change only the speed until the waves are equally long.'],
   camera: { from: [0.02, -1.85, 0.6], look: [0.02, 0, 0.33] },
   mat: { size: [1.4, 0.8] },
   controls: {
-    radius: { type: 'slider', label: 'Pin from centre', min: 20, max: 130, value: START, step: 5, unit: 'mm', keys: ['ArrowDown', 'ArrowUp'] },
-    speed: { type: 'slider', label: 'Wheel speed', min: 10, max: 110, value: 20, step: 10, unit: 'rpm', keys: ['ArrowLeft', 'ArrowRight'] },
-    draw: { type: 'tap', label: 'Draw', key: 'Space' },
+    radius: { type: 'slider', label: 'Pin from centre', min: 20, max: 130, value: START, step: 10, unit: 'mm', keys: ['ArrowDown', 'ArrowUp'] },
+    speed: { type: 'slider', label: 'Wheel speed', min: 10, max: 110, value: 30, step: 10, unit: 'rpm', keys: ['ArrowLeft', 'ArrowRight'] },
   },
   // The pin really pushes on the two walls of the slot: there is no other link between wheel and yoke.
   mjcf: bench(`${GHOST}
@@ -65,7 +64,7 @@ export default defineChallenge({
       <position name="pin" joint="pin" kp="4000" dampratio="1"/>
     </actuator>`),
 
-  start({ sim, controls, viz, rng, tell, sfx }) {
+  start({ sim, controls, viz, rng, tell, sfx, hold }) {
     const wheel = sim.joint('wheel'), motor = sim.actuator('motor'), servo = sim.actuator('pin'), pen = sim.site('pen');
     const face = viz.face(sim.body('robot'), v(0, -0.052, 0), 0.055);
     const strip = (color: number, size: number) => {
@@ -73,123 +72,83 @@ export default defineChallenge({
       mesh.frustumCulled = false;
       return viz.add(mesh);
     };
-    const ink = strip(QUANTITY.signal, 0.0055), ghost = strip(QUANTITY.goal, 0.0075);
+    const ink = strip(QUANTITY.signal, 0.0055), ghost = strip(QUANTITY.goal, 0.009);
     const m = new Matrix4(), inkZ = new Float64Array(DOTS).fill(NaN);
-    const tall = viz.line('goal', { width: 0.005 }), long = viz.line('goal', { width: 0.005 }), tallText = viz.label('', 'goal'), longText = viz.label('', 'goal');
-    const from = v(0, 0, 0), to = v(0, 0, 0), middle = v(PEN + 0.28, 0, AXLE.z);
-    const r = [0, 0, 0], n = [0, 0, 0]; // what matched each wave, in m and rpm
-    let mm = START, rpm = 30, matched = 0, draws = 0, phase: 'set' | 'wait' | 'draw' | 'look' = 'set';
-    let drawn = 0, wait = 0, pause = 0, spin = 0, high = 0, good = false;
-
-    /** The green wave, `x` metres to the right of the pen. While the paper runs it has moved on with it. */
-    const wave = (x: number) => AXLE.z + (mm / 1000) * Math.sin((rpm / RPM) * (drawn * EVERY - x / PAPER));
-    /** A new wave: taller or flatter, and longer or shorter, than what the machine draws now. */
-    const deal = () => {
-      const { radius, speed } = controls, pins = PINS.filter((x) => Math.abs(x - radius.value) > 12 && x !== mm), speeds = SPEEDS.filter((x) => Math.abs(x / speed.value - 1) > 0.15 && x !== rpm);
-      mm = rng.pick(pins);
-      rpm = rng.pick(speeds);
-      const T = 60 / rpm, crest = (T / 4) * PAPER; // the first valley and the first crest behind the pen
-      from.set(PEN + crest, -0.01, AXLE.z - mm / 1000);
-      to.set(PEN + crest, -0.01, AXLE.z + mm / 1000);
-      tall.set(from, to);
-      tallText.text = `${2 * mm} mm tall`;
-      tallText.at(to, 0.03);
-      from.set(PEN, -0.01, AXLE.z - 0.165);
-      to.set(PEN + T * PAPER, -0.01, AXLE.z - 0.165);
-      long.set(from, to);
-      longText.text = `${T.toFixed(1)} s long`;
-      longText.at(from.lerp(to, 0.5), -0.03);
-      drawn = 0;
-      inkZ.fill(NaN);
+    const held = hold(0.7);
+    let mm = 80, rpm = 30, first = rng.int(2); // the green wave, and whether its height or its length changes first
+    let tallest = 0, fastest = 0;
+    let head = 0, wait = 0, round = 0, match = 0, kept = 0;
+    const other = (list: readonly number[], now: number, far: number) => rng.pick(list.filter((x) => Math.abs(x - now) >= far));
+    const wave = (age: number) => {
+      return AXLE.z + (mm / 1000) * Math.sin(wheel.pos - (rpm / RPM) * age);
     };
-    deal();
 
     return {
+      round: () => round,
       wave: () => ({ mm, rpm }),
-      matched: () => matched,
-      ready: () => phase === 'set',
       step(dt) {
-        const want = controls.speed.value / RPM, more = 14 * dt, setting = phase === 'set' && matched < WAVES;
+        const want = controls.speed.value / RPM, more = 6 * dt;
         motor.ctrl += Math.max(-more, Math.min(more, want - motor.ctrl));
         const goal = (controls.radius.value - START) / 1000;
-        servo.ctrl += Math.max(-0.16 * dt, Math.min(0.16 * dt, goal - servo.ctrl));
-        controls.radius.enabled = controls.speed.enabled = controls.draw.enabled = setting;
-
-        if (phase === 'set') {
-          if (!controls.draw.value || !setting) return;
-          phase = 'wait';
-          draws++;
-        } else if (phase === 'wait') {
-          // The pen comes down when the pin passes the middle on its way up, where every green wave starts.
-          const angle = wheel.pos % (2 * Math.PI), calm = Math.abs(want - motor.ctrl) < 0.01 && Math.abs(goal - servo.ctrl) < 0.001;
-          if (!calm || angle > 0.1 || angle < 0) return;
-          phase = 'draw';
-          wait = spin = high = 0;
-          sfx('tap', 0.6);
-        } else if (phase === 'draw') {
-          spin += wheel.vel * dt;
-          high = Math.max(high, Math.abs(pen.pos.z - AXLE.z));
-          if ((wait -= dt) > 0) return;
+        servo.ctrl += Math.max(-0.08 * dt, Math.min(0.08 * dt, goal - servo.ctrl));
+        if ((wait -= dt) <= 0) {
           wait += EVERY;
-          inkZ[drawn % DOTS] = pen.pos.z;
-          if (++drawn < DOTS) return;
-          const speed = (spin / SEEN) * RPM;
-          good = Math.abs(1000 * high - mm) < 9 && Math.abs(speed / rpm - 1) < 0.045;
-          phase = 'look';
-          pause = LOOK;
-          if (good) {
-            r[matched] = START / 1000 + servo.ctrl;
-            n[matched] = speed;
-            matched++;
-            sfx('ding');
-            viz.pop('Match!', middle, 'goal');
-            return;
-          }
-          sfx('thud');
-          viz.pop('Not the same wave', middle, 'danger');
-          tell(`You drew ${Math.round(200 * high) * 10} mm tall, ${(60 / speed).toFixed(1)} s long. Here comes another wave.`);
-        } else {
-          if (matched === WAVES || (pause -= dt) > 0) return;
-          phase = 'set';
-          deal();
+          head = (head + 1) % DOTS;
+          inkZ[head] = pen.pos.z;
+          // How much of the strip, from the pen backwards, lies on the green wave?
+          let good = 0;
+          while (good < FIT && Math.abs(inkZ[(head - good + DOTS) % DOTS] - wave(good * EVERY)) < CLOSE) good++;
+          match = good / FIT;
         }
+        if (round === WAVES) return;
+        kept = held(match === 1 && wheel.vel > 1);
+        if (kept < 1) return;
+        tallest = Math.max(tallest, mm);
+        fastest = Math.max(fastest, rpm);
+        round++;
+        kept = match = 0;
+        held(false);
+        sfx('ding');
+        viz.pop('Match!', pen.pos, 'goal');
+        if (round === WAVES) return;
+        // One thing changes at a time, so the wave shows which of the two sliders it asks for. The last change is both.
+        const taller = mm, longer = rpm, both = round === WAVES - 1, height = both || (round + first) % 2 === 1;
+        if (height) mm = other(PINS, mm, 40);
+        if (both || !height) rpm = other(SPEEDS, rpm, 20);
+        const high = mm > taller ? 'taller' : 'flatter', long = rpm > longer ? 'shorter' : 'longer';
+        tell(both ? `Now a ${high} and ${long} wave.` : height ? `Now a ${high} wave. Just as long.` : `Now a ${long} wave. Just as tall.`);
       },
-      progress: () => matched / WAVES,
-      live(l) {
-        l.r = START / 1000 + servo.ctrl;
-        l.n = controls.speed.value;
-        l.T = 60 / l.n;
-        l.draws = draws;
-        l.r1 = r[0];
-        l.r3 = r[2];
-        l.n1 = n[0];
-        l.n3 = n[2];
+      progress: () => round === WAVES ? 1 : (round + 0.6 * match + 0.35 * kept) / WAVES,
+      live(n) {
+        n.r = START / 1000 + servo.ctrl;
+        n.a = wheel.pos % (2 * Math.PI);
+        n.y = n.r * Math.sin(n.a);
+        n.n = motor.ctrl * RPM;
+        n.T = n.n > 1 ? 60 / n.n : 0;
+        n.tallest = tallest;
+        n.fastest = fastest;
       },
       frame() {
         for (let i = 0; i < DOTS; i++) {
-          const x = i * EVERY * PAPER, z = i < drawn ? inkZ[drawn - 1 - i] : NaN;
-          ink.setMatrixAt(i, z === z ? m.makeTranslation(PEN + x, 0.026, z) : m.makeScale(0, 0, 0));
-          ghost.setMatrixAt(i, m.makeTranslation(PEN + x, 0.034, wave(x)));
+          const age = i * EVERY + EVERY - wait, x = PEN + age * PAPER, z = inkZ[(head - i + DOTS) % DOTS];
+          ink.setMatrixAt(i, z === z ? m.makeTranslation(x, 0.03, z) : m.makeScale(0, 0, 0));
+          ghost.setMatrixAt(i, m.makeTranslation(x, 0.04, wave(age)));
         }
         ink.instanceMatrix.needsUpdate = ghost.instanceMatrix.needsUpdate = true;
-        tall.visible = long.visible = tallText.visible = longText.visible = phase === 'set' || phase === 'wait';
-        face.mood = phase === 'look' ? (good ? 'happy' : 'worried') : 'calm';
+        face.mood = match === 1 ? 'happy' : match < 0.3 ? 'worried' : 'calm';
       },
     };
   },
 
   *solution(s) {
-    const why = ['Up and down together are the height: half of it is the pin distance.', 'One turn is one wave: 60 seconds, shared by the turns in a minute.', 'Tall or flat, long or short: one slider for each.'];
+    const why = ['Too flat. The pin sets the height...', '...and only the wheel speed sets the length.', 'Look first: height or length?', 'One slider for each.', 'Now both at once.'];
+    yield s.wait(1);
     for (let i = 0; i < WAVES; i++) {
       s.say(why[i]);
-      yield s.wait(1);
       const { mm, rpm } = s.run.wave();
-      yield s.set('radius', mm, 1);
-      yield s.set('speed', rpm, 1);
-      yield s.wait(0.3);
-      yield s.tap('draw');
-      yield s.until(() => s.run.matched() === i + 1);
-      yield s.until(() => i === WAVES - 1 || s.run.ready());
+      yield s.all(s.set('radius', mm, 1), s.set('speed', rpm, 1));
+      yield s.until(() => s.run.round() === i + 1);
+      yield s.wait(0.6);
     }
   },
 });

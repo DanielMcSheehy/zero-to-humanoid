@@ -154,5 +154,5 @@ export default defineLesson({
     formula: 'T = 60 / n',
     say: ({ r }) => `The pin goes {r:${num(1000 * r)} mm} up and {r:${num(1000 * r)} mm} down.`,
   },
-  won: ({ r1, n1, r3, n3, draws }) => `Three waves in ${num(draws)} drawings. The first needed {r:${num(1000 * r1)} mm} at {n:${num(n1)} rpm}, the last {r:${num(1000 * r3)} mm} at {n:${num(n3)} rpm}. The pin only set the height, the speed only the {T:length}.`,
+  won: ({ tallest, fastest }) => `Five waves. The tallest needed the pin {r:${num(tallest)} mm} out, whatever the speed. The shortest needed {n:${num(fastest)} rpm}, whatever the pin: ${num(60 / fastest, 1)} s for one turn, one wave.`,
 });

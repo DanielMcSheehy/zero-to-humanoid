@@ -182,5 +182,5 @@ export default defineLesson({
     every: 0.3,
     say: ({ gap, tip }) => `Gap {gap:${num(100 * gap)} cm}, tipped by ${num(tip / DEG)}°.`,
   },
-  won: ({ gap, tip, runs }) => `Four paths in ${num(runs)} runs, from the same motor and rods. In the last one a {gap:gap} of ${num(100 * gap)} cm gave the {velocity:path} its shape, and ${Math.abs(tip) < 0.05 ? 'a level pin kept it level' : `the pin tipped it by ${num(Math.abs(tip) / DEG)}°`}.`,
+  won: ({ short, long, low, high }) => `Same motor, same rods, five {velocity:paths}. You moved one pin: the {gap:gap} went from ${num(100 * short)} to ${num(100 * long)} cm for the shapes, and its line tipped from ${num(low / DEG)}° to ${num(high / DEG)}° for the tilt.`,
 });
