@@ -193,5 +193,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'P = P_0 + b * F', say: ({ clean, weight }) => (weight > 0 ? `${num(clean)} of 6 rows stick to clean glass. It weighs ${num(weight)} N.` : '') },
-  won: ({ carried, held, left }) => `In the air the glass pulled {F:${num(carried)} N} along the hairs, so they could hold {P:${num(held)} N}. In the rack only {F:${num(left)} N} was left, and the pad came off by itself.`,
+  won: ({ carried, held }) => `In the air the glass pulled {F:${num(carried)} N} along the hairs, so they could hold {P:${num(held)} N} against peeling. In the rack that pull was gone, and the pad came off by itself.`,
 });
