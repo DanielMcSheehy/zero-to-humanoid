@@ -45,29 +45,36 @@ const at = <T>(list: readonly T[], t: number): T => list[clamp(Math.floor(t / 0.
 
 /** Hills and hollows, seen from the front and from above. It is worked out once and then only drawn. */
 class Land {
-  /** Each piece of ground, with the line of equal height that crosses it. */
-  private readonly tiles: { corners: P[]; fill: string; line: P[] }[] = [];
+  /** Strips of ground of one colour, and the lines of equal height that cross each row. */
+  private readonly rows: { strips: { points: P[]; fill: string }[]; lines: P[][] }[] = [];
   readonly goal: Spot;
   readonly walls: readonly Box[];
 
   constructor(goal: Spot, walls: readonly Box[]) {
     this.goal = goal;
     this.walls = walls;
-    const cols = 52, rows = 24, x0 = -0.14, y0 = -0.38, w = 1.21 / cols, d = 0.76 / rows;
+    const cols = 40, count = 17, x0 = -0.14, y0 = -0.38, w = 1.21 / cols, d = 0.76 / count, high = (x: number, y: number) => height(x, y, goal, walls);
     // Far rows first, so that a hill covers what is behind it.
-    for (let row = rows - 1; row >= 0; row--) for (let col = 0; col < cols; col++) {
-      const x = x0 + col * w, y = y0 + row * d, corners: P[] = [[x, y], [x + w, y], [x + w, y + d], [x, y + d]].map(([a, b]) => this.spot(a, b));
-      const mx = x + w / 2, my = y + d / 2, slopeX = (height(x + w, my, goal, walls) - height(x, my, goal, walls)) / w, slopeY = (height(mx, y + d, goal, walls) - height(mx, y, goal, walls)) / d;
-      // Light from the top left.
-      const light = clamp(0.66 + (0.34 * slopeX - 0.3 * slopeY) / Math.hypot(1, slopeX, slopeY), 0.25, 1), inWall = walls.some((b) => Math.abs(mx - b.x) < b.hx + BODY * 0.7 && Math.abs(my - b.y) < b.hy + BODY * 0.7);
-      const tone = inWall ? [150, 186, 226] : Math.hypot(mx - goal.x, my - goal.y) < 0.075 ? [31, 174, 99] : [176, 206, 146];
-      // As on a hiking map: where the ground passes a height of 6 cm, 12 cm and so on.
-      const rim = [[x, y], [x + w, y], [x + w, y + d], [x, y + d]].map(([a, b]) => ({ a, b, h: height(a, b, goal, walls) / 0.06 })), level = Math.ceil(Math.min(...rim.map((q) => q.h))), line: P[] = [];
-      rim.forEach((q, i) => {
-        const next = rim[(i + 1) % 4], k = (level - q.h) / (next.h - q.h);
-        if (k >= 0 && k < 1 && line.length < 2) line.push(this.spot(q.a + (next.a - q.a) * k, q.b + (next.b - q.b) * k));
-      });
-      this.tiles.push({ line, corners, fill: `#${tone.map((c) => Math.round(Math.min(255, c * (0.4 + 0.8 * light))).toString(16).padStart(2, '0')).join('')}` });
+    for (let row = count - 1; row >= 0; row--) {
+      const y = y0 + row * d, strips: { near: P[]; far: P[]; fill: string }[] = [], lines: P[][] = [];
+      for (let col = 0; col < cols; col++) {
+        const x = x0 + col * w, mx = x + w / 2, my = y + d / 2, slopeX = (high(x + w, my) - high(x, my)) / w, slopeY = (high(mx, y + d) - high(mx, y)) / d;
+        // Light from the top left, in a few steps: neighbours of one colour are drawn at once.
+        const light = Math.round(16 * clamp(0.66 + (0.34 * slopeX - 0.3 * slopeY) / Math.hypot(1, slopeX, slopeY), 0.25, 1)) / 16, inWall = walls.some((b) => Math.abs(mx - b.x) < b.hx + BODY * 0.7 && Math.abs(my - b.y) < b.hy + BODY * 0.7);
+        const tone = inWall ? [150, 186, 226] : Math.hypot(mx - goal.x, my - goal.y) < 0.075 ? [31, 174, 99] : [176, 206, 146];
+        const fill = `#${tone.map((c) => Math.round(Math.min(255, c * (0.4 + 0.8 * light))).toString(16).padStart(2, '0')).join('')}`;
+        if (strips.at(-1)?.fill !== fill) strips.push({ near: [this.spot(x, y)], far: [this.spot(x, y + d)], fill });
+        strips.at(-1)!.near.push(this.spot(x + w, y));
+        strips.at(-1)!.far.push(this.spot(x + w, y + d));
+        // As on a hiking map: where the ground passes a height of 8 cm, 16 cm and so on.
+        const rim = [[x, y], [x + w, y], [x + w, y + d], [x, y + d]].map(([a, b]) => ({ a, b, h: high(a, b) / 0.08 })), level = Math.ceil(Math.min(...rim.map((q) => q.h))), line: P[] = [];
+        rim.forEach((q, i) => {
+          const next = rim[(i + 1) % 4], k = (level - q.h) / (next.h - q.h);
+          if (k >= 0 && k < 1 && line.length < 2) line.push(this.spot(q.a + (next.a - q.a) * k, q.b + (next.b - q.b) * k));
+        });
+        if (line.length === 2) lines.push(line);
+      }
+      this.rows.push({ lines, strips: strips.map(({ near, far, fill }) => ({ fill, points: [...near, ...far.reverse()] })) });
     }
   }
   /** Where a place on the ground is in the picture. */
@@ -75,9 +82,9 @@ class Land {
   draw(p: Pen): void {
     const front = Array.from({ length: 45 }, (_, i) => this.spot(-0.14 + (i * 1.21) / 44, -0.38));
     p.shape([...front, [front[44][0], -4.8], [front[0][0], -4.8]], { fill: '#6f8a58', thick: 0 });
-    for (const { corners, fill, line } of this.tiles) {
-      p.shape(corners, { fill, thick: 0 });
-      if (line.length === 2) p.line(line, 'white', { width: 0.035, alpha: 0.6 });
+    for (const { strips, lines } of this.rows) {
+      for (const { points, fill } of strips) p.shape(points, { fill, thick: 0 });
+      for (const line of lines) p.line(line, 'white', { width: 0.035, alpha: 0.6 });
     }
   }
   ball(p: Pen, way: readonly (readonly [number, number])[], t: number): [number, number] {
@@ -95,7 +102,7 @@ const OPEN = new Land(GOAL, [{ x: 0.42, y: 0.12, hx: 0.05, hy: 0.14 }]), ROLL = 
 const TRAP = new Land(GOAL, [{ x: 0.5, y: 0, hx: 0.04, hy: 0.2 }]), CAUGHT = follow({ x: -0.04, y: -0.17 }, 9, GOAL, TRAP.walls, 0.17);
 
 // Seen from above: past two blocks.
-const BLOCKS: Box[] = [{ x: -0.14, y: -0.21, hx: 0.08, hy: 0.12 }, { x: 0.2, y: 0.23, hx: 0.08, hy: 0.13 }], END = { x: 0.48, y: -0.05 };
+const BLOCKS: Box[] = [{ x: -0.14, y: -0.21, hx: 0.08, hy: 0.12 }, { x: 0.2, y: 0.23, hx: 0.08, hy: 0.13 }], END = { x: 0.44, y: -0.05 };
 const PAST = follow({ x: -0.52, y: -0.02 }, 9, END, BLOCKS, 0.17, 0.08);
 
 // Third step: the graph and the picture above it share the axis of the distance.
@@ -139,8 +146,8 @@ export default defineLesson({
       seconds: 10,
       still: 3.4,
       draw(p, t) {
-        const m = 9.6, s = (t - 0.5) * 0.88, spot = ([x, y]: readonly [number, number]): [number, number] => [x * m, y * m - 0.2], here = at(PAST, s), next = at(PAST, s + 0.3), [x, y] = spot(here);
-        const { pull, push } = feel(...here, END, BLOCKS, 0.08), a = 2.6, gx = pull[0] * a, gy = pull[1] * a, fx = push[0] * a, fy = push[1] * a, [ex, ey] = spot([END.x, END.y]);
+        const m = 9.4, s = (t - 0.5) * 0.88, spot = ([x, y]: readonly [number, number]): [number, number] => [x * m, y * m - 0.2], here = at(PAST, s), next = at(PAST, s + 0.3), [x, y] = spot(here);
+        const { pull, push } = feel(...here, END, BLOCKS, 0.08), a = 2.1, gx = pull[0] * a, gy = pull[1] * a, fx = push[0] * a, fy = push[1] * a, [ex, ey] = spot([END.x, END.y]);
         p.mat();
         p.disc(ex, ey, 0.8, { fill: 'white', thick: 0 });
         p.arc(ex, ey, 0.68, 0, 7, 'goal', { width: 0.24 });

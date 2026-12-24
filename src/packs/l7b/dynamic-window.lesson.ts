@@ -70,7 +70,7 @@ const HEAD_START: Pose = { x: -0.62, y: 0.2, yaw: 0, speed: 0.25, spin: 0 };
 const THINKING = drive(HEAD_START, { x: 1.6, y: 0.2 }, { goal: 0.45, speed: 0.4, room: 0.15 }, 2.3, () => [...BLOCKS, ...EDGES]);
 
 // People who walk through a hall.
-const WALK = [{ x: -0.35, y: -0.42, up: 0.17 }, { x: 0.12, y: 0.5, up: -0.2 }, { x: 0.52, y: -0.3, up: 0.05 }], WIDE = 0.09; // drawn larger than in the game, so they need more room
+const WALK = [{ x: -0.35, y: -0.42, up: 0.17 }, { x: 0.12, y: 0.5, up: -0.2 }, { x: 0.52, y: -0.38, up: 0.04 }], WIDE = 0.09; // drawn larger than in the game, so they need more room
 const crowd = (t: number): Box[] => WALK.map(({ x, y, up }) => ({ x, y: y + up * t, hx: WIDE, hy: WIDE }));
 const HALL = drive({ x: -0.66, y: 0, yaw: 0, speed: 0, spin: 0 }, { x: 2, y: 0 }, { goal: 0.25, speed: 0.3, room: 0.45 }, 4.6, (t) => [...crowd(t), { x: 0, y: 0.55, hx: 3, hy: 0.02 }, { x: 0, y: -0.55, hx: 3, hy: 0.02 }]);
 
