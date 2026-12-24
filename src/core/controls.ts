@@ -107,6 +107,8 @@ export class ControlSet {
   /** A `rebuild` control changed. */
   rebuildNeeded = false;
   private taps: AnyLive[] = [];
+  /** Grabs since the last physics step, and whether the player has already let go again. */
+  private readonly unseen = new Map<GrabState, boolean>();
 
   constructor(specs: ControlSpecs) {
     for (const [name, spec] of Object.entries(specs)) this.live[name] = { spec, value: undefined, enabled: true };
@@ -119,6 +121,7 @@ export class ControlSet {
       c.enabled = true;
     }
     this.taps.length = 0;
+    this.unseen.clear();
     this.rebuildNeeded = false;
     this.version++;
   }
@@ -182,6 +185,7 @@ export class ControlSet {
     if (!(body in c.spec.bodies)) throw new Error(`"${name}" cannot grab "${body}"`);
     const g = c.value as GrabState;
     g.body = body;
+    this.unseen.set(g, false);
     g.local.copy(local as Vector3);
     g.target.copy(target as Vector3);
     this.version++;
@@ -189,25 +193,39 @@ export class ControlSet {
   moveGrab(name: string, target: Vec3): void {
     (this.get(name).value as GrabState).target.copy(target as Vector3);
   }
+  /** The player lets go. A grab that no physics step has seen yet stays for one step, or a quick tap would be lost. */
   letGo(name: string): void {
     const g = this.get(name).value as GrabState;
+    if (this.unseen.has(g)) this.unseen.set(g, true);
+    else this.free(g);
+  }
+  /** Lets go at once, seen or not. */
+  drop(name: string): void {
+    const g = this.get(name).value as GrabState;
+    this.unseen.delete(g);
+    this.free(g);
+  }
+  private free(g: GrabState): void {
     g.body = null;
     g.force.set(0, 0, 0);
     this.version++;
   }
-
   /** Lets go of everything that is held: the window lost focus, or a solution took over. */
   releaseAll(): void {
     for (const [name, { spec }] of Object.entries(this.live)) {
       if (spec.type === 'hold') this.set(name, false);
       else if (spec.type === 'pad') this.set(name, { x: 0, y: 0 });
       else if (spec.type === 'slider' && spec.spring) this.set(name, spec.value);
-      else if (spec.type === 'grab') this.letGo(name);
+      else if (spec.type === 'grab') this.drop(name);
     }
   }
 
-  /** Taps last one step. */
+  /** Taps last one step, and so does a grab that was let go before this step. */
   endStep(): void {
+    if (this.unseen.size > 0) {
+      for (const [g, over] of this.unseen) if (over) this.free(g);
+      this.unseen.clear();
+    }
     if (this.taps.length === 0) return;
     for (const c of this.taps) c.value = false;
     this.taps.length = 0;
