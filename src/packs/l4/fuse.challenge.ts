@@ -22,10 +22,10 @@ const paths = HOISTS.map(({ x }): Path => {
 
 export default defineChallenge({
   hook: 'One of these parts costs a penny. Make sure that one dies.',
-  goal: 'Lift five times into the beam. Only the fuse may burn, never the motor.',
+  goal: 'Lift four times into the beam. Only the fuse may burn, never the motor.',
   why: 'A stuck robot joint draws many times its normal current. The fuse opens before motor, wires or battery burn.',
   hints: ['Lift a little, let go, and see how warm the wire got. Then swap the fuse.', 'It should get warm while lifting, and melt fast when the box is stuck.', 'Glows on the way up: thicker. Stays cool at the beam: thinner.'],
-  simplified: 'The heat in the fuse and in the motor is a small model. Loads, speed and the jam are MuJoCo.',
+  simplified: 'A real 1 A fuse carries 1 A for ever and melts fast from about 2 A. Heat here is a small model. Loads, speed and the jam are MuJoCo.',
   camera: { from: [0, -2.4, 1], look: [0, 0, 0.4] },
   mat: { size: [1.7, 1.1] },
   controls: {
@@ -63,13 +63,13 @@ export default defineChallenge({
       warm: 0, motor: `motor${i}`, joint: sim.joint(`load${i}`), body: sim.body(`load${i}`), flow: new Flow(viz, paths[i]),
       face: viz.face(sim.body(`load${i}`), v(0, -0.072, 0.01), half * 0.62), top: v(x, -0.05, DRUM),
     }));
-    // Every hoist once, then two of them again with other motors. Nobody knows the order.
+    // Every hoist once, then one of them again with another motor. Nobody knows the order.
     const order = [0, 1, 2];
     for (let i = 2; i > 0; i--) {
       const k = rng.int(i + 1);
       [order[i], order[k]] = [order[k], order[i]];
     }
-    const jobs = [...order, order[rng.int(2)], order[2]].map((i) => {
+    const jobs = [...order, order[rng.int(2)]].map((i) => {
       // The motor follows from its two currents. grip: newtons per ampere, and also volts per m/s, as in every DC motor.
       const { kg, work: range } = HOISTS[i], work = Math.round(rng.range(range[0], range[1]) * 10) / 10, jam = Math.round(work * rng.range(JAM[0], JAM[1]) * 10) / 10;
       return { machine: machines[i], work, jam, ohm: VOLTS / jam, grip: (kg * 9.81) / work, size: 0, felt: 0, known: 0 }; // felt and known: the currents that the player has seen
@@ -125,6 +125,7 @@ export default defineChallenge({
             viz.pop('Motor saved!', top, 'goal');
             sfx('ding');
             h.size = fuse.value;
+            h.known = h.jam; // a quick fuse melts before the reading above
             stuck = 0;
             if (++turn < jobs.length) tell('Saved. The next hoist has another motor: try how much it pulls.');
           } else {
@@ -191,7 +192,7 @@ export default defineChallenge({
     s.say('A thin wire glows and melts while the motor only works.');
     yield s.hold('lift', 0.8);
     yield s.wait(1);
-    for (const text of ['Thicker: it gets warm on the way up, and melts when the box is stuck.', 'Another motor pulls another current. Try a little, then swap.', 'Warm while it works, gone when it is stuck.', 'Same hoist, new motor: feel it again.', 'Bigger is not safer.']) {
+    for (const text of ['Thicker: it gets warm on the way up, and melts when the box is stuck.', 'Another motor pulls another current. Try a little, then swap.', 'Warm while it works, gone when it is stuck.', 'Same hoist, new motor: feel it again.']) {
       const now = turn();
       s.say(text);
       yield s.set('fuse', 1.8 * sign().work, 1);

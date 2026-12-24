@@ -52,15 +52,18 @@ export default defineChallenge({
     const net = hud.plot({ label: 'Pull and push together', min: 0, max: 1.5, seconds: 8, lines: [{ label: 'Left over', color: 'force' }] });
     const pull = v(0, 0, 0), push = v(0, 0, 0), tail = v(0, 0, 0);
     let turn = 0, still = 0, ended = false, share = 0;
+    let nearest = FEEL, stuckAt = 0; // for the lesson: room to the nearest wall, and where the rover got stuck last
 
     /** Fills `pull` and `push` for a rover standing at this spot. */
     const feel = (x: number, y: number) => {
       const goal = GOALS[turn], dx = goal.x - x, dy = goal.y - y, far = Math.hypot(dx, dy), near = Math.min(1, far / 0.08);
       pull.set(far ? (dx / far) * near : 0, far ? (dy / far) * near : 0, 0);
       push.set(0, 0, 0);
+      nearest = FEEL;
       for (const { x: bx, y: by, hx, hy } of felt) {
         const ox = x - bx - limit(x - bx, hx), oy = y - by - limit(y - by, hy), d = Math.hypot(ox, oy);
         const room = Math.max(0.012, d - BODY);
+        nearest = Math.min(nearest, room);
         if (d === 0 || room > FEEL) continue;
         const force = controls.walls.value * 0.16 * (1 / room - 1 / FEEL); // Khatib's push, which grows fast close to the wall
         push.x += (ox / d) * force;
@@ -126,6 +129,8 @@ export default defineChallenge({
         still = Math.hypot(rover.vel.x, rover.vel.y) < 0.025 ? still + dt : 0;
         if (before <= 0.8 && still > 0.8) {
           face.mood = 'worried';
+          feel(x, y);
+          stuckAt = nearest;
           sfx('fail', 0.5);
           tell('Stuck: pull and push cancel here. This is a local minimum.');
         } else if (still === 0) face.mood = 'calm';
@@ -142,6 +147,15 @@ export default defineChallenge({
         }
       },
       progress: () => (ended && face.mood === 'happy' ? 1 : turn / GOALS.length),
+      live(n) {
+        feel(rover.pos.x, rover.pos.y);
+        n.k = controls.walls.value * 0.16;
+        n.r = FEEL;
+        n.d = nearest;
+        n.P = n.k * (1 / nearest - 1 / FEEL);
+        n.still = +(still > 0.8);
+        n.stuck = stuckAt;
+      },
       frame() {
         drawField();
         feel(rover.pos.x, rover.pos.y);

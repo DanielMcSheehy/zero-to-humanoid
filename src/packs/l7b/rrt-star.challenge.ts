@@ -68,7 +68,7 @@ export default defineChallenge({
     const zone = goalMark(viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03)), 0.085);
     const saves = viz.label('', 'goal'), length = viz.label('', 'signal');
 
-    let trip = 0, goal = 0, points = POINTS, arrivals = 0, ended = false;
+    let trip = 0, goal = 0, points = POINTS, arrivals = 0, ended = false, crooked = 0;
     const draw = () => {
       branches.wipe();
       for (let i = 1; i < nodes.length; i++) branches.set(i, nodes[nodes[i].via], nodes[i]);
@@ -84,6 +84,7 @@ export default defineChallenge({
       const { to } = TRIPS[trip];
       goal = crookedTree(tree, rover.pos, to, rng);
       points = POINTS;
+      crooked = nodes[goal].cost;
       zone.pos.set(to.x, to.y, 0.03);
       length.at(zone.pos, 0.09);
       draw();
@@ -145,6 +146,21 @@ export default defineChallenge({
         if (add.value && !busy) addPoint();
       },
       progress: () => trip / TRIPS.length,
+      live(n) {
+        n.first = crooked;
+        n.last = nodes[goal].cost;
+        n.points = POINTS - points;
+        // The part of the path that gains most from the yellow point, or loses least.
+        const { value: spot } = point, via = tree.bestParent(spot, REACH);
+        n.reach = 0;
+        n.s = -Infinity;
+        for (let i = goal; via >= 0 && i > 0; i = nodes[i].via) {
+          const c = nodes[via].cost + distance(nodes[via], spot), d = distance(spot, nodes[i]), s = nodes[i].cost - (c + d);
+          if (i === via || d > REACH || s <= n.s || !tree.free(spot, nodes[i])) continue;
+          Object.assign(n, { L: nodes[i].cost, c, d, s, reach: 1 });
+        }
+        return n.reach ? undefined : { unknown: ['s', 'L', 'c', 'd'] };
+      },
       frame() {
         const idle = !ended && !nav.driving && trip < TRIPS.length, { value: spot } = point;
         left.set(points);

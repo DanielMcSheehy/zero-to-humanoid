@@ -6,7 +6,7 @@ import { CylinderVisual } from './l3b-push-cylinder.ts';
 const LOADS = [
   { kg: 30, r: 0.1, h: 0.06, x: 0.42, from: 0.42, time: 14 },
   { kg: 120, r: 0.15, h: 0.108, x: 0.3, from: 0.38, time: 60 },
-  { kg: 30, r: 0.1, h: 0.06, x: 0.42, from: 0.68, time: 14 },
+  { kg: 30, r: 0.1, h: 0.06, x: 0.42, from: 0.68, time: 11 },
 ] as const;
 const PIVOT = { x: -0.6, z: 0.3 }, BOOM = 0.7, STICK = 0.45;
 const RELIEF = 80; // bar, where the pump gives up
@@ -103,7 +103,7 @@ export default defineChallenge({
     const clock = hud.gauge({ label: 'Truck leaves in', unit: 's', min: 0, max: 20, color: 'signal' });
     const push = v(0, 0, 0), from = v(0, 0, 0), bed = truck.pos.clone(), spot = v(0, 0, 0), done = v(0, 0, 0), level = new Quaternion(), kept = hold(1);
     let turn = 0, stage: 'lift' | 'truck' | 'leave' | 'late' = 'lift', inside = false, stuck = 0, wait = 0, time = 0, area = areaOf(controls.piston.value), quickest = 99;
-    let most = 0, held = 0; // bar, for the heavy weight: to tell after a win
+    let held = 0; // bar that hold the heavy weight in the box: to tell after a win
 
     const home = (i: number) => spot.set(loads[i].x, 0, loads[i].h + 0.003);
     /** Lets oil in or out. The piston follows, unless the load asks for more than the pressure can give. */
@@ -177,10 +177,7 @@ export default defineChallenge({
         if (turn === loads.length) return 1;
         const full = kept(stage === 'lift' && inside);
         zone.fill = stage === 'lift' ? full : 1;
-        if (turn === 1 && stage === 'lift' && loads[1].grip.active) {
-          held = Math.abs(boom.oil.force) / area / 1e5;
-          most = Math.max(most, held);
-        }
+        if (turn === 1 && stage === 'lift') held = Math.abs(boom.oil.force) / area / 1e5;
         if (stage === 'lift' && full === 1) {
           stage = 'truck';
           wait = 0;
@@ -205,7 +202,6 @@ export default defineChallenge({
         n.A = area;
         n.F = Math.abs(boom.oil.force);
         n.p = n.F / n.A;
-        n.most = most;
         n.held = held;
         n.quickest = quickest;
       },
