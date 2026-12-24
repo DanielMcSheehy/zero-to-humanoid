@@ -61,7 +61,7 @@ export default defineLesson({
     F: { name: 'model push', color: 'force', unit: 'N', digits: 1 },
     m: { name: 'mass', color: 'player', unit: 'kg', digits: 1 },
     a: { name: 'speeding up', color: 'acceleration', unit: 'm/s²', digits: 1 },
-    b: { name: 'drag', color: 'player', unit: 'N·s/m', digits: 1 },
+    b: { name: 'drag', color: 'player', digits: 1 },
     v: { name: 'speed', color: 'velocity', unit: 'm/s', digits: 1 },
   },
 
