@@ -81,7 +81,8 @@ export interface Lesson {
   steps: readonly Step[];
   /** The strip in the game. Its numbers come from `live` in the challenge. */
   live: {
-    formula?: string;
+    /** Several by name, when the tool changes on the way: `live` in the challenge returns `{ formula: 'cone' }`. The first is shown until then. */
+    formula?: string | Readonly<Record<string, string>>;
     /** Seconds between two readings, for numbers that jump. Default 0.15. */
     every?: number;
     /** A short line next to it: a rule, or what is needed right now. */
@@ -114,6 +115,9 @@ type Range = Pick<Drag, 'min' | 'max' | 'step' | 'log'>;
 export const valueAt = ({ min, max, log }: Range, share: number) => (log ? min * (max / min) ** share : min + (max - min) * share);
 export const shareOf = ({ min, max, log }: Range, value: number) => (log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min));
 
+/** The formulas of the strip by name. One alone has the name ''. */
+export const formulasOf = ({ live: { formula } }: Lesson): Readonly<Record<string, string>> => (formula === undefined ? {} : typeof formula === 'string' ? { '': formula } : formula);
+
 /** All numbers of a step at one moment. `dragged` holds what the player has moved so far. */
 export function numbersOf(step: Step, t: number, dragged: Numbers = {}): Numbers {
   const d: Numbers = {};
@@ -124,7 +128,7 @@ export function numbersOf(step: Step, t: number, dragged: Numbers = {}): Numbers
 /** A text cut at its coloured words: `Pull {r:further out}.` */
 export function words(text: string): { text: string; key?: string }[] {
   return text.split(/(\{[^{}]+\})/).filter(Boolean).map((part) => {
-    const m = /^\{(\w+)(?::([^{}]+))?\}$/.exec(part);
+    const m = /^\{([\p{L}\p{N}_]+)(?::([^{}]+))?\}$/u.exec(part);
     return m ? { text: m[2] ?? m[1], key: m[1] } : { text: part };
   });
 }

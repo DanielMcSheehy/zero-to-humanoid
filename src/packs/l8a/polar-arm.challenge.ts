@@ -91,6 +91,7 @@ export default defineChallenge({
     const over = viz.zone('box', v(TANK.half - 0.01, TANK.half - 0.01, 0.06), v(TANK.x, TANK.y, TANK.top + 0.06));
     const end = v(0, 0, 0), done = OVENS.map(() => false);
     turned.pos = turn.ctrl = controls.turn.value * DEG;
+    const took = v(0, 0, 0); // turn, tilt and reach at the last casting
     let held = -1, cooled = 0, stuck = 0, quiet = 0, aimed = false;
     OVENS.forEach((_, i) => {
       viz.tint(`cast${i}`, heat(0.95), 0.7);
@@ -123,6 +124,7 @@ export default defineChallenge({
         if (held < 0) {
           for (let i = 0; i < OVENS.length; i++) if (!done[i] && sim.touching(palm, stubs[i])) {
             held = i;
+            took.set(turned.pos / DEG, tilted.pos, out.pos + START);
             done[i] = true;
             seats[i].active = false;
             holds[i].active = true;
@@ -141,6 +143,16 @@ export default defineChallenge({
         }
       },
       progress: () => (cooled + (held >= 0 ? 0.4 : 0)) / OVENS.length,
+      live(n) {
+        n.a = turned.pos / DEG;
+        n.b = tilted.pos;
+        n.r = out.pos + START;
+        n.h = n.r * Math.sin(n.b);
+        n.inside = n.r > MOUTH && OVENS.some((o) => Math.hypot(n.a - o.turn, n.b / DEG - o.tilt) < 5) ? 1 : 0;
+        n.a1 = took.x;
+        n.b1 = took.y;
+        n.r1 = took.z;
+      },
       frame() {
         // A straight line from the tip along the boom, as deep as a casting sits.
         end.set(0, SEAT - CAST - STUB, 0).applyQuaternion(housing.quat).add(housing.pos);
