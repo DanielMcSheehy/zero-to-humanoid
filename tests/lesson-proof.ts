@@ -120,6 +120,7 @@ export function checkLesson(lesson: Lesson, mj: MainModule): string[] {
       text(`${where}: label of ${key}`, d.label, LIMITS.label);
       if (!(d.min < d.max && d.value >= d.min && d.value <= d.max)) wrong.push(`${where}: "${key}" needs min < max and a start value between them`);
       if (step.draw && !d.at) wrong.push(`${where}: "${key}" has no \`at\`, so there is no yellow knob in the picture`);
+      if (step.scene && !d.on) wrong.push(`${where}: "${key}" has no \`on\`, so there is no yellow knob in the picture. Fix: name a site of the MJCF that moves with it`);
     }
 
     const used = new Set<string>(), found = new Set<string>(), pictures = new Set<string>(), touched = new Set<string>();
@@ -136,6 +137,10 @@ export function checkLesson(lesson: Lesson, mj: MainModule): string[] {
             for (const label of scene.viz.labels) if (label.visible && label.text) {
               const [x, y] = framed(step.scene!.camera, width / height, label.pos);
               if (!(Math.abs(x) < 1 && Math.abs(y) < 1)) found.add(`${when}, ${size}: the label "${label.text}" is outside the view. Fix: move the camera`);
+            }
+            for (const { on } of Object.values(step.drag ?? {})) if (on) {
+              const [x, y] = framed(step.scene!.camera, width / height, scene.spot(on));
+              if (!(Math.abs(x) < 0.93 && Math.abs(y) < 0.93)) found.add(`${when}, ${size}: the knob on "${on}" is too close to the edge for a finger. Fix: move the camera`);
             }
             const spots: string[] = [];
             for (const mesh of scene.viz.scene.meshes) {

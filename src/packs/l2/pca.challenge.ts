@@ -56,7 +56,7 @@ export default defineChallenge({
     'The long direction then stays locked. Roll around it until nothing is lost in the shadow.',
     'Fish: turn 48, tilt -38, roll -55. Rocket: turn -35, tilt 42, roll 50.',
   ],
-  camera: { from: [-0.05, -1.62, 1.6], look: [-0.05, 0.08, 0.22] },
+  camera: { from: [-0.05, -1.74, 1.7], look: [-0.05, 0.08, 0.22] },
   mat: { size: [1.4, 0.9] },
   controls: {
     turn: { type: 'slider', label: 'Turn', min: -90, max: 90, value: 0, step: 1, unit: '°', keys: ['ArrowLeft', 'ArrowRight'] },

@@ -4,6 +4,7 @@ import { Eye, geomColors, Monitor, toward } from './l5-vision-eye.ts';
 const PAD = { x: -0.1, y: -0.05 }, PITCH = 0.13, TOP = 0.062; // middle of the keypad, distance between keys, top of a key
 const KEYS = Array.from({ length: 9 }, (_, i) => ({ x: PAD.x + PITCH * ((i % 3) - 1), y: PAD.y + PITCH * (1 - Math.floor(i / 3)) }));
 const ROOM = 21, MUG = 58, LAMP_COUNT = 4; // degrees Celsius
+const BLUE = 20.5; // °C: the cold end of the colour range
 /** How many keys were pressed, how warm the newest print still is, how much of it each older one kept, and how fast all fade (s). */
 const CODES = [
   { keys: 3, warmest: 7, older: 0.62, fade: 90 },
@@ -84,7 +85,7 @@ export default defineChallenge({
     base[sim.geom('mug').id] = MUG - 8;
     base[sim.geom('coffee').id] = MUG;
     const code: number[] = [];
-    let round = 0, typed = 0, mistakes = 0, strongest = 0;
+    let round = 0, typed = 0, mistakes = 0, strongest = 0, share = 0;
     const newCode = () => {
       const { keys: n, warmest, older } = CODES[round];
       for (const k of keys) k.print = 0;
@@ -113,7 +114,7 @@ export default defineChallenge({
         }
         t += rng.gauss(0, 0.05);
         centikelvin[i] = Math.round((t + 273.15) * 100);
-        warm.setHex(i, heat((t - (ROOM - 0.5)) / (top - (ROOM - 0.5))));
+        warm.setHex(i, heat((t - BLUE) / (top - BLUE)));
         if (g < 0) dark.set(i, 8, 9, 14);
         else dark.set(i, colors[3 * g] * light, colors[3 * g + 1] * light, colors[3 * g + 2] * light);
       }
@@ -138,6 +139,7 @@ export default defineChallenge({
         sfx('ding');
         happy = 2;
         round++;
+        share = Math.min(1, (strongest + ROOM - BLUE) / (controls.range.value - BLUE));
         if (round < CODES.length) {
           newCode();
           tell('Open! Behind it a second lock: four keys, and typed a while ago.');
@@ -185,9 +187,17 @@ export default defineChallenge({
         }
       },
       progress: () => (round + (round < CODES.length ? typed / code.length : 0)) / CODES.length,
+      live(n) {
+        n.T = ROOM + strongest;
+        n.T_blue = BLUE;
+        n.T_red = controls.range.value;
+        n.s = (n.T - n.T_blue) / (n.T_red - n.T_blue);
+        n.above = strongest;
+        n.share = share;
+      },
       frame() {
         const top = controls.range.value, n = round < CODES.length ? code.length : LAMP_COUNT;
-        scale.text = `Thermal: ${ROOM} to ${top.toFixed(1)} °C`;
+        scale.text = `Thermal: ${BLUE} to ${top.toFixed(1)} °C`;
         for (let i = 0; i < LAMP_COUNT; i++) {
           const on = round === CODES.length || i < typed;
           viz.tint(`lamp${i}`, flash > 0 ? 0xd81f45 : on ? 0x1fae63 : i < n ? 0xffffff : 0x343b52, flash > 0 || on ? 1 : 0);

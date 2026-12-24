@@ -19,7 +19,7 @@ function passenger(p: Pen, x: number, y: number, tipped = 0, mood: 'calm' | 'hap
 }
 /** An arrow to the right that stays an arrow when it is short. */
 const ahead = (p: Pen, x: number, y: number, long: number, color: 'force' | 'velocity' | 'acceleration') => p.arrow(x, y, long, 0, color, { width: Math.min(0.32, long * 0.4) });
-// The game gives a cart 1.4 s for 1.2 m. Its passenger tips above 1.96 m/s². A cart of 9 kg is not in the game.
+// A race of its own: 1.4 s for 1.2 m. The passenger tips above 1.96 m/s², as in the game.
 const WAY = 1.2, TIME = 1.4, LOAD = 9, TIPS = 1.96;
 
 export default defineLesson({
@@ -134,7 +134,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Empty or loaded, a robot should start just as smoothly. In the game you set the {F:push} before the cart moves. Look at its {m:mass}!',
+      say: 'Empty or loaded, a robot should start just as smoothly. In the game, sand pours in while you {F:push}. Mind the {m:mass}!',
       alt: 'Two rovers drive side by side with equal cyan arrows. The empty one needs a short orange arrow, the one with crates on its back a long one.',
       seconds: 6, still: 3.4,
       draw(p, t) {
@@ -156,7 +156,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'F = m * a',
-    say: ({ waiting }) => (waiting ? 'The brake holds. How much {F:push} makes {a:1.5 m/s²}?' : 'One steady {F:push} makes one steady {a:acceleration}.'),
+    say: ({ filling }) => (filling > 0 ? 'More {m:mass}: the same {F:push} does less.' : filling < 0 ? 'Less {m:mass}: the same {F:push} does more.' : 'One steady {F:push} makes one steady {a:acceleration}.'),
   },
   won: ({ F_light, m_light, a_light, F_heavy, m_heavy, a_heavy }) => `The {m:${num(m_heavy)} kg} cart took {F:${num(F_heavy, 1)} N} to gain {a:${num(a_heavy, 1)} m/s²}. The {m:${num(m_light)} kg} cart got {a:${num(a_light, 1)} m/s²} from only {F:${num(F_light, 1)} N}: every kilogram needs its own share of the push.`,
 });

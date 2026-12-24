@@ -72,7 +72,7 @@ export default defineChallenge({
     const face = viz.face(robot, v(0, -0.057, 0.23), 0.06);
     const plot = hud.plot({ label: 'Volts at the chips', unit: 'V', min: 1, max: 3.6, seconds: 5, lines: [{ label: 'Left', color: 'electric' }, { label: 'Right', color: 'signal' }], goal: [RESET, 3.5] });
     const at = new Vector3(0, Y, 0), count = viz.label('', 'goal'), above = v(0, 0.1, 0.92);
-    let beat = 0, clock = 0, clean = true;
+    let beat = 0, clock = 0, clean = true, lowest = SUPPLY;
     return {
       beat: () => beat,
       step(dt) {
@@ -87,6 +87,7 @@ export default defineChallenge({
             if (beat === BEATS) sfx('ding');
           }
         } else if (!controls.dance.value && beat < BEATS) clock = beat = 0; // the dance starts over
+        if (beat === 0) lowest = SUPPLY;
         const gulp = dancing && clock > 0.35 && clock < 0.35 + BURST ? (beat < BEATS / 2 ? SMALL : BIG) : 0;
         const up = (beat % 2 ? 1 : -1) * (dancing || beat === BEATS ? 1 : 0);
         sway.push(up * 1.2);
@@ -99,6 +100,7 @@ export default defineChallenge({
           const first = OHM * s.at, node = (SUPPLY / first + s.charge / INSIDE - gulp) / (1 / first + 1 / INSIDE);
           s.charge += ((node - s.charge) / INSIDE / FARAD) * dt;
           s.volts = node - gulp * OHM * (CHIP - s.at);
+          lowest = Math.min(lowest, s.volts);
           s.flow.move((((SUPPLY - node) / first) * 0.5 + 0.01) * dt);
 
           const angle = (s.side * up > 0 ? 38 : -12) * DEG;
@@ -121,6 +123,15 @@ export default defineChallenge({
           if (s.off > 0) clean = false;
         }
         plot.push(sides[0].volts, sides[1].volts);
+      },
+      live(n) {
+        const far = sides[0].at < sides[1].at ? sides[0] : sides[1]; // the chip with the longer bare wire
+        n.I = beat < BEATS / 2 ? SMALL : BIG;
+        n.r = OHM;
+        n.d = CHIP - far.at;
+        n.V_lost = n.I * n.r * n.d;
+        n.side = far.side;
+        n.lowest = lowest;
       },
       progress: () => beat / BEATS,
       frame() {
