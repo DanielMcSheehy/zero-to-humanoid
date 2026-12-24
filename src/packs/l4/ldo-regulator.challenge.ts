@@ -24,7 +24,7 @@ const ease = (k: number) => { const x = Math.max(0, Math.min(1, k)); return x * 
 
 export default defineChallenge({
   hook: 'This little chip shaves the bumps off a voltage. The shavings burn.',
-  goal: 'Set the input so that the robot rides smoothly and the LDO stays cool.',
+  goal: 'Keep steering the input: the robot rides smoothly and the LDO stays cool.',
   why: 'Robots let a buck converter do the big step. A small LDO just above its output then feeds gyro, radio and camera.',
   hints: ['A dip below the red line goes right through the chip: raise the input.', 'All pink above 5 V turns into heat. A wide river makes more of it.', 'Deep ripples: about 7.6 V. Wide river: about 5.8 V.'],
   simplified: 'Height is voltage, width is current. Ripple, chip and heat are a small model, slowed down. Cart and ball are MuJoCo.',

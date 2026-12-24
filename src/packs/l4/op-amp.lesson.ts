@@ -165,5 +165,5 @@ export default defineLesson({
   ],
 
   live: { formula: 'V_out = min(G * V_in, U)', say: ({ want }) => `This grip whispers {V_in:${num(want, 2)} mV} when it is right.` },
-  won: ({ G1, G2, G3 }) => `The loud bottle got little gain, the soft raspberry a lot: {G:${times(G1)}}, {G:${times(G2)}} and {G:${times(G3)}}. So each signal filled the tube and never hit the rail.`,
+  won: ({ G1, G2, G3 }) => `The loud bottle needed only {G:${times(G3)}}, the paper cup {G:${times(G1)}}, the soft raspberry {G:${times(G2)}}. So each signal filled the tube and never hit the rail.`,
 });
