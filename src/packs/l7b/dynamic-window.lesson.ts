@@ -3,7 +3,7 @@ import type { Axes, P, Pen } from '@lesson';
 import { wrap } from './l7b-follow-base.ts';
 import { roverAbove } from './learn-l7b-follow.ts';
 
-// The rover of the game: how fast it can go and turn, how quickly that can change, and how it plans.
+// The rover of the game, but a third faster: how fast it can go and turn, how quickly that can change, and how it plans.
 const FAST = 0.6, TURN = 3.5, GAIN = 1.2, SPIN_UP = 14, SOON = 0.12, AHEAD = 1.1, PIECES = 6, FACING = 2, BODY = 0.07, AMPLE = 0.2;
 const SPEEDS = 6, TURNS = 13, TICK = 0.08; // tries, and seconds between two choices
 
@@ -196,7 +196,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots in airports and hospitals choose anew many times a second. In the game you mix the wishes: what does each drive need most?',
+      say: 'Hospital robots choose anew many times a second. In the game, shift the wishes on the way: people want {c:room}, a doorway has none.',
       alt: 'In a hall three people walk across. A rover with a flag drives through, and its thick green curve bends around each of them in time.',
       seconds: 10,
       still: 4.5,
@@ -216,5 +216,7 @@ export default defineLesson({
     every: 0.4,
     say: ({ stopped, S }) => (stopped > 0 ? 'Every move is {danger:red}: it waits.' : S > 0 ? 'Points of the green move. 1.00 is the most.' : 'Together the three wishes make 1.'),
   },
-  won: ({ speedThere, roomBack, nearest }) => `On the way there, {V:speed} counted for ${num(100 * speedThere)} %. On the way back, {R:room} counted for ${num(100 * roomBack)} %, so moves near people lost points: it kept ${num(100 * nearest)} cm away.`,
+  won: ({ door, people, nearest }) => (people > door + 0.1
+    ? `In the doorway, {R:room} counted for ${num(100 * door)} %, and beside people for ${num(100 * people)} %. So moves near them lost points: it kept ${num(100 * nearest)} cm away.`
+    : `{R:Room} counted for ${num(100 * door)} % in the doorway and ${num(100 * people)} % beside people. That was just enough: it kept ${num(100 * nearest)} cm away.`),
 });
