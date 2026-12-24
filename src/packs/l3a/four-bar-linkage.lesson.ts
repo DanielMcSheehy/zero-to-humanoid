@@ -144,7 +144,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Too long a gap, and the motor jams. In the game it always fits: watch how the whole {velocity:path} answers the pin.',
+      say: 'Too long a gap, and the motor jams. The {velocity:path} also tips when the pin goes up. In the game, look for both: shape and tip.',
       alt: 'The same leg with its bars laid out below. With a short gap the motor turns. The gap grows until shortest and longest bar are longer than the other two. Then the rods lie in one line and the motor sticks.',
       seconds: 9,
       still: 8,
@@ -180,7 +180,7 @@ export default defineLesson({
   live: {
     formula: 'a^2 + b^2 = c^2',
     every: 0.3,
-    say: ({ gap }) => `The pin is {signal:${num(100 * gap, 1)} cm} from the motor.`,
+    say: ({ gap, tip }) => `Gap {gap:${num(100 * gap)} cm}, tipped by ${num(tip / DEG)}°.`,
   },
-  won: ({ gap1, gap2, tip }) => `Same motor, same rods. You only moved a pin: the {gap:gap} went from ${num(100 * gap1)} to ${num(100 * gap2)} cm and tipped by ${num(tip / DEG)}°. So the {velocity:path} got a new shape, and tipped with it.`,
+  won: ({ gap, tip, runs }) => `Four paths in ${num(runs)} runs, from the same motor and rods. In the last one a {gap:gap} of ${num(100 * gap)} cm gave the {velocity:path} its shape, and ${Math.abs(tip) < 0.05 ? 'a level pin kept it level' : `the pin tipped it by ${num(Math.abs(tip) / DEG)}°`}.`,
 });

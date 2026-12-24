@@ -35,7 +35,8 @@ export default defineLesson({
     d: { name: 'small move', color: 'signal', unit: 'cm', times: 100, digits: 1 },
     D: { name: 'big move', color: 'velocity', unit: 'cm', times: 100, digits: 1 },
     L: { name: 'long bar', unit: 'cm', times: 100 },
-    s: { name: 'short bar', unit: 'cm', times: 100 },
+    s: { name: 'short bar', unit: 'cm', times: 100, digits: 0 },
+    k: { name: 'scale', digits: 2 },
   },
 
   steps: [
@@ -128,7 +129,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Swap ends, and moves shrink, shaking too. Surgical robots do the same with computers. In the game, see how far each end goes.',
+      say: 'Swap ends, and moves shrink, shaking too. Surgical robots do the same with computers. In the game, compare the two sizes first.',
       alt: 'A robot leads the big end along a line and its hand shakes a lot. A round window shows the small end: it follows the same line with a much smaller shake.',
       seconds: 7,
       still: 6,
@@ -152,8 +153,8 @@ export default defineLesson({
   ],
 
   live: {
-    formula: 'D = L / s * d',
-    say: ({ hand }) => (hand === 0 ? 'Since the last dot. You hold the {d:small end}.' : 'Since the last dot. You hold the {D:big end}.'),
+    formula: 'k = L / s',
+    say: ({ k }) => `With these bars: big star = {k:${num(k, 2)}} × small star.`,
   },
-  won: ({ d0, D0, d1, D1 }) => `First your hand went {d:${num(100 * d0)} cm} and the pen {D:${num(100 * D0)} cm}. Then you swapped: {D:${num(100 * D1)} cm} by hand made {d:${num(100 * d1)} cm} of fine line. The bars gave 40 : 16, both times.`,
+  won: ({ draws, from, to, set }) => `Three stars in ${num(draws)} drawings. The last had to go from ${num(from)} to ${num(to)} cm, a scale of ${num(Math.max(from, to) / Math.min(from, to), 1)}. You made the short bars ${num(set)} cm: 40 / ${num(set)} = {k:${num(40 / set, 1)}}.`,
 });

@@ -151,8 +151,8 @@ export default defineLesson({
   ],
 
   live: {
-    formula: 'y = r * sin(a)',
-    say: ({ n, T }) => (T > 0 ? `{n:${num(n)} rpm}: one wave takes {T:${num(T, 2)} s}.` : 'The wheel stands still: no wave.'),
+    formula: 'T = 60 / n',
+    say: ({ r }) => `The pin goes {r:${num(1000 * r)} mm} up and {r:${num(1000 * r)} mm} down.`,
   },
-  won: ({ r1, n1, r2, n2 }) => `First {r:${num(1000 * r1)} mm} at {n:${num(n1)} rpm}, then {r:${num(1000 * r2)} mm} at {n:${num(n2)} rpm}. The pin only made the wave ${r2 > r1 ? 'taller' : 'flatter'}. The speed only made it ${n2 > n1 ? 'shorter' : 'longer'}: ${num(60 / n2, 2)} s for one turn, one wave.`,
+  won: ({ r1, n1, r3, n3, draws }) => `Three waves in ${num(draws)} drawings. The first needed {r:${num(1000 * r1)} mm} at {n:${num(n1)} rpm}, the last {r:${num(1000 * r3)} mm} at {n:${num(n3)} rpm}. The pin only set the height, the speed only the {T:length}.`,
 });

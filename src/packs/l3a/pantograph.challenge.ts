@@ -1,40 +1,44 @@
+import { CylinderGeometry, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { bench, defineChallenge } from '@kit';
+import { MATERIALS } from '../../viz/palette.ts';
 import { elbow, GHOST, minus, pin, rod, v, ZERO } from './l3a-linkages-rods.ts';
 import type { P2 } from './l3a-linkages-rods.ts';
 
-const K = 2.5; // the big end moves this many times further than the small end
 const BAR = 0.4; // m, the two long bars
 const POST = { x: -0.42, z: 0.2 }; // the only fixed pin
 const CENTRE = { x: 0.17, z: 0.38 }; // of the big star
-const OUTER = 0.14, INNER = 0.062;
-const NEAR = 0.028; // m, how close the pen must come to a point of the big star
-const PACE = 0.55; // m/s, top speed of the big end
+const SHORT = 0.22; // m, the short bars at the start
+/** What the cards ask for: heights of the small and of the big star in cm. */
+const SIZES = [[5, 10], [6, 12], [6, 15], [5, 15], [6, 18], [5, 20], [6, 24]] as const;
+const STARS = 3, FITS = 0.065; // how many, and how far off a copy may be
+const EDGE = 0.4, GO = 0.6, LOOK = 2; // seconds for an edge, to the first point, and to compare
 
-/** The same place, seen from the small end. */
-const small = (p: P2): P2 => ({ x: POST.x + (p.x - POST.x) / K, z: POST.z + (p.z - POST.z) / K });
+/** A star that is 1 high, around the middle of its height. */
 const STAR: readonly P2[] = Array.from({ length: 11 }, (_, i) => {
-  const r = i % 2 ? INNER : OUTER, a = (i * Math.PI) / 5;
-  return { x: CENTRE.x + r * Math.sin(a), z: CENTRE.z + r * Math.cos(a) };
+  const r = (i % 2 ? 0.44 : 1) / 1.809, a = (i * Math.PI) / 5;
+  return { x: r * Math.sin(a), z: r * Math.cos(a) - 0.0528 };
 });
-const MINI = STAR.map(small);
+const WIDE = 1.902 / 1.809; // its width
+const CORNERS = [[-WIDE, 1], [WIDE, 1], [WIDE, -1], [-WIDE, -1]] as const; // of the frame around it, in half heights
 
-const T = small(CENTRE), E = elbow(CENTRE, POST, BAR, BAR); // E: the top joint
-const along = (a: P2, b: P2, k: number): P2 => ({ x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k });
-const D = along(POST, E, 1 / K), F = along(E, CENTRE, 1 / K);
-const BOX = 0.19; // how far the big end may go from the centre
+const E = elbow(CENTRE, POST, BAR, BAR); // the top joint
+const times = (a: P2, k: number): P2 => ({ x: a.x * k, z: a.z * k });
+const UP = times(minus(E, POST), 1 / BAR), OUT = times(minus(CENTRE, E), 1 / BAR); // ways along the two long bars
+const axis = (a: P2) => `${a.x} 0 ${a.z}`;
 
 export default defineChallenge({
-  hook: 'Move a little, draw a lot. Or the other way round.',
-  goal: 'Draw the big star with the small end. Then the small star with the big end.',
-  why: 'Surgical robots shrink big hand moves into tiny exact ones. The same bars can also enlarge.',
-  hints: ['The green dot is the next point for the pen. Your hand is on the yellow knob.', 'Both ends go the same way, but not equally far: 2.5 to 1.', 'Follow the dots clockwise. On the small star, big calm moves work best.'],
-  simplified: 'The bars are balanced, so they do not sag. The pen does not rub on the board.',
+  hook: 'Four bars copy a star. Their lengths decide how big.',
+  goal: 'Set the short bars so that the copy fits the green frame. Then draw. Fit three.',
+  why: 'Engravers and sign makers scale drawings like this. Surgical robots shrink hand moves with computers.',
+  hints: ['How many times as high as the small star is the big one?', 'That number is the scale. It is 40 cm divided by the short bar.', 'Shorter bars: bigger scale. Stop when the scale is the number you need.'],
+  simplified: 'The bars are balanced, so they do not sag. The hand that leads one end around its star is an invisible spring.',
   camera: { from: [-0.07, -1.1, 0.55], look: [-0.07, 0, 0.33] },
   mat: { size: [1.1, 0.5] },
   controls: {
-    little: { type: 'handle', label: 'Small end', at: [T.x, -0.05, T.z], x: [T.x - BOX / K, T.x + BOX / K], z: [T.z - BOX / K, T.z + BOX / K] },
-    large: { type: 'handle', label: 'Big end', at: [CENTRE.x, -0.05, CENTRE.z], x: [CENTRE.x - BOX, CENTRE.x + BOX], z: [CENTRE.z - BOX, CENTRE.z + BOX] },
+    short: { type: 'slider', label: 'Short bars', min: 9, max: 25, value: 100 * SHORT, step: 1, unit: 'cm', keys: ['ArrowLeft', 'ArrowRight'] },
+    draw: { type: 'tap', label: 'Draw', key: 'Space' },
   },
+  // The joints of the short bars slide along the other bars while they are set, like pins that go into other holes.
   mjcf: bench(`${GHOST}
     <worldbody>
       <geom type="box" size=".45 .01 .2" pos="-.09 .06 .37" material="shell"/>
@@ -47,118 +51,185 @@ export default defineChallenge({
       <body name="arm" pos="${POST.x} 0 ${POST.z}" gravcomp="1">
         <joint axis="0 1 0" damping=".02" armature=".002"/>
         ${rod(ZERO, minus(E, POST), 0.012, 'steel', 0.1)}${pin(ZERO, 0, 0.04, 'graphite', 0.018)}
-        <body name="fore" pos="${minus(E, POST).x} 0 ${minus(E, POST).z}" gravcomp="1">
+        <body name="fore" pos="${axis(minus(E, POST))}" gravcomp="1">
           <joint axis="0 1 0" damping=".02" armature=".001"/>
-          ${rod(ZERO, minus(CENTRE, E), -0.012, 'steel', 0.1)}${pin(ZERO, 0, 0.03)}${pin(minus(F, E), 0, 0.03)}
+          ${rod(ZERO, minus(CENTRE, E), -0.012, 'steel', 0.1)}${pin(ZERO, 0, 0.03)}
           ${pin(minus(CENTRE, E), 0.01, 0.035, 'graphite', 0.013)}
-          <site name="big" pos="${minus(CENTRE, E).x} 0 ${minus(CENTRE, E).z}"/><site name="f" pos="${minus(F, E).x} 0 ${minus(F, E).z}"/>
+          <site name="big" pos="${axis(minus(CENTRE, E))}"/>
         </body>
-        <body name="link" pos="${minus(D, POST).x} 0 ${minus(D, POST).z}" gravcomp="1">
-          <joint axis="0 1 0" damping=".02" armature=".001"/>
-          ${rod(ZERO, minus(T, D), -0.012, 'brass', 0.04)}${pin(ZERO, 0, 0.03)}
-          <body name="tracer" pos="${minus(T, D).x} 0 ${minus(T, D).z}" gravcomp="1">
-            <joint axis="0 1 0" damping=".02" armature=".001"/>
-            ${rod(ZERO, minus(F, T), 0.012, 'brass', 0.04)}${pin(ZERO, 0.01, 0.035, 'graphite', 0.013)}
-            <site name="small"/><site name="f2" pos="${minus(F, T).x} 0 ${minus(F, T).z}"/>
+        <body name="link" pos="${axis(times(UP, SHORT))}" gravcomp="1">
+          <joint name="on_arm" type="slide" axis="${axis(UP)}" armature=".05"/><joint axis="0 1 0" damping=".02" armature=".001"/>
+          ${pin(ZERO, 0, 0.03)}
+          <body name="tracer" pos="${axis(times(OUT, SHORT))}" gravcomp="1">
+            <joint name="on_link" type="slide" axis="${axis(OUT)}" armature=".05"/><joint axis="0 1 0" damping=".02" armature=".001"/>
+            ${pin(ZERO, 0.01, 0.035, 'graphite', 0.013)}
+            <geom type="sphere" size=".012" mass=".08" group="3"/><site name="small"/>
           </body>
         </body>
       </body>
     </worldbody>
-    <equality><connect site1="f" site2="f2" solref=".004 1"/></equality>`),
+    <equality><connect name="corner" body1="tracer" body2="fore" anchor="${axis(times(UP, BAR - SHORT))}" solref=".004 1"/></equality>
+    <actuator>
+      <position name="on_arm" joint="on_arm" kp="3000" dampratio="1"/>
+      <position name="on_link" joint="on_link" kp="3000" dampratio="1"/>
+    </actuator>`),
 
-  start({ sim, controls, viz, tell, sfx }) {
-    const bodies = [sim.body('tracer'), sim.body('fore')], tips = [sim.site('small'), sim.site('big')];
-    const knobs = [controls.little, controls.large];
+  start({ sim, controls, viz, rng, tell, sfx }) {
+    const bodies = [sim.body('tracer'), sim.body('fore')], tips = [sim.site('small'), sim.site('big')], link = sim.body('link');
+    const onArm = sim.joint('on_arm'), onLink = sim.joint('on_link'), servoArm = sim.actuator('on_arm'), servoLink = sim.actuator('on_link');
+    const { eq_data } = sim.model, corner = sim.equality('corner').address;
     const face = viz.face(sim.body('robot'), v(0, -0.037, -0.085), 0.038);
-    const trails = [viz.trail('velocity', { beads: 40, every: 0.03, size: 0.004 }), viz.trail('velocity', { beads: 40, every: 0.03, size: 0.007 })];
-    // Round 0: the hand is on the small end (0) and the pen on the big end (1). Round 1: the other way round.
-    const stars = [STAR, MINI], wide = [0.0035, 0.002];
-    const plan = stars.map((star, r) => star.slice(1).map((p, i) => {
-      const line = viz.line('signal', { width: wide[r] / 2, shadow: false });
-      line.set(v(star[i].x, 0.045, star[i].z), v(p.x, 0.045, p.z));
-      return line;
-    }));
-    const done = stars.map((star, r) => star.slice(1).map((p, i) => {
-      const line = viz.line('goal', { width: wide[r] * 1.6, shadow: false });
-      line.set(v(star[i].x, 0.035, star[i].z), v(p.x, 0.035, p.z));
-      line.visible = false;
-      return line;
-    }));
-    const next = [viz.zone('ball', v(NEAR, 0, 0), v(STAR[0].x, 0, STAR[0].z)), viz.zone('ball', v(NEAR / K, 0, 0), v(MINI[0].x, 0, MINI[0].z))];
-    const pull = [v(T.x, 0, T.z), v(CENTRE.x, 0, CENTRE.z)], force = v(0, 0, 0);
-    // For the lesson: where both ends were at the last dot, and how far each has gone in each round.
-    const from = [tips[0].pos.clone(), tips[1].pos.clone()], before = [tips[0].pos.clone(), tips[1].pos.clone()], ways = [[0, 0], [0, 0]];
-    let round = 0, at = 0; // points already reached
+    // The short bars get longer and shorter, so they are drawn here and not by the model.
+    const brass = new MeshStandardMaterial(MATERIALS.brass), graphite = new MeshStandardMaterial(MATERIALS.graphite);
+    const bar = () => Object.assign(viz.add(new Mesh(new CylinderGeometry(0.011, 0.011, 1, 16), brass)), { castShadow: true });
+    const bars = [bar(), bar()], cap = viz.add(new Mesh(new CylinderGeometry(0.015, 0.015, 0.06, 20), graphite));
+    const UPRIGHT = new Vector3(0, 1, 0), way = v(0, 0, 0), end = v(0, 0, 0), a = v(0, 0, 0), b = v(0, 0, 0);
+    const lay = (mesh: Mesh, from: Vector3, to: Vector3, y: number) => {
+      way.copy(to).sub(from);
+      mesh.scale.y = way.length();
+      mesh.quaternion.setFromUnitVectors(UPRIGHT, way.normalize());
+      mesh.position.copy(from).add(to).multiplyScalar(0.5).y = y;
+    };
+    const plan = STAR.slice(1).map(() => viz.line('signal', { width: 0.0018, shadow: false })), frame = CORNERS.map(() => viz.line('goal', { width: 0.004, shadow: false }));
+    const starText = viz.label('', 'signal'), frameText = viz.label('', 'goal');
+    const trails = [viz.trail('velocity', { beads: 130, every: 0.03, size: 0.0035 }), viz.trail('velocity', { beads: 130, every: 0.03, size: 0.006 })];
+    const force = v(0, 0, 0), spot = v(0, 0, 0);
+    let card = 0, lead = 0, fitted = 0, draws = 0, phase: 'set' | 'draw' | 'look' = 'set', t = 0, low = 0, high = 0, good = false, last = 0;
+
+    const short = () => SHORT + onArm.pos, heightOf = (which: number) => SIZES[card][which] / 100;
+    /** Middle of the star at one end: the big one stays, the small one lies on the line from the fixed pin to it. */
+    const middle = (which: number, out: Vector3) => {
+      const k = which ? 1 : short() / BAR;
+      return out.set(POST.x + (CENTRE.x - POST.x) * k, 0, POST.z + (CENTRE.z - POST.z) * k);
+    };
+    /** Another card. Its scale is never the one that the bars have now. */
+    const deal = () => {
+      const now = BAR / (controls.short.value / 100), fresh = SIZES.map((_, i) => i).filter((i) => Math.abs(SIZES[i][1] / SIZES[i][0] / now - 1) > 0.12);
+      card = rng.pick(fresh);
+      lead = fitted === 0 ? 0 : rng.int(2);
+      starText.text = `Star ${SIZES[card][lead]} cm`;
+      frameText.text = `Frame ${SIZES[card][1 - lead]} cm`;
+    };
+    deal();
 
     return {
+      need: () => (100 * BAR * SIZES[card][0]) / SIZES[card][1],
+      fitted: () => fitted,
+      ready: () => phase === 'set',
       step(dt) {
-        const hand = Math.min(round, 1), pen = 1 - hand;
-        const knob = knobs[hand].value, tip = tips[hand], want = pull[hand];
-        controls.little.enabled = hand === 0;
-        controls.large.enabled = hand === 1;
-        // The free end moves its own knob along, so that the knob is in place when its turn comes.
-        const other = knobs[pen].value;
-        other.x = tips[pen].pos.x;
-        other.z = tips[pen].pos.z;
-        // The hand is a spring that follows the knob, no faster than PACE.
-        const dx = knob.x - want.x, dz = knob.z - want.z, far = Math.hypot(dx, dz), pace = hand ? PACE : PACE / K;
-        const k = Math.min(1, (pace * dt) / (far || 1)), stiff = hand ? 250 : 1200, soft = hand ? 8 : 45;
-        want.x += dx * k;
-        want.z += dz * k;
-        force.x = stiff * (want.x - tip.pos.x) - soft * tip.vel.x;
-        force.z = stiff * (want.z - tip.pos.z) - soft * tip.vel.z;
+        controls.short.enabled = controls.draw.enabled = phase === 'set' && fitted < STARS;
+        const goal = controls.short.value / 100 - SHORT, more = 0.2 * dt;
+        servoArm.ctrl += Math.max(-more, Math.min(more, goal - servoArm.ctrl));
+        servoLink.ctrl = servoArm.ctrl;
+        // The fourth joint moves along both of its bars as the other two do, so the short bars stay parallel to the long ones.
+        const s1 = SHORT + onArm.pos, s2 = SHORT + onLink.pos;
+        eq_data[corner] = UP.x * (BAR - s1);
+        eq_data[corner + 2] = UP.z * (BAR - s1);
+        eq_data[corner + 3] = OUT.x * s2;
+        eq_data[corner + 5] = OUT.z * s2;
+
+        const pen = 1 - lead;
+        t += dt;
+        // Where the leading end should be. While the bars are set, the big end is held in the middle of its star.
+        const hand = phase === 'set' ? 1 : lead, at = phase === 'look' ? 10 : (t - GO) / EDGE;
+        middle(hand, spot);
+        if (phase !== 'set') {
+          const size = heightOf(lead), i = Math.min(9, Math.max(0, Math.floor(at))), soft = Math.min(1, Math.max(0, at - i)), k = soft * soft * (3 - 2 * soft);
+          const go = at < 0 ? 1 + at * (EDGE / GO) : 1, reach = go * go * (3 - 2 * go);
+          spot.x += size * reach * (STAR[i].x + (STAR[i + 1].x - STAR[i].x) * k);
+          spot.z += size * reach * (STAR[i].z + (STAR[i + 1].z - STAR[i].z) * k);
+        }
+        const tip = tips[hand], stiff = hand ? 300 : 1200, soft = hand ? 11 : 46;
+        force.x = stiff * (spot.x - tip.pos.x) - soft * tip.vel.x;
+        force.z = stiff * (spot.z - tip.pos.z) - soft * tip.vel.z;
         bodies[hand].push(force, tip.pos);
-        trails[0].add(tips[0].pos, dt);
-        trails[1].add(tips[1].pos, dt);
 
-        for (let end = 0; end < 2; end++) {
-          if (round < 2 && at > 0) ways[round][end] += before[end].distanceTo(tips[end].pos);
-          before[end].copy(tips[end].pos);
+        if (phase === 'set') {
+          if (!controls.draw.value || fitted === STARS || Math.abs(goal - servoArm.ctrl) > 0.0005) return;
+          phase = 'draw';
+          t = 0;
+          draws++;
+          low = Infinity;
+          high = -Infinity;
+          last = controls.short.value;
+          trails[0].clear();
+          trails[1].clear();
+          sfx('whoosh', 0.5);
+        } else if (phase === 'draw') {
+          if (at < 0) return;
+          const { z } = tips[pen].pos;
+          trails[pen].add(tips[pen].pos, dt);
+          low = Math.min(low, z);
+          high = Math.max(high, z);
+          if (at < 10.4) return;
+          phase = 'look';
+          t = 0;
+          const tall = high - low;
+          good = Math.abs(tall / heightOf(pen) - 1) < FITS;
+          if (good) {
+            fitted++;
+            sfx('ding');
+            viz.pop('It fits!', tips[pen].pos, 'goal');
+            return;
+          }
+          fitted = Math.max(0, fitted - 1);
+          sfx('thud');
+          viz.pop(tall > heightOf(pen) ? 'Too big' : 'Too small', tips[pen].pos, 'danger');
+          tell(`Your copy is ${Math.round(100 * tall)} cm high, the frame ${SIZES[card][pen]} cm. Here comes another star.`);
+        } else {
+          if (fitted === STARS || t < LOOK) return;
+          phase = 'set';
+          trails[0].clear();
+          trails[1].clear();
+          deal();
         }
-
-        if (round === 2 || !next[round].contains(tips[pen].pos)) return;
-        if (at > 0) done[round][at - 1].visible = true;
-        at++;
-        for (let end = 0; end < 2; end++) from[end].copy(tips[end].pos);
-        sfx('tap', 0.6);
-        if (at === stars[round].length) {
-          sfx('ding');
-          viz.pop(round === 0 ? 'Big star!' : 'Tiny star!', tips[pen].pos, 'goal');
-          at = 0;
-          round++;
-          if (round === 2) return;
-          pull[1].copy(tips[1].pos).setY(0);
-          tell('Swap ends. Your hand is on the big end, the pen on the small one.');
-        }
-        next[round].pos.x = stars[round][at].x;
-        next[round].pos.z = stars[round][at].z;
       },
-      progress: () => round === 2 ? 1 : (round + (0.98 * at) / STAR.length) / 2,
+      progress: () => fitted / STARS,
       live(n) {
-        n.d = from[0].distanceTo(tips[0].pos);
-        n.D = K * n.d;
         n.L = BAR;
-        n.s = BAR / K;
-        n.hand = round;
-        [[n.d0, n.D0], [n.d1, n.D1]] = ways;
+        n.s = short();
+        n.k = n.L / n.s;
+        n.draws = draws;
+        n.from = SIZES[card][lead];
+        n.to = SIZES[card][1 - lead];
+        n.set = last;
       },
       frame() {
-        for (let r = 0; r < 2; r++) {
-          next[r].visible = r === round;
-          for (const line of plan[r]) line.visible = r === round;
-          viz.knobs[r].object.visible = r === round; // the other end holds the pen: keep the view of it free
+        const size = heightOf(lead), box = heightOf(1 - lead);
+        middle(lead, spot);
+        for (let i = 0; i < plan.length; i++) {
+          a.set(spot.x + size * STAR[i].x, 0.045, spot.z + size * STAR[i].z);
+          plan[i].set(a, b.set(spot.x + size * STAR[i + 1].x, 0.045, spot.z + size * STAR[i + 1].z));
         }
-        face.mood = round === 2 ? 'happy' : 'calm';
+        starText.at(a.set(spot.x, 0, spot.z - size / 2 - 0.02));
+        middle(1 - lead, spot);
+        for (let i = 0; i < 4; i++) {
+          const [x, z] = CORNERS[i], [x2, z2] = CORNERS[(i + 1) % 4];
+          a.set(spot.x + (x * box) / 2, 0.04, spot.z + (z * box) / 2);
+          frame[i].set(a, b.set(spot.x + (x2 * box) / 2, 0.04, spot.z + (z2 * box) / 2));
+        }
+        frameText.at(a.set(spot.x, 0, spot.z - box / 2 - 0.02));
+        // Short bars and the pin of the fourth joint, which the model only knows as a constraint.
+        const small = tips[0].pos;
+        end.set(OUT.x * short(), 0, OUT.z * short()).applyQuaternion(bodies[1].quat).add(bodies[1].pos);
+        lay(bars[0], link.pos, small, -0.012);
+        lay(bars[1], small, end, 0.012);
+        cap.position.copy(end).y = 0;
+        face.mood = phase === 'look' ? (good ? 'happy' : 'worried') : 'calm';
       },
     };
   },
 
   *solution(s) {
-    s.say('My hand moves 1 cm, the pen moves 2.5 cm.');
-    for (const p of MINI) yield s.set('little', [p.x, 0, p.z], 0.8);
-    yield s.wait(0.6);
-    s.say('Now the big end leads: big moves become small, exact ones.');
-    for (const p of STAR) yield s.set('large', [p.x, 0, p.z], 0.8);
-    yield s.wait(1);
+    const why = ['How many times does the small star go into the big one? That is the scale.', 'Scale = 40 cm divided by the short bar.', 'Bigger scale: shorter bars. It works both ways round.'];
+    for (let i = 0; i < STARS; i++) {
+      s.say(why[i]);
+      yield s.wait(1);
+      yield s.set('short', Math.round(s.run.need()), 1);
+      yield s.wait(0.3);
+      yield s.tap('draw');
+      yield s.until(() => s.run.fitted() === i + 1);
+      yield s.until(() => i === STARS - 1 || s.run.ready());
+    }
   },
 });
