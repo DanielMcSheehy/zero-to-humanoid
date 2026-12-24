@@ -127,15 +127,15 @@ The picture is 12 wide and 10 high on every screen: x from -6 to 6, y from -5 to
 
 | Quantities and words | |
 | --- | --- |
-| `p.arrow(x, y, dx, dy, 'force')`, `p.twist(x, y, r, from, sweep, 'torque')` | the length means the amount: one scale per step. Short ones get thinner by themselves |
+| `p.arrow(x, y, dx, dy, 'force')`, `p.twist(x, y, r, from, sweep, 'torque')`, `p.spin(x, y, r, sweep, 'torque')` | the length means the amount: one scale per step. `spin` goes around an upright shaft seen from the side: above 0 its front moves to the right; draw it after the shaft. Short ones get thinner by themselves |
 | `p.measure(a, b, '0.35 m')` | a dimension line. `{ off, side }` |
 | `p.label(text, x, y, color, side)` | a chip next to a point |
 | `p.text(text, x, y, { size })`, `p.spot(x, y, r, k)` | print on a part; "look here" |
 
-Parts, all as `part(p, x, y, ...)`: `robot head face limb rover wheel arm gripper motor bolt gear meshed spring rope wire battery resistor chip coil crate beam rings flag sweat tick cross`, and `axes(p, {...})` for graphs. See the showcase. Make your own next to your lesson from the shapes above, in the same style; shared ones go into a file of your pack.
+Parts, all as `part(p, x, y, ...)`: `robot head face limb rover wheel arm gripper motor bolt gear meshed spring rope wire battery resistor chip coil crate beam rings flag sweat tick cross`, and `axes(p, graph)` for graphs. `onAxes(graph)(a, b)` gives a place in a graph without drawing it, so a knob can sit on the curve: `at: ({ a }) => onAxes(GRAPH)(a, f(a))`. See the showcase. Make your own next to your lesson from the shapes above, in the same style; shared ones go into a file of your pack.
 Time: `ease(t, from, to)`, `during(t, from, to)`, `track(t, [[0, 1], [2, 5]])`, `swing(t, period)`, `mix clamp DEG TAU`, `noise(i)` and `chance(i)` for the same random numbers each time, `num(value, digits)` for labels.
 
-**Colours** mean the same as in the game: `force torque velocity acceleration energy electric pressure signal goal danger`. Yellow `player` is only for what the player moves. A symbol, its word, its arrow and its label share one colour, and it is the colour of that thing in the challenge.
+**Colours** mean the same as in the game: `force torque velocity acceleration energy electric pressure signal goal danger`. `heat(0..1)` runs from blue to red, for temperature or stress. Yellow `player` is only for what the player moves. A symbol, its word, its arrow and its label share one colour, and it is the colour of that thing in the challenge.
 
 **3D** only when the idea needs depth: rotations, frames, arms in space. It uses the MJCF, handles and `viz` of challenges, posed instead of simulated:
 
