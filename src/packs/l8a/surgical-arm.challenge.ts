@@ -104,6 +104,13 @@ export default defineChallenge({
         if (SPOTS[turn].gas > gas) tell('Gas lifts the belly, to make room. Now the cut is higher.');
       },
       progress: () => turn / SPOTS.length,
+      live(n) {
+        n.p = pivot.z;
+        n.z = skin.pos.z;
+        n.a = Math.atan(Math.abs(to.x - CUT) / (pivot.z - to.z));
+        n.s = Math.abs(n.p - n.z) * Math.tan(n.a); // where the tool goes; the soft skin gives in to most of it
+        n.felt = pulled;
+      },
       frame() {
         zone.visible = turn < SPOTS.length;
         inside.set(tip.pos, tip.vel);

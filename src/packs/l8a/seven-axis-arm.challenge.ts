@@ -61,7 +61,7 @@ export default defineChallenge({
     ring.lookAt(BUTTON.x, 0, BUTTON.z + 0.14);
     ring.visible = false;
     const pressed = v(0, 0, 0), elbowAt = v(0, 0, 0), spot = v(FROM, 0, 0);
-    let turn = 0, back = false, down0 = false, bumps = 0, held = 0;
+    let turn = 0, back = false, down0 = false, bumps = 0, held = 0, front = 0, behind = 0, off = 0; // how far the elbow went to each side, and the hand from its place
     controls.elbow.enabled = seven;
     return {
       gate: () => turn,
@@ -81,6 +81,11 @@ export default defineChallenge({
         if (on && held < 0.4 && (held += dt) >= 0.4) { // measure from where the hand came to rest
           pressed.copy(arm.tip.pos);
           elbowAt.copy(arm.elbow!.pos);
+        }
+        if (seven && held >= 0.4) {
+          off = Math.max(off, arm.tip.pos.distanceTo(pressed) * 1000);
+          front = Math.min(front, a);
+          behind = Math.max(behind, a);
         }
         if (turn === gates.length) return;
         if (back) {
@@ -102,6 +107,13 @@ export default defineChallenge({
         if (turn < gates.length) gates[turn].place(spot);
       },
       progress: () => (turn === gates.length ? 1 : (turn + (FROM - spot.x) / (FROM - TO + 0.05)) / gates.length),
+      live(n) {
+        n.j = seven ? 7 : 6;
+        n.k = n.j - 6;
+        n.e = seven ? (controls.elbow.value * Math.PI) / 180 : 0;
+        n.swung = behind - front;
+        n.off = off;
+      },
       frame() {
         arm.frame();
         if (seven) extra.at(hub.fromArray(sim.data.xanchor, 3 * arm.joints[2].id), 0.1);

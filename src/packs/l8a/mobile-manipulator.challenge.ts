@@ -62,7 +62,7 @@ export default defineChallenge({
       return cell;
     }));
     const done = new Uint8Array(CELLS);
-    let stripe = 0, painted = 0, far = 0, force = 0;
+    let stripe = 0, painted = 0, far = 0, force = 0, drove = 0, was = 0, most = 0;
     return {
       stripe: () => stripe,
       cart: () => cart.pos.x,
@@ -76,6 +76,8 @@ export default defineChallenge({
         arm.step();
         force = sim.contactForce(roller, wall);
         if (stripe === STRIPES.length) return;
+        drove += Math.abs(cart.pos.x - was);
+        was = cart.pos.x;
         far = arm.miss > 0.03 ? far + dt : 0;
         if (far > 1) {
           tell('The arm is stretched out. Drive the cart closer.');
@@ -86,6 +88,7 @@ export default defineChallenge({
         const i = Math.round(pos.x / CELL + (CELLS - 1) / 2);
         if (i < 0 || i >= CELLS || done[i]) return;
         done[i] = 1;
+        most = Math.max(most, Math.abs(pos.x - cart.pos.x));
         cells[stripe][i].material = paint;
         if (++painted % 4 === 0) sfx('tap', 0.4);
         if (painted < CELLS) return;
@@ -97,6 +100,15 @@ export default defineChallenge({
         if (stripe < STRIPES.length) tell('Now high up. There the circle is narrower: you need more stops.');
       },
       progress: () => (stripe + painted / CELLS) / STRIPES.length,
+      live(n) {
+        // Whole centimetres, so that the sum on the screen adds up.
+        n.h = Math.round(tip.pos.x * 100) / 100;
+        n.c = Math.round(cart.pos.x * 100) / 100;
+        n.a = n.h - n.c;
+        n.span = Math.sqrt(Math.max(0, CIRCLE ** 2 - (tip.pos.z - SHOULDER) ** 2));
+        n.drove = drove;
+        n.most = most;
+      },
       frame() {
         circle.position.set(cart.pos.x, WALL - 0.004, SHOULDER);
         const short = arm.miss > 0.01;
