@@ -160,6 +160,14 @@ export default defineChallenge({
         if (round === 1) tell('A crooked floor! The robot does not know.');
         if (round === 2) tell('Same floor, new mark.');
       },
+      live(n) {
+        n.P = pull;
+        n.I = sum;
+        n.D = brake;
+        n.u = pull + sum + brake;
+        n.k_P = controls.p.value;
+        n.k_D = controls.d.value;
+      },
       progress: () => (round === ROUNDS.length ? 1 : (round + (held < 1 ? held : 0)) / ROUNDS.length),
       frame() {
         const { mark } = at(), error = MARKS[mark] - x;

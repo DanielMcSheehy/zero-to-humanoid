@@ -143,6 +143,13 @@ export default defineChallenge({
         viz.pop('Parked!', robot.pos, 'goal');
         if (round < SLOPES.length) tell(`Now ${SLOPES[round]}° uphill. Watch the gap.`);
       },
+      live(n) {
+        n.K = controls.gain.value;
+        n.d = controls.aim.value / 100 - drive.pos;
+        n.F = n.K * n.d;
+        n.W = MASS * 9.81 * Math.sin(tilt.pos);
+        n.past = controls.aim.value / 100 - BAY;
+      },
       progress: () => (round === SLOPES.length ? 1 : (round + (held < 1 ? held : 0)) / SLOPES.length),
       frame() {
         const gap = controls.aim.value / 100 - drive.pos;
