@@ -176,6 +176,6 @@ export default defineLesson({
     },
   ],
 
-  live: { formula: 'V = N * s', say: ({ next }) => (next ? `The next piece is worth ${num(next)} steps, {V:${num(next * STEP, 2)} V}.` : 'This is the last piece.') },
-  won: ({ N, V }) => `Four answers, 16 possible steps. The last one: {N:${num(N)}} steps of 0.21 V make {V:${num(V, 2)} V}, less than one step below the sensor.`,
+  live: { formula: 'V = N * s', say: ({ open, asks }) => `Steps still possible: ${num(open)}. Comparisons left: ${num(asks)}.` },
+  won: ({ a, b, c, d, value }) => `In the last round your answers left ${[a, b, c, d].filter((x) => x > 0).map((x) => num(x)).join(', ')} of 16 steps. The one that stayed is {N:${num(value)}}: {V:${num(value * STEP, 2)} V} and a bit.`,
 });
