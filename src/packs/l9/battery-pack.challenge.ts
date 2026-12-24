@@ -7,11 +7,12 @@ import { BodyRobot, Cheer } from './l9-body-robot.ts';
 const RING = 0.7, SPEED = 0.5; // metres, m/s
 const FULL = 2 * Math.PI;
 /** Two jobs: a heavy crate once round, and a small one twice round. */
-const JOBS = [{ crate: 12, laps: 1 }, { crate: 2, laps: 2 }] as const;
+const JOBS = [{ crate: 17, laps: 1 }, { crate: 2, laps: 2 }] as const;
 const MOST = 24; // kg of battery
 const JOULES = 370; // that one kilogram of battery holds
 const COMPUTER = 60; // W, also while the robot stands
-const KNEE = 90; // N·m, the most that these knee motors give
+/** N·m on average that a knee driver stands before it switches off, and how fast that average follows, seconds. */
+const KNEE = 70, SLOW = 1;
 /** Half sizes of 1 kg: the battery grows upwards on the back, the crate on the belly. */
 const CELL = { x: 0.045, y: 0.11, z: 0.008 }, CRATE = { x: 0.05, y: 0.1, z: 0.0095 };
 
@@ -28,7 +29,7 @@ export default defineChallenge({
   hints: [
     'Too small, and it runs empty on the way. Too big, and the knees give in.',
     'The heavy crate leaves little room: a small battery, just enough for one round.',
-    'First 6 kg with the heavy crate. Then about 12 kg for the two rounds.',
+    'First about 7 kg with the heavy crate. Then about 12 kg for the two rounds.',
   ],
   simplified: 'The battery holds over a thousand times less than a real one, to empty in seconds. The robot knows its own state exactly.',
   camera: { from: [0, -3.3, 1.7], look: [0, 0, 0.54] },
@@ -40,18 +41,17 @@ export default defineChallenge({
   mjcf: bench(MODEL),
   start({ sim, controls, viz, hud, fail, tell, sfx }) {
     const robot = new BodyRobot(sim), cheer = new Cheer(robot), face = new RobotFace(viz, robot), motors = new MotorHeat(viz, robot);
-    const knees = [robot.motor('left_knee'), robot.motor('right_knee')];
-    for (const knee of knees) knee.limit = KNEE;
+    const knees = [robot.motor('left_knee'), robot.motor('right_knee')], squares = [0, 0];
     const pack = sim.body('pack'), crate = sim.body('crate'), half = v(0, 0, 0);
     const box = (color: number, opacity = 1) => viz.add(new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ color, roughness: 0.6, transparent: opacity < 1, opacity })));
     const holder = box(0xdfe7ee, 0.45), charge = box(QUANTITY.electric), load = box(0xc99a5e);
     const packLabel = viz.label('', 'electric');
     const home = viz.zone('disc', v(0.24, 0, 0.01), v(0, -RING, 0.01)), trail = viz.trail('velocity', { every: 0.12, beads: 70 });
     const gauge = hud.gauge({ label: 'Charge left', unit: '%', min: 0, max: 100, digits: 0, color: 'electric' });
-    const plot = hud.plot({ label: 'Knee torque', unit: 'N m', min: 0, max: 100, seconds: 5, lines: [{ label: 'left', color: 'torque' }, { label: 'right', color: 'signal' }], goal: [0, KNEE] });
+    const plot = hud.plot({ label: 'Knee load', unit: 'N m', min: 0, max: 100, seconds: 5, lines: [{ label: 'left', color: 'torque' }, { label: 'right', color: 'signal' }], goal: [0, KNEE] });
     const spot = v(0, 0, 0), up = v(0, 0, 0);
     const took = [0, 0]; // kg of battery that brought each crate home
-    let job = 0, kg = 1, crateKg: number = JOBS[0].crate, joules = kg * JOULES, walked = 0, strained = 0, last = -Math.PI / 2, over = false, rest = 0, again = 0;
+    let job = 0, kg = 1, crateKg: number = JOBS[0].crate, joules = kg * JOULES, walked = 0, last = -Math.PI / 2, over = false, rest = 0, again = 0;
 
     const weigh = () => {
       half.set(CELL.x, CELL.y, CELL.z * kg);
@@ -73,12 +73,13 @@ export default defineChallenge({
     return {
       robot,
       job: () => job,
+      load: () => squares,
       step(dt) {
         const { command, com } = robot;
         if (again > 0 && (again -= dt) <= 0) {
           robot.reset();
           over = false;
-          walked = strained = 0;
+          walked = 0;
           last = -Math.PI / 2;
           rest = 0.5;
           joules = kg * JOULES;
@@ -95,33 +96,34 @@ export default defineChallenge({
         const go = controls.walk.value && !over && job < JOBS.length && walked < goal - 0.1 && (ready || walked > 0.05);
         // The robot follows the ring by itself.
         const angle = Math.atan2(com.y, com.x), turned = angle - last, along = angle + Math.PI / 2 - robot.yaw;
-        if (!over) walked += Math.atan2(Math.sin(turned), Math.cos(turned));
+        if (loading && !go) walked = 0; // a crate or a battery that is put on moves the weight, but not the robot
+        else if (!over) walked += Math.atan2(Math.sin(turned), Math.cos(turned));
         last = angle;
         command.forward = go ? SPEED : 0;
         command.turn = go ? SPEED / RING + 0.8 * Math.atan2(Math.sin(along), Math.cos(along)) : 0;
         command.side = go ? clamp(Math.hypot(com.x, com.y) - RING, 0.15) : 0;
         if (job === JOBS.length) cheer.step(dt);
         robot.step();
-        plot.push(Math.abs(knees[0].torque), Math.abs(knees[1].torque));
+        for (let i = 0; i < 2; i++) squares[i] += (knees[i].torque ** 2 - squares[i]) * (dt / SLOW);
+        plot.push(Math.sqrt(squares[0]), Math.sqrt(squares[1]));
         if (over || job === JOBS.length) return;
         if (walked > 0.05) {
           joules -= (robot.watts + COMPUTER) * dt;
-          const full = Math.max(Math.abs(knees[0].torque), Math.abs(knees[1].torque)) > KNEE - 1;
-          strained += ((full ? 1 : 0) - strained) * (dt / 3);
           trail.add(spot.copy(com).setZ(0.01), dt);
         }
         if (joules <= 0) {
           robot.powered = false;
           sfx('whoosh');
-          // Knees at their limit most of the time: it stumbled around, and more battery makes that worse.
-          lose(strained > 0.4 ? `It stumbled until it was empty: ${(kg + crateKg).toFixed(0)} kg is too much for the knees.` : `Empty after ${(walked / FULL).toFixed(1)} rounds. It needs more battery.`);
-        } else if (robot.fallen) {
+          lose(`Empty after ${(walked / FULL).toFixed(1)} rounds. It needs more battery.`);
+        } else if (robot.fallen || Math.max(squares[0], squares[1]) > KNEE ** 2) {
+          // The drivers of the knees switch off before the motors burn. Without them it sinks down.
+          for (const knee of knees) knee.enabled = false;
           lose(`${(kg + crateKg).toFixed(0)} kg on its back and belly: too much for the knees.`);
         } else if (walked >= goal - 0.15 && robot.mode === 'stand') {
           took[job++] = kg;
           sfx('ding');
           viz.pop('Delivered', robot.head.pos, 'goal');
-          walked = strained = 0;
+          walked = 0;
           rest = 1;
           joules = kg * JOULES;
           trail.clear();
@@ -165,7 +167,7 @@ export default defineChallenge({
   },
   *solution(s) {
     s.say('A heavy crate and a short way: just enough battery.');
-    yield s.set('battery', 6, 1);
+    yield s.set('battery', 7, 1);
     yield s.wait(0.6);
     yield s.hold('walk', () => s.run.job() === 1);
     s.say('A light crate leaves room for a bigger battery.');
