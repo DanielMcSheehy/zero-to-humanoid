@@ -154,7 +154,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'To compare, both must hear the {x:same satellites}: no roof above the base! In the game, you do the sum for the tractor.',
+      say: 'To compare, both must hear the {x:same satellites}: no roof above the base! In the game, you take the {e:error} off by hand.',
       alt: 'A base station next to a barn. Red lines to some satellites are blocked by the roof. It moves into the open and all lines turn green.',
       seconds: 8, still: 6.4,
       draw(p, t) {
@@ -188,7 +188,8 @@ export default defineLesson({
   ],
   live: {
     formula: 'x = g - e',
+    every: 0.4,
     say: ({ up }) => `From left to right. Near to far, take off {e:${num(up, 1)} m}.`,
   },
-  won: ({ taken, true: real, away }) => `At last the base saw {e:${num(real, 1)} m} of error, and you took off {e:${num(taken, 1)} m} the same way. So the tractor knew its place to ${num(100 * away)} cm, not to two metres.`,
+  won: ({ most, bumps }) => `The dot was up to {e:${num(most, 1)} m} beside the tractor, and the arrow kept turning. You took it off all the way, so both lanes are sown${bumps > 0 ? `. Bumps: ${num(bumps)}.` : ' and no plant was touched.'}`,
 });

@@ -20,7 +20,7 @@ export default defineLesson({
   symbols: {
     d: { name: 'way', color: 'signal', unit: 'm', digits: 2 },
     n: { name: 'turns', color: 'velocity', digits: 2 },
-    r: { name: 'wheel radius', unit: 'cm', digits: 1, times: 100 },
+    r: { name: 'wheel radius', unit: 'cm', times: 100 },
   },
   steps: [
     {
@@ -112,7 +112,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So robots look for a {goal:known mark} now and then and start the count afresh. In the game there is none, only your own thinking.',
+      say: 'So robots look for a {goal:known mark} now and then and start the count afresh. In the game one flag stands just before the ice.',
       alt: 'A rover and its blue ghost drive apart. The rover sees a flag at a known place, and the ghost jumps back onto it.',
       seconds: 8, still: 5.2,
       draw(p, t) {
@@ -130,7 +130,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'd = n * 2 pi r',
-    say: ({ choosing }) => (choosing ? 'So much road the wheels have counted.' : ''),
+    say: ({ need, left }) => (left ? `The green hatch is {d:${num(need, 2)} m} from the start.` : 'All four balls are in.'),
   },
-  won: ({ asked, slipped, far }) => `You stopped the last robot at {n:${num(asked, 1)} turns}: ${num(slipped, 1)} of them had only spun on the ice. The count kept that error, so you added the {n:${num(far, 1)} turns} that were still ahead.`,
+  won: ({ slip, resets, time }) => `Four balls in ${num(time)} s. ${resets > 0 ? 'The count had slipped, and the flag set it right.' : `Ghost and robot were never more than ${num(Math.max(0.1, slip * 100), 1)} cm apart at a hatch.`} Fast where the wheels grip, gentle where they slip: so {n:turns} stay a true {d:way}.`,
 });

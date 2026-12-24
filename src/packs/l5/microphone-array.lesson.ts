@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So a robot can turn to whoever speaks. In the game, three ears hear one chirp. Which of the eight boxes was it?',
+      say: 'So a robot can turn to whoever speaks. In the game, three ears hear one chirp. Which box was it?',
       alt: 'A robot stands between two smaller robots. Whoever speaks sends out rings, and the robot in the middle turns its face to them.',
       seconds: 8, still: 2.6,
       draw(p, t) {
@@ -164,5 +164,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 's = c * t' },
-  won: ({ s, t, side, rear, turned }) => `${side === 0 ? 'At last left and right heard it together' : `At last the ${side > 0 ? 'left' : 'right'} ear was first by {t:${num(t * 1000, 2)} ms}, {s:${num(s * 100)} cm} of 20`}, and the rear ear came ${rear < -0.1 ? 'first' : rear > 0.1 ? 'last' : 'in between'}. Only the box at ${num(Math.abs(turned))}°${turned === 0 || Math.abs(turned) === 180 ? '' : ` to the ${turned > 0 ? 'right' : 'left'}`} fits.`,
+  won: ({ s, t, side, rear, misses }) => `${side === 0 ? 'At last left and right heard it together' : `At last the ${side > 0 ? 'left' : 'right'} ear was first by {t:${num(t * 1000, 2)} ms}, {s:${num(s * 100)} cm} of 20`}, and the rear ear came ${rear < -0.1 ? 'first' : rear > 0.1 ? 'last' : 'in between'}. Only one box fits that.${misses > 0 ? '' : ' Five of five!'}`,
 });
