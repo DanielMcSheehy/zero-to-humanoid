@@ -73,7 +73,7 @@ function platform({ deck, bars = false, more }: Look, pose: (t: number, n: Numbe
           lay(rods[i], tip, FEET[i]);
         });
         rows.forEach(({ frame, now: bar, end, x }, i) => {
-          const share = (legs[i] - SHORT) / (LONG - SHORT), full = share > 0.99;
+          const share = (legs[i] - SHORT) / (LONG - SHORT), full = share > 0.97;
           frame.set(low.set(x, 0.3, 0.1), high.set(x, 0.3, 0.36));
           bar.set(low, high.set(x, 0.3, 0.1 + 0.26 * Math.min(1, Math.max(0.03, share))));
           end.set(low, high);
@@ -88,7 +88,7 @@ function platform({ deck, bars = false, more }: Look, pose: (t: number, n: Numbe
 const cm = (m: number) => `${num(100 * m)} cm`;
 const WAYS = ['left and right', 'to you and away', 'up and down', 'nod', 'tilt', 'twist'];
 const SIZE = [0.08, 0.08, 0.06, 13 * DEG, 13 * DEG, 25 * DEG];
-const WANT = 17 * DEG; // the tilt of the last step: too much for a high platform
+const WANT = 22 * DEG; // the tilt of the last step: too much for a high platform
 
 export default defineLesson({
   symbols: {
@@ -194,7 +194,7 @@ export default defineLesson({
       scene: platform({
         deck: 'mint', bars: true,
         more({ viz }) {
-          const label = viz.label('', 'danger'), at = new Vector3(0.08, 0, 0.6);
+          const label = viz.label('', 'danger'), at = new Vector3(0.1, 0, 0.6);
           label.at(at);
           return (t) => {
             const low = t > 6.2;
@@ -204,8 +204,8 @@ export default defineLesson({
           };
         },
       }, (t) => {
-        const up = 0.075 * ease(t, 0.3, 1.8) * (1 - ease(t, 5.2, 6.2)), want = WANT * ease(t, 2, 4) * (1 - ease(t, 9.2, 10));
-        const shift = 0.05 * ease(t, 0.3, 1.8) * (1 - ease(t, 9.2, 10)), pose = (tilt: number): Pose => [shift, 0, HOME + up, 0, tilt, 0];
+        const up = 0.07 * ease(t, 0.3, 1.8) * (1 - ease(t, 5.2, 6.2)), want = WANT * ease(t, 2, 4) * (1 - ease(t, 9.2, 10));
+        const shift = 0.11 * ease(t, 0.3, 1.8) * (1 - ease(t, 9.2, 10)), pose = (tilt: number): Pose => [shift, 0, HOME + up, 0, tilt, 0];
         let tilt = want;
         while (tilt > 0 && Math.max(...legsOf(pose(tilt))) > LONG) tilt -= 0.1 * DEG;
         return pose(Math.max(0, tilt) + 0.15 * DEG * swing(t, 0.2) * (t > 4 && t < 5.2 ? 1 : 0));
