@@ -137,6 +137,17 @@ export default defineChallenge({
         held = second(inside);
         return held >= 1 ? 1 : 0.5 + 0.49 * held;
       },
+      live(n) {
+        const twisted = tied !== 'drum', r = STRING[tied], angle = Math.max(0, rotor.pos), left = (w: number) => Math.sqrt(LENGTH ** 2 - Math.min(w, 0.95 * LENGTH) ** 2);
+        n.L = LENGTH;
+        n.w = twisted ? Math.min(angle * r, 0.95 * LENGTH) : 0;
+        n.x = LENGTH - left(n.w);
+        n.twisted = twisted ? 1 : 0;
+        n.step = left(n.w) - left(n.w + TURN * r);
+        n.turns = angle / TURN;
+        n.thin = tied === 'thin' ? 1 : 0;
+        n.torque = tension * gain;
+      },
       frame() {
         const isDrum = tied === 'drum', r = STRING[tied];
         zone.visible = stage !== 1;
