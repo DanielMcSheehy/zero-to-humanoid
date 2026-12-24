@@ -8,7 +8,9 @@ const PLAY = 7; // degrees the forearm is loose in the plain gears
 const REACH = 0.36, FAR = 0.94, BALLOON = 0.055; // elbow to hand, elbow to balloons, radius
 const AIMS = [-17, -6, 5, 13, 21]; // degrees where a balloon can be
 const POPS = 5; // to do; every miss takes one away
-const HEATING = 1.5; // seconds of light on one spot
+const HEATING = 2; // seconds of light on one spot
+const NOTICE = 2.2; // seconds from the first sight of wind or hammer to the first push
+const TURNS = 0.6; // the share of balloons where the weather turns while the light is on
 const GUST = 11; // N, upwards on the hand
 const BLOW = 150, BEAT = 1.3, FALL = 0.3; // N downwards for a moment, seconds from blow to blow, seconds the hammer falls
 const SKIP = 18; // degrees: a hard blow makes the thin cup skip two teeth
@@ -16,12 +18,12 @@ type Weather = 'wind' | 'blows';
 
 export default defineChallenge({
   hook: 'Wind from below, a hammer from above, and the light must not move.',
-  goal: 'Pop 5 balloons with the light. A miss costs one. Which gearbox for what?',
+  goal: 'Pop 5 balloons with the light. The weather turns, and a miss costs one.',
   why: 'A harmonic drive has no play, so a robot hand stays where the elbow points it. It is also flat and light.',
   hints: [
     'Plain gears have a gap: the wind lifts the hand before the teeth touch again.',
     'The harmonic drive has no gap, but its thin cup skips teeth under a hard blow.',
-    'Wind: harmonic drive. Hammer: plain gears. Then turn the motor until the light hits.',
+    'Wind: harmonic drive. Hammer: plain gears. Change over as soon as the other one comes.',
   ],
   simplified: 'Teeth and hammer are drawn, their pushes are real. The gap is larger than in a good gearbox, and the cup skips at every blow.',
   camera: { from: [0.03, -1.75, 0.75], look: [0.03, 0, 0.47] },
@@ -66,7 +68,7 @@ export default defineChallenge({
     </equality>
     <actuator><position name="motor" joint="motor" kp="3" dampratio="1"/></actuator>`),
 
-  start({ sim, controls, viz, hud, rng, hold, tell, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const motor = sim.joint('motor'), out = sim.joint('out'), arm = sim.joint('arm'), servo = sim.actuator('motor');
     const lamp = sim.site('lamp'), hand = sim.site('hand'), armBody = sim.body('arm'), balloon = sim.body('balloon');
     const tight = sim.equality('tight'), reduce = sim.equality('reduce').address, skin = viz.scene.meshes[sim.geom('balloon').id]!;
@@ -88,28 +90,34 @@ export default defineChallenge({
     const wind = viz.arrow('force', { scale: 0.012, unit: 'N', labelAt: 'tail' }), knock = viz.arrow('force', { scale: 0.0008 }), sign = viz.label('', 'force'), calm = v(0, 0, 0);
     const plot = hud.plot({ label: 'Hand off its aim', unit: '°', min: -2, max: 10, seconds: 6, lines: [{ label: 'loose', color: 'signal' }], goal: [-1, 1] });
     const hub = v(X, -0.05, Z), end = v(0, 0, 0), gust = v(0, 0, 0), strike = v(0, 0, -BLOW), place = v(0, 0, 0), jet = v(0, 0, 1.6), nozzle = v(X + REACH - 0.03, -0.05, 0.06);
-    const lit = hold(HEATING);
-    let turn = 0, blow = 0, wait = 1, warm = 0, told = 0, lost = 0, way = 0, harmonic = false, over = 0, beat = 0, aimed = 0, seen = false;
-    // Nobody knows what comes next, but never three of a kind.
-    let weather: Weather = 'wind', same = 1;
+    let turn = 0, blow = 0, wait = 1, warm = 0, told = 0, lost = 0, way = 0, harmonic = false, over = 0, beat = 0, aimed = 0, seen = false, faced = false, pause = 0, mark = 0, skipped = 0;
+    let weather: Weather = 'wind';
 
     const off = () => arm.pos / DEG - aimed;
     const show = () => {
       place.set(X + FAR * Math.cos(aimed * DEG), -0.05, Z + FAR * Math.sin(aimed * DEG));
       balloon.place(place);
     };
-    /** The next balloon, somewhere else, and what will shake the hand there: after a miss the same again. */
+    /** Both gearboxes let the arm rest at the same place: the plain gears on the lower side of their gap. */
+    const mesh = () => { sim.model.eq_data[reduce] = (harmonic ? 0 : PLAY / 2) * DEG - skipped * DEG; };
+    /** Wind or hammer comes into sight, and a little later it pushes. */
+    const comes = (what: Weather) => {
+      weather = what;
+      pause = NOTICE;
+      faced = false;
+      wait = lost = beat = blow = 0;
+      sfx('pop', 0.6);
+    };
+    const other = (): Weather => (weather === 'wind' ? 'blows' : 'wind');
+    /** The next balloon, somewhere else. After a miss the same weather comes again. */
     const next = (missed = false) => {
-      const was = aimed, other: Weather = weather === 'wind' ? 'blows' : 'wind';
+      const was = aimed;
       while (Math.abs(aimed - was) < 9) aimed = rng.pick(AIMS);
-      const now = !missed && (same >= 2 || rng.next() < 0.5) ? other : weather;
-      same = now === weather ? same + 1 : 1;
-      weather = now;
-      sim.model.eq_data[reduce] = 0;
-      warm = lost = blow = beat = 0;
+      comes(!missed && rng.next() < 0.5 ? other() : weather);
+      mark = rng.next() < TURNS ? rng.range(0.4, 0.7) : Infinity;
+      warm = skipped = 0;
       seen = false;
-      wait = 0.7;
-      lit(false);
+      mesh();
       show();
     };
     const miss = (why: string) => {
@@ -119,45 +127,53 @@ export default defineChallenge({
       over = 1.2;
     };
     aimed = AIMS[0];
+    mark = 0.5;
+    comes('wind');
+    mesh();
     show();
 
     return {
       turn: () => turn,
       weather: () => weather,
       aim: () => aimed,
+      missed: () => over > 0,
       step(dt) {
         if (harmonic !== (controls.gears.value === 'harmonic')) {
           harmonic = !harmonic;
           tight.active = harmonic;
+          mesh();
           sfx('tap');
         }
         // Slider up is always forearm up. Inside the harmonic drive the motor turns the other way round.
         const goal = controls.turns.value * TAU;
         servo.ctrl += MathUtils.clamp(goal - servo.ctrl, -9 * dt, 9 * dt);
         const busy = turn < POPS;
-        if (weather === 'wind' && (wait -= dt) <= 0) {
+        pause -= dt;
+        if (weather === 'wind' && pause <= 0 && (wait -= dt) <= 0) {
           blow = 0.4;
           wait = rng.range(0.85, 1.15);
           sfx('whoosh', 0.15);
         }
-        blow -= dt;
+        if (blow > 0 && (blow -= dt) <= 0 && seen) faced = true;
         gust.z += MathUtils.clamp((blow > 0 ? GUST : 0) - gust.z, -200 * dt, 200 * dt);
         if (busy) way += Math.abs(motor.vel) * dt;
         armBody.push(gust, hand.pos);
-        if (weather === 'blows' && busy) {
+        if (weather === 'blows' && busy && pause <= 0) {
           const before = beat;
           beat += dt;
           const hit = before < FALL && beat >= FALL;
           if (beat >= FALL && beat < FALL + 0.02) armBody.push(strike, hand.pos);
           if (beat >= BEAT) beat = 0;
           if (hit) sfx('thud', 0.5);
+          if (hit && seen) faced = true;
           if (hit && harmonic && over <= 0) {
-            sim.model.eq_data[reduce] = -SKIP * DEG;
+            skipped = SKIP;
+            mesh();
             viz.pop('Two teeth skipped', hub, 'danger');
             miss('The blow bent the thin cup: it skipped two teeth, and the hand hangs lower.');
           }
         }
-        plot.push((arm.pos - out.pos) / DEG + (harmonic ? 0 : PLAY / 2) + sim.model.eq_data[reduce] / DEG);
+        plot.push((arm.pos - out.pos) / DEG + (harmonic ? 0 : PLAY / 2) - skipped);
         told -= dt;
         if (!busy) return;
         if (over > 0) {
@@ -166,12 +182,18 @@ export default defineChallenge({
           if ((over -= dt) <= 0) next(true);
           return;
         }
-        const hit = Math.abs(off()) * DEG < Math.asin(BALLOON / FAR), was = warm;
-        warm = lit(hit);
-        if (hit && was > 0.15) seen = true;
+        const hit = Math.abs(off()) * DEG < Math.asin(BALLOON / FAR);
+        warm = hit ? warm + dt / HEATING : Math.max(0, warm - 1.5 * dt);
+        if (hit && warm > 0.1) seen = true;
         if (seen && !hit && !harmonic && gust.z > 1) {
           lost += dt;
           if (lost > 0.22) return miss('The gap between the teeth let the wind lift the hand.');
+        }
+        // It neither turns nor pops before the hand has stood what is there now.
+        if (!faced) warm = Math.min(warm, 0.98, mark);
+        else if (warm >= mark) {
+          mark = Infinity;
+          comes(other());
         }
         if (warm >= 1) {
           viz.pop('Pop!', balloon.pos, 'goal');
@@ -226,7 +248,7 @@ export default defineChallenge({
           knock.set(end.copy(hand.pos).setZ(hand.pos.z + 0.14), beat >= FALL && beat < FALL + 0.15 ? strike : calm);
         }
         sign.visible = busy;
-        sign.text = blows ? 'hard blows' : 'wind';
+        sign.text = pause > 0 ? (blows ? 'a hammer comes' : 'wind comes') : blows ? 'hard blows' : 'wind';
         sign.at(end.copy(blows ? hammer.position : nozzle).setX(X + REACH + 0.13));
         skin.visible = busy;
         viz.tint('balloon', warm > 0 ? heat(0.4 + 0.6 * warm) : 0x1fae63, 0.25);
@@ -237,14 +259,17 @@ export default defineChallenge({
   *solution(s) {
     const { run } = s;
     s.say('Plain gears have a gap. Each gust throws the light off the balloon.');
-    yield s.set('turns', (run.aim() + 3.5) / 18, 1);
-    yield s.wait(1.6);
-    for (let pops = 1; pops <= 5; pops++) {
-      const wind = run.weather() === 'wind';
-      s.say(wind ? 'Wind: the harmonic drive. Its cup is pressed into the ring on both sides, with no gap.' : 'Hard blows: plain gears. The hammer presses the teeth together, so the gap does no harm.');
-      yield s.set('gears', wind ? 'harmonic' : 'plain');
-      yield s.set('turns', (run.aim() + (wind ? 0 : 3.5)) / 18, 1);
-      yield s.until(() => run.turn() >= pops, 8);
+    yield s.set('turns', run.aim() / 18, 0.8);
+    yield s.until(() => run.missed(), 6);
+    yield s.until(() => !run.missed());
+    for (let pops = 1; pops <= POPS; pops++) {
+      yield s.set('turns', run.aim() / 18, 0.6);
+      while (run.turn() < pops) {
+        const now = run.weather(), wind = now === 'wind';
+        s.say(wind ? 'Wind: the harmonic drive. Its cup is pressed into the ring on both sides, with no gap.' : 'Hard blows: plain gears. The hammer presses the teeth together, so the gap does no harm.');
+        yield s.set('gears', wind ? 'harmonic' : 'plain');
+        yield s.until(() => run.turn() >= pops || run.weather() !== now, 10);
+      }
     }
   },
 });

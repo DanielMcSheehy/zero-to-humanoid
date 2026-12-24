@@ -8,7 +8,7 @@ const M = 0.1 / RING; // metres of radius per tooth
 const STALL = 5, FREE = 16; // the motor: N·m at standstill, rad/s without a load
 const LEG = 0.36, BAG = 3.2; // knee to foot in metres, the sandbag in kg
 const LIFT = 80; // degrees, where the bag must stay
-const JOBS = 5; // to do; every miss takes one away
+const JOBS = 6, COST = 2; // to do, and what a miss takes away: more than a coin flip can win back
 type Job = 'bag' | 'ball';
 const TEE = 42; // degrees of the knee when the foot meets the ball
 const BALL = 0.055, GOAL = 0.53, BAR = 0.46; // radius of the ball, x of the goal and height of its bar
@@ -19,7 +19,7 @@ tee.z += (BALL + 0.034) * Math.sin(TEE * DEG);
 
 export default defineChallenge({
   hook: 'Three gears orbit a fourth, inside a ring. Who may turn?',
-  goal: 'Lift bags into the green, kick balls into the goal. 5 jobs, a miss costs one.',
+  goal: 'Lift bags into the green, kick balls into the goal. 6 jobs, a miss costs two.',
   why: 'Three planets share the load, so a gearbox as small as a cup can carry a knee. In most joints the ring is bolted down.',
   hints: [
     'The motor turns the small gear in the middle. The leg hangs on the three planets.',
@@ -136,8 +136,9 @@ export default defineChallenge({
       job = 'rest';
     }
     function miss(why: string): void {
-      tell(turn > 0 ? `${why} One job less.` : why);
-      turn = Math.max(0, turn - 1);
+      const lost = Math.min(turn, COST);
+      tell(lost > 0 ? `${why} ${lost === 1 ? 'One job' : 'Two jobs'} less.` : why);
+      turn -= lost;
       filled = 0;
       held(false);
       sfx('fail', 0.4);
@@ -241,7 +242,7 @@ export default defineChallenge({
     s.say('The ring is free, so the motor only spins the ring.');
     yield s.hold('motor', 1.4);
     const { run } = s;
-    for (let jobs = 1; jobs <= 5; jobs++) {
+    for (let jobs = 1; jobs <= JOBS; jobs++) {
       yield s.until(() => run.job() !== 'rest');
       if (run.job() === 'bag') {
         s.say('Heavy: hold the ring. The planets must walk around it and take the leg along.');
