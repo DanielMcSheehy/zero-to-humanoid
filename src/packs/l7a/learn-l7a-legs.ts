@@ -45,7 +45,7 @@ export function walker(p: Pen, x: number, feet: readonly [P, P], mood: Mood = 'c
 export const DOG = { x: 0.19, y: 0.13, hip: 0.32, h: 0.283 } as const;
 
 /** The robot dog from its right side, in metres, looking to the right. `feet` are seen from the middle of the body, in the order of DOG. */
-export function dog(p: Pen, x: number, feet: readonly P[], fills: readonly Paint[], mood: Mood = 'calm', ball = true): void {
+export function dog(p: Pen, x: number, feet: readonly P[], fills: readonly Paint[], mood: Mood = 'calm'): void {
   const thick = 0.008, limb = (i: number) => {
     const hip: P = [x + (i < 2 ? DOG.x : -DOG.x) + (i % 2 ? 0 : 0.035), DOG.hip], foot: P = [x + feet[i][0] + (i % 2 ? 0 : 0.035), feet[i][1] + 0.022];
     leg(p, hip, foot, 0.2, { width: 0.042, bend: -1, fill: fills[i] });
@@ -60,9 +60,17 @@ export function dog(p: Pen, x: number, feet: readonly P[], fills: readonly Paint
   p.bar([x + 0.2, DOG.hip + 0.04], [x + 0.25, DOG.hip + 0.09], 0.05, { fill: 'graphite', thick });
   p.box(x + 0.28, DOG.hip + 0.12, 0.17, 0.12, { fill: 'shell', round: 0.03, thick });
   face(p, x + 0.29, DOG.hip + 0.12, 0.12, mood, 0.4);
-  if (!ball) return;
-  p.box(x - 0.02, DOG.hip + 0.075, 0.2, 0.012, { fill: 'mint', round: 0.005, thick: 0.004 });
-  p.disc(x - 0.02, DOG.hip + 0.115, 0.034, { fill: 'brass', thick });
+}
+
+/** The goose of the game from its right side, in metres. `flap` from -1 to 1 moves its wing. */
+export function goose(p: Pen, x: number, y: number, flap: number): void {
+  const thick = 0.006, body = Array.from({ length: 20 }, (_, i): P => [x + 0.09 * Math.cos((i * TAU) / 20), y + 0.048 * Math.sin((i * TAU) / 20)]);
+  p.bar([x + 0.06, y + 0.015], [x + 0.088, y + 0.12], 0.032, { fill: 'shell', thick });
+  p.shape(body, { fill: 'shell', thick });
+  p.shape([[x + 0.1, y + 0.14], [x + 0.145, y + 0.126], [x + 0.1, y + 0.118]], { fill: 'brass', thick: 0.003 });
+  p.disc(x + 0.09, y + 0.13, 0.027, { fill: 'shell', thick });
+  p.disc(x + 0.097, y + 0.137, 0.006, { fill: 'ink', thick: 0 });
+  p.shape([[x + 0.04, y + 0.01], [x - 0.05, y + 0.01], [x - 0.075, y + 0.01 + 0.1 * flap]], { fill: 'steel', thick, round: 0.01 });
 }
 
 /** Feet of a trot, seen from the middle of the body. `phase` counts steps: in even ones front left and rear right swing. */

@@ -43,6 +43,7 @@ function joules(p: Pen, x: number, y: number, w: number, E: number, color: 'ener
 const BEFORE = 21; // J of the hop before the landing in the third step
 const LOW = KEPT * BEFORE; // J that the spring holds then
 const FIRST = airtime(height(LOW, PUSHED)); // the hop before is drawn as high as it can get with a push
+const SKIPPED = 5; // the landing of the last step at which nobody pushes
 const GOOD = (when: number) => when >= FIRST && when < FIRST + STANCE;
 
 export default defineLesson({
@@ -125,28 +126,28 @@ export default defineLesson({
       },
     },
     {
-      say: 'Each landing hands back {E:64 %} of the hop, each push adds the same 10 J. In the game, listen for the landings.',
-      alt: 'Pink bars for the spring grow from landing to landing. An orange block of the same size is added on top of each. The total comes closer and closer to a limit.',
+      say: 'Each landing hands back {E:64 %} of the hop, each push adds the same 10 J. In the game, choose at every landing: push or not?',
+      alt: 'Pink bars for the spring grow from landing to landing. An orange block of the same size is added on top of each. The total comes closer to a limit. Without a push, the last hop is lower.',
       seconds: 10,
       still: 8.8,
       numbers: (_, t) => {
         let A = PUSHED;
-        for (let i = 0; i < Math.floor(Math.min(t, 9.9) / 1.6); i++) A = KEPT * A + PUSHED;
+        for (let i = 1; i <= Math.floor(Math.min(t, 9.5) / 1.6); i++) A = KEPT * A + (i === SKIPPED ? 0 : PUSHED);
         return { A, E: KEPT * A };
       },
       formula: 'E = 0.64 * A',
       twice: 'Twice the {W:push} each time: in the end, hops with twice the {A:energy}.',
       draw(p, t) {
-        const now = Math.floor(Math.min(t, 9.9) / 1.6), k = Math.min(t, 9.9) / 1.6 - now, floor = -4, scale = 0.24;
+        const now = Math.floor(Math.min(t, 9.5) / 1.6), k = Math.min(t, 9.5) / 1.6 - now, floor = -4, scale = 0.24;
         p.floor(floor);
         const limit = floor + (PUSHED / (1 - KEPT)) * scale;
         p.line([[-5.6, limit], [5.6, limit]], 'signal', { width: 0.07, dash: true });
         p.label('loses as much as you push', 0, limit, 'signal', 'up');
         let A = 0;
         for (let i = 0; i <= now; i++) {
-          const E = KEPT * A, x = -4.8 + i * 1.7, grown = i === now ? ease(k, 0, 0.35) : 1, pushed = i === now ? ease(k, 0.4, 0.75) : 1;
+          const E = KEPT * A, x = -4.8 + i * 1.7, grown = i === now ? ease(k, 0, 0.35) : 1, pushed = i === SKIPPED ? 0 : i === now ? ease(k, 0.4, 0.75) : 1;
           const y = joules(p, x, floor, 1.35, E * grown, 'energy', scale), top = joules(p, x, y, 1.35, PUSHED * pushed, 'force', scale);
-          if (i === now && k > 0.8) p.label(`hop ${i + 1}: ${num(E + PUSHED)} J`, x, top, 'signal', 'up');
+          if (i === now && k > (i === SKIPPED ? 0.4 : 0.8)) p.label(i === SKIPPED ? `no push: ${num(E)} J` : `hop ${i + 1}: ${num(E + PUSHED)} J`, x, top, 'signal', 'up');
           if (i > 0 && i === now && grown < 1) p.line([[x - 1.7, floor + A * scale], [x, floor + E * scale]], 'energy', { width: 0.07, dash: true });
           A = E + PUSHED;
         }
@@ -155,7 +156,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'A = E + W',
-    say: ({ need, left }) => (left ? `This bell needs a hop of about {A:${num(need)} J}.` : 'Both bells have rung.'),
+    say: ({ need, left }) => (left ? `This bell needs a hop of about {A:${num(need)} J}.` : 'All bells have rung.'),
   },
   won: ({ E, W, high }) => `The last push gave only {W:${num(W)} J}. The other {E:${num(E)} J} came back from the landing before. Together they took you {A:${num(high)} cm} high.`,
 });

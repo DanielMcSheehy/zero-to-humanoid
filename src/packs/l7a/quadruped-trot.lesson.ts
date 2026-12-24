@@ -1,10 +1,9 @@
-import { axes, defineLesson, ease, face, mix, num, track } from '@lesson';
+import { axes, defineLesson, ease, face, mix, num } from '@lesson';
 import type { P, Paint, Pen } from '@lesson';
-import { DOG, dog, trotting, weight } from './learn-l7a-legs.ts';
+import { DOG, dog, goose, trotting, weight } from './learn-l7a-legs.ts';
 
-const WEIGHT = 12.6 * 9.81; // N, dog and tray
+const WEIGHT = 12.5 * 9.81; // N
 const OMEGA = Math.sqrt(9.81 / DOG.h); // how fast it tips, 1/s
-const SPEED = 0.5; // m/s
 /** Legs that swing together have the same colour. */
 const PAIRS: readonly Paint[] = ['sky', 'rose', 'rose', 'sky'];
 const M = 19; // units for one metre, seen from above
@@ -36,9 +35,6 @@ export default defineLesson({
     T: { name: 'tipping torque', color: 'torque', unit: 'N·m', digits: 1 },
     W: { name: 'weight', unit: 'N' },
     d: { name: 'distance', color: 'signal', unit: 'cm', times: 100, digits: 1 },
-    L: { name: 'step length', color: 'signal', unit: 'cm', times: 100 },
-    v: { name: 'speed', color: 'velocity', unit: 'm/s', digits: 1 },
-    f: { name: 'steps per second', unit: '/s', digits: 1 },
   },
   steps: [
     {
@@ -109,33 +105,43 @@ export default defineLesson({
       },
     },
     {
-      say: 'At the same speed, slower steps are {L:longer} steps. In the game, keep the ball up, and count your steps on the way back.',
-      alt: 'Two dogs run equally fast. The upper one makes many short steps, the lower one half as many, each twice as long.',
-      seconds: 9,
-      still: 8.4,
-      numbers: (_, t) => {
-        const f = t < 4.5 ? 5 : 2.5;
-        return { v: SPEED, f, L: SPEED / f };
-      },
-      formula: 'L = v / f',
-      twice: 'Half as many {f:steps per second}: each one is twice as {L:long}.',
-      draw(p, t, { f }) {
-        for (const [y, rate, from] of [[0.6, 5, 0], [-4.1, 2.5, 4.5]] as const) {
-          const way = track(t, [[from + 0.2, 0], [from + 3.4, 1.2]]), step = SPEED / rate, size = 5.7, X = -3.9, done = way / step, on = rate === f;
-          p.fade(on || t > from ? 1 : 0.35, () => {
-            p.box(0, y - 0.22, 11.4, 0.44, { fill: 'mint', round: 0.15 });
-            for (let i = 1; i <= Math.round(1.2 / step); i++) if (done >= i - 0.01) p.box(X + i * step * size, y - 0.2, 0.17, 0.5, { fill: 'signal', round: 0.06, thick: 0 });
-            p.at(X + way * size, y, { scale: size }, () => dog(p, 0, way > 0 && way < 1.2 ? trotting(done, step, 0.04) : trotting(0, 0, 0), PAIRS, 'happy'));
-            p.label(`${num(Math.round(done))} steps`, -4.6, y + 3.1, 'signal', 'up');
-          });
-          if (done > 1.2 && way < 1.2) p.arrow(X + way * size + 0.9, y + 3.3, 1.8, 0, 'velocity', { width: 0.26 });
-        }
+      say: 'The dog {velocity:runs} after its weight. That is how you steer. In the game a goose lands on it: watch where the weight goes!',
+      alt: 'A trotting dog shifts its body ahead of its feet and starts to run. It shifts back and stays. Then a goose lands on its shoulders, the weight moves ahead, and it runs again.',
+      seconds: 10,
+      still: 8.6,
+      draw(p, t) {
+        const size = 12, floor = -3.4, X = -0.4, body = 0.05 * (ease(t, 1, 1.6) - ease(t, 3.4, 4)), land = 6.4, load = ease(t, land, land + 1), share = (3 / 15.6) * load;
+        const lead = body + share * 0.21, way = (ran(t)) % 1.2, phase = t / 0.6, gait = trotting(phase, 0.04 + 0.7 * lead).map(([x, y]): P => [x - body, y]);
+        p.floor(floor);
+        p.bleed(() => { for (let i = -3; i < 7; i++) p.box((i * 0.3 - (way % 0.3)) * size, floor - 0.14, 1, 0.12, { fill: 'white', thick: 0, round: 0.05 }); });
+        const mark = Array.from({ length: 25 }, (_, i): P => [X + 0.5 * Math.cos((i * Math.PI) / 12), floor + 0.13 * Math.sin((i * Math.PI) / 12)]), ok = lead < 0.012;
+        p.line(mark, ok ? 'goal' : 'danger', { width: 0.13 });
+        p.at(X, floor, { scale: size }, () => {
+          const k = ease(t, land - 1.6, land), far = 1 - k;
+          dog(p, body, gait, PAIRS, t > land + 0.4 ? 'worried' : 'calm');
+          if (k > 0) goose(p, body + 0.09 + 0.2 * far, DOG.hip + 0.115 + 0.08 * far, k < 1 || load < 1 ? Math.sin(t * 22) : -0.35);
+          p.line([[body + share * 0.21, 0], [body + share * 0.21, DOG.h]], ok ? 'goal' : 'danger', { width: 0.01, dash: true });
+          weight(p, body + share * 0.21, DOG.h, 0.036);
+        });
+        if (lead > 0.012) p.arrow(X + 4.6, floor + 3.2, 28 * lead, 0, 'velocity', { width: 0.34 });
+        p.label(ok ? 'above the ring: it stays' : t < 4 ? 'body ahead: it runs' : 'goose ahead: it runs', X, floor - 0.4, ok ? 'goal' : 'danger', 'down');
       },
     },
   ],
   live: {
     formula: 'T = W * d',
-    say: ({ L }) => `At this beat, each step is {L:${num(100 * L)} cm} long.`,
+    every: 0.3,
+    say: ({ pair, ahead }) => {
+      if (pair === 0) return 'Four feet on the floor: nothing tips.';
+      if (pair < 3) return 'The line runs far from the weight.';
+      return Math.abs(ahead) < 1.5 ? 'Weight {goal:on the ring}: it stays.' : `Weight ${num(Math.abs(ahead))} cm {danger:${ahead > 0 ? 'ahead' : 'behind'}}: it runs to the ${ahead > 0 ? 'right' : 'left'}.`;
+    },
   },
-  won: ({ d, L, used }) => `Your weight stayed about {d:${num(100 * d, 1)} cm} from the line, so it hardly tipped. And steps of {L:${num(100 * L)} cm} brought you back in ${num(used)}.`,
+  won: ({ moved, mean }) => `The goose moved your weight by {d:${num(100 * moved)} cm}. You shifted the body against it, so the line ran only {d:${num(100 * mean, 1)} cm} from the weight on average.`,
 });
+
+/** How far the dog of the last step has run after `t` seconds, for the floor that passes below it. */
+function ran(t: number): number {
+  const first = Math.max(0, Math.min(t, 3.8) - 1.3) * 0.5, second = Math.max(0, t - 6.9) * 0.45;
+  return first + second;
+}
