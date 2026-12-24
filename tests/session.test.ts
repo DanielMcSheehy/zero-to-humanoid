@@ -63,6 +63,28 @@ describe('controls', () => {
     expect(seen.map((s) => s.tap)).toEqual([false, true, false, false, true, false]);
   });
 
+  test.each([['hold', true, false], ['pad', { x: 0.5, y: 0 }, { x: 0, y: 0 }], ['stick', 0.5, 0]] as const)('a press of %s between two physics steps still counts, for exactly one step', (name, pressed, free) => {
+    const seen: unknown[] = [];
+    const { controls: specs } = buttons().challenge;
+    const session = play(defineChallenge({ ...words, mjcf: bench(''), controls: specs, start: ({ controls: c }) => ({ step: () => void seen.push(structuredClone(c[name].value)), progress: () => 0 }), * solution() {} }));
+    const { controls } = session;
+    controls.set(name, pressed);
+    controls.set(name, free);
+    steps(session, 2);
+    expect(seen.splice(0)).toEqual([pressed, free]);
+    controls.set(name, pressed);
+    controls.set(name, free);
+    controls.set(name, pressed); // pressed again: the release before it is over
+    steps(session, 2);
+    controls.set(name, free); // seen before: over at once
+    session.step();
+    expect(seen.splice(0)).toEqual([pressed, pressed, free]);
+    controls.set(name, pressed);
+    controls.set(name, free);
+    controls.releaseAll();
+    session.step();
+    expect(seen).toEqual([free]);
+  });
   test('a disabled control ignores presses but can be let go', () => {
     const { challenge } = buttons(false);
     const { controls } = play(challenge);
