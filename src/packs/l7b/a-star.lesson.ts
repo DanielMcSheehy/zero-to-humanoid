@@ -162,5 +162,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'f = g + w * d', every: 0.3, say: ({ d, looked }) => (d > 0 || looked === 0 ? '{f:Lowest total} first.' : 'At the goal nothing is left to guess.') },
-  won: ({ looked, all, price }) => `In mud you guessed {w:${num(price, 1)}} per cell and looked at ${num(looked)} cells. With no guess it would have been ${num(all)}. And the guess was low enough to keep the cheap way.`,
+  won: ({ looked, all, price }) => `On gravel you guessed {w:${num(price, 1)}} per cell and looked at ${num(looked)} cells. With no guess it would have been ${num(all)}. And the guess was low enough to keep the cheap way.`,
 });
