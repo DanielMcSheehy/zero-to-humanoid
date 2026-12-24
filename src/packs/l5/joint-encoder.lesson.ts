@@ -163,7 +163,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'a = n * s',
-    say: ({ homed }) => (homed ? 'Counted from the {goal:index mark}.' : 'Counted from {danger:wherever it woke up}.'),
+    say: () => 'True only if the {n:count} began at the {goal:index mark}.',
   },
-  won: ({ s, slots, last }) => `With ${num(slots)} slots one step is {s:${num(s, 1)}°}. After the power cut you found zero again, and ${num(last / s)} steps later stood the last gem.`,
+  won: ({ s, last, blinks }) => `The power blinked ${num(blinks)} times, and each time the {n:count} began again at 0. You went back to the {goal:index mark}: from there, {n:${num(last / s)}} steps of {s:${num(s, 1)}°} led to the last gem.`,
 });

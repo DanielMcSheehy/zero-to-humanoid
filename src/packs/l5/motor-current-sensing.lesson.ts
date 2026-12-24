@@ -154,7 +154,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'I = I_0 + b * F',
-    say: ({ boards }) => (boards ? 'This much in wood. In air only {I_0:the first part}.' : 'All lids are open.'),
+    say: ({ boards }) => (boards ? `{I:Now:} a lid with ${boards === 1 ? 'one board' : 'two boards'}.` : 'All lids are open.'),
   },
-  won: ({ I_0, wood }) => `The old drill never went below {I_0:${num(I_0, 1)} A}, not even in the air. You let go when it fell from {I:${num(wood, 1)} A}: the drop told you, not the number.`,
+  won: ({ old, wood }) => `The old drill never went below {I_0:${num(old, 1)} A}, not even in the air. You let go when it fell from {I:${num(wood, 1)} A}: the drop told you, not the number.`,
 });
