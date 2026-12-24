@@ -4,7 +4,7 @@ import { follow, gear, rack } from './l3a-gears-parts.ts';
 
 const TAU = 2 * Math.PI;
 /** The two gears: metres per turn, and teeth. The rail fits both: 2.5 cm per tooth. */
-const PINIONS = { big: { turn: 0.5, teeth: 20 }, small: { turn: 0.2, teeth: 8 } } as const;
+const PINIONS = { big: { turn: 0.5, teeth: 20 }, small: { turn: 0.25, teeth: 10 } } as const;
 type Size = keyof typeof PINIONS;
 const EACH = 3; // balls to catch in calm air, and in the wind
 const CALM = { near: 0.32, far: 0.36, wait: 1.7 }, WINDY = { near: 0.1, far: 0.2, wait: 3 }; // where balls drop, on either side, and after how long
@@ -63,7 +63,7 @@ export default defineChallenge({
     const robot = sim.body('robot'), wheel = sim.body('pinion'), hopper = sim.body('hopper'), ball = sim.body('ball');
     const rail = viz.add(rack(1.04, PINIONS.big.turn / PINIONS.big.teeth, 0.03, 'steel'));
     rail.position.set(0, FRONT, RAIL);
-    const gears = { big: viz.add(gear(20, PINIONS.big.turn / TAU, 0.03, 'player', 5)), small: viz.add(gear(8, PINIONS.small.turn / TAU, 0.03, 'player', 0)) };
+    const gears = { big: viz.add(gear(20, PINIONS.big.turn / TAU, 0.03, 'player', 5)), small: viz.add(gear(10, PINIONS.small.turn / TAU, 0.03, 'player', 0)) };
     const face = viz.face(robot, v(0, -0.033, 0.215), 0.06);
     const zone = viz.zone('box', v(0.035, 0.05, 0.16), v(0, 0, 0.72));
     const rule = viz.label('', 'signal'), gust = viz.arrow('force', { scale: 0.012, unit: 'N' }), weather = viz.label('', 'signal');
@@ -155,7 +155,7 @@ export default defineChallenge({
         zone.pos.x = x;
         zone.visible = !done() && pause < 1;
         spot.set(robot.pos.x + (robot.pos.x > 0 ? -0.33 : 0.33), FRONT, 0.25);
-        rule.text = size === 'big' ? '1 turn = 50 cm' : '1 turn = 20 cm';
+        rule.text = size === 'big' ? '1 turn = 50 cm' : '1 turn = 25 cm';
         rule.at(spot);
         spot.set(robot.pos.x, FRONT, 0.33);
         gust.set(spot, wind.set(blow, 0, 0));
