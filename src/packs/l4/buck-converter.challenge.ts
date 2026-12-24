@@ -59,7 +59,7 @@ export default defineChallenge({
       </body>
     </worldbody>
     <tendon><spatial width=".004" material="graphite"><site site="reel"/><site site="hook"/></spatial></tendon>
-    <actuator><position name="lever" joint="lever" kp="6" dampratio="1"/></actuator>`),
+    <actuator><position name="lever" joint="lever" kp="40" dampratio="1"/></actuator>`),
 
   start({ sim, controls, viz, hud, tell, sfx, hold }) {
     const { resistor, on } = controls;
@@ -87,7 +87,7 @@ export default defineChallenge({
       step(dt) {
         arm.ctrl = on.value ? 0 : OPEN;
         const before = closed;
-        closed = lever.pos < 0.12;
+        closed = lever.pos < OPEN / 2; // halfway, so that it closes and opens equally late: the share of time is the one of the finger
         if (closed && !before) {
           sfx('tap', 0.4);
           if (tap > 0) rhythm = tap / (tap + pause);
