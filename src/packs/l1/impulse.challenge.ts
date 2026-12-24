@@ -151,6 +151,7 @@ export default defineChallenge({
         n.J = took;
         n.F = stopping > 0 ? took / stopping : 0;
         n.peak = peak;
+        return stopping > 0 ? undefined : { unknown: ['F', 't', 'J'] }; // nothing has been caught yet
       },
       frame() {
         const { pos, vel } = eggBody;

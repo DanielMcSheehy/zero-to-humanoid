@@ -146,7 +146,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Your phone focuses with one of these. In the game, find the {x:place} of the lens where all the light meets on the chip.',
+      say: 'Your phone focuses with one of these. In the game, find the {x:place} where all the light meets on the chip, and mind the springs.',
       alt: 'Light from a lamp on a robot goes through a lens to a camera chip. As the lens moves, the light meets before, on or behind the chip, and the photo turns from blurred to sharp.',
       seconds: 8,
       still: 4,
@@ -176,7 +176,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'F = K * I',
-    say: ({ x }) => `The springs let the lens move {x:${num(x * 1000)} mm}.`,
+    say: ({ x, k }) => `Springs of {k:${num(k / 1000, 2)} N/mm} hold it at {x:${num(x * 1000)} mm}.`,
   },
-  won: ({ far, near }) => `Far robot: {I:${num(far, 2)} A} pulled the lens to the chip. Near robot: {I:${num(near, 2)} A} pushed it away. Each ampere is worth {F:5 N}, and against the springs 18.5 mm.`,
+  won: ({ most }) => `With the soft springs {I:1 A} moved the lens {x:18.5 mm}, with the second pair only {x:11.1 mm}. So you went up to {I:${num(most, 2)} A} to keep the film sharp.`,
 });
