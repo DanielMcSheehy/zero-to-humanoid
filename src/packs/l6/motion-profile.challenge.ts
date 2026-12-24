@@ -5,9 +5,9 @@ const FROM = -0.65, TO = 0.65, WAY = TO - FROM; // metres along the track
 const DECK = 0.17; // height of the tray
 /** What to carry, in order. `limit` is the longest time in seconds that the trip may take. */
 const LOADS = [
-  { name: 'jar', limit: 1.5, up: 0.09 },
-  { name: 'tower', limit: 1.8, up: 0.15 },
-  { name: 'dish', limit: 2.1, up: 0.012 },
+  { name: 'jar', limit: 1.4, up: 0.09 },
+  { name: 'tower', limit: 1.7, up: 0.15 },
+  { name: 'dish', limit: 1.8, up: 0.012 },
 ] as const;
 const PEAS = 3, PEA = 0.016;
 // The board behind the track: time runs to the right, speed runs up.
@@ -23,9 +23,9 @@ const rim = Array.from({ length: 16 }, (_, i) => {
 
 export default defineChallenge({
   hook: 'This waiter robot starts and stops like a hammer.',
-  goal: 'Deliver all three loads in time. Nothing may fall.',
+  goal: 'Deliver all three loads in time. If one falls, you go back one.',
   why: 'Robot arms and lifts ramp their speed up and down, so that nothing shakes, spills or wears out.',
-  hints: ['A steep line is a hard push. A flat ramp is a gentle one.', 'Drag the yellow corner to the right for a longer ramp. Too late? Raise it.', 'Corner at about 0.5 s and 1.5 m/s, then 0.8 s and 1.4 m/s, then 0.85 s and 1.1 m/s.'],
+  hints: ['A steep line is a hard push. A flat ramp is a gentle one.', 'Drag the yellow corner to the right for a longer ramp. Too late? Raise it.', 'Corner at about 0.45 s and 1.6 m/s, then 0.75 s and 1.45 m/s, then 0.7 s and 1.25 m/s.'],
   camera: { from: [0, -2.1, 0.95], look: [0, 0, 0.4] },
   mat: { size: [1.9, 1.1] },
   controls: {
@@ -66,7 +66,7 @@ export default defineChallenge({
         <geom class="solid" type="cylinder" size=".02 .001" pos="0 0 .001" mass=".01" friction=".3" material="sky"/>
         ${rim}
       </body>
-      ${Array.from({ length: PEAS }, (_, i) => `<body name="pea${i}" pos="${0.3 + 0.019 * Math.cos(i * 2.094)} ${-0.3 + 0.019 * Math.sin(i * 2.094)} .034"><freejoint/><geom class="solid" type="sphere" size="${PEA}" mass=".02" friction=".3 .005 .0003" material="mint"/></body>`).join('')}
+      ${Array.from({ length: PEAS }, (_, i) => `<body name="pea${i}" pos="${0.3 + 0.019 * Math.cos(i * 2.094)} ${-0.3 + 0.019 * Math.sin(i * 2.094)} .034"><freejoint/><geom class="solid" type="sphere" size="${PEA}" mass=".02" condim="6" friction=".3 .005 .0012" material="mint"/></body>`).join('')}
     </worldbody>
     <actuator><position name="cart" joint="cart" kp="40000" dampratio="1"/></actuator>`),
 
@@ -155,7 +155,7 @@ export default defineChallenge({
           fell = true;
           sfx('thud');
           viz.pop('Oh no!', at.copy(cart.pos).setZ(0.42), 'danger');
-          tell(t < ramp + 0.35 ? 'It fell at the start: the ramp up is too steep.' : 'It fell while braking: the ramp down is too steep.');
+          tell(`${t < ramp + 0.35 ? 'It fell at the start: the ramp up is too steep.' : 'It fell while braking: the ramp down is too steep.'}${turn > 0 ? ' One load back.' : ''}`);
         }
         if (phase === 'run' && t > trip) {
           phase = 'judge';
@@ -169,7 +169,7 @@ export default defineChallenge({
           pushes[turn] = top / ramp;
           turn++;
           if (turn < LOADS.length) tell(turn === 1 ? 'Next: a tall tower. It tips more easily.' : 'Next: loose peas in a flat dish. Very gentle now.');
-        }
+        } else if (fell && turn > 0) turn--; // late costs only time, a fallen load costs the one before
         for (let i = turn; i < LOADS.length; i++) put(i, 0.3 * i - 0.3, -0.3, 0.001); // a falling load may have hit the others
         phase = 'back';
         t = 0;
@@ -214,9 +214,9 @@ export default defineChallenge({
     yield s.wait(0.5);
     yield s.until(() => s.run.ready());
     for (const [ramp, speed, text] of [
-      [0.5, 1.5, 'A longer ramp pushes more gently.'],
-      [0.8, 1.4, 'A tall tower tips sooner: flatter ramps.'],
-      [0.85, 1.08, 'Peas roll at the smallest push: one long, gentle hill.'],
+      [0.45, 1.6, 'A longer ramp pushes more gently.'],
+      [0.75, 1.45, 'A tall tower tips sooner: flatter ramps.'],
+      [0.7, 1.25, 'Peas roll at the smallest push: one long, gentle hill.'],
     ] as const) {
       s.say(text);
       yield s.wait(0.05);
