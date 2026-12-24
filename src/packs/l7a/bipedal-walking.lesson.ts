@@ -77,7 +77,7 @@ export default defineLesson({
         const draw = () => walker(pen, x, [near, far], tip ? 'dizzy' : s > 0.6 && right ? 'happy' : 'worried');
         pen.at(X + p * M, FLOOR, { scale: M, turn: tip }, () => pen.at(-p, 0, {}, draw));
         if (s < 0) pen.arrow(X + x * M + 1.1, FLOOR + 0.7 * M, 1.9, 0, 'velocity', { width: 0.3 });
-        else if (s > 0.12) pen.label(right ? 'the fall runs out' : p < 0.19 ? 'short: it falls on' : 'too far: it falls back', X + 0.19 * M + 1, 4.2, right ? 'goal' : 'danger', 'right');
+        else if (s > 0.12) pen.label(right ? 'the fall runs out' : p < 0.19 ? 'short: it falls on' : 'too far: it falls back', 1.9, 4.4, right ? 'goal' : 'danger', 'right');
       },
     },
     {
