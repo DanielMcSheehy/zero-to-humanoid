@@ -139,10 +139,11 @@ export default defineLesson({
   ],
   live: {
     formula: 'T = m * g * x',
-    say: ({ kg, x, brake, guide, empty, speed }) => (empty ? 'No bag: nothing to carry but the arm itself.'
+    say: ({ kg, x, m, brake, guide, empty, drift }) => (empty ? 'No bag: nothing to carry but the arm itself.'
       : brake ? `The brake holds {m:${num(kg)} kg} at {x:${num(x, 2)} m}. What must the motor give?`
       : guide ? 'It floats, and the {T:torque} follows the distance.'
-      : Math.abs(speed) > 0.02 ? (speed < 0 ? 'Sinking: gravity is stronger.' : 'Rising: the motor is stronger.') : 'The brake is open. Hands off, and watch.'),
+      : Math.abs(drift) > 0.01 ? `${drift < 0 ? 'Sinking' : 'Rising'}: this {T:torque} is right for {m:${num(m, 1)} kg}, not for {m:${num(kg)} kg}.` : 'The brake is open. Hands off, and watch.'),
   },
-  won: ({ kg_near, x_near, x_far, T_near, T_far, kg_last, x_last, T_last }) => `The {m:${num(kg_near)} kg} bag took {T:${num(T_near, 1)} N·m} at {x:${num(x_near, 1)} m} and {T:${num(T_far, 1)} N·m} at {x:${num(x_far, 1)} m}: further out, more torque. {m:${num(kg_last)} kg} at {x:${num(x_last, 1)} m} took {T:${num(T_last, 1)} N·m}. You knew before it moved.`,
+  // After a miss the second bag is not the first one again.
+  won: ({ kg_near, x_near, x_far, T_near, T_far, kg_far, kg_last, x_last, T_last }) => `The {m:${num(kg_near)} kg} bag took {T:${num(T_near, 1)} N·m} at {x:${num(x_near, 1)} m} and ${kg_far === kg_near ? '' : `the {m:${num(kg_far)} kg} bag `}{T:${num(T_far, 1)} N·m} at {x:${num(x_far, 1)} m}: ${kg_far === kg_near ? 'further out, more torque' : 'mass and distance both count'}. {m:${num(kg_last)} kg} at {x:${num(x_last, 1)} m} took {T:${num(T_last, 1)} N·m}. You knew before it moved.`,
 });

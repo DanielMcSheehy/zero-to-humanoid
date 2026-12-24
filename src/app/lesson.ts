@@ -59,7 +59,7 @@ class Viewer implements Mounted {
   private playing = true;
   private raf = 0;
   private last = 0;
-  private scene: { picture: ScenePicture; stage: Stage; labels: Labels } | undefined;
+  private scene: { picture: ScenePicture; stage: Stage; labels: Labels; drawn: boolean } | undefined;
   private borrowed = false;
   private closed = false;
 
@@ -103,7 +103,7 @@ class Viewer implements Mounted {
         this.t = t;
         this.dragged = dragged;
         this.draw();
-      }, ready: () => this.step.scene === undefined || this.scene !== undefined, steps: lesson.steps.map((s) => ({ seconds: secondsOf(s), still: stillOf(s), drag: s.drag })) } });
+      }, ready: () => this.step.scene === undefined || this.scene?.drawn === true, steps: lesson.steps.map((s) => ({ seconds: secondsOf(s), still: stillOf(s), drag: s.drag })) } });
     }
   }
 
@@ -234,7 +234,7 @@ class Viewer implements Mounted {
   };
   private draw(): void {
     const { step, pen, ctx, scene } = this, n = numbersOf(step, this.t, this.dragged);
-    for (const f of this.formulas) f.set(n);
+    for (const f of this.formulas) if (f.set(n)) f.fit(this.extra.clientWidth - 28, true);
     for (const { key, input, value } of this.sliders) {
       const drag = step.drag![key], { min, max } = drag, look = shownAs(key, drag, this.lesson.symbols);
       if (document.activeElement !== input || Number(input.value) !== n[key]) input.value = String(n[key]);
@@ -276,7 +276,7 @@ class Viewer implements Mounted {
       if (this.closed || this.step !== step || !stage) return;
       this.borrowed = true;
       const picture = new ScenePicture(mj, step.scene!), labels = new Labels(), { camera, mat } = step.scene!;
-      this.scene = { picture, stage, labels };
+      this.scene = { picture, stage, labels, drawn: false };
       picture.show(this.t, numbersOf(step, this.t, this.dragged));
       stage.show(this.picture, { root: picture.viz.root, camera, mat, levelColor: this.host.color, background: null });
       stage.canvas.setAttribute('role', 'img');
@@ -284,7 +284,9 @@ class Viewer implements Mounted {
       stage.measure(picture.viz.root, []);
       this.picture.append(labels.el);
       await stage.prepare();
-      if (!this.closed) this.draw();
+      if (this.closed || this.scene?.picture !== picture) return;
+      this.draw();
+      this.scene.drawn = true; // before `prepare` is done, the stage draws nothing
     } catch (error) {
       console.warn(error);
       wait.textContent = 'This picture could not be drawn here.';
