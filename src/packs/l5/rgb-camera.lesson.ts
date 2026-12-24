@@ -162,7 +162,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'w ~ f * W / d',
-    say: ({ ring }) => `The other ball. Yours should reach {w:${num(ring)} px}.`,
+    say: ({ ring }) => `Its ring in the photo: {w:${num(ring)} px}.`,
   },
-  won: ({ W, d, mine, at }) => `{W:${num(100 * mine)} cm} at {d:${num(at, 2)} m} against {W:${num(100 * W)} cm} at {d:${num(d, 2)} m}: that is half as wide in the photo. Only width divided by distance counts.`,
+  won: ({ near, far }) => `The smallest ball looked biggest: it stood {d:${num(near, 2)} m} from the lens, the largest one {d:${num(far, 2)} m}. The photo alone shows neither.`,
 });
