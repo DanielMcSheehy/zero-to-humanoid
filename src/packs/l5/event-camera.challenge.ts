@@ -95,7 +95,7 @@ export default defineChallenge({
 
     const rows = [1, 1, 1, 0, 0, 0]; // geom groups to look at: shelves, upper machines, lower machines
     const known = new Float32Array(count), bright = new Float32Array(count), glow = new Float32Array(count);
-    let packed = 0, base = 0, reported = 0, perSecond = 0, primed = false, placed = Infinity, rested = false;
+    let packed = 0, base = 0, reported = 0, perSecond = 0, brightest = 0, before = 0, light = 200, lightBefore = 200, quietTime = 0, quietCalls = 0, loud = 0, primed = false, placed = Infinity, rested = false;
     const report = (i: number, up: boolean) => {
       glow[i] = up ? 1 : -1;
       reported++;
@@ -123,7 +123,13 @@ export default defineChallenge({
         const g = eye.geom[i], now = g < 0 ? 200 : paint[g] * eye.light(i), was = known[i];
         bright[i] = now;
         if (!primed || Math.abs(now - was) > CHANGE * was) {
-          if (primed) report(i, now > was);
+          if (primed) {
+            report(i, now > was);
+            if (Math.abs(now - was) * before >= Math.abs(brightest - before) * was) { // the largest change since the last packet
+              brightest = now;
+              before = was;
+            }
+          }
           known[i] = now;
         }
       }
@@ -145,7 +151,13 @@ export default defineChallenge({
       packet.msg.seq++;
       packet.publish();
       perSecond += (reported * 30 - perSecond) * 0.25;
-      packed = reported = 0;
+      if (quiet()) {
+        quietTime += 1 / 30;
+        quietCalls += reported;
+      }
+      light = brightest || light;
+      lightBefore = before || light;
+      brightest = before = packed = reported = 0;
       base = sim.time;
     });
 
@@ -161,6 +173,12 @@ export default defineChallenge({
     joints.forEach((j, i) => { j.pos = target[i]; });
 
     let fixed = 0, rest = 0, out = 0, pause = 0, wrong = false;
+    /** The camera rests, and every machine in view is healthy. */
+    const quiet = () => {
+      if (rest < 0.6 || out !== 0 || pause > 0 || fixed === FAULTS) return false;
+      const { x, z } = machines[loose[fixed]];
+      return Math.abs(x - lens.pos.x) > 0.26 || Math.abs(z - lens.pos.z) > 0.22;
+    };
     return {
       loose: () => loose[Math.min(fixed, FAULTS - 1)],
       step(dt) {
@@ -181,6 +199,7 @@ export default defineChallenge({
             sfx('thud', 0.5);
           } else {
             out = dt;
+            loud = perSecond;
             sfx('whoosh', 0.5);
           }
         }
@@ -211,6 +230,14 @@ export default defineChallenge({
         }
       },
       progress: () => fixed / FAULTS,
+      live(n) {
+        n.L = light;
+        n.L_0 = lightBefore;
+        n.c = (light - lightBefore) / lightBefore;
+        n.still = rest > STILL ? 1 : 0;
+        n.loud = loud;
+        n.quiet = quietTime > 0.3 ? quietCalls / quietTime : -1; // -1: never looked at a healthy one
+      },
       frame() {
         rate.set(Math.min(40000, perSecond));
         face.mood = wrong ? 'dizzy' : fixed === FAULTS || pause > 0 ? 'happy' : 'calm';

@@ -64,7 +64,7 @@ export default defineChallenge({
     viz.label('What the camera sees').at(v(0, 0.68, 0.86));
 
     const steady = hold(0.8);
-    let round = 0, held = 0;
+    let round = 0, held = 0, moved = 2; // the ball that the player moved last
     const takePicture = () => {
       eye.look(lens.pos, lens.quat);
       const { data } = image.msg, { width, height, count, geom } = eye;
@@ -99,7 +99,9 @@ export default defineChallenge({
 
     return {
       step(dt) {
-        for (const { drives, at, knob } of balls) {
+        for (let b = 0; b < balls.length; b++) {
+          const { drives, at, knob } = balls[b];
+          if (at.x !== knob.x || at.y !== knob.y) moved = b;
           drives[0].ctrl = at.x = toward(at.x, knob.x, dt);
           drives[1].ctrl = at.y = toward(at.y, knob.y, dt);
         }
@@ -113,6 +115,16 @@ export default defineChallenge({
         }
       },
       progress: () => (round + held) / PHOTOS.length,
+      live(n) {
+        const { r, geom } = balls[moved];
+        n.f = eye.focal;
+        n.W = 2 * r;
+        n.d = lens.pos.distanceTo(geom.pos);
+        n.w = (n.f * n.W) / n.d;
+        n.ring = 2 * PHOTOS[round][moved].r;
+        n.near = lens.pos.distanceTo(balls[0].geom.pos);
+        n.far = lens.pos.distanceTo(balls[2].geom.pos);
+      },
       frame() {
         for (const { geom, ray, far, r } of balls) {
           ray.set(lens.pos, geom.pos);
