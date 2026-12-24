@@ -20,7 +20,7 @@ export default defineChallenge({
   why: 'Motors like to spin fast and weak. Nearly every robot joint has gears that make them slow and strong.',
   hints: ['A small motor gear makes the arm strong but slow.', 'The light one needs speed: give the motor a big gear.', 'Try 24 teeth, then 8, then 12 or 16.'],
   simplified: 'The teeth are drawn. The physics joins the two shafts with an exact gear ratio, without play or friction.',
-  camera: { from: [0.04, -1.75, 0.72], look: [0.04, 0, 0.43] },
+  camera: { from: [0.04, -1.95, 0.8], look: [0.04, 0, 0.52] },
   mat: { size: [1.3, 0.8] },
   controls: {
     teeth: { type: 'slider', label: 'Motor gear teeth', min: 8, max: 24, value: 16, step: 4, keys: ['ArrowLeft', 'ArrowRight'] },
@@ -80,6 +80,7 @@ export default defineChallenge({
     const torque = hud.gauge({ label: 'Arm torque', unit: 'N·m', min: 0, max: 36, digits: 0, color: 'torque' });
     const front = v(motorAt.x, -0.07, Z), hub = v(X, -0.07, Z), axis = new Vector3();
     let turn = 0, phase: 'ready' | 'lift' | 'back' = 'ready', left: number = LOADS[0].time, n = 0, k = 1, best = 0;
+    const fitted = [0, 0, 0]; // teeth of the motor gear that rang each bell
     arm.pos = LOW * DEG;
 
     /** The new pair meets where the arm stands now. */
@@ -122,6 +123,7 @@ export default defineChallenge({
             viz.pop('Ding!', zone.pos, 'goal');
             sfx('ding');
             phase = 'back';
+            fitted[turn] = n;
             turn++;
           } else if (left <= 0) {
             tell(best < 25 * DEG && arm.vel < 0.15 ? 'Too weak: a smaller motor gear gives more torque.' : 'Too slow: a bigger motor gear gives more speed.');
@@ -136,6 +138,17 @@ export default defineChallenge({
         }
       },
       progress: () => turn / LOADS.length,
+      live(m) {
+        const load = LOADS[turn] as (typeof LOADS)[number] | undefined;
+        m.N_motor = n;
+        m.N_arm = TEETH - n;
+        m.T_motor = Math.max(0, -drive.force);
+        m.T_arm = m.T_motor / k;
+        m.kg = load?.kg ?? 0;
+        m.time = load?.time ?? 0;
+        m.need = 9.81 * (m.kg * ARM + 0.3 * (ARM / 2)); // load and arm, held level
+        [m.light, m.heavy] = fitted;
+      },
       frame() {
         const shown = Math.min(turn - (phase === 'back' && turn > 0 && left > 0 ? 1 : 0), LOADS.length - 1);
         for (let i = 0; i < discs.length; i++) for (let j = 0; j < 3; j++) discs[i][j].visible = i === shown;

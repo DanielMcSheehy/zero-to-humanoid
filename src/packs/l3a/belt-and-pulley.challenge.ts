@@ -87,7 +87,7 @@ export default defineChallenge({
     // The belt runs clockwise: over the wheel, back below, around the motor, under the tightener.
     const cx = [MOTOR.x, SLIDE, WHEEL.x], cz = [MOTOR.z, LOOSE, WHEEL.z], r = [SMALL, -IDLER, BIG];
     const heading = [0, 0, 0], line = [0, 0, 0], arc = [0, 0, 0], m = new Matrix4();
-    let round = 0, meter = 0, tension = 0, slipping = 0, energy = 0, puffIn = 0, told = 0, travel = 0;
+    let round = 0, meter = 0, tension = 0, slipping = 0, energy = 0, puffIn = 0, told = 0, travel = 0, held = 0;
 
     function drawBelt(): void {
       cz[1] = idler.pos.z;
@@ -157,6 +157,7 @@ export default defineChallenge({
         if (round === 2) return;
         meter = steady(Math.abs(speed - FAST) < BAND && slipping < 1);
         if (meter < 1) return;
+        held = tension;
         round++;
         meter = 0;
         steady(false);
@@ -171,6 +172,13 @@ export default defineChallenge({
         told = 5;
       },
       progress: () => (round + 0.99 * meter) / 2,
+      live(m) {
+        m.T = tension;
+        m.mu = GRIP;
+        m.F = GRIP * tension;
+        m.need = (FANS[Math.min(round, 1)].drag * FAST) / BIG;
+        m.held = held;
+      },
       frame() {
         pulley.rotation.y = motor.pos;
         rim.rotation.y = turn.pos;

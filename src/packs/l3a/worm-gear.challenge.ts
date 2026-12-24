@@ -81,7 +81,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Rope won', unit: 'cm', min: -20, max: 50, seconds: 12, lines: [{ label: 'Rope', color: 'signal' }], goal: [GOAL * 100, 50] });
     const pullBy = new Vector3(), a = v(X, 0.05, Z + DRUM), b = v(0, 0.05, Z + DRUM), chest = v(0, -0.12, 0.33), axis = new Vector3();
     const casing = isWorm ? v(X - 0.17, -0.05, shaft.pos.z) : v(X, -0.06, shaft.pos.z), status = viz.label('', 'danger');
-    let pull = 0, started = false, yanking = false, left = 2.2, heat = 0, hot = false, over = false;
+    let pull = 0, started = false, yanking = false, left = 2.2, heat = 0, hot = false, over = false, rests = 0;
     return {
       yanking: () => yanking,
       left: () => left,
@@ -97,6 +97,7 @@ export default defineChallenge({
         // The rope presses the wheel on the thread, and the thread rubs.
         if (isWorm) sim.model.dof_frictionloss[dof] = 0.01 + (FRICTION * pull * DRUM) / ratio;
         motor.ctrl = controls.pull.value && !over ? 1 : 0;
+        if (started && !over && !motor.ctrl) rests += dt;
         const load = motor.ctrl ? motor.force / STALL : 0;
         heat += (0.62 * load * load - 0.13 * heat) * dt;
         if (!hot && heat > 0.65) tell('The motor is getting hot. Let go while the giant yanks.');
@@ -114,6 +115,15 @@ export default defineChallenge({
         plot.push(rope.pos * 100);
       },
       progress: () => (over ? 1 : Math.min(0.99, Math.max(0, rope.pos / GOAL))),
+      live(m) {
+        m.n_wheel = rope.pos / DRUM / TAU;
+        m.N = ratio;
+        m.n_motor = m.n_wheel * ratio;
+        m.worm = isWorm ? 1 : 0;
+        m.pulling = motor.ctrl;
+        m.giant = pull;
+        m.rests = rests;
+      },
       frame() {
         follow(big, wheel);
         follow(small, shaft);

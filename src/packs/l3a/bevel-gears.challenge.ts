@@ -20,7 +20,7 @@ export default defineChallenge({
   why: 'Bevel gears send motion around a corner. In robot wrists and necks, two motors share both movements this way.',
   hints: ['Move one motor alone and look what the head does.', 'Same way: the head nods. Opposite ways: the top gear spins and the head turns.', 'For the ball: left motor 80, right motor -20.'],
   simplified: 'The teeth are drawn. The physics links the three gears with exact ratios, without play or friction.',
-  camera: { from: [0.35, -1.55, 0.95], look: [0.04, 0, 0.39] },
+  camera: { from: [0.38, -1.75, 1.06], look: [0.04, 0, 0.45] },
   mat: { size: [1.1, 0.95] },
   controls: {
     left: { type: 'slider', label: 'Left motor', min: -90, max: 90, value: 0, step: 5, unit: '°', keys: ['KeyA', 'KeyD'] },
@@ -87,7 +87,7 @@ export default defineChallenge({
     const ghost = viz.ghost(head), ask = viz.label('', 'goal'), headSpin = viz.twist('velocity', { full: 1.5, radius: 0.13 });
     const nodGauge = hud.gauge({ label: 'Nod', unit: '°', min: -90, max: 90, digits: 0, color: 'signal' });
     const turnGauge = hud.gauge({ label: 'Turn', unit: '°', min: -90, max: 90, digits: 0, color: 'signal' });
-    const X = new Vector3(1, 0, 0), UP = new Vector3(0, 0, 1), yaw = new Quaternion(), at = new Vector3(), collar = new Vector3(), askAt = v(0, 0, Z + 0.5);
+    const X = new Vector3(1, 0, 0), UP = new Vector3(0, 0, 1), yaw = new Quaternion(), at = new Vector3(), collar = new Vector3(), askAt = v(0, 0, Z + 0.45);
     let step = 0, held = 0, alone = 0;
 
     function show(): void {
@@ -114,6 +114,12 @@ export default defineChallenge({
         if (step < POSES.length) show();
       },
       progress: () => step / POSES.length,
+      live(m) {
+        m.left = sides[0].joint.pos / DEG;
+        m.right = sides[1].joint.pos / DEG;
+        m.nod = (m.left + m.right) / 2;
+        m.turn = (m.left - m.right) / 2;
+      },
       frame() {
         for (const { gear, body, spin, joint, at: where } of sides) {
           follow(gear, body);

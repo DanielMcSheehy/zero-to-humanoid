@@ -18,6 +18,8 @@ export type Node =
 
 const FUNCTIONS: Record<string, ((...x: number[]) => number) | undefined> = {
   sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan, atan: Math.atan, atan2: Math.atan2, asin: Math.asin, acos: Math.acos,
+  // A hair more, so that 3 * 0.1 / 0.1 is three whole steps and not two.
+  floor: (x) => Math.floor(x + 1e-6),
   exp: Math.exp, ln: Math.log, log: Math.log10, min: Math.min, max: Math.max, abs: Math.abs, sum: undefined, change: undefined,
 };
 export const RELATIONS: Readonly<Record<string, string>> = { '=': '=', '<': '<', '>': '>', '<=': '≤', '>=': '≥', '~': '≈', '->': '→' };
@@ -39,7 +41,7 @@ function tokens(source: string): Token[] {
 
 /**
  * Reads `x + K * (z - x)`. Names are symbols of the lesson; `pi` and the functions sqrt, sin, cos, tan, atan, atan2, asin, acos,
- * exp, ln, log, min, max, abs, sum, change (Δ) are known. `"text"` is shown as it is, `[a, b; c, d]` is a matrix.
+ * exp, ln, log, min, max, abs, floor ("whole steps in"), sum, change (Δ) are known. `"text"` is shown as it is, `[a, b; c, d]` is a matrix.
  * Two things next to each other, as in `2 pi f`, are multiplied without a sign; next to a `"text"` they are just read on.
  */
 export function parse(source: string, symbols: Symbols): Node {
