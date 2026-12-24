@@ -22,15 +22,23 @@ const NODES = [
   { name: 'right_shoulder', geom: 'right_shoulder_pitch', motors: ['right_shoulder_pitch', 'right_shoulder_roll', 'right_shoulder_yaw'] },
 ] as const;
 const N = NODES.length;
+/** Other ways to wire the ten joints, by their place in NODES. Each one ends at another joint. */
+const LINES = [
+  [9, 8, 7, 6, 5, 4, 3, 2, 1, 0], [2, 3, 4, 5, 6, 7, 8, 9, 0, 1], [7, 6, 5, 4, 3, 2, 1, 0, 9, 8],
+  [1, 0, 9, 8, 7, 6, 5, 4, 3, 2], [8, 9, 0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 2, 3, 7, 8, 9, 6, 5, 4],
+] as const;
+const DRILLS = 2; // so often a cable breaks that the player could prepare for
+const WARNING = 14; // seconds until then
+const PLUGGED = 0.4; // seconds that the plug must rest at a socket: passing by does not count
 
 export default defineChallenge({
   hook: 'Ten joints, one cable. Without data a joint goes limp.',
-  goal: 'Lead the cable through all ten joints. When it breaks, bring the data back.',
+  goal: 'Wire all ten joints. Then see to it that no broken cable makes it fall.',
   why: 'One data frame runs through every joint, a thousand times a second. Closed to a ring, the network survives a broken cable.',
   hints: [
-    'Drag the yellow plug from joint to joint: down one side, across the feet, up the other.',
-    'Cable too short? Take out the last plug and choose the nearest joint each time.',
+    'Drag the plug from joint to joint, always the nearest: down one side, up the other.',
     'After the break, the last joint of the line still has a free socket. Feed it from there.',
+    'New line? Follow it from the computer to its very end, and plug in there before it breaks.',
   ],
   simplified: 'Cables and data are drawn, and slowed down: a real frame passes all joints in microseconds. MuJoCo moves the robot.',
   camera: { from: [0, -2.35, 0.9], look: [0, 0, 0.61] },
@@ -81,7 +89,9 @@ export default defineChallenge({
     const start = pelvis.pos.clone(), upright = pelvis.quat.clone(), hang = start.clone(), turn = new Quaternion(), up = v(0, 0, 0), a = v(0, 0, 0), b = v(0, 0, 0);
     /** Which nodes hang on the cable, in this order. The computer comes first. */
     const chain: number[] = [];
-    let phase: 'wire' | 'lower' | 'stand' | 'fall' | 'mend' | 'done' = 'wire', t = 0, used = 0, cut = -1, ring = false, armed = false, complained = 0, hold = 0;
+    let phase: 'wire' | 'lower' | 'stand' | 'fall' | 'mend' | 'ready' | 'done' = 'wire', t = 0, used = 0, cut = -1, ring = false, armed = false, complained = 0, hold = 0;
+    /** The first cable is mended; breaks survived since then; the last line in LINES; the joint at which the plug rests, and for how long. */
+    let mended = false, drills = 0, line = -1, socket = -1, rest = 0;
 
     const go = (next: typeof phase) => { phase = next; t = 0; };
     const grabRobot = () => {
@@ -95,6 +105,29 @@ export default defineChallenge({
       for (let i = 0; i < chain.length; i++) nodes[chain[i]].alive = cut < 0 || i < cut || ring;
     };
     const complain = (text: string) => { if (complained <= 0) { tell(text); sfx('thud', 0.4); complained = 2.5; } };
+    /** Somebody wires the robot anew: another line, which ends at another joint. */
+    const rewire = () => {
+      line = (line + 1 + Math.floor(rng.next() * (LINES.length - 1))) % LINES.length;
+      chain.length = 0;
+      for (let i = 0; i < N; i++) chain.push(LINES[line][i]);
+      cut = socket = -1;
+      ring = armed = false;
+      wake();
+    };
+    const snap = () => {
+      cut = 3 + Math.floor(rng.next() * 4);
+      wake();
+      a.copy(nodes[chain[cut - 1]].at).lerp(nodes[chain[cut]].at, 0.5);
+      viz.pop('Snap!', a, 'danger');
+      viz.puff(a, undefined, { count: 8, size: 0.02 });
+      sfx('pop');
+    };
+    const closeRing = () => {
+      ring = true;
+      wake();
+      viz.pop('Ring closed', nodes[chain[N - 1]].at, 'goal');
+      sfx('ding');
+    };
     /** Alive joints go to the standing pose, the others hang loose. */
     const drive = () => {
       for (let i = 0; i < N; i++) for (let k = 0; k < nodes[i].motors.length; k++) {
@@ -112,11 +145,13 @@ export default defineChallenge({
       last: () => nodes[chain[chain.length - 1]].at,
       online: () => chain.length,
       phase: () => phase,
+      /** A new line waits for its second cable. */
+      waiting: () => phase === 'ready' && !ring,
       step(dt) {
         t += dt;
         complained -= dt;
         locate();
-        const wiring = phase === 'wire' || phase === 'mend';
+        const wiring = phase === 'wire' || phase === 'mend' || phase === 'ready' && !ring && cut < 0;
         if (!wiring) plug.value.set(HOME[0], HOME[1], HOME[2]);
         plug.enabled = wiring;
         undo.enabled = phase === 'wire' && chain.length > 0;
@@ -151,16 +186,29 @@ export default defineChallenge({
             if (nodes[i].at.distanceTo(p) > REACH) continue;
             if (i !== chain[N - 1]) { complain('Both sockets of this joint are taken. Which joint has a free one?'); continue; }
             if (!armed) continue;
-            ring = true;
-            wake();
+            closeRing();
             go('lower');
-            viz.pop('Ring closed', nodes[i].at, 'goal');
-            sfx('ding');
             tell('Now the data comes from both ends, right up to the break.');
           }
+        } else if (phase === 'ready' && wiring) {
+          // One cable, one try: the plug has to rest at a socket.
+          let near = -1;
+          for (let i = 0; i < N; i++) if (nodes[i].at.distanceTo(p) < REACH) near = i;
+          rest = near >= 0 && near === socket ? rest + dt : 0;
+          socket = near;
+          if (rest > PLUGGED) {
+            nodes[near].flash = 1;
+            if (near === chain[N - 1]) closeRing();
+            else { viz.pop('No free socket', nodes[near].at, 'danger'); sfx('thud', 0.4); snap(); }
+            t = 0;
+          } else if (t > WARNING) snap();
+          if (cut >= 0) go('fall');
+        } else if (phase === 'ready' && t > 0.8) {
+          snap();
+          go('stand');
         }
 
-        if (phase === 'stand' || phase === 'done' || phase === 'fall') {
+        if (phase === 'stand' || phase === 'done' || phase === 'fall' || phase === 'ready') {
           for (let i = 0; i < N; i++) for (let k = 0; k < nodes[i].motors.length; k++) nodes[i].motors[k].enabled = nodes[i].alive;
           if (phase === 'done') cheer.step(dt);
           robot.step();
@@ -182,25 +230,30 @@ export default defineChallenge({
         }
 
         if (phase === 'stand' && t > 1.6) {
-          if (ring) { go('done'); viz.pop('It stands!', robot.head.pos, 'goal'); sfx('ding'); }
-          else {
-            cut = 3 + Math.floor(rng.next() * 4);
-            wake();
-            go('fall');
-            a.copy(nodes[chain[cut - 1]].at).lerp(nodes[chain[cut]].at, 0.5);
-            viz.pop('Snap!', a, 'danger');
-            viz.puff(a, undefined, { count: 8, size: 0.02 });
-            sfx('pop');
-          }
+          if (mended && !ring) go('ready');
+          else if (!ring) { snap(); go('fall'); }
+          else if (!mended || ++drills < DRILLS) {
+            viz.pop(mended ? 'It did not even notice!' : 'It stands!', robot.head.pos, 'goal');
+            sfx('ding');
+            tell(mended ? 'Once more: another line, and it will break too.' : 'It got a new line, and that will break too. Make it safe before that happens!');
+            mended = true;
+            rewire();
+            go('ready');
+          } else { go('done'); viz.pop('Nothing can stop it!', robot.head.pos, 'goal'); sfx('ding'); }
         } else if (phase === 'fall' && (pelvis.pos.z < start.z - 0.14 || t > 1.5)) {
           grabRobot();
           armed = false;
-          go('mend');
-          tell('The cable broke: no data after the break. Here is a second cable.');
+          if (!mended) { go('mend'); tell('The cable broke: no data after the break. Here is a second cable.'); }
+          else { rewire(); go('lower'); tell('No ring, so the data ended at the break. Here is a new line: find its end in time.'); }
         }
         hold = ring && phase === 'stand' ? Math.min(1, t / 1.6) : 0;
       },
-      progress: () => phase === 'done' ? 1 : ring ? 0.75 + 0.2 * hold : cut >= 0 ? 0.6 : (0.55 * chain.length) / N,
+      progress: () => phase === 'done' ? 1 : mended ? 0.6 + (0.4 * drills) / DRILLS : ring ? 0.5 : cut >= 0 ? 0.45 : (0.4 * chain.length) / N,
+      live(n) {
+        n.a = cut < 0 ? chain.length : cut;
+        n.b = ring && cut >= 0 ? N - cut : 0;
+        n.n = n.a + n.b;
+      },
       frame() {
         locate();
         let alive = 0;
@@ -230,20 +283,25 @@ export default defineChallenge({
           a.z -= 0.025;
           stubs[k].set(from, a);
         }
-        const tail = phase === 'mend' || chain.length === 0 ? pc : nodes[chain[chain.length - 1]].at;
-        const reach = used + tail.distanceTo(plug.value) <= TOTAL || phase === 'mend', wiring = phase === 'wire' || phase === 'mend';
+        const wiring = phase === 'wire' || phase === 'mend' || phase === 'ready' && !ring, spare = phase === 'mend' || phase === 'ready', tail = spare || chain.length === 0 ? pc : nodes[chain[chain.length - 1]].at;
+        const reach = used + tail.distanceTo(plug.value) <= TOTAL || spare;
         loose.visible = wiring && reach;
         tight.visible = wiring && !reach;
         if (loose.visible) loose.set(tail, plug.value);
         if (tight.visible) tight.set(tail, plug.value);
         says.visible = tight.visible;
         if (tight.visible) { says.text = 'Cable too short'; says.at(plug.value, 0.08); }
+        else if (phase === 'ready' && !ring) {
+          says.visible = true;
+          says.text = `Breaks in ${Math.max(0, Math.ceil(WARNING - t))} s`;
+          says.at(robot.head.pos, 0.22);
+        }
         rope.visible = crane.active;
         if (crane.active) rope.set(a.set(torso.pos.x, torso.pos.y + 0.12, torso.pos.z + 0.3), b.set(hang.x, 0.12, 2.4));
         // The data frame runs out along the line and back; after a break one runs from each end.
         const first = cut < 0 ? chain.length : cut;
         for (let f = 0; f < 2; f++) {
-          const n = f === 0 ? first : ring ? N - cut : 0;
+          const n = f === 0 ? first : ring && cut >= 0 ? N - cut : 0;
           frames[f].visible = n > 0;
           if (n === 0) continue;
           let s = (sim.time * 7) % (2 * n);
@@ -253,7 +311,7 @@ export default defineChallenge({
           frames[f].position.copy(from).lerp(to, s - i);
           frames[f].position.y = Y - 0.03;
         }
-        left.set(cut >= 0 ? 0 : TOTAL - used);
+        left.set(cut >= 0 || mended ? 0 : TOTAL - used);
         online.set(alive);
         face.update();
         face.face.mood = phase === 'done' || hold > 0 ? 'happy' : phase === 'fall' || phase === 'mend' ? 'dizzy' : alive < N ? 'worried' : 'calm';
@@ -277,6 +335,14 @@ export default defineChallenge({
     yield to(s.run.last(), 1.2);
     yield s.wait(0.2);
     yield to(s.run.last(), 0.2);
+    yield s.until(() => s.run.phase() === 'ready', 20);
+    for (const text of ['A new line. Follow it to its end, and close the ring before it breaks.', 'Another line, another end.']) {
+      yield s.until(() => s.run.waiting(), 20);
+      s.say(text);
+      yield s.wait(0.8);
+      yield to(s.run.last(), 1);
+      yield s.wait(0.6);
+    }
     yield s.until(() => s.run.phase() === 'done', 20);
   },
 });
