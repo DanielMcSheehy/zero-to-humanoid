@@ -171,5 +171,5 @@ export default defineLesson({
     say: ({ p, F }) => (F > 0.2 ? `The fish stops the curl and feels {force:${num(F, 1)} N}.` : p < -2 ? 'Suction: the fingers open wide.' : 'Nothing in the way: air only bends.'),
     every: 0.25,
   },
-  won: ({ open, hold, most }) => `${open < -2 ? `Suction (${num(open)} kPa) opened the fingers around the big fish. ` : ''}Then {p:${num(hold)} kPa} curled them until the fish stopped them. The rest pressed with {force:${num(most, 1)} N} at most.`,
+  won: ({ open, hold, most }) => `${open < -2 ? `Suction (${num(open)} kPa) opened the fingers around the big fish. Then ` : ''}{p:${num(hold)} kPa} curled the fingers until the fish stopped them. The rest pressed with {force:${num(most, 1)} N} at most.`,
 });

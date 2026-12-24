@@ -17,7 +17,7 @@ export default defineLesson({
   symbols: {
     F: { name: 'squeeze', color: 'force', unit: 'N' },
     mu: { name: 'grip number', digits: 2, sign: 'µ' },
-    hold: { name: 'holds up to', color: 'goal', unit: 'N' },
+    hold: { name: 'holds up to', color: 'goal', unit: 'N', digits: 1 },
     lean: { name: 'lean', color: 'signal', unit: '°', times: 1 / DEG },
   },
   steps: [
@@ -40,7 +40,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pads push straight in. If a face {lean:leans}, part of the push points outwards. {goal:Friction} can stop only a little. Stand the faces up!',
+      say: 'Pads push straight in. If a face {lean:leans}, part of the push shoves it down. {goal:Friction} can stop only a little. Stand the faces up!',
       alt: 'Two pads squeeze a piece whose sides lean. A green fan shows how much lean friction can hold. With more than 14 degrees the piece slides down and out.',
       seconds: 4, still: 1.8,
       drag: { lean: { label: 'Lean of the faces', min: 0, max: 35 * DEG, value: 28 * DEG, step: DEG, at: ({ lean }) => [1.75 + 1.8 * Math.tan(lean), -1.4] } },
@@ -142,5 +142,5 @@ export default defineLesson({
     every: 0.2,
     say: ({ off, limit, need }) => (off > limit ? `{danger:Pads ${num(off / DEG)}° off the face.} Up to 14° can hold.` : `This piece weighs {force:${num(need, 1)} N}.`),
   },
-  won: ({ firm, worst, slips }) => `Your pads lay ${worst < DEG / 2 ? 'flat' : `within ${num(worst / DEG)}° of flat`} on parallel faces, so {F:${num(firm)} N} of squeeze could hold {hold:${num(2 * FRICTION * firm)} N}: ${num((2 * FRICTION * firm) / WEIGHT)} times a piece.${slips ? ' Leaning faces threw it out.' : ''}`,
+  won: ({ firm, worst, thrown }) => `Your pads lay ${worst < DEG / 2 ? 'flat' : `within ${num(worst / DEG)}° of flat`} on parallel faces, so {F:${num(firm)} N} of squeeze could hold {hold:${num(2 * FRICTION * firm)} N}: ${num((2 * FRICTION * firm) / WEIGHT)} times the weight of a piece.${thrown ? ' Leaning faces had pushed it out.' : ''}`,
 });

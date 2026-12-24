@@ -35,7 +35,7 @@ const X = [-0.2, 0.2] as const, Z = [TABLE - LOW - 0.014, 0.31] as const, HOME =
 
 export default defineChallenge({
   hook: 'A bag of coffee grains, and not a single finger.',
-  goal: 'Move the tap handle, then the whole set of three in one grab.',
+  goal: 'Move the tap handle, then all three things in one grab. A miss costs one.',
   why: 'Without air the grains jam and turn hard. One simple bag then fits a tool, a bolt or a whole set.',
   simplified: 'The bag is 37 columns of grains on springs. Pumping out the air stiffens them and presses them onto what they surround.',
   hints: [
@@ -87,7 +87,7 @@ export default defineChallenge({
     viz.add(skin.mesh);
     const at = v(0, 0, 0);
     const touched = [0, 0]; // grains on each set while it was carried
-    let turn = 0, air = 0, locked = false, spots = 0, calm = 0, sad = 0, pressed = false, soft = false, carried = false, lost = 0;
+    let turn = 0, air = 0, locked = false, spots = 0, calm = 0, sad = 0, pressed = false, soft = false, carried = false, lost = 0, missed = false;
     const lay = (): void => {
       for (const { body, x, y, high } of sets[turn]) body.place(at.set(FROM + x, y, TABLE + high + 0.002), still);
       viz.puff(at.set(FROM, 0, TABLE + 0.02), undefined, { count: 8 });
@@ -95,6 +95,7 @@ export default defineChallenge({
       carried = false;
       lost = 0;
     };
+    const back = (): string => (turn === 1 ? ' The tap handle comes back.' : '');
     const still = hand.quat.clone().identity();
     return {
       turn: () => turn,
@@ -147,25 +148,28 @@ export default defineChallenge({
         }
         if (up === set.length) {
           carried = true;
+          missed = false;
           touched[turn] = Math.max(touched[turn], spots);
         }
         const lifted = crane.z > Z[0] + 0.07, clear = spots === 0;
         if (air > 0.9 && !pressed && crane.z < Z[0] + 0.045) {
           pressed = true;
-          if (spots === 0) { sad = 2; tell('The bag was already hard. Let the air in, press, then pump.'); }
+          if (spots === 0) { sad = 2; missed = true; tell(`The bag was already hard. Let the air in, press, then pump.${back()}`); }
         } else if (crane.z > Z[0] + 0.06) pressed = air > 0.9 && up > 0;
         // Pressed down and lifted again, all without the pump.
         if (air > 0.1 || up + home > 0) soft = false;
         else if (spots > 0 && crane.z < Z[0] + 0.03 && Math.abs(crane.x - FROM) < 0.06) soft = true;
-        else if (soft && lifted) { soft = false; sad = 2; tell('A soft bag holds nothing. Press down, pump the air out, then lift.'); }
+        else if (soft && lifted) { soft = false; sad = 2; missed = true; tell(`A soft bag holds nothing. Press down, pump the air out, then lift.${back()}`); }
         calm = clear && home === set.length && carried ? calm + dt : 0;
         // Lost some, or left some behind: the set goes back for another grab.
         lost = clear && lifted && !controls.pump.value && (down > 0 || (home > 0 && home < set.length)) ? lost + dt : 0;
         if (lost > 0.6) {
           sad = 2;
-          tell(set.length > 1 ? 'All three in one grab: press deep over the middle of the set.' : 'It fell. Press deeper before you pump.');
+          missed = true;
+          tell(turn === 1 ? `All three in one grab: press deep over the middle of the set.${back()}` : 'It fell. Press deeper before you pump.');
           lay();
         } else if (calm > 0.5) {
+          missed = false;
           calm = 0;
           sfx('ding');
           viz.pop(turn ? 'All in one grab!' : 'Got it!', zone.pos, 'goal');
@@ -174,6 +178,14 @@ export default defineChallenge({
             for (const { body, high } of set) body.place(at.set(0, 0.13, high + 0.001), still);
             lay();
             tell('Now three things. Grab them all at once.');
+          }
+        }
+        if (missed && clear && lifted) { // the tap handle once more, so that guessing gets nowhere
+          missed = false;
+          if (turn === 1) {
+            for (const { body, x, y, high } of sets[1]) body.place(at.set(x, 0.13 + y, high + 0.001), still);
+            turn = 0;
+            lay();
           }
         }
         zone.fill = turn / 2;

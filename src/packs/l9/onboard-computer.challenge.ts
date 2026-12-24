@@ -3,13 +3,13 @@ import { RobotFace, humanoid } from '../../kits/legged/index.ts';
 import { clamp } from '../../kits/legged/robot.ts';
 import { BodyRobot, Cheer } from './l9-body-robot.ts';
 
-const START = -1.75, GOAL = 1.75, SPEED = 0.32; // metres, m/s
+const START = -1.95, GOAL = 1.95, SPEED = 0.32; // metres, m/s
 /** Share of the computer that each job takes, in percent. */
 const BALANCE = 30, JOB = 50;
 /** Seconds that a job needs to load its network, and between two balance results when the computer is overloaded. */
 const LOAD = 0.5, LATE = 0.075;
 /** What lies in the way, in this order: boxes on the floor, and lanes that a cart crosses. */
-const BOXES = [-0.9, 1.2] as const, LANES = [-0.05, 0.5] as const;
+const BOXES = [-1.1, 1.4] as const, LANES = [-0.25, 0.3] as const;
 const BOX = { x: 0.06, y: 0.09, z: 0.05 }, SIDE = -0.32; // half sizes, and how far the robot steps aside
 const SIGHT = 0.95; // metres that the networks see
 const TRAVEL = 0.62, ROLL = 0.65, NEAR = 0.5; // a cart rolls from one side to the other, m/s, when the robot is this near
@@ -25,7 +25,7 @@ export default defineChallenge({
   ],
   simplified: 'The computer load is a small model, and seeing is computed, not filmed. The robot knows its own state exactly.',
   camera: { from: [START + 0.5, -2.9, 1.6], look: [START + 0.5, 0, 0.62], follow: 'torso' },
-  mat: { size: [4.1, 1.6], grid: 0.25 },
+  mat: { size: [4.5, 1.6], grid: 0.25 },
   controls: {
     boxes: { type: 'toggle', label: 'See boxes', key: 'Digit1' },
     carts: { type: 'toggle', label: 'Track carts', key: 'Digit2' },
@@ -45,7 +45,7 @@ export default defineChallenge({
     const robot = new BodyRobot(sim), cheer = new Cheer(robot), face = new RobotFace(viz, robot);
     const boxes = BOXES.map((x, i) => ({ x, geom: sim.geom(`box${i}`), seen: false }));
     const carts = LANES.map((x, i) => ({ x, started: false, body: sim.body(`cart${i}`), motor: sim.actuator(`cart${i}`) }));
-    const jobs = [controls.boxes, controls.carts].map((control) => ({ control, ready: 0 }));
+    const jobs = [controls.boxes, controls.carts].map((control) => ({ control, ready: 0, on: false }));
     const disc = viz.zone('disc', v(0.24, 0, 0.01), v(GOAL, 0, 0.01)), arrived = hold(0.5);
     const gauge = hud.gauge({ label: 'Computer load', unit: '%', min: 0, max: 150, digits: 0, color: 'electric', goal: [0, 100] });
     const plot = hud.plot({ label: 'Balance result is this old', unit: 'ms', min: 0, max: 100, seconds: 5, lines: [{ label: 'age', color: 'signal' }] });
@@ -53,6 +53,7 @@ export default defineChallenge({
     const eye = v(0, 0, 0), spot = v(0, 0, 0);
     LANES.forEach((_, i) => { sim.joint(`cart${i}`).pos = carts[i].motor.ctrl = TRAVEL; });
     let over = false, won = false, punctual = 9, waiting = false, age = 0, watching = -1, looking = -1, told = false;
+    let running = 0, switches = 0, most = 0, overloaded = 0; // for the lesson
 
     return {
       robot,
@@ -64,7 +65,11 @@ export default defineChallenge({
           if (cart.started) cart.motor.ctrl = Math.max(-TRAVEL, cart.motor.ctrl - ROLL * dt);
         }
         let load = BALANCE;
+        running = 0;
         for (const job of jobs) {
+          if (!won && job.on !== job.control.value) switches++;
+          job.on = job.control.value;
+          if (job.on) running++;
           load += job.control.value ? JOB : 0;
           job.ready = job.control.value ? Math.min(1, job.ready + dt / LOAD) : 0;
         }
@@ -97,6 +102,8 @@ export default defineChallenge({
         if (won) cheer.step(dt);
         robot.step();
         punctual = late ? 0 : punctual + dt; // seconds since the last overload
+        if (!won) most = Math.max(most, load);
+        if (late && !won) overloaded += dt;
         if (late && !told) { told = true; tell('Overload! Balance results come too late.'); }
         if (over) return;
         for (const { geom, seen } of boxes) if (sim.touching(robot.trunk, geom)) {
@@ -119,6 +126,19 @@ export default defineChallenge({
         disc.fill = share;
         if (share > 0.99) won = true;
         return over ? 0 : 0.9 * clamp((robot.com.x - START) / (GOAL - 0.2 - START), 1) + 0.1 * share;
+      },
+      live(n) {
+        const { x } = robot.com, box = BOXES.find((at) => at > x) ?? Infinity, lane = LANES.find((at) => at > x) ?? Infinity;
+        n.B = BALANCE / 100;
+        n.J = JOB / 100;
+        n.n = running;
+        n.L = n.B + n.n * n.J;
+        n.late = n.L > 1 ? 1000 * LATE : 0;
+        n.kind = box < lane ? 1 : lane < box ? 2 : 0;
+        n.ahead = n.kind ? Math.min(box, lane) - x : 0;
+        n.most = most / 100;
+        n.over = overloaded;
+        n.switches = switches;
       },
       frame() {
         const load = BALANCE + jobs.reduce((sum, job) => sum + (job.control.value ? JOB : 0), 0), late = load > 100;
@@ -143,12 +163,12 @@ export default defineChallenge({
     const { robot } = s.run, past = (x: number) => () => robot.com.x > x;
     s.say('First a box. Run only the job that looks for boxes.');
     yield s.set('boxes', true);
-    yield s.until(past(-0.75));
+    yield s.until(past(-0.95));
     s.say('Now carts. Boxes off first: both together are too much.');
     yield s.set('boxes', false);
     yield s.set('carts', true);
-    yield s.until(past(0.32), 20);
-    s.say('The box comes right behind the lane. Switch as soon as it steps over.');
+    yield s.until(past(0.15), 20);
+    s.say('Both lanes are done, and another box comes. Switch in time.');
     yield s.set('carts', false);
     yield s.set('boxes', true);
     yield s.until(past(GOAL - 0.15));

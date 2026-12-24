@@ -36,11 +36,12 @@ export class Follow {
     this.jerk = jerk;
   }
 
-  step(goal: number, dt: number): number {
+  /** `most` holds back the speed upwards, for a hand that takes up a weight. */
+  step(goal: number, dt: number, most = Infinity): number {
     const { eager, speed, jerk } = this;
     const push = eager * eager * (goal - this.pos) - 2 * eager * this.vel;
     this.vel += Math.max(-jerk, Math.min(jerk, push)) * dt;
-    this.vel = Math.max(-speed, Math.min(speed, this.vel));
+    this.vel = Math.max(-speed, Math.min(speed, most, this.vel));
     return (this.pos += this.vel * dt);
   }
 }
@@ -64,9 +65,9 @@ export class Crane {
     this.motorZ = sim.actuator('tool_z');
   }
 
-  step(x: number, z: number, dt: number): void {
+  step(x: number, z: number, dt: number, mostUp?: number): void {
     this.motorX.ctrl = this.x.step(x, dt) - this.x0;
-    this.motorZ.ctrl = this.z.step(z, dt) - this.z0;
+    this.motorZ.ctrl = this.z.step(z, dt, mostUp) - this.z0;
   }
 }
 
