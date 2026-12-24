@@ -121,7 +121,9 @@ export class FormulaView {
         if (node.name === 'change') return m('mrow', m('mo', 'Δ'), ...all(node.of));
         if (node.name === 'abs') return fence('bars', isTall(node), all(node.of));
         const inside = node.of.flatMap((x, i) => (i === 0 ? [this.draw(x)] : [m('mo', ','), this.draw(x)]));
-        return m('mrow', m('mi', node.name), fence('round', isTall(node), inside));
+        // The brackets ⌊ ⌋ say nothing to a beginner.
+        const name = node.name === 'floor' ? (this.mode === 'words' ? 'whole steps in ' : 'whole') : node.name;
+        return m('mrow', named(name), fence('round', isTall(node), inside));
       }
       case 'chain': {
         const parts: Element[] = [];
