@@ -86,6 +86,12 @@ export default defineChallenge({
         tell('Now the pocket. It is open only to the left: come in level.');
       },
       progress: () => turn / SPOTS.length,
+      live(n) {
+        // Whole degrees, so that the sum on the screen adds up.
+        n.a = Math.round(bends[0].length / RAD) * RAD;
+        n.b = Math.round(bends[1].length / RAD) * RAD;
+        n.h = n.a + n.b;
+      },
       frame() {
         zone.visible = turn < SPOTS.length;
         pull.set(Math.max(Math.abs(motors[0].force), Math.abs(motors[1].force)) / CABLE);

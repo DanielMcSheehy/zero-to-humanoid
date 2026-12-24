@@ -103,15 +103,15 @@ export default defineChallenge({
         if (on !== wasOn) sfx('tap', on ? 1 : 0.5);
         if (on && !wasOn) {
           before = passed;
-          start.from = sim.time;
+          if (rod.pos < 0.01) start.from = sim.time; // pressed again on its way: still the same jump
         } else if (!on && before >= 0 && rod.pos < 0.01) {
           if (passed === before) tell(rest > 0.1 ? 'Too short: across this wide gap the rod starts lazily.' : 'Too short: the rod came down before a ball could roll past.');
           before = -1;
         }
-        if (on && gap < SHUT + 0.004 && start.from > 0) {
+        if (on && start.from > 0 && rod.pos > FIRST - SHUT - 0.004) {
           const took = sim.time - start.from;
           if (rest < 0.09) start.near = Math.min(start.near, took);
-          start.far = Math.max(start.far, took);
+          else if (rest > 0.117) start.far = Math.max(start.far, took);
           start.from = 0;
           sfx('pop', 0.5);
         }
@@ -149,7 +149,8 @@ export default defineChallenge({
       progress() {
         if (turn === ORDERS.length) return 1;
         zone.fill = Math.min(1, inside / ORDERS[turn]);
-        served = full(spilled <= 0 && inside === ORDERS[turn] && loose === inside && at[turn].x === CART);
+        // Only with the power off for a while: a hammered button does not stop at the right count.
+        served = full(!wasOn && spilled <= 0 && inside === ORDERS[turn] && loose === inside && at[turn].x === CART);
         if (served === 1) {
           sfx('ding');
           viz.pop('Thanks!', zone.pos, 'goal');

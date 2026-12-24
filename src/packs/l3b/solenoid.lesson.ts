@@ -162,5 +162,5 @@ export default defineLesson({
     formula: 'F = C / g^2',
     say: ({ on }) => (on ? '{electric:On}: watch the gap close.' : '{electric:Off}: switched on here, it would pull this hard.'),
   },
-  won: ({ near, far }) => `Across {g:8.7 cm} the rod was in after ${num(near, 2)} s, across {g:11.9 cm} it took ${num(far, 2)} s. A wider gap leaves less {F:pull} at the start, and you held on for longer.`,
+  won: ({ near, far }) => `Across {g:8.7 cm} the rod was up after ${num(near, 2)} s, across {g:11.9 cm} it took ${num(far, 2)} s. A wider gap leaves less {F:pull} at the start, and you held on for longer.`,
 });

@@ -1,63 +1,85 @@
 import { bench, defineChallenge, QOS, v } from '@kit';
 import { Bars, goalMark } from './l7b-plan-draw.ts';
-import { Car, carBody, carMotors, LOCK } from './l7b-follow-car.ts';
+import { Car, carBody, carMotors, LOCK, NOSE } from './l7b-follow-car.ts';
 import { limit, wrap } from './l7b-follow-base.ts';
 import { Line, servePlan, SPACING } from './l7b-follow-path.ts';
 
-const ASIDE = 0.13; // metres that the car starts beside the line
-/** Two lines: along the near side, then all the way round and faster. The second starts beside the end of the first. */
-const LINES = [
-  [{ x: -0.95, y: -0.42 }, { x: -0.6, y: -0.42 }, { x: -0.25, y: -0.42 }, { x: 0.1, y: -0.3 }, { x: 0.42, y: -0.38 }, { x: 0.65, y: -0.25 }, { x: 0.73, y: 0 }],
-  [{ x: 0.87, y: -0.02 }, { x: 0.85, y: 0.16 }, { x: 0.73, y: 0.35 }, { x: 0.5, y: 0.45 }, { x: 0.15, y: 0.4 }, { x: -0.2, y: 0.3 }, { x: -0.5, y: 0.34 }, { x: -0.95, y: 0.42 }],
+const ASIDE = 0.13; // metres that each part of the lap starts beside the end of the last one
+/** Points on a part of a circle around x, 0. */
+const bend = (x: number, r: number, from: number) => Array.from({ length: 7 }, (_, i) => { const a = from + (i / 6) * Math.PI; return { x: x + r * Math.cos(a), y: r * Math.sin(a) }; });
+/**
+ * One lap: slowly along the near side and around the right end, then fast along the far side and around the left end.
+ * The lane is a funnel at first. From `gate` on it is `neck` metres wide to each side, and after `open` it is `wide`.
+ */
+const PARTS = [
+  { speed: 0.35, gate: 0.14, open: 0.3, neck: 0.026, wide: 0.035, spots: [{ x: -0.55, y: -0.5 }, { x: -0.1, y: -0.5 }, ...bend(0.5, 0.5, -Math.PI / 2)] },
+  { speed: 0.8, gate: 0.26, open: 0.36, neck: 0.022, wide: 0.06, spots: [{ x: 0.45, y: 0.37 }, { x: -0.1, y: 0.37 }, ...bend(-0.6, 0.37, Math.PI / 2)] },
 ];
-const RUNS = [{ speed: 0.35, room: 0.26, wide: 0.027 }, { speed: 0.8, room: 0.7, wide: 0.055 }];
+const COUNT = 4, RUN_UP = 0.3; // two laps, and metres of the last part that it drives again after a miss
 
 export default defineChallenge({
   hook: 'Pointing the right way is not enough: you can drive beside the line.',
-  goal: 'Get the car onto the line and keep it in the lane: once slow, once fast.',
+  goal: 'Drive two laps in the lane. Each jump of the line needs the right correction.',
   why: 'Stanley, the car that won the 2005 DARPA desert race, steered with these two corrections.',
   hints: [
     'Heading alone: the car runs next to the line for ever. It needs some distance correction.',
-    'Too much distance correction makes it weave, most of all when it is fast.',
-    'Fix heading on. Distance about 3 for the slow run, and about 1.5 for the fast one.',
+    'Slow part: the lane gets narrow soon, go for the line hard. Fast part: that would swing.',
+    'Change it on the way: about 3.8 before the slow part, about 1.5 before the fast one.',
   ],
   simplified: 'The car is simulated by MuJoCo. The ROS 2 graph is a small copy that runs in your browser.',
   camera: { from: [0, -1.1, 2], look: [0, 0.02, 0] },
   mat: { size: [2.4, 1.4] },
   controls: {
     heading: { type: 'toggle', label: 'Fix heading', key: 'KeyF' },
-    distance: { type: 'slider', label: 'Fix distance', min: 0, max: 8, step: 0.1, value: 0, keys: ['KeyA', 'KeyD'] },
+    distance: { type: 'slider', label: 'Fix distance', min: 0, max: 6, step: 0.1, value: 0, keys: ['KeyA', 'KeyD'] },
     drive: { type: 'tap', label: 'Drive', key: 'Space' },
   },
-  mjcf: bench(`<worldbody>${carBody({ x: LINES[0][0].x, y: LINES[0][0].y + ASIDE })}</worldbody><actuator>${carMotors}</actuator>`),
+  mjcf: bench(`<worldbody>${carBody({ x: -0.75, y: -0.37 })}</worldbody><actuator>${carMotors}</actuator>`),
 
   start({ sim, controls, viz, hud, ros, tell, sfx }) {
-    const car = new Car({ sim, ros }), { body } = car, sendPlan = servePlan(ros);
+    const car = new Car({ sim, ros }), sendPlan = servePlan(ros);
     const face = viz.face(sim.body('car_head'), v(0, -0.012, 0.002), 0.024);
-    const plot = hud.plot({ label: 'What Stanley corrects', min: -20, max: 20, seconds: 6, lines: [{ label: 'Distance, cm', color: 'danger' }, { label: 'Heading, degrees', color: 'velocity' }] });
-    const middle = viz.add(new Bars(260, 'signal', 0.006, 0.004)), edges = [viz.add(new Bars(260, 'signal', 0.0022, 0.003)), viz.add(new Bars(260, 'signal', 0.0022, 0.003))];
-    const trail = viz.trail('velocity', { beads: 150, every: 0.04, size: 0.006 });
+    const plot = hud.plot({ label: 'What Stanley corrects', min: -20, max: 20, seconds: 6, lines: [{ label: 'Distance, cm', color: 'danger' }, { label: 'Heading, degrees', color: 'signal' }] });
+    const trail = viz.trail('velocity', { beads: 110, every: 0.04, size: 0.006 });
     const gapLine = viz.line('danger', { width: 0.007 }), looks = viz.arrow('velocity', { scale: 0.2, width: 0.007 }), should = viz.arrow('signal', { scale: 0.2, width: 0.005 });
-    const zone = goalMark(viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03)), 0.085);
     const a = v(0, 0, 0), b = v(0, 0, 0);
-    let run = 0, line = new Line(LINES[0]), going = false, won = false, lost = 0, off = 0, error = 0, swings = 0, side = 0;
-    let startX = body.pos.x, startY = body.pos.y, startTurn = 0;
-    /** Half the width of the lane here: a funnel first, narrow after that. */
-    const lane = (along: number) => {
-      const { wide, room } = RUNS[Math.min(run, 1)];
-      return wide + Math.max(0, Math.min(1, 2.5 * (1 - along / room))) * (ASIDE + 0.02);
+    /** Half the width of the lane: a funnel first, narrow after that. */
+    const lane = ({ gate, open, neck, wide }: (typeof PARTS)[number], along: number) => {
+      const before = Math.max(0, Math.min(1, (gate - along) / 0.08)), after = Math.max(0, Math.min(1, (along - open) / 0.08));
+      return neck + before * (ASIDE + 0.03 - neck) + after * (wide - neck);
     };
-    const show = () => {
-      line = new Line(LINES[run]);
-      middle.path(line.points);
-      const at = line.points.map((_, i) => lane(i * SPACING));
-      const left = line.beside(1), { points } = line;
-      [1, -1].forEach((sign, k) => edges[k].path(points.map(({ x, y }, i) => ({ x: x + (left[i].x - x) * sign * at[i], y: y + (left[i].y - y) * sign * at[i] }))));
-      zone.pos.set(points[line.end].x, points[line.end].y, 0.03);
+    const lines = PARTS.map((part) => {
+      const line = new Line(part.spots), color = part.speed > 0.5 ? 'velocity' : 'signal', left = line.beside(1);
+      viz.add(new Bars(260, color, 0.006, 0.004)).path(line.points);
+      for (const sign of [1, -1]) {
+        viz.add(new Bars(260, color, 0.0022, 0.003)).path(line.points.map(({ x, y }, i) => {
+          const wide = sign * lane(part, i * SPACING);
+          return { x: x + (left[i].x - x) * wide, y: y + (left[i].y - y) * wide };
+        }));
+      }
+      viz.label(`${part.speed > 0.5 ? 'Fast' : 'Slow'}: ${part.speed} m/s`, 'velocity').at(v(0, part.speed > 0.5 ? 0.16 : -0.24, 0.01));
+      return line;
+    });
+    const zone = goalMark(viz.zone('disc', v(0.075, 0.075, 0.03), v(0, 0, 0.03)), 0.075);
+    let done = 0, part = PARTS[0], line = lines[0], ahead = false, going = false, won = false, lost = 0, off = 0, error = 0, swings = 0, side = 0;
+    const used = [0, 0]; // for the lesson: the distance correction at the end of each jump
+    /** Follow part `i` from now on. `ahead` is true on the run-up, which is the end of the part before. */
+    const follow = (i: number, near: number) => {
+      part = PARTS[(i + 2) % 2];
+      line = lines[(i + 2) % 2];
+      line.near = near;
+      swings = side = 0;
       sendPlan(line);
-      line.track(car.nose.x, car.nose.y);
+      const { x, y } = lines[done % 2].points[lines[done % 2].end];
+      zone.pos.set(x, y, 0.03);
     };
-    show();
+    const runUp = () => {
+      ahead = true;
+      const { points, end } = lines[(done + 1) % 2], from = end - Math.round(RUN_UP / SPACING), { x, y } = points[from], turn = Math.atan2(points[from + 1].y - y, points[from + 1].x - x);
+      follow(done - 1, from);
+      car.place(x - NOSE * Math.cos(turn), y - NOSE * Math.sin(turn), turn);
+    };
+    runUp();
 
     // --- /stanley_controller: steering = heading error + arctan(gain x distance / speed) ---
     const node = ros.node('/stanley_controller'), command = node.publisher('/ackermann_cmd', 'ackermann_msgs/msg/AckermannDriveStamped');
@@ -66,8 +88,8 @@ export default defineChallenge({
       line.track(car.nose.x, car.nose.y); // Stanley looks at the front axle
       off = line.off;
       error = wrap(line.heading - car.heading);
-      const { drive } = command.msg, { speed } = RUNS[Math.min(run, 1)];
-      drive.speed = going && lost === 0 ? speed : 0;
+      const { drive } = command.msg;
+      drive.speed = going && lost === 0 ? part.speed : 0;
       drive.steering_angle = going ? limit((controls.heading.value ? error : 0) + Math.atan((-controls.distance.value * off) / Math.max(0.1, car.speed)), LOCK) : 0;
       command.publish();
     });
@@ -76,14 +98,15 @@ export default defineChallenge({
       lost = 1.4;
       face.mood = 'dizzy';
       sfx('fail');
-      const early = line.along < 2 * RUNS[run].room;
+      const early = line.along < part.open + 0.1;
       if (swings >= 3 || (swings === 2 && early)) tell(controls.heading.value ? 'It overshoots and weaves: too much distance correction for this speed.' : 'It shoots across the line: nothing turns it straight again.');
       else if (controls.distance.value < 0.3) tell('It points the right way, but it stays beside the line.');
       else tell(early ? 'Not back on the line in time. It needs more distance correction.' : 'It drifts out in the bend. It needs more distance correction.');
     };
     return {
-      run: () => run,
+      done: () => done,
       ready: () => !going,
+      along: () => (ahead ? 0 : line.along),
       step(dt) {
         car.step(dt);
         controls.drive.enabled = !going && !won;
@@ -100,8 +123,7 @@ export default defineChallenge({
           if (lost > 0) return;
           lost = 0;
           going = false;
-          car.place(startX, startY, startTurn);
-          line = new Line(LINES[run]);
+          runUp();
           face.mood = 'calm';
           return;
         }
@@ -111,21 +133,36 @@ export default defineChallenge({
           side = Math.sign(off);
           swings++;
         }
-        if (Math.abs(off) > lane(line.along)) return lose();
+        if (ahead) {
+          if (line.near < line.end - 3) return;
+          ahead = false;
+          return follow(done, 0);
+        }
+        if (line.along < part.open) used[done % 2] = controls.distance.value;
+        if (Math.abs(off) > lane(part, line.along)) return lose();
         if (line.near < line.end - 3) return;
         sfx('ding');
-        viz.pop('On the line!', zone.pos, 'goal');
-        if (++run === RUNS.length) {
+        done++;
+        viz.pop(done === COUNT ? 'Two laps!' : 'On the line!', zone.pos, 'goal');
+        if (done === COUNT) {
           won = true;
           face.mood = 'happy';
           return;
         }
-        going = false;
-        [startX, startY, startTurn] = [body.pos.x, body.pos.y, car.heading];
-        show();
-        tell('A new line, 13 cm to the side, and more than twice as fast.');
+        follow(done, 0);
+        if (done === 1) tell('The line jumps, and the car gets more than twice as fast.');
       },
-      progress: () => (won ? 1 : (run + Math.min(0.98, going ? line.near / line.end : 0)) / RUNS.length),
+      progress: () => (won ? 1 : (done + Math.min(0.98, ahead ? 0 : line.near / line.end)) / COUNT),
+      live(n) {
+        n.h = controls.heading.value ? error : 0;
+        n.k = controls.distance.value;
+        n.e = -off; // the line is this far to the left
+        n.v = going ? Math.max(0.1, car.speed) : part.speed;
+        n.d = n.h + Math.atan((n.k * n.e) / n.v);
+        n.fixed = +controls.heading.value;
+        [n.slow, n.fast] = used;
+        if (!going) return { note: 'At the start' };
+      },
       frame() {
         const here = line.points[line.near];
         a.copy(car.nose).setZ(0.05);
@@ -139,19 +176,21 @@ export default defineChallenge({
   },
 
   *solution(s) {
-    const { run, controls } = s;
+    const { run } = s;
     s.say('Only the heading is corrected: the car drives beside the line.');
     yield s.set('heading', true);
     yield s.tap('drive');
     yield s.wait(0.5);
     yield s.until(run.ready);
-    s.say('Now the distance too: far from the line, steer more towards it.');
-    yield s.set('distance', 3.2, 0.8);
+    s.say('Now the distance too. The lane gets narrow soon, so go for the line hard.');
+    yield s.set('distance', 3.8, 0.8);
     yield s.tap('drive');
-    yield s.until(() => run.run() === 1 && controls.drive.enabled, 20);
-    s.say('Fast now. The same correction would make it weave, so use less.');
-    yield s.set('distance', 1.5, 0.8);
-    yield s.tap('drive');
+    for (let part = 0; part < COUNT; part++) {
+      yield s.until(() => run.done() === part && run.along() > 0.7, 20);
+      if (part === 0) s.say('The fast part comes next. The same correction would swing, so use less.');
+      if (part === 1) s.say('And more again before it gets slow and narrow.');
+      if (part < COUNT - 1) yield s.set('distance', part % 2 ? 3.8 : 1.5, 0.5);
+    }
     yield s.wait(12);
   },
 });

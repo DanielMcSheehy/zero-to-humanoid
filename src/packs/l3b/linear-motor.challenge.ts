@@ -6,7 +6,7 @@ const CARGO = [
   { name: 'ice', kg: 1, time: 5, size: [0.05, 0.05, 0.055] },
   { name: 'iron', kg: 6, time: 6, size: [0.06, 0.05, 0.032] },
   { name: 'iron', kg: 16, time: 5.6, size: [0.085, 0.06, 0.05] },
-  { name: 'ice', kg: 1, time: 5, size: [0.05, 0.05, 0.055] },
+  { name: 'ice', kg: 1, time: 3.4, size: [0.05, 0.05, 0.055] },
 ] as const;
 const POLES = 0.2; // metres of track per north-south pair of the travelling field
 const PULL = 8; // N, the most that the field can pull
@@ -65,7 +65,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Speed', unit: 'm/s', min: -1.4, max: 1.4, seconds: 6, lines: [{ label: 'Wave', color: 'electric' }, { label: 'Cart', color: 'velocity' }] });
     const clock = hud.gauge({ label: 'Time left', unit: 's', min: 0, max: 7, digits: 1, color: 'signal' });
     const force = v(0, 0, 0), at = v(0, 0, 0), seat = v(0, 0, 0), parked = hold(0.6);
-    let wave = cart.pos.x, slipped = 0, trip = 0, quiet = 0, stopped = false, time = 0, slips = 0, armed = true, lost = 0;
+    let wave = cart.pos.x, slipped = 0, trip = 0, quiet = 0, stopped = false, time = 0, slips = 0, armed = true, idle = 0, lost = 0;
     const iron = { took: 0, slips: 0 }; // the heaviest trip, to tell after a win
 
     /** Puts the cargo of this trip on the cart, and the clock back. */
@@ -95,6 +95,8 @@ export default defineChallenge({
         }
         // After a new start the wave waits until the slider has been at rest.
         if (Math.abs(controls.wave.value) < 0.05) armed = true;
+        idle = armed || lost > 0 ? 0 : idle + dt;
+        if (idle > 1) { tell('Slider back to zero first. Then the wave starts again.'); idle = -4; }
         const speed = armed && lost <= 0 ? controls.wave.value : 0, slip = speed - joint.vel;
         wave += speed * dt;
         const lag = (wave - x) / POLES;
@@ -118,7 +120,8 @@ export default defineChallenge({
         if (time > CARGO[trip].time) {
           lost = 1.2;
           sfx('thud');
-          tell(CARGO[trip].name === 'ice' ? 'Melted! A new block: light cargo can take a quicker start.' : slips > 0 ? 'Gone cold, slipping took too long. Let the speed grow slowly.' : 'Gone cold. Let the speed grow further, but slowly.');
+          const gone = CARGO[trip].name === 'ice' ? 'Melted' : 'Gone cold';
+          tell(slips > 0 ? `${gone}, slipping took too long. Let the speed grow slowly.` : gone === 'Melted' ? 'Melted! A new block: light cargo can take a quicker start.' : 'Gone cold. Let the speed grow further, but slowly.');
         }
       },
       progress() {
@@ -133,7 +136,7 @@ export default defineChallenge({
           if (++trip < CARGO.length) {
             bay.pos.x = END * way(trip);
             load();
-            tell(CARGO[trip].name === 'ice' ? 'Ice again: only 1 kg.' : `Hot iron, ${CARGO[trip].kg} kg. The same pull must now move more.`);
+            tell(CARGO[trip].name === 'ice' ? 'Ice again: only 1 kg, and this one melts faster.' : `Hot iron, ${CARGO[trip].kg} kg. The same pull must now move more.`);
             stopped = false;
           }
         }
