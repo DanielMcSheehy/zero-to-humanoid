@@ -50,6 +50,7 @@ export default defineChallenge({
     const gauge = hud.gauge({ label: 'Charge left', unit: '%', min: 0, max: 100, digits: 0, color: 'electric' });
     const plot = hud.plot({ label: 'Knee torque', unit: 'N m', min: 0, max: 100, seconds: 5, lines: [{ label: 'left', color: 'torque' }, { label: 'right', color: 'signal' }], goal: [0, KNEE] });
     const spot = v(0, 0, 0), up = v(0, 0, 0);
+    const took = [0, 0]; // kg of battery that brought each crate home
     let job = 0, kg = 1, crateKg: number = JOBS[0].crate, joules = kg * JOULES, walked = 0, strained = 0, last = -Math.PI / 2, over = false, rest = 0, again = 0;
 
     const weigh = () => {
@@ -117,7 +118,7 @@ export default defineChallenge({
         } else if (robot.fallen) {
           lose(`${(kg + crateKg).toFixed(0)} kg on its back and belly: too much for the knees.`);
         } else if (walked >= goal - 0.15 && robot.mode === 'stand') {
-          job++;
+          took[job++] = kg;
           sfx('ding');
           viz.pop('Delivered', robot.head.pos, 'goal');
           walked = strained = 0;
@@ -128,6 +129,17 @@ export default defineChallenge({
         }
       },
       progress: () => (job + (job < JOBS.length ? Math.max(0, Math.min(0.99, walked / (JOBS[job].laps * FULL))) : 0)) / JOBS.length,
+      live(n) {
+        const rounds = walked / FULL;
+        n.m = kg;
+        n.R = robot.carried - kg;
+        n.laps = JOBS[Math.min(job, 1)].laps;
+        [n.one, n.two] = took;
+        if (rounds < 0.12) return { unknown: ['N_max', 'N'] };
+        const cost = (kg * JOULES - joules) / (rounds * robot.carried); // of one kilogram on one round, as this walk goes
+        n.N_max = JOULES / cost;
+        n.N = (n.N_max * kg) / robot.carried;
+      },
       frame() {
         const tall = 2 * CELL.z * kg, share = Math.max(0.001, joules / (kg * JOULES));
         holder.position.copy(pack.pos);

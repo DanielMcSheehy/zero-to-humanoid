@@ -59,6 +59,7 @@ export default defineChallenge({
     let round = 0, t = -1, over = false, lean = 0, loadAtKick = 0, rest = 0, missed = 0;
 
     const ease = (u: number) => u * u * (3 - 2 * u);
+    const kicks = [{ load: 0, lean: 0 }, { load: 0, lean: 0 }]; // what the foot felt and how far the robot leaned, for the lesson
     return {
       robot,
       round: () => round,
@@ -73,6 +74,8 @@ export default defineChallenge({
         if (controls.kick.value && t < 0 && round < 2 && !over && rest <= 0) {
           t = 0;
           loadAtKick = now.foot.load;
+          kicks[round].load = loadAtKick;
+          kicks[round].lean = Math.abs(lean);
           from.copy(now.foot.pos);
           robot.lifted = now.foot;
           sfx('whoosh');
@@ -117,6 +120,18 @@ export default defineChallenge({
         if (missed > 1.5) { missed = 0; now.ball.place(now.at, still); tell('Missed. Here is the ball again.'); }
       },
       progress: () => round / 2,
+      live(n) {
+        const turn = Math.min(round, 1), force = rounds[turn].foot.load, weight = robot.feet[0].load + robot.feet[1].load;
+        n.turn = turn;
+        n.a = SPREAD;
+        if (weight > 50) {
+          n.F = force;
+          n.W = weight;
+          n.s = SPREAD * (1 - (2 * force) / weight);
+        } else if (n.W === undefined) return { unknown: ['F', 'W', 's'] };
+        [{ load: n.first, lean: n.lean }, { load: n.second, lean: n.less }] = kicks;
+        return undefined;
+      },
       frame() {
         for (let i = 0; i < 2; i++) {
           let sum = 0;
