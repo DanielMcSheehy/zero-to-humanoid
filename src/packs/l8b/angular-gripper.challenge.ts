@@ -53,6 +53,10 @@ export default defineChallenge({
     const force = hud.gauge({ label: 'Grip', unit: 'N', min: 0, max: 16, color: 'force' });
     const lane = viz.zone('box', v(0.026, 0.026, 0.002), v(0, -RING, TOP + 0.001));
     let caught = 0, t = -1, told = 0, quiet = 0, held = -1, room = 0;
+    let closes = NaN, first = 0, last = 0, slow = 0, speed = 0; // s the fingers took last time; m and m/s of the snaps that caught a bottle
+    const early = bottles.map(() => 0);
+    /** Metres of road between a bottle and the hand. */
+    const ahead = ({ pos }: { pos: { x: number; y: number } }) => RING * (-Math.PI / 2 - Math.atan2(pos.y, pos.x));
     const start = angle(5);
     turn.pos = -Math.PI / 2 - start; // a good bottle comes first
     sim.forward();
@@ -73,13 +77,21 @@ export default defineChallenge({
       step(dt) {
         table.ctrl += Math.max(-0.5 * dt, Math.min(0.5 * dt, SPEEDS[Math.min(caught, 2)] - table.ctrl));
         controls.snap.enabled = t < 0;
-        if (controls.snap.value && t < 0) { t = 0; held = -1; sfx('tap'); }
+        if (controls.snap.value && t < 0) {
+          t = 0;
+          held = -1;
+          closes = NaN;
+          speed = turn.vel * RING;
+          for (let i = 0; i < SLOTS; i++) early[i] = ahead(bottles[i].body);
+          sfx('tap');
+        }
         let x = 0, z = WORK[1], close = false;
         if (t >= 0) {
           t += dt;
           close = t < 2.9;
           if (t > SNAP) z += LIFT;
           if (t > 1.2 && held >= 0 && t < 3.4) x = BIN + (caught - 1) * 0.042;
+          if (Number.isNaN(closes) && t < 1.2 && sim.contactForce(pads[0]) > 1 && sim.contactForce(pads[1]) > 1) closes = t;
           if (t > SNAP && held < 0 && t < 1.2) {
             for (let i = 0; i < SLOTS; i++) if (sim.touching(bottles[i].body, pads[0]) && sim.touching(bottles[i].body, pads[1]) && !sim.touching(bottles[i].body, disc)) held = i;
           }
@@ -89,6 +101,8 @@ export default defineChallenge({
             if (!bad) fail('That was a good bottle. Take only the red ones.');
             else if (!bottles[held].gone) {
               bottles[held].gone = true;
+              last = Math.max(0, early[held]);
+              if (caught === 0) { first = last; slow = speed; }
               caught++;
               viz.pop('Got it', body.pos, 'goal');
               sfx('ding');
@@ -121,6 +135,18 @@ export default defineChallenge({
         force.set(sim.contactForce(pads[0]));
         lane.visible = t < 0;
         face.mood = t > SNAP && held >= 0 ? 'happy' : told > 3 ? 'worried' : 'calm';
+      },
+      live(n) {
+        n.v = turn.vel * RING;
+        if (!Number.isNaN(closes)) n.t = closes;
+        n.t ??= 0;
+        n.d = n.v * n.t;
+        n.swings = swing ? 1 : 0;
+        n.first = first;
+        n.last = last;
+        n.slow = slow;
+        n.fast = speed;
+        return n.t === 0 ? { unknown: ['t', 'd'] } : undefined;
       },
     };
   },

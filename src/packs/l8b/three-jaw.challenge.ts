@@ -65,7 +65,7 @@ export default defineChallenge({
     const ring = viz.zone('disc', v(0.065, 0, 0.0015), v(0, 0, FACE + 0.001));
     const steady = hold(2.5);
     const done = [-1, -1, -1]; // place in the rack of every finished wheel
-    let turn = 0, now = 0, lane = false, shake = 0, wrong = 0, share = 0, error = 0;
+    let turn = 0, now = 0, lane = false, shake = 0, wrong = 0, share = 0, error = 0, worst = 0, mass: number = WHEELS[0].kg;
     const away = (p: Vector3) => Math.hypot(p.x - robot.pos.x, p.y - robot.pos.y);
     const rack = (i: number) => wheels[i].body.place(seat.set(RACK, 0, 0.022 + HALF + done[i] * (2 * HALF + 0.002)), level);
     const show = (i: number) => {
@@ -114,6 +114,7 @@ export default defineChallenge({
         const clamped = held === jaws.length && hand.body === null, fast = spin.vel > 0.93 * FAST;
         const meter = steady(clamped && fast && shake < 0.8);
         ring.fill = meter;
+        if (meter > 0) worst = Math.max(worst, error);
         share = (turn + meter) / wheels.length;
         if (meter === 1) {
           done[now] = turn++;
@@ -139,6 +140,17 @@ export default defineChallenge({
         turning.set(over.copy(robot.pos).setZ(FACE + 0.055), axis.set(0, 0, spin.vel));
         ring.visible = turn < wheels.length && hand.body !== null;
         face.mood = shake > 1 ? 'dizzy' : turn === wheels.length ? 'happy' : 'calm';
+      },
+      live(n) {
+        const on = error < 60 && turn < wheels.length;
+        if (on) mass = wheels[now].kg;
+        n.m = mass;
+        n.e = on ? error / 1000 : 0;
+        n.w = Math.max(0, spin.vel);
+        n.F = n.m * n.e * n.w * n.w;
+        n.jaws = jaws.length;
+        n.worst = worst / 1000;
+        return on ? undefined : { unknown: ['e', 'F'] };
       },
     };
   },
