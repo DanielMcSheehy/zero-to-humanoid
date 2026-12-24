@@ -100,7 +100,8 @@ export default defineChallenge({
           moving = true;
           waiting = 0;
         } else if (rolled > 0 && (waiting += dt) > 1) {
-          tell(off < 0 ? 'The weight squeezes the air: it waits until the lift is level.' : 'The air springs back: it waits until the lift is level.');
+          const squeezed = stage === 'on'; // a robot on its way in weighs the lift down, one on its way out lets it spring up
+          tell(`${off < 0 ? (squeezed ? 'The weight squeezes the air' : 'Too much air is out') : squeezed ? 'Too much air is in' : 'The air springs back'}: it waits until the lift is level.`);
           waiting = -4;
         }
         const k = smoothstep(rolled, 0, 1);

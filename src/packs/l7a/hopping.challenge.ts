@@ -1,17 +1,21 @@
-import { bench, defineChallenge, v } from '@kit';
+import { bench, defineChallenge, QUANTITY, v } from '@kit';
 
 const LEG = 0.36, FOOT = 0.022; // hip to foot with a relaxed spring, radius of the foot
 const K = 1300; // N/m
 const TRAVEL = 0.2; // of the spring
 const PUSH = 0.08, STRONGEST = 130; // the motor moves the upper end of the spring this far, with at most this many newtons
 const HEAD = 0.27; // top of the head above the hip
-/** Where the bells hang, and how high the foot must leave the floor to reach them. */
-const BELLS = [{ x: -0.45, hop: 0.25 }, { x: 0.45, hop: 0.34 }] as const;
-const EDGE = 0.95;
-const NEAR = 0.16; // m to the side of a bell that still hits it
+/** Where the bells hang, how high the foot must leave the floor to reach them, and the joules of spring and push together that do it (measured). */
+const BELLS = [{ x: -0.72, hop: 0.32, need: 22 }, { x: 0.72, hop: 0.34, need: 23 }] as const;
+const ORDER = [0, 1, 0] as const; // the bells one after the other
+const LAMPS = { x: 0, half: 0.2, hop: 0.16 }; // a low ceiling between the bells, and the highest hop that fits below it
+const EDGE = 1.15;
+const HALF = 0.085; // m, the head to its side
+const THROWN = 0.4; // s that a robot which hit the lamps still flies back when it is out again
+const NEAR = 0.18; // m to the side of a bell that still hits it
 const FASTEST = 0.45; // m/s
+const STANCE = 0.45; // s: a landing takes less, so after this it stands
 const RELOAD = 0.4; // m/s: the motor winds back slowly
-const GRACE = 0.15; // s before the landing that a push may come
 
 const bellAt = (hop: number) => LEG + FOOT + HEAD + hop;
 const bell = ({ x, hop }: (typeof BELLS)[number], i: number) => `
@@ -28,11 +32,11 @@ const bell = ({ x, hop }: (typeof BELLS)[number], i: number) => `
 /** One leg with a spring. A weak motor tops the bounce up, if it pushes while the foot is on the floor. */
 export default defineChallenge({
   hook: 'This motor is far too weak for a high jump. Its spring is not.',
-  goal: 'Ring both bells with the head. The second one hangs higher.',
+  goal: 'Ring the left bell, the right one, then the left one again. Mind the lamps!',
   why: 'A running robot stores each landing in springs, so that its motors only replace what one bounce loses.',
-  hints: ['One push is not enough. Push once at every landing.', 'A push high in the air is lost, and the next landing is wasted too.', 'Higher hops take longer, so slow down your rhythm. Then steer below the second bell.'],
-  simplified: 'A rail keeps the body upright, so the robot can only move up, down, left and right.',
-  camera: { from: [0, -2.8, 1.05], look: [0, 0, 0.48] },
+  hints: ['One push is not enough. Tap once for every landing.', 'Each landing without a push loses a third of the energy. Use that before the lamps.', 'Stop pushing well before the lamps, slip through, then push at every landing again.'],
+  simplified: 'A rail keeps the body upright. The foot feels the floor, so each push waits for the next landing.',
+  camera: { from: [0, -3.2, 1.1], look: [0, 0, 0.46] },
   mat: { size: [2 * EDGE, 0.9] },
   controls: {
     push: { type: 'tap', label: 'Push', key: 'Space' },
@@ -42,7 +46,7 @@ export default defineChallenge({
     <default><default class="ghost"><geom contype="0" conaffinity="0"/></default></default>
     <worldbody>
       <body name="robot" pos="${BELLS[0].x} 0 ${LEG + FOOT}" childclass="ghost">
-        <joint name="x" type="slide" axis="1 0 0"/>
+        <joint name="x" type="slide" axis="1 0 0" range="${-EDGE + 0.1 - BELLS[0].x} ${EDGE - 0.1 - BELLS[0].x}"/>
         <joint name="z" type="slide" axis="0 0 1"/>
         <geom type="box" size=".085 .065 .045" pos="0 0 .065" mass="2.6" material="shell"/>
         <geom type="cylinder" size=".04 .05" euler="90 0 0" mass=".5" material="graphite"/>
@@ -53,7 +57,7 @@ export default defineChallenge({
           <geom type="cylinder" size=".02 .07" pos="0 0 -.09" mass=".15" material="shell"/>
           <body name="seat" pos="0 0 -.13">
             <joint name="seat" type="slide" axis="0 0 -1" range="0 ${PUSH}" armature=".05" damping="3"/>
-            <geom type="cylinder" size=".034 .007" mass=".05" material="player"/>
+            <geom name="plate" type="cylinder" size=".034 .007" mass=".05" material="player"/>
             <body name="foot" pos="0 0 ${0.13 - LEG}">
               <joint name="spring" type="slide" axis="0 0 1" range="0 ${TRAVEL}" stiffness="${K}" damping="14"/>
               <geom type="cylinder" size=".009 .1" pos="0 0 .1" mass=".03" material="steel"/>
@@ -63,13 +67,20 @@ export default defineChallenge({
           </body>
         </body>
       </body>
+      ${[-1, 1].map((side) => `<geom type="box" size=".012 .12 .05" pos="${side * (EDGE - 0.02)} 0 .05" material="rubber"/>`).join('')}
       ${BELLS.map(bell).join('')}
+      <geom type="box" size=".014 .014 .52" pos="0 .3 .52" material="wood"/>
+      <geom type="box" size=".012 .16 .012" pos="0 .155 1.03" material="wood"/>
+      <geom type="box" size="${LAMPS.half} .03 .008" pos="0 0 1.02" material="wood"/>
+      ${[-1.5, -0.5, 0.5, 1.5].map((i) => `<geom type="cylinder" size=".002 ${(1.01 - bellAt(LAMPS.hop) - 0.1) / 2}" pos="${i * 0.09} 0 ${(1.01 + bellAt(LAMPS.hop) + 0.1) / 2}" material="graphite" contype="0" conaffinity="0"/>
+      <geom type="cylinder" size=".014 .012" pos="${i * 0.09} 0 ${bellAt(LAMPS.hop) + 0.09}" material="graphite" contype="0" conaffinity="0"/>
+      <geom name="lamp_${i}" type="sphere" size=".04" pos="${i * 0.09} 0 ${bellAt(LAMPS.hop) + 0.042}" material="rose" contype="0" conaffinity="0"/>`).join('')}
     </worldbody>
     <actuator>
       <position name="seat" joint="seat" kp="20000" kv="40" forcerange="${-STRONGEST} ${STRONGEST}"/>
       <motor name="hip" joint="hip" ctrlrange="-12 12" ctrllimited="true"/>
     </actuator>`),
-  start({ sim, controls, viz, hud, fail, tell, sfx }) {
+  start({ sim, controls, viz, hud, tell, sfx }) {
     const robot = sim.body('robot'), x = sim.joint('x'), z = sim.joint('z'), hip = sim.joint('hip'), seat = sim.joint('seat'), spring = sim.joint('spring');
     const motor = sim.actuator('seat'), swing = sim.actuator('hip'), sole = sim.geom('foot'), floor = sim.geom('floor');
     const plate = sim.body('seat'), foot = sim.body('foot'), bells = BELLS.map((_, i) => sim.joint(`bell_${i}`));
@@ -78,10 +89,13 @@ export default defineChallenge({
     const face = viz.face(robot, v(0, -0.057, HEAD - 0.055), 0.058);
     const coil = viz.spring('energy', { radius: 0.024, turns: 7 }), shove = viz.arrow('force', { scale: 0.001, unit: 'N' });
     const zones = BELLS.map(({ x: at, hop }) => viz.zone('box', v(NEAR, 0.07, 0.012), v(at, 0, bellAt(hop) - 0.006)));
+    const edge = bellAt(LAMPS.hop) - 0.004, limit = viz.line('danger', { width: 0.007 });
+    limit.set(v(LAMPS.x - LAMPS.half, 0, edge), v(LAMPS.x + LAMPS.half, 0, edge));
     const plot = hud.plot({ label: 'Where the energy is', unit: 'J', min: 0, max: 20, lines: [{ label: 'Spring', color: 'energy' }, { label: 'Hop', color: 'signal' }], seconds: 4 });
     const gauge = hud.gauge({ label: 'Best hop', unit: 'cm', min: 0, max: 45, color: 'signal' });
     const a = v(0, 0, 0), b = v(0, 0, 0), f = v(0, 0, 0);
-    let turn = 0, ground = true, pushing = false, waiting = false, lost = false, since = 0, apex = 0, best = 0, over = false;
+    let turn = 0, ground = true, pushing = false, waiting = false, since = 0, apex = 0, best = 0, thrown = 0, side = 1, deepest = 0, work = 0, stored = 0, pushed = 0;
+    const next = () => BELLS[ORDER[Math.min(turn, ORDER.length - 1)]];
     zones[1].visible = false;
 
     return {
@@ -89,6 +103,10 @@ export default defineChallenge({
       ground: () => ground,
       x: () => x.pos + BELLS[0].x,
       hop: () => apex,
+      /** Height of the hop before the last landing. */
+      last: () => best,
+      /** The hops have died down. */
+      rests: () => ground && since > STANCE,
       step(dt) {
         const touch = sim.touching(sole, floor);
         since += dt;
@@ -97,57 +115,77 @@ export default defineChallenge({
           if (ground) {
             sfx('tap', 0.5);
             best = apex;
-          } else apex = 0;
+            deepest = work = 0;
+          } else {
+            apex = 0;
+            stored = 0.5 * K * deepest ** 2;
+            pushed = Math.max(0, work);
+          }
           since = 0;
+        }
+        if (ground) {
+          deepest = Math.max(deepest, spring.pos);
+          work += motor.force * seat.vel * dt;
         }
         const up = Math.max(0, foot.pos.z - FOOT);
         if (!ground) apex = Math.max(apex, up);
 
-        // Pressed at a landing or just before it, the motor waits for the lowest point and pushes the whole way up.
-        // Pressed high in the air, it pushes against nothing, and the landing pushes it back.
-        const soon = (z.vel + Math.sqrt(z.vel ** 2 + 2 * 9.81 * up)) / 9.81 < GRACE;
-        if (push.value) {
-          if (ground || soon) waiting = true;
-          else if (!lost) {
-            pushing = lost = true;
-            viz.pop('Pushed only air', foot.pos, 'danger');
-          }
-        }
-        if (waiting && !lost && ground && z.vel > -0.03 && motor.ctrl < 0.02) {
+        // In the air there is nothing to push against. So the motor waits for the lowest point of a landing, and pushes the whole way up.
+        waiting ||= push.value;
+        if (waiting && ground && z.vel > -0.03 && motor.ctrl < 0.02) {
           waiting = false;
           pushing = true;
           since = 0;
-        } else if (pushing && motor.ctrl === PUSH && (lost ? ground && z.vel > 0 : !ground || z.vel <= 0)) pushing = lost = false;
+        } else if (pushing && motor.ctrl === PUSH && (!ground || z.vel <= 0)) pushing = false;
         motor.ctrl += Math.max(-RELOAD * dt, Math.min(3 * dt, (pushing ? PUSH : 0) - motor.ctrl));
         // In the air the leg points to where it must land. The first number keeps the speed (measured), the second corrects it.
-        const place = Math.max(-0.12, Math.min(0.12, 0.068 * x.vel + 0.022 * (x.vel - FASTEST * go.value)));
+        const place = Math.max(-0.12, Math.min(0.12, 0.068 * x.vel + 0.022 * (x.vel - (thrown > 0 ? side * FASTEST : FASTEST * go.value))));
         const aim = -Math.asin(place / LEG);
-        swing.ctrl = ground ? 0 : 60 * (aim - hip.pos) - 2 * hip.vel;
+        // A robot whose hops have died down pulls itself upright above its foot.
+        swing.ctrl = !ground ? 60 * (aim - hip.pos) - 2 * hip.vel : since > STANCE ? -60 * hip.pos - 6 * hip.vel : 0;
 
-        const stored = 0.5 * K * spring.pos ** 2;
-        plot.push(stored, Math.max(0, weight * (z.pos + seat.pos) + 0.5 * robot.mass * z.vel ** 2));
-        if (over || turn === BELLS.length) return;
-        if (Math.abs(robot.pos.x) > EDGE - 0.05) {
-          over = true;
-          fail('It hopped off the mat.');
-          return;
+        plot.push(0.5 * K * spring.pos ** 2, Math.max(0, weight * (z.pos + seat.pos) + 0.5 * robot.mass * z.vel ** 2));
+        if (turn === ORDER.length) return;
+        // The lamps are made of rubber: they throw the robot back to the side that it came from.
+        if (Math.abs(robot.pos.x - LAMPS.x) > LAMPS.half + HALF) {
+          side = Math.sign(robot.pos.x - LAMPS.x);
+          thrown = Math.max(0, thrown - dt);
         }
-        if (robot.pos.z + HEAD < bellAt(BELLS[turn].hop) || Math.abs(robot.pos.x - BELLS[turn].x) > NEAR) return;
-        bells[turn].vel = 7;
-        zones[turn].fill = 1;
+        if (thrown === 0 && Math.abs(robot.pos.x - LAMPS.x) < LAMPS.half + HALF && robot.pos.z + HEAD > bellAt(LAMPS.hop)) {
+          thrown = THROWN;
+          x.vel = side;
+          z.vel = -Math.abs(z.vel);
+          sfx('thud', 0.6);
+          tell('Too high for the lamps! A landing without a push loses a third of the energy.');
+          viz.pop('Bonk!', robot.pos, 'danger');
+        }
+        const now = ORDER[turn];
+        if (robot.pos.z + HEAD < bellAt(BELLS[now].hop) || Math.abs(robot.pos.x - BELLS[now].x) > NEAR) return;
+        bells[now].vel = 7;
         sfx('ding');
         viz.pop('Ding!', robot.pos, 'goal');
-        if (++turn === BELLS.length) return;
-        zones[1].visible = true;
-        tell('Now the higher bell.');
+        zones[now].visible = false;
+        if (++turn === ORDER.length) return;
+        zones[ORDER[turn]].visible = true;
+        tell(turn === 1 ? 'Now the right bell. The lamps hang low!' : 'And back to the left bell.');
       },
-      progress: () => (turn + (turn < BELLS.length ? 0.9 * Math.min(1, apex / BELLS[turn].hop) : 0)) / BELLS.length,
+      progress: () => (turn + (turn < ORDER.length ? 0.9 * Math.min(1, apex / next().hop) : 0)) / ORDER.length,
+      live(n) {
+        n.E = stored;
+        n.W = pushed;
+        n.A = stored + pushed;
+        n.left = ORDER.length - turn;
+        n.need = next().need;
+        n.high = 100 * apex;
+        return { note: 'Last hop' };
+      },
       frame() {
+        viz.tint('plate', waiting || (pushing && ground) ? QUANTITY.force : QUANTITY.player, waiting ? 0.5 : 0);
         coil.set(plate.pos, a.copy(foot.pos).sub(plate.pos).multiplyScalar(0.84).add(plate.pos));
         gauge.set(100 * Math.max(best, apex));
         shove.visible = pushing && ground && motor.force > 5;
         if (shove.visible) shove.set(b.copy(plate.pos).setX(plate.pos.x + 0.08), f.set(0, 0, -motor.force));
-        face.mood = turn === BELLS.length ? 'happy' : 'calm';
+        face.mood = turn === ORDER.length ? 'happy' : 'calm';
       },
     };
   },
@@ -155,14 +193,15 @@ export default defineChallenge({
     const { run } = s;
     s.say('One push at every landing: the spring keeps it, and the next adds more.');
     yield s.wait(0.6);
-    for (let i = 0; run.turn() < 2 && i < 60; i++) {
-      if (run.turn() === 1 && run.x() < BELLS[1].x - 0.24) {
-        s.say('Keep pushing on the way.');
-        yield s.set('go', 0.8, 0.1);
-      } else yield s.set('go', 0, 0.1);
+    for (let i = 0; run.turn() < ORDER.length && i < 80; i++) {
+      const way = BELLS[ORDER[run.turn()]].x - run.x(), to = Math.sign(way), lamps = (LAMPS.x - run.x()) * to;
+      const coming = run.turn() > 0 && lamps > -0.26, low = run.last() < 0.14;
+      if (coming) s.say(low ? 'Now it fits below the lamps.' : 'Too high for the lamps: let some landings go by.');
+      else if (run.turn() > 0) s.say('Push at every landing again.');
+      yield s.set('go', coming ? (low || lamps > 0.6 ? 0.9 * to : lamps < 0.36 ? -0.3 * to : 0) : Math.max(-0.9, Math.min(0.9, 4 * way)), 0.1);
       yield s.until(() => run.ground());
-      yield s.tap('push');
-      yield s.wait(0.35);
+      if (!coming || run.last() < 0.03 || run.rests()) yield s.tap('push');
+      yield s.wait(0.33);
     }
   },
 });

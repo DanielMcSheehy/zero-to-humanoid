@@ -1,29 +1,37 @@
 import type { Sim } from '@kit';
 import { QUADRUPED } from '../../kits/legged/models.ts';
 import { SwingPath } from '../../kits/legged/path.ts';
-import { clamp, LeggedRobot, slew } from '../../kits/legged/robot.ts';
+import { clamp, LeggedRobot } from '../../kits/legged/robot.ts';
 
 /** Feet in the order of `feet`. */
 export const LEGS = ['front_left', 'front_right', 'rear_left', 'rear_right'] as const;
 const SIDE = QUADRUPED.hipY + QUADRUPED.abduct;
+export const HOME = { x: QUADRUPED.hipX, y: SIDE } as const;
 const HOME_X = [QUADRUPED.hipX, QUADRUPED.hipX, -QUADRUPED.hipX, -QUADRUPED.hipX] as const;
 const HOME_Y = [SIDE, -SIDE, SIDE, -SIDE] as const;
 const LIFT = 0.05;
+const TRIM = -0.006; // m: with its feet here it stays on the spot (measured)
 
 /**
- * The kit's quadruped, driven like its own trot, but which legs swing together and for how long can be chosen.
- * Its motors do the best that two feet on the floor allow, for good and for bad pairs alike.
+ * The kit's quadruped, trotting on the spot, but which legs swing together and where the feet land below the body can be chosen.
+ * Its motors do the best that two feet on the floor allow, for good and for bad pairs alike. It never steers forward by itself:
+ * when its weight is not above the lines between its feet, it runs after its weight.
  */
 export class PairGait extends LeggedRobot {
   /** The leg (index of `feet`) that swings together with the front left one. */
   partner = 3;
+  /** False: it stands on four feet as soon as it has come to rest. */
+  trots = false;
   /** Seconds that one pair is in the air. */
   beat = 0.2;
+  /** Metres that the feet stand ahead of their usual places below the body. */
+  shift = 0;
+  /** Kilograms on its back. The legs feel how heavy the load is, but not where it sits. */
+  load = 0;
   steps = 0;
   /** 0: the front left leg and its partner are in the air, 1: the other two. */
   pair = 0;
   private t = 0;
-  private vx = 0;
   private readonly paths = LEGS.map(() => new SwingPath());
   private readonly landed = [false, false, false, false];
 
@@ -38,7 +46,7 @@ export class PairGait extends LeggedRobot {
 
   protected override settle(): void {
     this.mode = 'stand';
-    this.steps = this.t = this.vx = this.pair = 0;
+    this.steps = this.t = this.pair = 0;
     for (const f of this.feet) f.target.copy(f.pos);
   }
 
@@ -48,8 +56,7 @@ export class PairGait extends LeggedRobot {
   }
 
   protected override plan(dt: number): void {
-    const { command, dyn, com, comVel, capture, feet } = this;
-    this.vx = slew(this.vx, clamp(command.forward, 1), 1.2 * dt);
+    const { dyn, com, comVel, capture, feet } = this;
     if (this.mode === 'stand') {
       let mx = 0, my = 0;
       for (let i = 0; i < 4; i++) {
@@ -57,14 +64,14 @@ export class PairGait extends LeggedRobot {
         mx += feet[i].pos.x / 4;
         my += feet[i].pos.y / 4;
       }
-      if (command.forward !== 0) this.begin(0);
+      if (this.trots) this.begin(0);
       else {
         dyn.comAcc[0] = 29 * (com.x - mx - 2 * (capture.x - mx));
         dyn.comAcc[1] = 29 * (com.y - my - 2 * (capture.y - my));
       }
     }
     if (this.mode === 'walk') this.trot(dt);
-    dyn.comAcc[2] = 150 * (this.floor + this.comHeight - com.z) - 24 * comVel.z;
+    dyn.comAcc[2] = 150 * (this.floor + this.comHeight - com.z) - 24 * comVel.z + (9.81 * this.load) / this.mass;
     this.holdTrunk(0, 200, 28);
   }
 
@@ -90,7 +97,7 @@ export class PairGait extends LeggedRobot {
       if (landed[i]) down++;
     }
     if ((down === 2 && this.t > 0.9 * beat) || this.t > beat + 0.06) {
-      if (this.command.forward === 0 && Math.abs(this.vx) < 0.02 && this.calm()) {
+      if (!this.trots && this.calm()) {
         this.mode = 'stand';
         for (let i = 0; i < 4; i++) this.keep(i);
         return;
@@ -106,9 +113,9 @@ export class PairGait extends LeggedRobot {
       }
       f.swing = true;
       f.leg.maxLoad = 0;
-      // Under its hip in the middle of the coming stance, and farther out on the side the body is falling to.
-      const x = comVel.x * left + (this.vx * beat) / 2 + (comVel.x - this.vx) / omega, y = comVel.y * left + comVel.y / omega;
-      f.target.set(com.x + HOME_X[i] + clamp(x, 0.2), com.y + HOME_Y[i] + clamp(y, 0.16), this.floor);
+      // Below its hip, and farther out on the side the body is falling to.
+      const x = comVel.x * left + comVel.x / omega, y = comVel.y * left + comVel.y / omega;
+      f.target.set(com.x + HOME_X[i] + TRIM + this.shift + clamp(x, 0.2), com.y + HOME_Y[i] + clamp(y, 0.16), this.floor);
       const apex = 0.02 + 0.45 * (beat - 0.02);
       path.toward(0, f.target.x, left, dt);
       path.toward(1, f.target.y, left, dt);
@@ -117,14 +124,14 @@ export class PairGait extends LeggedRobot {
       else path.sink(0.3, dt);
       path.steer(f.leg);
     }
-    dyn.comAcc[0] = 10 * (this.vx - comVel.x);
+    dyn.comAcc[0] = -10 * comVel.x;
     dyn.comAcc[1] = -10 * comVel.y;
   }
 
   private calm(): boolean {
     const { feet, com, comVel } = this;
     if (Math.hypot(comVel.x, comVel.y) > 0.12) return false;
-    for (let i = 0; i < 4; i++) if (Math.hypot(feet[i].pos.x - com.x - HOME_X[i], feet[i].pos.y - com.y - HOME_Y[i]) > 0.06) return false;
+    for (let i = 0; i < 4; i++) if (Math.hypot(feet[i].pos.x - com.x - HOME_X[i] - TRIM - this.shift, feet[i].pos.y - com.y - HOME_Y[i]) > 0.06) return false;
     return true;
   }
 
