@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compute, parse, wrongIn } from '../src/lesson/formula.ts';
 import type { Lesson } from '../src/lesson/lesson.ts';
-import { defineLesson, numbersOf, reachable, shownAs, words } from '../src/lesson/lesson.ts';
+import { defineLesson, numbersOf, reachable, shareOf, shownAs, valueAt, words } from '../src/lesson/lesson.ts';
 import { checkLesson } from './lesson-proof.ts';
 import { Pen } from '../src/lesson/pen.ts';
 import type { Ink } from '../src/lesson/pen.ts';
@@ -67,6 +67,13 @@ it('a drag stops at its steps, also at the end of its range', () => {
   expect(reachable({ min: 0, max: 1 }, 0.123)).toBe(0.123);
 });
 
+it('equal ways of a log drag multiply by the same factor', () => {
+  const load = { min: 10, max: 100000, log: true };
+  expect([0, 0.25, 0.5, 1].map((k) => valueAt(load, k))).toEqual([10, 100, 1000, 100000].map((v) => expect.closeTo(v, 6)));
+  expect(shareOf(load, 1000)).toBeCloseTo(0.5);
+  expect([4712, 3, 999999].map((v) => reachable(load, v))).toEqual([4700, 10, 100000]);
+});
+
 it('a drag is shown like its symbol, unless it has a unit of its own', () => {
   const drag = { label: 'Stretch', min: 0, max: 0.4, value: 0.2 }, centimetres = { x: { name: 'stretch', unit: 'cm', digits: 1, times: 100 } };
   expect(shownAs('x', drag, centimetres)).toEqual({ unit: 'cm', digits: 1, times: 100 });
@@ -114,6 +121,9 @@ describe('the proof of a lesson', async () => {
     ['a picture that is not a function of time', { draw: (p) => p.disc(Math.random(), 0, 1) }, /differ/],
     ['a colour that is missing in the picture', { draw: (p, t, { r }) => p.disc(r * 5, t / 3, 0.3) }, /nothing in the picture has that colour/],
     ['a drag that does nothing', { draw: (p, t) => p.disc(t / 3, 0, 0.3) }, /dragging changes nothing/],
+    ['a bar that vanishes between the start and the end', { draw: (p, t, { r }) => p.bar([t / 3, 0], [Math.sqrt(Math.abs(r - 0.2) - 0.05), 0], 0.3) }, /draws at NaN/],
+    ['an alpha of NaN', { draw: (p, t) => p.fade(NaN, () => p.disc(t / 3, 0, 0.3)) }, /an alpha of NaN/],
+    ['an arc of NaN', { draw: (p, t) => p.arc(t / 3, 0, 1, NaN, 1) }, /without points/],
     ['a still picture', { draw: (p) => p.disc(0, 0, 0.3) }, /hardly moves/],
     ['a long text', { say: 'word '.repeat(40) }, /the limit is 140/],
     ['an unknown colour', { say: 'A sentence with an {q:unknown} colour.' }, /no symbol/],

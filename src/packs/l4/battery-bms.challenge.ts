@@ -60,7 +60,7 @@ export default defineChallenge({
     const robot = sim.body('robot'), track = sim.joint('x'), clamp = sim.body('clip');
     const wheels = [-1, 1].map((end) => ({ motor: sim.actuator(`motor${end}`), joint: sim.joint(`wheel${end}`) }));
     const cells = CELLS.map((level, i) => ({
-      level, name: `cell${i}`, tank: new Tank(viz, x(i), PACK_Y, BASE, 0.045, TALL), mouth: v(x(i), PACK_Y, BASE + TALL + 0.05), foot: v(x(i), PACK_Y - 0.07, BASE - 0.02),
+      level, name: `cell${i}`, tank: new Tank(viz, x(i), PACK_Y, BASE, 0.045, TALL), mouth: v(x(i), PACK_Y, BASE + TALL + 0.05),
     }));
     const full = viz.line('goal', { width: 0.007, shadow: false });
     full.set(v(x(0) - 0.08, PACK_Y - 0.06, BASE + TALL), v(x(3) + 0.08, PACK_Y - 0.06, BASE + TALL));
@@ -68,7 +68,6 @@ export default defineChallenge({
     const face = viz.face(robot, v(0.01, -0.062, 0.085), 0.045), pad = viz.zone('box', v(0.12, 0.12, 0.09), v(FLAG, 0.25, HILL + 0.09));
     const weakest = hud.gauge({ label: 'Weakest cell', unit: '%', min: 0, max: 100, digits: 0, color: 'electric', goal: [92, 100] });
     const parked = hold(0.5), smoke = { count: 3, size: 0.04, spread: 0.3 }, up = v(0, 0, 0.8), at = v(PARK, PACK_Y, BASE + TALL + 0.09);
-    const fullest = viz.label('', 'electric');
     let kept = 0, low = 0, high = 0, warned = 0, smoking = 0, burning = -1, over = false, went = 0;
     return {
       level: (cell: number) => cells[cell].level,
@@ -116,13 +115,12 @@ export default defineChallenge({
         if (burning >= 0 && smoking < 3 && Math.floor(smoking * 10) !== Math.floor((smoking += dt) * 10)) viz.puff(cells[burning].mouth, up, smoke);
       },
       live(n) {
-        n.weakest = n.fullest = 1;
+        let weakest = cells[0];
         for (let i = 0; i < cells.length; i++) {
           n[`c_${i + 1}`] = cells[i].level;
-          if (cells[i].level < cells[n.weakest - 1].level) n.weakest = i + 1;
-          if (cells[i].level > cells[n.fullest - 1].level) n.fullest = i + 1;
+          if (cells[i].level < weakest.level) weakest = cells[i];
         }
-        n.U = cells[n.weakest - 1].level;
+        n.U = weakest.level;
         n.first = CELLS[0];
         n.went = went;
         n.used = went - low;
@@ -135,13 +133,9 @@ export default defineChallenge({
       },
       frame() {
         for (let i = 0; i < cells.length; i++) {
-          const { level, tank, foot, name } = cells[i], danger = level > 1.005 || level < 0.08;
+          const { level, tank, name } = cells[i], danger = level > 1.005 || level < 0.08;
           tank.set(level, danger ? QUANTITY.danger : level > 0.92 ? QUANTITY.goal : QUANTITY.electric);
           viz.tint(name, i === burning ? QUANTITY.danger : 0xcfe4f5, i === burning ? 1 : 0);
-          if (level === high) {
-            fullest.color = danger ? 'danger' : 'electric';
-            fullest.number(level * 100, '%').at(foot);
-          }
         }
         const draining = Math.abs(at.x - PARK) > 0.05;
         viz.tint('resistor', draining ? heat(0.85) : 0x8d93a3, draining ? 0.6 : 0);

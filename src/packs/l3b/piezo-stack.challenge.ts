@@ -63,7 +63,7 @@ export default defineChallenge({
     const face = viz.face(rear.body, v(0, -0.037, 0.12), 0.036);
     const zone = viz.zone('box', v(WINDOW * UM, 0.02, 0.026), v(CELL, 0, RAIL + 0.1)), steady = hold(1.5);
     const place = hud.gauge({ label: 'Needle', unit: 'µm', min: 0, max: 60, digits: 1, color: 'signal', goal: [TARGET - WINDOW, TARGET + WINDOW] });
-    const longer = hud.gauge({ label: 'Growth', unit: 'µm', min: 0, max: 20, digits: 1, color: 'electric' });
+    const longer = hud.gauge({ label: 'Growth', unit: 'µm', min: 0, max: 20, digits: 1, color: 'signal' });
     const ruler = viz.line('signal', { width: 0.003 }), from = v(TIP, -0.03, RAIL + 0.17), to = v(TIP, -0.03, RAIL + 0.17);
     const moved = viz.label('', 'signal'), closed = viz.label('Clamped', 'electric');
 
@@ -117,6 +117,15 @@ export default defineChallenge({
         held = steady(zone.contains(tip.pos));
         const x = (tip.pos.x - TIP) / UM;
         return held >= 1 ? 1 : Math.max(0, Math.min(1, x / TARGET)) * 0.7 + 0.29 * held;
+      },
+      live(n) {
+        n.n = 200; // plates of 0.1 mm that grow by half a nanometre per volt: a common 15 µm stack
+        n.d = (STROKE * 1e-6) / VOLTS / n.n;
+        n.V = applied;
+        n.x = n.n * n.d * n.V;
+        n.grips = clamp.value ? 1 : 0;
+        n.steps = strides;
+        n.needle = (tip.pos.x - TIP) / UM;
       },
       frame() {
         const a = rear.body.pos.x + 0.05, width = front.body.pos.x - 0.034 - a, share = applied / VOLTS;
