@@ -2,7 +2,7 @@ import { bench, defineChallenge, v } from '@kit';
 import { Bars, goalMark, Tiles } from './l7b-plan-draw.ts';
 import { boxGeoms, gridFrom, wallsOf } from './l7b-plan-map.ts';
 import { Navigation, roverBody, roverMotors } from './l7b-plan-rover.ts';
-import { AStar, cellsOf, spotsOf } from './l7b-plan-search.ts';
+import { AStar, cellsOf, Moves, spotsOf } from './l7b-plan-search.ts';
 
 const ROOM = [
   '....................',
@@ -56,7 +56,9 @@ export default defineChallenge({
     const zone = goalMark(viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03)), 0.085);
     const sign = viz.label('', 'signal'), limit = viz.label('', 'signal');
 
-    let trip = 0, search: AStar | null = null, wait = 0, arrivals = 0, count = 0, cost = 0;
+    let trip = 0, search: AStar | null = null, wait = 0, arrivals = 0, count = 0, cost = 0, everywhere = 0;
+    const last = { g: 0, w: 0, d: 0 };
+    const moves = new Moves(map);
     const plan = () => {
       const { from, to, floor, price: each, paint } = TRIPS[trip];
       ground.wipe();
@@ -73,6 +75,9 @@ export default defineChallenge({
     limit.pos.set(-0.72, -0.62, 0.02);
 
     const finish = (found: AStar) => {
+      const blind = new AStar(map, found.start, found.goal, 0, () => TRIPS[trip].price);
+      while (!blind.done) blind.step();
+      everywhere = blind.looked;
       const { battery, speed, to } = TRIPS[trip], spots = spotsOf(map, cellsOf(found));
       search = null;
       cost = found.cost[to];
@@ -117,6 +122,7 @@ export default defineChallenge({
         if (!search) return;
         for (wait += PACE * dt; wait >= 1 && search; wait--) {
           const cell = search.step();
+          Object.assign(last, { g: search.cost[cell], w: controls.guess.value, d: moves.straight(cell, to) });
           count = search.looked;
           for (let k = 0; k < search.open.length; k++) seen.paint(search.open[k], WAITING, 0.8);
           seen.paint(cell, LOOKED);
@@ -131,6 +137,14 @@ export default defineChallenge({
         }
       },
       progress: () => trip / TRIPS.length,
+      live(n) {
+        Object.assign(n, last); // the cell that it looked at last
+        n.f = n.g + n.w * n.d;
+        n.looked = count;
+        n.all = everywhere;
+        n.price = n.w;
+        return search ? undefined : count > 0 ? { note: 'Last cell' } : { unknown: ['f', 'g', 'd', 'w'] };
+      },
       frame() {
         if (trip === TRIPS.length) return;
         looked.set((100 * count) / TRIPS[trip].cells);

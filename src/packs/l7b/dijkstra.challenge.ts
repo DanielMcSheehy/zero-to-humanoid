@@ -73,7 +73,7 @@ export default defineChallenge({
       return { label: viz.label('', 'signal').at(disc.position, 0.15), paint: disc.material };
     });
 
-    let trip = 0, charge = 0, used = 0, front = 0, target = 0, dwell = 0, over = -1, gambles = 0, arrivals = 0, ended = false;
+    let trip = 0, charge = 0, used = 0, front = 0, target = 0, dwell = 0, over = -1, looked = 0, finished = 0, paid = 0, gambles = 0, arrivals = 0, ended = false;
     const cost = JUNCTIONS.map(() => Infinity), via = JUNCTIONS.map(() => -1), closed = JUNCTIONS.map(() => false);
     const tip = { x: 0, y: 0 }, rest = { x: 0, y: 0 };
     const path: { x: number; y: number }[] = [], legs: (typeof ROADS)[number][] = [];
@@ -117,6 +117,9 @@ export default defineChallenge({
     };
     const leave = () => {
       const { to } = TRIPS[trip];
+      looked = to;
+      finished = closed.filter(Boolean).length;
+      paid = cost[to];
       path.length = legs.length = 0;
       for (let i = to; i >= 0; i = via[i]) {
         path.unshift(JUNCTIONS[i]);
@@ -188,11 +191,23 @@ export default defineChallenge({
         if (!resting) Object.assign(rest, { x: scout.value.x, y: scout.value.y });
         dwell = near === over && resting ? dwell + dt : 0;
         over = near;
+        if (near >= 0 && cost[near] < Infinity) looked = near;
         if (near < 0 || closed[near] || dwell < 0.3 || dwell - dt >= 0.3) return;
         if (cost[near] < Infinity) visit(near);
         else tell('No price yet: first visit a junction next to it.');
       },
       progress: () => trip / TRIPS.length,
+      live(n) {
+        // The junction under the scout: where does its number come from?
+        const from = via[looked];
+        n.n = cost[looked];
+        n.c = from < 0 ? 0 : cost[from];
+        n.r = n.n - n.c;
+        n.open = cost.filter((price, i) => price < Infinity && !closed[i]).length;
+        n.goal = paid;
+        n.closed = finished;
+        return from < 0 ? { unknown: ['n', 'c', 'r'] } : undefined;
+      },
       frame() {
         ring.visible = scout.enabled;
         ring.position.set(scout.value.x, scout.value.y, 0.006);
