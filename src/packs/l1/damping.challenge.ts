@@ -77,14 +77,14 @@ export default defineChallenge({
     const { damping, shoot } = controls, dof = sim.model.jnt_dofadr[arm.id];
     const face = viz.face(robot, v(0, -0.053, 0.15), 0.066);
     const zone = viz.zone('ball', v(0.095, 0, 0), v(0, 0, 0));
-    const speed = viz.arrow('velocity', { scale: 0.12 }), drag = viz.arrow('force', { scale: 0.015 });
+    const speed = viz.arrow('velocity', { scale: 0.12 }), brake = viz.twist('torque', { full: 10, radius: 0.11 });
     const tag = viz.label('');
     const plot = hud.plot({ label: 'Angle to target', unit: '°', min: -110, max: 110, seconds: 4, lines: [{ label: 'Angle', color: 'signal' }], goal: [-SHARP * 2, SHARP * 2] });
     const timer = hud.gauge({ label: 'Flash in', unit: 's', min: 0, max: 1.6, digits: 1, color: 'electric' });
     const roll = hud.gauge({ label: 'Film left', min: 0, max: FILM, digits: 0, color: 'signal' });
     const cameras = PHOTOS.map(({ cameras: some }) => rng.pick<readonly [kg: number, shutter: number]>(some));
     const lenses = ['lens_0', 'lens_1', 'lens_2', 'weight_2'].map((name) => ({ name, mesh: viz.scene.meshes[sim.geom(name).id]! }));
-    const at = v(0, 0, 0), f = v(0, 0, 0), flash = v(0, 0, 0);
+    const at = v(0, 0, 0), torque = v(0, 0, 0), joint = v(0, -0.06, PIVOT), flash = v(0, 0, 0);
     const used = [0, 0, 0]; // the damping of each sharp photo
     let photo = 0, t = 0, from = START / DEG, brakes = 0, crossed = false, missed = 0, turning = 0;
     let [kg, shutter] = cameras[0], film = FILM;
@@ -187,11 +187,8 @@ export default defineChallenge({
         at.y = -0.12;
         at.z = pos.z;
         speed.set(at, vel);
-        // The force of the damper as felt at the camera: against the motion, and bigger when it is faster.
-        const k = -sim.model.dof_damping[dof] / (ARM * ARM);
-        f.x = vel.x * k;
-        f.z = vel.z * k;
-        drag.set(at, f);
+        // The torque of the damper on the joint: against the motion, and bigger when it is faster.
+        brake.set(joint, torque.setY(-sim.model.dof_damping[dof] * arm.vel));
         tag.at(pos, -0.13);
         timer.set(phase === 'swing' ? shutter - t : phase === 'ready' ? shutter : 0);
         roll.set(film);

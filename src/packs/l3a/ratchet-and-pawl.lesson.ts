@@ -56,6 +56,9 @@ export default defineLesson({
     s: { name: 'one click', color: 'signal', unit: 'cm', times: 100, digits: 1 },
     r: { name: 'drum radius', unit: 'cm', times: 100, digits: 1 },
     N: { name: 'teeth' },
+    kept: { name: 'clicks kept', color: 'goal', sign: 'n' },
+    a: { name: 'turn', color: 'signal', unit: '°' },
+    c: { name: 'click', unit: '°' },
   },
   steps: [
     {
@@ -113,10 +116,11 @@ export default defineLesson({
       alt: 'A yellow knob turns the wheel and lifts a basket next to a ruler of clicks. Let go, and the basket sinks to the click below.',
       seconds: 5,
       still: 3,
-      drag: { a: { label: 'You turn it by', min: 0, max: 120, value: LOST, step: 1, unit: '°', at: ({ a }) => { const [x, y] = polar(3.35, 125 + a); return [-1.9 + x, 0.35 + y]; } } },
+      drag: { a: { label: 'You turn it by', min: 0, max: 120, value: LOST, step: 1, at: ({ a }) => { const [x, y] = polar(3.35, 125 + a); return [-1.9 + x, 0.35 + y]; } } },
+      formula: 'kept = floor(a / c)',
       numbers: ({ a }, t) => {
         const clicks = Math.floor(a / 30 + 1e-6), back = ease(t, 1.3, 1.8) - ease(t, 4.4, 4.9);
-        return { clicks, now: a - (a - 30 * clicks) * back };
+        return { clicks, kept: clicks, c: 30, now: a - (a - 30 * clicks) * back };
       },
       draw(p, t, { a, clicks, now }) {
         const x = -1.9, y = 0.35, size = 18, drum = DRUM * size, floor = -4.2, click = 30 * DEG * drum, bx = 4.1, up = now * DEG * drum, free = t > 1.2 && t < 4.5;
