@@ -1,9 +1,9 @@
-import { DEG, TAU, clamp, defineLesson, during, ease, face, mix, num, robot, swing, wheel } from '@lesson';
+import { DEG, TAU, clamp, defineLesson, during, ease, face, mix, num, robot, track, wheel } from '@lesson';
 import type { P, Pen } from '@lesson';
 import { polar } from './learn-l7a-wheels.ts';
 
 const WEIGHT = 4 * 9.81; // N, the robot of the game
-const MUD = 74 / 0.005; // Pa for every metre that the mud of the game sinks
+const MUD = 85 / 0.0046; // Pa for every metre that the mud of the game sinks
 const BROWN = '#8a6d55', SNOW = '#cfe0f3';
 
 /** A track from the side: a belt around rollers, that has been driven `way` to the right. One link is marked. */
@@ -23,6 +23,15 @@ function belt(p: Pen, x: number, y: number, front: number, r: number, way: numbe
   for (let k = 0; k < n; k++) {
     const i = (k + 12) % n, mark = i === 11, { q, a } = at((i * loop) / n + way);
     p.box(...q, (loop / n) * (mark ? 1 : 0.84), mark ? 0.36 : 0.24, { fill: mark ? '#ff6fa5' : 'rubber', turn: a, round: 0.05, thick: 0.03 });
+  }
+}
+/** A piece of track from above, running along x. */
+function tread(p: Pen, x: number, y: number, long: number, wide: number, way: number): void {
+  p.box(x, y, long, wide, { fill: 'rubber', round: 0.14 });
+  const n = Math.round(long / 0.34), gap = long / n;
+  for (let i = 0; i < n; i++) {
+    const at = x - long / 2 + ((((i * gap + way) % long) + long) % long);
+    p.line([[at, y - wide * 0.36], [at, y + wide * 0.36]], '#5a6278', { width: 0.07 });
   }
 }
 /** The hull of the robot of the game from the side. */
@@ -89,7 +98,7 @@ export default defineLesson({
       alt: 'A pile of 39 orange blocks stands on a plate in brown mud. Pulled wider, the plate carries a low, wide pile and hardly sinks. Pushed together, the pile is high and the plate sinks deep.',
       seconds: 4,
       still: 2,
-      drag: { A: { label: 'Area on the ground', min: 0.04, max: 0.09, value: 0.04, step: 0.005, at: ({ A }) => [A * WIDE, SURFACE - deep(A)] } },
+      drag: { A: { label: 'Area on the ground', min: 0.04, max: 0.12, value: 0.04, step: 0.005, at: ({ A }) => [A * WIDE, SURFACE - deep(A)] } },
       numbers: ({ A }) => ({ F: WEIGHT, p: WEIGHT / A }),
       formula: 'p = F / A',
       twice: 'Twice the {A:area}: half the {p:pressure}, with the same robot.',
@@ -108,43 +117,45 @@ export default defineLesson({
       },
     },
     {
-      say: 'Diggers and snow groomers run on tracks. The price: in a turn, the ends {danger:scrape} sideways. In the game, watch how deep you sink.',
-      alt: 'A robot on two long tracks from above turns to and fro. At all four ends red arrows point sideways, where the belts scrape over the ground.',
+      say: 'The price: in a turn, a long track {danger:scrapes} sideways. So rescue robots can fold theirs. In the game, the ground tells you when.',
+      alt: 'Two robots from above try to turn. On the left all four flippers lie on the ground: red arrows at their ends, and it hardly moves. On the right the flippers are folded up, and it turns round easily.',
       seconds: 6,
-      still: 1.1,
+      still: 2.4,
       draw(p, t) {
-        const a = (swing(t, 6) - 0.5) * 80 * DEG, rate = Math.sin((t / 6) * TAU), m = 17;
+        const m = 11.5, go = track(t, [[0.4, 0], [5.4, 1]]), effort = during(t, 0.4, 5.6, 0.4);
         p.mat();
-        for (const side of [-1, 1]) for (const end of [-1, 1]) {
-          const r = Math.hypot(0.14, 0.125) * m, from = Math.atan2(side * 0.125, end * 0.14);
-          p.arc(0, 0, r, from - 40 * DEG, from + a, 'danger', { width: 0.7, alpha: 0.35 });
-        }
-        p.at(0, 0, { turn: a }, () => {
-          p.box(0, 0, 0.26 * m, 0.16 * m, { fill: 'shell', round: 0.3 });
-          p.box(-0.04 * m, 0, 0.12 * m, 0.1 * m, { fill: 'mint', round: 0.15 });
-          p.at(0.08 * m, 0, { turn: -90 * DEG }, () => face(p, 0, 0, 0.09 * m, Math.abs(rate) > 0.5 ? 'worried' : 'calm'));
-          for (const side of [-1, 1]) {
-            p.box(0, side * 0.125 * m, 0.32 * m, 0.084 * m, { fill: 'rubber', round: 0.2 });
-            const shift = -side * (a * 0.125 * m);
-            for (let i = 0; i < 11; i++) {
-              const x = ((((i * 0.49 + shift) % 5.39) + 5.39) % 5.39) - 2.7;
-              p.line([[x, side * 0.125 * m - 0.6], [x, side * 0.125 * m + 0.6]], '#5a6278', { width: 0.09 });
+        p.line([[0, -4.4], [0, 4.4]], 'white', { width: 0.08, alpha: 0.8 });
+        for (const [x, long, turn] of [[-2.95, true, (4 * go + 0.8 * Math.sin(t * 24) * effort) * DEG], [3, false, 330 * DEG * go]] as const) {
+          const reach = (long ? 0.21 : 0.075) * m, across = 0.128 * m, ends = Math.hypot(reach, across), from = Math.atan2(across, reach);
+          for (const a of [from, Math.PI - from, Math.PI + from, -from]) p.arc(x, 0, ends, a + 90 * DEG, a + 90 * DEG + (long ? 7 * DEG * go : turn), 'danger', { width: long ? 0.6 : 0.16, alpha: long ? 0.5 : 0.16 });
+          p.at(x, 0, { turn: 90 * DEG + turn }, () => {
+            for (const side of [-1, 1]) {
+              const roll = side * (long ? 0.4 : 6) * go;
+              if (long) for (const end of [-1, 1]) tread(p, end * 0.1 * m, side * 0.128 * m, 0.22 * m, 0.036 * m, roll);
+              tread(p, 0, side * 0.085 * m, 0.15 * m, 0.042 * m, roll);
+              // Folded up, a flipper is seen from its end.
+              if (!long) for (const end of [-1, 1]) p.box(end * 0.055 * m, side * 0.128 * m, 0.09 * m, 0.036 * m, { fill: 'graphite', round: 0.15, thick: 0.16 });
             }
-            for (const end of [-1, 1]) p.arrow(end * 0.14 * m, side * 0.125 * m, 0, end * rate * 1.9, 'danger', { width: 0.34 });
-          }
-        });
+            p.box(0, 0, 0.17 * m, 0.12 * m, { fill: 'shell', round: 0.2 });
+            p.box(-0.03 * m, 0, 0.09 * m, 0.09 * m, { fill: 'mint', round: 0.12 });
+            p.at(0.052 * m, 0, { turn: -90 * DEG }, () => face(p, 0, 0, 0.075 * m, long && effort > 0.5 ? 'worried' : 'happy'));
+            if (long) for (const side of [-1, 1]) for (const end of [-1, 1]) p.arrow(end * reach, side * 0.128 * m, 0, end * 1.15 * effort, 'danger', { width: 0.3 });
+          });
+        }
+        p.label('long track: stuck', -3, 3.9, 'danger', 'up');
+        p.label('short track: turns', 3, 3.9, 'goal', 'up');
       },
     },
   ],
 
   live: {
     formula: 'p = F / A',
-    say: ({ A, deep: cm }) => (A > 0 ? `It has sunk ${num(cm, 1)} cm into the mud.` : 'On rock. The mud comes next.'),
+    say: ({ A, deep: cm }) => (A > 0 ? `It has sunk ${num(cm, 1)} cm into the mud.` : 'Rock carries any pressure. Mud does not.'),
   },
-  won: ({ worst, most, area }) => `The mud carried you on up to ${num(area * 1e4)} cm², so it never felt more than {p:${num(worst / 1000, 2)} kPa} and you sank ${num(most, 1)} cm. Little pressure, little hole.`,
+  won: ({ felt, most }) => `With the flippers down, your {F:39 N} pressed with only {p:${num(felt / 1000, 2)} kPa}, so you sank no more than ${num(most, 1)} cm. Folded up, the short track turned without scraping.`,
 });
 /** The mud in the third picture: its surface, half the plate for one square metre, and how deep the plate sinks, 3 cm for one unit. */
-const SURFACE = -1.5, WIDE = 45;
+const SURFACE = -1.5, WIDE = 34;
 function deep(area: number): number {
   return ((WEIGHT / area / MUD) * 100) / 3;
 }
