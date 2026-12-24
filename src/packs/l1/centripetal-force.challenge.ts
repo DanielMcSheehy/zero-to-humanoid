@@ -64,7 +64,6 @@ export default defineChallenge({
     const base = rng.pick([0.75, 0.8, 0.85]); // m/s, the first speed
     // `done` counts the radians skated inside the ring. Speed and ring follow it, so they wait for a robot that has left the ring.
     let task = 0, done = 0, wait = 0.5, held = true, out = false, want = base, radius = 0.5, since = 0; // since: seconds after a start
-    const slow = { v: 0, F: 0 }, fast = { v: 0, F: 0 }; // while it sped up, for the lesson
     const last = { v: base, F: controls.pull.value };
 
     const plan = () => {
@@ -148,11 +147,6 @@ export default defineChallenge({
         done += ((px * vy - py * vx) / (r * r)) * dt;
         plan();
         const { laps } = TASKS[task], k = done / (laps * 2 * Math.PI);
-        if (task === 1 && k > 0.08) {
-          const now = slow.F === 0 ? slow : fast;
-          now.v = want;
-          now.F = controls.pull.value;
-        }
         if (k < 1) return;
         viz.pop('Held!', robot.pos, 'goal');
         sfx('ding');
@@ -171,10 +165,12 @@ export default defineChallenge({
         n.free = held ? 0 : 1;
         n.ring = radius;
         n.open = task === TASKS.length ? 1 : 0;
-        n.v1 = slow.v;
-        n.F1 = slow.F;
-        n.v2 = fast.v;
-        n.F2 = fast.F;
+        // The speed-up, from its start to its end: what the ring needed, however the player got there.
+        const { fast: [slow, fast], ring: [r1, r2] } = TASKS[1];
+        n.v1 = base * slow;
+        n.F1 = (MASS * n.v1 ** 2) / r1;
+        n.v2 = base * fast;
+        n.F2 = (MASS * n.v2 ** 2) / r2;
       },
       frame() {
         const { pos, vel } = robot, moving = wait <= 0;
