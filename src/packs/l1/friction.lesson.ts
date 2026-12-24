@@ -149,5 +149,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'f_max = mu * N', every: 0.3, say: () => 'The robot weighs {f_max:12 N}. The grip must hold that.' },
-  won: ({ wet, brick, left }) => `You pressed with {N:${num(wet)} N} on wet glass and {N:${num(brick)} N} on brick. Wet glass gives back only a fifth of the press, brick all of it. ${num(clamp(left) * 100)} % of the battery was left.`,
+  won: ({ wet, brick, left }) => `On average you pressed with {N:${num(wet)} N} on wet glass and {N:${num(brick)} N} on brick. Wet glass gives back only a fifth of the press, brick all of it. ${num(clamp(left) * 100)} % of the battery was left.`,
 });
