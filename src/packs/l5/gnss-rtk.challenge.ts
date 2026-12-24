@@ -28,7 +28,7 @@ const LINES = [-0.53, -0.31, -0.09], PLANTS = 10, GAP = 0.12; // y of the plant 
 /** The way of the tractor: along the first lane, over, and back along the second. */
 const WAY = [[-0.74, -0.42], [0.7, -0.42], [0.7, -0.2], [-0.7, -0.2]] as const;
 const WHEEL = 0.028, TRACK = 0.07, PACE = 0.2;
-const MODEL = 20; // the field is a 1:20 model
+const MODEL = 20, FIELD = -0.675; // the field is a 1:20 model, and y of its near edge
 const plants = LINES.flatMap((y, row) => Array.from({ length: PLANTS }, (_, i) => ({ name: `plant${row}_${i}`, x: (i - (PLANTS - 1) / 2) * GAP, y })));
 const lengths = WAY.slice(1).map(([x, y], i) => Math.hypot(x - WAY[i][0], y - WAY[i][1]));
 const total = lengths.reduce((a, b) => a + b);
@@ -105,7 +105,7 @@ export default defineChallenge({
 
     const top = v(0, 0, 0), away = v(0, 0, 0), end = v(0, 0, 0), foot = v(0, 0, 0), Z = v(0, 0, 1), aim = new Quaternion(), last = v(9, 0, 0), measured = v(WAY[0][0], WAY[0][1], 0);
     const clear = SKY[0].map(() => 0);
-    let seen = 0, still = 0, fixed = false, trust = 0, sky = 0, moving = 0, leg = 0, along = 0, dot = 0, lost = false, told = false, off = 0;
+    let seen = 0, still = 0, fixed = false, trust = 0, sky = 0, moving = 0, leg = 0, along = 0, dot = 0, lost = false, told = false, off = 0, said = 0, taken = 0, air = 0;
 
     receiver.timer(0.05, () => {
       const p = tractor.pos, t = sim.time;
@@ -113,6 +113,9 @@ export default defineChallenge({
       const wild = 1 - trust, ex = 0.07 + 0.03 * Math.sin(0.5 * t), ey = 0.085 + 0.025 * Math.sin(0.8 * t + 1);
       measured.set(p.x + wild * ex + rng.gauss(0, 0.001 + 0.004 * wild), p.y + wild * ey + rng.gauss(0, 0.001 + 0.004 * wild), 0);
       off = Math.hypot(measured.x - p.x, measured.y - p.y) * MODEL;
+      taken = trust * ey * MODEL;
+      said = (measured.y - FIELD) * MODEL + taken;
+      if (fixed) air = Math.hypot(ex, ey) * MODEL;
       const { msg } = fix, sigma = fixed ? 0.02 : 2;
       msg.status.status = fixed && heard.latest ? 2 : 0; // GBAS_FIX: corrected from the ground
       msg.latitude = 47.4 + (measured.y * MODEL) / 111_320;
@@ -198,6 +201,14 @@ export default defineChallenge({
         }
       },
       progress: () => leg === lengths.length ? 1 : (lengths.slice(0, leg).reduce((a, b) => a + b, 0) + along) / total,
+      /** Metres from the near edge of the field: what plain GPS says, and what the base takes off. */
+      live(n) {
+        n.g = said;
+        n.e = taken;
+        n.x = said - taken;
+        n.fixed = Number(fixed);
+        n.off = air;
+      },
       frame() {
         for (let i = 0; i < COUNT; i++) {
           const { free, blocked } = views[i];

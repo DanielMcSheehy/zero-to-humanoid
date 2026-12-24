@@ -68,7 +68,7 @@ export default defineChallenge({
     // One ping: where it began, and for each ray its way out, its length and its way after the bounce.
     const from = v(0, 0, 0), out = rays.map(() => v(1, 0, 0)), back = rays.map(() => v(1, 0, 0)), normal = v(0, 0, 0), to = v(0, 0, 0), foot = v(0, 0, 0);
     const length = rays.map(() => 0), heard = rays.map(() => false), turn = new Quaternion();
-    let age = Infinity, echo = Infinity, measured = Infinity, silent = 0, opened = 0, held = 0, crashed = false, told = false;
+    let age = Infinity, echo = Infinity, measured = Infinity, silent = 0, last = REACH, opened = 0, held = 0, crashed = false, told = false;
     const parked = hold(1.3);
 
     const ping = () => {
@@ -92,6 +92,7 @@ export default defineChallenge({
     };
     const receive = (distance: number) => {
       measured = distance;
+      if (distance < Infinity) last = distance;
       range.msg.range = distance;
       range.publish();
       if (distance < Infinity) {
@@ -138,6 +139,12 @@ export default defineChallenge({
         }
       },
       progress: () => (opened + held * 0.95) / DOORS.length,
+      live(n) {
+        n.d = last;
+        n.v = SOUND;
+        n.t = (2 * last) / SOUND;
+        n.heard = Number(measured < Infinity);
+      },
       frame() {
         gauge.set(measured * 100); // no echo: no number
         label.at(robot.pos, 0.2);

@@ -84,7 +84,7 @@ export default defineChallenge({
     const signs = HATCHES.map((x) => viz.label(`${(x - START).toFixed(2)} m`, 'signal').at(v(x, 0, ROOF + 0.16)));
     viz.label('Ice', 'signal').at(v(0.79, -WALL, 0.03));
     const cover = ['front', ...roofs.map((_, i) => `roof${i}`), 'frost'].map((name) => sim.geom(name).id);
-    let round = 0, falling = -1, over = false, inside = false, open = 0;
+    let round = 0, falling = -1, slip = 0, over = false, inside = false, open = 0;
 
     return {
       odometer: () => distance,
@@ -113,6 +113,7 @@ export default defineChallenge({
           viz.pop('In!', v(HATCHES[round], 0, ROOF + 0.1), 'goal');
           sfx('ding');
           falling = -1;
+          slip = Math.abs(robot.pos.x - START - distance);
           over = ++round === HATCHES.length;
           if (!over) tell('Now 1.30 m. There the floor is ice.');
         } else if (falling > 0.7) {
@@ -124,6 +125,14 @@ export default defineChallenge({
         }
       },
       progress: () => round / HATCHES.length,
+      live(n) {
+        n.r = WHEEL;
+        n.d = Math.abs(distance);
+        n.n = n.d / (2 * Math.PI * WHEEL);
+        n.left = HATCHES.length - round;
+        n.need = HATCHES[Math.min(round, HATCHES.length - 1)] - START;
+        n.slip = slip;
+      },
       frame() {
         ghost.position.set(START + distance, robot.pos.y, WHEEL);
         odometer.number(distance, 'm', 2).at(ghost.position, 0.1);
