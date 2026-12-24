@@ -102,6 +102,7 @@ export default defineChallenge({
     const lost = hud.gauge({ label: 'Lost in the shadow', unit: '%', min: 0, max: 100, color: 'danger', digits: 0 });
     const m = new Matrix4(), p = new Vector3(), q = new Quaternion(), a = v(0, 0, 0), b = v(0, 0, 0), spot = v(0, Y, 0.27);
     const meter = hold(1.2), world = Array.from({ length: COUNT }, () => new Vector3());
+    const kept = [0, 0]; // share of the spread that each picture kept, for the lesson
     let round = 0, stage = 0, rest = 0, full = 0, x2 = 0, y2 = 0, z2 = 0, blend = 1, drawn = false;
     controls.roll.enabled = false;
     return {
@@ -148,6 +149,7 @@ export default defineChallenge({
             tell('That direction is locked. Now roll around it to find the second one.');
           } else {
             drawn = true;
+            kept[round] = 1 - z2 / total;
             viz.pop(now.name, spot, 'goal');
             if (round === 0) {
               round = 1;
@@ -161,6 +163,16 @@ export default defineChallenge({
         controls.turn.enabled = controls.tilt.enabled = stage === 0 && rest <= 0;
         controls.roll.enabled = stage === 1;
         face.mood = drawn ? 'happy' : ok ? 'happy' : 'calm';
+      },
+      live(n) {
+        const total = x2 + y2 + z2 || 1;
+        n.a = x2 / total;
+        n.b = y2 / total;
+        n.c = z2 / total;
+        n.all = n.a + n.b + n.c;
+        n.stage = stage;
+        n.fish = kept[0];
+        n.rocket = kept[1];
       },
       progress: () => (2 * round + stage + (rest > 0 ? 0 : full)) / 4,
       frame() {
