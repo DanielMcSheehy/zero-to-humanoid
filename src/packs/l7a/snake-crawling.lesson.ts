@@ -173,8 +173,8 @@ export default defineLesson({
       },
     },
     {
-      say: 'You swing the head, and the wave follows. In the game, watch the {velocity:line} it draws: longer on one side, and it curves.',
-      alt: 'A snake seen from above crawls along its wavy line. The line bends to the left, and the whole snake follows it to a green spot.',
+      say: 'The body follows the {velocity:line} of the head. In the game, the wheels can turn too: watch which way they roll, and which way they {force:grip}.',
+      alt: 'A snake seen from above crawls along its wavy line. The line bends to the left, and the whole snake follows it to a green spot. Below, a single link turns its wheels from along the body to across it.',
       seconds: 9,
       still: 6.8,
       draw(p, t) {
@@ -187,6 +187,17 @@ export default defineLesson({
           snake(p, (i) => TURN(go - i * LINK), { size: LINK, wheels: true, mood: t > 7.4 ? 'happy' : 'calm' });
         });
         tick(p, 4.6, 3.6, t - 7.6, 0.6);
+        // One link, larger, with its wheels turning under the belly.
+        const turn = 90 * DEG * (ease(t, 2, 3) - ease(t, 6, 7)), [lx, ly]: P = [3.6, -2.4];
+        p.at(lx, ly, { turn }, () => {
+          for (const side of [-1, 1]) {
+            p.box(0, side * 0.72, 1.05, 0.3, { fill: 'rubber', round: 0.1 });
+            p.arrow(0.7, side * 0.72, 0.75, 0, 'velocity', { width: 0.2 });
+            p.arrow(-0.7, side * 0.72, -0.75, 0, 'velocity', { width: 0.2 });
+          }
+        });
+        p.box(lx, ly, 1.7, 0.75, { fill: 'sky', round: 0.25 });
+        p.label(turn > 45 * DEG ? 'wheels across' : 'wheels along', lx, ly - 1.35, 'velocity', 'down');
       },
     },
   ],
@@ -194,7 +205,7 @@ export default defineLesson({
   live: {
     formula: 'v = w - s',
     every: 0.3,
-    say: ({ v, w, wavy }) => (!wavy ? 'The body is straight: no wave.' : v < 0.35 * w ? 'Most of the wave {s:slips} away.' : 'The body follows its own line.'),
+    say: ({ v, w, wavy }) => (!wavy ? 'The body is straight: no wave.' : v < -0.02 ? 'Now the wave carries it backwards.' : v < 0.35 * w ? 'Most of the wave {s:slips} away.' : 'The body follows its own line.'),
   },
-  won: ({ waves, fast, ran }) => `You swung the head ${num(waves)} times, and nothing else drove it. At best the snake crawled at {v:${num(100 * fast)} cm/s}, while its wave ran at {w:${num(100 * ran)} cm/s}: hardly any {s:slip}.`,
+  won: ({ fast, back }) => `Wheels along, your wave carried the snake forwards at {v:${num(100 * fast)} cm/s}. Wheels across, the same wave took it backwards at {v:${num(100 * back)} cm/s}: the grip decides where it goes.`,
 });

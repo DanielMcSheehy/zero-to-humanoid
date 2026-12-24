@@ -6,15 +6,15 @@ import { Dots, towards } from './l7a-wheels-parts.ts';
 const SWING = 35 * (Math.PI / 180), DEG = 180 / Math.PI;
 const SNEAK = 2, SPRINT = 5; // beats per second
 const FIN = 0.006; // N·m/rad: the fin has FIN · setting², so twice the beat needs about twice the setting
-const POOL = 0.1, HOLLOW = 0.28, RAPIDS = 0.78; // speed of the river, m/s
+const POOL = 0.1, HOLLOW = 0.3, RAPIDS = 0.78; // speed of the river, m/s
 const HEARD = 0.45; // seconds of quick beats until the pike wakes
-const END = 2.86, NET = -0.45;
+const END = 3.2, NET = -0.45;
 
 /** Along the river, in metres: how fast it runs, and half its width. The narrower, the faster. */
 const REACHES = [
   { from: 0.35, to: 0.78, river: HOLLOW, wide: 0.24, pike: true },
   { from: 1.08, to: 1.36, river: RAPIDS, wide: 0.14, pike: false },
-  { from: 2.1, to: 2.53, river: HOLLOW, wide: 0.24, pike: true },
+  { from: 2.1, to: 2.85, river: HOLLOW, wide: 0.24, pike: true },
 ] as const;
 const EDGE = 0.12; // metres over which the river changes its speed
 const WIDE = 0.36, BITS = 110, VIEW = 0.95; // half the width of a pool, floating bits, how far they are drawn
