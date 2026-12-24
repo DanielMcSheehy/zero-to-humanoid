@@ -44,8 +44,9 @@ export default defineChallenge({
     const trail = viz.trail('velocity', { beads: 90, every: 0.1, size: 0.006 });
     const pace = hud.gauge({ label: 'Middle of the body', unit: 'cm/s', min: 0, max: 30, digits: 0, color: 'velocity' });
     const past = new Float32Array(Math.ceil((DELAY * N) / sim.dt));
-    const at = v(0, 0, 0), force = v(0, 0, 0), com = v(0, 0, 0), before = v(0, 0, 0);
-    let now = 0, head = 0, over = false, side = 0, same = 0, waves = 0, told = 0, speed = 0, turn = 0, waved = 0;
+    const ahead = v(0, 0, 0), chord = v(0, 0, 0), at = v(0, 0, 0), force = v(0, 0, 0), com = v(0, 0, 0), before = v(0, 0, 0);
+    let now = 0, head = 0, over = false, side = 0, same = 0, waves = 0, told = 0, speed = 0, turn = 0, waved = 0, wavy = false;
+    let wave = LINK / DELAY, crawl = 0, fast = 0, ran = 0; // m/s: the wave down the body, the body the other way, and both at its fastest
     before.copy(top.com);
     return {
       turn: () => turn,
@@ -58,8 +59,21 @@ export default defineChallenge({
 
         com.copy(top.com);
         speed += (Math.hypot(com.x - before.x, com.y - before.y) / dt - speed) * Math.min(1, dt / 0.6);
-        before.copy(com);
-        trail.add(com, dt);
+        chord.set(0, 0, 0);
+        wavy = false;
+        for (let i = 0; i < N; i++) {
+          chord.add(ahead.set(1 / N, 0, 0).applyQuaternion(links[i].body.quat));
+          wavy ||= i > 0 && Math.abs(joints[i - 1].ctrl) > 0.05;
+        }
+        // Without any slip each link would follow the one in front of it, a link further every DELAY.
+        wave += ((LINK / DELAY) * chord.length() - wave) * Math.min(1, dt / 0.6);
+        crawl += (com.sub(before).dot(chord.normalize()) / dt - crawl) * Math.min(1, dt / 0.6);
+        if (crawl > fast && turn < SPOTS.length) {
+          fast = crawl;
+          ran = wave;
+        }
+        before.copy(top.com);
+        trail.add(top.com, dt);
         for (const l of links) l.nx = l.ny = 0;
         const { contacts } = sim;
         for (let i = 0; i < contacts.length; i++) {
@@ -103,6 +117,16 @@ export default defineChallenge({
         viz.pop(turn ? 'There!' : 'One more!', zone.pos, 'goal');
         turn++;
         if (turn < SPOTS.length) zone.pos.copy(SPOTS[turn]);
+      },
+      live(n) {
+        n.w = wave;
+        n.v = crawl;
+        n.s = n.w - n.v;
+        n.waves = waves;
+        n.wavy = +wavy;
+        n.fast = fast;
+        n.ran = ran;
+        return wavy ? undefined : { unknown: ['v', 's'] };
       },
       progress: () => (turn === SPOTS.length ? 1 : turn / SPOTS.length),
       frame() {

@@ -87,6 +87,7 @@ export default defineChallenge({
     viz.add(bits.mesh);
     const wake = v(0, 0, 0);
     let beat = 0, phase = 0, turned = 0, swims = 0, river = POOL, most = 0, bent = 0, noise = 0, best = 0, awake = -1, puff = 0, back = 0, quiet = 0, over = false, painted = 0;
+    const passed = REACHES.map(() => ({ fin: 1, bend: 0 })); // the fin at the end of each reach
     const soft = new Color(0xf7c3c0), stiff = new Color(0x8f2f4f), mix = new Color();
     return {
       x: () => fish.pos.x, bent: () => bent,
@@ -140,6 +141,10 @@ export default defineChallenge({
           return fail('Quick beats woke the pike. Beat slowly past it, with a fin that suits slow beats.');
         }
         best = Math.max(best, fish.pos.x);
+        for (let i = 0; i < REACHES.length; i++) if (fish.pos.x > REACHES[i].from && fish.pos.x < REACHES[i].to) {
+          passed[i].fin = controls.fin.value;
+          passed[i].bend = bent;
+        }
         // Losing against the river: say what the fin does wrong.
         quiet -= dt;
         back = river > POOL + 0.08 && fish.vel.x < 0.03 ? back + dt : Math.max(0, back - 2 * dt);
@@ -183,13 +188,14 @@ export default defineChallenge({
         face.mood = awake >= 0 ? 'dizzy' : over ? 'happy' : back > 0.6 || noise > 0 ? 'worried' : 'calm';
       },
       live(n) {
+        n.k = FIN * controls.fin.value ** 2;
+        n.b = bent;
+        n.T = n.k * n.b;
         n.f = beat;
-        n.s = controls.fin.value;
-        n.k = FIN * n.s * n.s;
-        n.bend = bent;
-        n.v = Math.max(0, swims);
-        n.river = river;
-        n.F = water.onFin.length();
+        n.sneak = passed[0].bend * DEG;
+        n.soft = passed[0].fin ** 2;
+        n.sprint = passed[1].bend * DEG;
+        n.hard = passed[1].fin ** 2;
       },
     };
   },

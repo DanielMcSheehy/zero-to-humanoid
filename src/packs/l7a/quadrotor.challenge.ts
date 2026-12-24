@@ -54,7 +54,7 @@ export default defineChallenge({
     const hover = hold(1), down = hold(0.5);
     const plot = hud.plot({ label: 'Upwards', unit: 'N', min: 8, max: 12, seconds: 5, lines: [{ label: 'Lift', color: 'force' }, { label: 'Weight', color: 'signal' }] });
     const up = v(0, 0, 0), f = v(0, 0, 0), at = v(0, 0, 0), air = v(0, 0, 0);
-    let phase = 0, held = 0, sum = 0, over = false, low = 0, told = false;
+    let phase = 0, held = 0, sum = 0, over = false, low = 0, told = false, most = 0; // the largest tilt
     return {
       phase: () => phase,
       step(dt) {
@@ -78,6 +78,7 @@ export default defineChallenge({
         drone.push(air.copy(drone.vel).multiplyScalar(-DRAG));
         const { x, z } = drone.pos;
         if (over || phase === 3) return;
+        most = Math.max(most, Math.abs(a));
         const why = sim.touching(drone, wall) ? 'It hit the wall. Boost both sides to climb over it.'
           : z > 1.4 ? 'Too high. Let go of both sides, and it sinks.'
             : Math.abs(x) > 1.35 ? 'It flew away. Tap the other side earlier to stop.'
@@ -121,6 +122,14 @@ export default defineChallenge({
             viz.pop('Delivered!', drone.pos, 'goal');
           }
         }
+      },
+      live(n) {
+        n.T = sum;
+        n.a = Math.abs(tilt.pos);
+        n.L = sum * Math.cos(tilt.pos);
+        n.weight = (KG + (hook.active ? PARCEL : 0)) * G;
+        n.most = most;
+        n.heavy = (KG + PARCEL) * G;
       },
       progress: () => (phase === 3 ? 1 : (phase + (phase === 1 ? 0 : 0.95 * held)) / 3),
       frame() {
