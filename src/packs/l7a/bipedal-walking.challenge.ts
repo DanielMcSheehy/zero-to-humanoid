@@ -3,7 +3,7 @@ import { bench, defineChallenge, QUANTITY, v } from '@kit';
 import { BalanceView, PlanarBiped, planarBiped, RobotFace } from '../../kits/legged/index.ts';
 
 const START = -0.85;
-const DISCS = [0.75, -0.3] as const; // x of the places to stop
+const DISCS = [[0.6, 0.85], [-0.45, -0.15]] as const; // x between which the places to stop lie: another one in every try
 const R = 0.2;
 const EDGE = 1.35; // half length of the mat
 const STEP = 0.4; // seconds of one step of the kit's flat walker
@@ -23,10 +23,10 @@ export default defineChallenge({
     short: { type: 'slider', label: 'Land short of ring', min: -8, max: 12, value: 0, step: 0.5, unit: 'cm', keys: ['ArrowLeft', 'ArrowRight'] },
   },
   mjcf: bench(planarBiped({ x: START })),
-  start({ sim, controls, viz, hud, fail, tell, sfx, hold }) {
-    const robot = new PlanarBiped(sim), { feet, capture, command, footholdError } = robot;
+  start({ sim, controls, viz, hud, rng, fail, tell, sfx, hold }) {
+    const robot = new PlanarBiped(sim), { feet, capture, command, footholdError } = robot, places = DISCS.map(([from, to]) => rng.range(from, to));
     const balance = new BalanceView(viz, robot, { support: false }), face = new RobotFace(viz, robot);
-    const discs = DISCS.map((x) => viz.zone('disc', v(R, 0, 0.03), v(x, 0, 0.03)));
+    const discs = places.map((x) => viz.zone('disc', v(R, 0, 0.03), v(x, 0, 0.03)));
     const print = viz.add(new Mesh(new PlaneGeometry(0.17, 0.09), new MeshBasicMaterial({ color: QUANTITY.player, transparent: true, opacity: 0.9, depthWrite: false })));
     // Where the small ring will be when the foot lands: the player's offset is measured from here.
     const ring = viz.add(new Mesh(new RingGeometry(0.05, 0.064, 40), new MeshBasicMaterial({ color: QUANTITY.signal, transparent: true, depthTest: false })));
@@ -39,7 +39,7 @@ export default defineChallenge({
     discs[1].visible = false;
 
     return {
-      robot,
+      robot, places,
       turn: () => turn,
       step() {
         const short = Math.abs(controls.short.value) <= EVEN ? 0 : controls.short.value / 100;
@@ -64,7 +64,7 @@ export default defineChallenge({
           over = true;
           fail('Off the mat. Land on the ring (0 cm) to stop in time.');
         }
-        on = still(robot.mode === 'stand' && short === 0 && Math.abs(robot.com.x - DISCS[turn]) < R);
+        on = still(robot.mode === 'stand' && short === 0 && Math.abs(robot.com.x - places[turn]) < R);
         discs[turn].fill = on;
         if (on < 1) return;
         still(false);
@@ -98,14 +98,14 @@ export default defineChallenge({
     };
   },
   *solution(s) {
-    const { robot } = s.run;
+    const { robot, places } = s.run;
     s.say('Land short of the ring: the body falls on, so it walks.');
     yield s.set('short', 5, 0.6);
-    yield s.until(() => robot.com.x > DISCS[0] - 0.42);
+    yield s.until(() => robot.com.x > places[0] - 0.42);
     s.say('Land on the ring: the fall is over.');
     yield s.set('short', 0, 0.3);
     yield s.until(() => robot.mode === 'stand');
-    if (robot.com.x < DISCS[0] - 0.15) {
+    if (robot.com.x < places[0] - 0.15) {
       yield s.set('short', 2, 0.1);
       yield s.wait(0.6);
       yield s.set('short', 0, 0.1);
@@ -113,7 +113,7 @@ export default defineChallenge({
     yield s.until(() => s.run.turn() === 1);
     s.say('Land past the ring: the body falls back.');
     yield s.set('short', -3, 0.6);
-    yield s.until(() => robot.com.x < DISCS[1] + 0.25);
+    yield s.until(() => robot.com.x < places[1] + 0.25);
     s.say('And on the ring again.');
     yield s.set('short', 0, 0.3);
     yield s.wait(4);

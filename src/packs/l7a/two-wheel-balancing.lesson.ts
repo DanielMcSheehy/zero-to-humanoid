@@ -5,14 +5,14 @@ const G = 9.81, R = 0.075, SHIFT = 0.13; // m/s², metres: the wheels and the sh
 const PARCEL = 0.35, MASS = 2.95; // kg
 const HIGH = 0.194; // metres from the axle up to the centre of mass
 
-/** Two kinds of a broom on a hand: x of the hand and tilt, 100 times a second. Somebody nudges it now and then. */
+/** Two kinds of a broom on a hand: x of the hand, its speed-up and the tilt, 100 times a second. Somebody nudges it now and then. */
 const BROOM = ([false, true] as const).map((follow) => {
-  const L = 1.1, path: { x: number; v: number; tilt: number }[] = [];
+  const L = 1.1, path: { x: number; run: number; tilt: number }[] = [];
   let x = 0, v = 0, tilt = follow ? 0.3 : 0.05, spin = 0;
   for (let i = 0; i < 1000; i++) {
-    path.push({ x, v, tilt });
     // The hand runs further than the broom tips, and so gets under it. These numbers also bring it back to the middle.
     const run = follow ? 41 * tilt + 13 * spin + 2 * x + 4.1 * v : 0;
+    path.push({ x, run, tilt });
     spin += (((G * Math.sin(tilt) - run * Math.cos(tilt)) / L) + (follow && i % 170 === 100 ? (i % 340 === 100 ? -95 : 95) : 0)) * 0.01;
     tilt = clamp(tilt + spin * 0.01, -1.75, 1.75);
     v += run * 0.01;
@@ -78,12 +78,12 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Stand a broom on your hand. Hold still, and it falls. {velocity:Run after it}, and it stays up.',
-      alt: 'A robot holds a broom upright on one hand. With a still hand the broom tips over. When the hand runs to the side where the broom leans, the broom stays up.',
+      say: 'Stand a broom on your hand. Hold still, and it falls. {acceleration:Speed up after it}, and it stays up.',
+      alt: 'A robot holds a broom upright on one hand. With a still hand the broom tips over. When the hand speeds up to the side where the broom leans, the broom stays up.',
       seconds: 9,
       still: 3.25,
       draw(p, t) {
-        const follows = t >= 3, { x, v, tilt } = BROOM[+follows][Math.floor(100 * (follows ? t - 3 : Math.min(2.4, t)))], base = -1.1, hand: P = [base + 1.75 + x * 3.2, -1.5], long = 4.9;
+        const follows = t >= 3, { x, run, tilt } = BROOM[+follows][Math.floor(100 * (follows ? t - 3 : Math.min(2.4, t)))], base = -1.1, hand: P = [base + 1.75 + x * 3.2, -1.5], long = 4.9;
         const at = (k: number): P => [hand[0] + k * long * Math.sin(tilt), hand[1] + k * long * Math.cos(tilt)];
         p.floor(-4.4);
         robot(p, base + x * 3.2, -4.4, { size: 4.6, mood: follows ? 'happy' : tilt > 0.5 ? 'dizzy' : 'worried', look: 0.6, right: [hand[0], hand[1] - 0.12] });
@@ -94,8 +94,9 @@ export default defineLesson({
             p.box(0, 0, 1.5, 0.3, { fill: 'rose', round: 0.1 });
           });
         });
-        if (follows) p.arrow(hand[0], hand[1] - 0.75, clamp(v * 1.5, -3, 3), 0, 'velocity', { width: 0.28 });
-        p.label(follows ? 'hand runs after it' : 'hand stays', -3.9, 3.4, follows ? 'velocity' : 'danger');
+        // Its speed would often point the other way: only the speed-up goes where the broom leans.
+        if (follows) p.arrow(hand[0], hand[1] - 0.75, clamp(run * 0.6, -3, 3), 0, 'acceleration', { width: 0.28 });
+        p.label(follows ? 'hand speeds up after it' : 'hand stays', -3.4, 3.4, follows ? 'acceleration' : 'danger');
         if (!follows) cross(p, -3.9, 2.3, t - 2, 0.55);
         else tick(p, -3.9, 2.3, t - 5, 0.55);
       },

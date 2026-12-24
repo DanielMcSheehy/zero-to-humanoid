@@ -48,7 +48,7 @@ const wave = (s: number) => SWING * Math.cos((s / WAVE) * 2 * Math.PI);
 const REAL = path(wave, -7, 13, [0, 0]);
 /** How far one wave reaches along the ground, and how much shorter that is than the body in it. */
 const REACH = REAL(WAVE).x - REAL(0).x, SHORT = REACH / WAVE;
-const CREEP = 0.304 * SHORT; // m/s: the wave runs a link of 8.5 cm down the body every 0.28 s
+const CREEP = 0.236 * SHORT; // m/s: the wave runs a link of 8.5 cm down the body every 0.36 s
 
 const BIG = path((s) => SWING * Math.cos((s / 6) * 2 * Math.PI), -12, 12, [0, 0]);
 const TURN = path((s) => 46 * DEG * Math.cos((s / 4) * 2 * Math.PI) + 88 * DEG * ease(s, 2, 9), -8, 14, [-3.6, -2.7]);
@@ -122,7 +122,7 @@ export default defineLesson({
         p.bleed(() => snake(p, (i) => on(go + 5.6 - i * 0.78), { size: 0.78, wheels: true, mood: 'happy', links: 12 }));
         // The steepest places are where the line crosses its middle. They stay where they are on the ground.
         const show = ease(t, 0.6, 1.2), long = 1.9;
-        [0, 3, 6].forEach((s, i) => {
+        [3, 6].forEach((s, i) => {
           const { x, y, a } = on(s), up = a > 0 ? -1 : 1, nx = Math.abs(Math.sin(a)) * long, ny = up * Math.cos(a) * long;
           p.arrow(x - nx, y - ny, nx * show, ny * show, 'force', { width: 0.32 });
           const k = ease(t, 2 + 0.7 * i, 3 + 0.7 * i);
@@ -132,7 +132,7 @@ export default defineLesson({
           }
         });
         const sum = ease(t, 4.8, 5.6);
-        if (sum > 0) p.arrow(-3, -3.2, 3 * Math.sin(SWING) * long * sum, 0, 'goal', { width: 0.44 });
+        if (sum > 0) p.arrow(-3, -3.2, 2 * Math.sin(SWING) * long * sum, 0, 'goal', { width: 0.44 });
         if (t > 3) p.label('forward', -3.1, -2, 'force', 'left');
         if (sum > 0.5) p.label('adds up', -3.1, -3.2, 'goal', 'left');
         if (t > 4) p.label('cancel', 3.45, -3, 'signal', 'down');
@@ -146,13 +146,13 @@ export default defineLesson({
       formula: 'v = w - s',
       twice: 'All {s:slip}: it dances on the spot. No slip: it is as fast as its {w:wave}.',
       numbers: (_, t) => {
-        const s = CREEP * (t < 5 ? 0.92 : 0.1);
+        const s = CREEP * (t < 5 ? 0.92 : 0.1); // rounded to whole cm/s, both sums are right too
         return { w: CREEP, s, v: CREEP - s };
       },
       draw(p, t, { w, s, v }) {
         const grips = t >= 5, T = grips ? t - 5 : t, unit = LINK / 0.085, x0 = grips ? -1.1 : 0.9, y0 = 1.5;
         // The body moves by v, the crest of the wave by -s, both seen from the ground.
-        const go = (0.304 * unit * T) * 0.6, slip = (s / w) * go * SHORT, on = (q: number): Spot => { const c = REAL(q); return { x: c.x + x0 - slip, y: c.y + y0, a: c.a }; };
+        const go = (0.236 * unit * T) * 0.75, slip = (s / w) * go * SHORT, on = (q: number): Spot => { const c = REAL(q); return { x: c.x + x0 - slip, y: c.y + y0, a: c.a }; };
         p.mat();
         for (let i = -5; i <= 5; i++) p.box(i, -1.25, 0.06, 0.35, { fill: 'white', thick: 0, round: 0.02 });
         p.box(0, -1.45, 10.6, 0.07, { fill: 'white', thick: 0, round: 0.02 });
