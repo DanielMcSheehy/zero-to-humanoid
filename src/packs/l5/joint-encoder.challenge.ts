@@ -8,8 +8,11 @@ const DISC = 0.15, EYE = 0.235; // m: radius of the slotted disc, and its height
 const GAP = 0.02, BIT = 0.01; // m: half the width of a hole, radius of the drill. So 1.8 degrees off still fits.
 const SLOTS = 90, STEP = 360 / (4 * SLOTS); // two light beams, a quarter slot apart, see 4 edges per slot: 1 degree each
 const GEMS = 3, DARK = 0.7; // s that the encoder sleeps when the power blinks
-const START = -125; // degrees
+const START = 235; // degrees
+/** Degrees. Like most real arms it cannot go round and round: a post stops it, and the index mark is just before one end. */
+const STOP = 18.5, LEAST = 25, MOST = 372;
 const FAST = 2; // rad/s
+const BITS = 2; // drill bits: a count that did not begin at the index mark costs one
 
 const at = (deg: number, r: number) => [r * Math.cos(degToRad(deg)), r * Math.sin(degToRad(deg))] as const;
 /** One block of the table, `side` metres beside the line at `deg`. */
@@ -45,7 +48,7 @@ export default defineChallenge({
   hints: [
     'The encoder only counts. When it wakes up it says 0, wherever the arm stands.',
     'When the power blinks, it wakes up again. Everything it says after that is off.',
-    'Turn the green index mark past the eye. From there on the reading is true.',
+    'Turn on to the red stop. Just before it the index mark passes the eye: now it is true.',
   ],
   camera: { from: [0, -1.05, 1.05], look: [0, 0.03, 0.07] },
   mat: { size: [1.25, 1.1] },
@@ -64,6 +67,7 @@ export default defineChallenge({
       <geom class="ghost" type="cylinder" size=".05 .05" pos="0 0 .15" material="iron"/>
       <geom class="ghost" type="box" size=".018 .012 .07" pos="0 -.172 .17" material="graphite"/>
       <geom name="eye" class="ghost" type="box" size=".014 .03 .008" pos="0 -.15 .254" material="graphite"/>
+      <geom class="ghost" type="cylinder" size=".012 .055" pos="${at(STOP, 0.25).join(' ')} .155" rgba=".85 .12 .27 1"/>
       <body name="robot" pos="0 .47 .13">
         <geom class="ghost" type="box" size=".08 .05 .06" material="shell"/>
         <geom class="ghost" type="cylinder" size=".03 .04" pos="0 0 -.09" material="graphite"/>
@@ -73,7 +77,7 @@ export default defineChallenge({
         <geom class="ghost" type="ellipsoid" size=".022 .022 .028" material="goal"/>
       </body>`).join('')}
       <body name="arm">
-        <joint name="arm" axis="0 0 1" armature=".03"/>
+        <joint name="arm" axis="0 0 1" armature=".03" range="${LEAST} ${MOST}" limited="true"/>
         <geom class="ghost" type="box" size=".16 .022 .012" pos=".17 0 .19" mass=".3" material="shell"/>
         <geom class="ghost" type="cylinder" size=".03 .03" pos="0 0 .22" mass=".1" material="steel"/>
         <geom class="ghost" type="cylinder" size="${DISC} .002" pos="0 0 ${EYE}" mass=".05" material="glass"/>
@@ -92,7 +96,7 @@ export default defineChallenge({
     </actuator>`);
   },
 
-  start({ sim, controls, viz, hud, ros, rng, tell, sfx }) {
+  start({ sim, controls, viz, hud, ros, rng, tell, fail, sfx }) {
     const arm = sim.joint('arm'), motor = sim.actuator('motor'), bit = sim.joint('bit'), press = sim.actuator('bit');
     const gems = Array.from({ length: GEMS }, (_, i) => {
       const body = sim.body(`gem${i}`), deg = Math.round(euclideanModulo(radToDeg(Math.atan2(body.pos.y, body.pos.x)), 360));
@@ -118,10 +122,10 @@ export default defineChallenge({
     const beams = hud.plot({ label: 'Light through the slots', min: 0, max: 2.5, numbers: false, seconds: 3, lines: [{ label: 'A', color: 'electric' }, { label: 'B', color: 'signal' }] });
     const gauge = hud.gauge({ label: 'Encoder', unit: '\u00b0', min: 0, max: 360, color: 'signal' });
     const overHub = v(0, 0.02, 0.33), nextTo = v(0.46, 0.3, 0.1), index = v(0, -0.21, 0.27), place = v(0, 0, 0);
-    let turn = 0, digging = 0, lowest = 0, sad = 0, from = 0, blinkAfter = Infinity;
+    let turn = 0, digging = 0, lowest = 0, sad = 0, from = 0, blinkAfter = Infinity, blunt = 0;
     /** Somewhere on the way to the next gem the power blinks, once. */
     const next = () => {
-      const way = Math.abs(euclideanModulo(gems[turn].deg - radToDeg(arm.pos) + 180, 360) - 180);
+      const way = Math.abs(gems[turn].deg - radToDeg(arm.pos));
       from = arm.pos;
       blinkAfter = degToRad(way * rng.range(0.3, 0.7));
     };
@@ -129,8 +133,9 @@ export default defineChallenge({
     const missed = () => {
       sad = 1.5;
       sfx('thud');
-      if (!homed) return tell('Solid wood. This count did not begin at the index mark, so it is off.');
-      tell(Math.abs(reading() - gems[turn].deg) < 4 ? 'Hit the edge. Try once more.' : `Solid wood. The gem is at ${gems[turn].deg} degrees.`);
+      if (homed) return tell(Math.abs(reading() - gems[turn].deg) < 4 ? 'Hit the edge. Try once more.' : `Solid wood. The gem is at ${gems[turn].deg} degrees.`);
+      if (++blunt === BITS) return fail('Your last drill bit is blunt. A count is true only when it began at the index mark.');
+      tell('Solid wood: this count did not begin at the index mark. One drill bit left.');
     };
 
     return {
@@ -207,17 +212,16 @@ export default defineChallenge({
   },
 
   *solution(s) {
-    const { run } = s, arm = s.sim.joint('arm');
-    /** Degrees from one angle to another, the short way round. */
-    const off = (to: number, now: number) => euclideanModulo(to - now + 180, 360) - 180;
-    const left = () => off(run.wanted(), run.reading());
+    const { run } = s;
+    /** Degrees still to go. Between the index mark and the stop the reading begins again at 0. */
+    const left = () => run.wanted() - (run.reading() < LEAST ? run.reading() + 360 : run.reading());
     for (let i = 0; i < GEMS; i++) {
       while (run.found() === i) {
         if (!run.homed()) {
-          s.say(i === 0 ? 'It says 0 because it just woke up. Only the index mark is the true zero.' : 'The count began again at 0, right here. Back to the index mark!');
+          s.say(i === 0 ? 'It says 0 because it just woke up. The true zero is the index mark, next to the stop.' : 'The count began again at 0, right here. Back to the index mark!');
           yield s.set('turn', 0);
           yield s.wait(0.8);
-          yield s.set('turn', 75 * (Math.sign(off(0, radToDeg(arm.pos))) || 1), 0.3);
+          yield s.set('turn', 85, 0.3);
           yield s.until(() => run.homed());
         }
         s.say(`From the index mark the reading is true. On to ${run.wanted()} degrees.`);
