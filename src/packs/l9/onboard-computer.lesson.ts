@@ -111,7 +111,7 @@ export default defineLesson({
           for (const [name, share, fill] of [['balance', BALANCE, 'signal'], ['boxes', JOB, 'sky'], ['carts', JOB, 'rose']] as const) {
             if (name === 'carts' ? n < 2 : name === 'boxes' && n < 1) continue;
             const wide = clamp(shown - from, 0, share) * CYCLE, x = X0 + (wait + from) * CYCLE;
-            if (wide > 0.05) p.box(x + wide / 2, y, wide - 0.06, row, { fill, round: 0.1 });
+            if (wide > 0.1) p.box(x + wide / 2, y, wide - 0.06, row, { fill, round: 0.1 });
             if (wide > share * CYCLE * 0.8) p.text(name, x + wide / 2, y, { size: 0.32, color: name === 'balance' ? 'white' : 'ink' });
             from += share;
           }
