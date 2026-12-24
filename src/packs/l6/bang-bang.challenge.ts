@@ -87,6 +87,7 @@ export default defineChallenge({
     const steady = hold(NEED), up = v(0, 0, 0), from = v(0, 0, 0), wind = v(0, 0, -1.6), drop = v(0, 0, 0);
     let on = false, relay = 0, resting = 0, round = 0, held = 0, puff = 0;
     let outside = 0, tops = 0, bottoms = 0, quiet = 0, lines = 0; // how it left the window since the lines were moved
+    let climbing = false, over = 0, under = 0; // how far it went past each line the last time, metres
     const flip = (next: boolean) => {
       if (on === next) return;
       on = next;
@@ -98,6 +99,11 @@ export default defineChallenge({
       round: () => round,
       step(dt) {
         const low = controls.on.value.z, high = controls.off.value.z, { z } = robot.pos;
+        if (robot.vel.z > 0 !== climbing) {
+          climbing = !climbing;
+          if (climbing) under = Math.max(0, low - z);
+          else over = Math.max(0, z - high);
+        }
         marks[0].place(spot.setZ(low));
         marks[1].place(spot.setZ(high));
         relay *= 1 - dt / COOL;
@@ -147,6 +153,13 @@ export default defineChallenge({
         quiet = 4;
         crate.place(drop.copy(robot.pos).setZ(z + 0.16));
         tell('A crate: now it sinks fast and climbs slowly.');
+      },
+      live(n) {
+        // Whole millimetres, so that the numbers on the strip add up.
+        n.g = Math.round(1000 * (controls.off.value.z - controls.on.value.z)) / 1000;
+        n.u = Math.round(1000 * over) / 1000;
+        n.d = Math.round(1000 * under) / 1000;
+        n.W = n.g + n.u + n.d;
       },
       progress: () => (round === 2 ? 1 : (round + (held < 1 ? held : 0)) / 2),
       frame() {

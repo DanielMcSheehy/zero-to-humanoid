@@ -63,7 +63,7 @@ export default defineChallenge({
     const face = viz.face(robot, v(-0.02, -0.048, 0.056), 0.032), heading = viz.arrow('velocity', { scale: 0.7 });
     const sideways = hud.gauge({ label: 'Sideways speed', unit: 'm/s', min: 0, max: 0.25, digits: 2, color: 'velocity' });
     const meters = zones.map(() => hold(0.7)), at = v(0, 0, 0), move = v(0, 0, 0), way = v(0, 0, 0);
-    let round = 0, held = 0, slide = 0, stuck = 0;
+    let round = 0, held = 0, slide = 0, stuck = 0, slid = 0, turned = 0;
 
     return {
       round: () => round,
@@ -74,6 +74,8 @@ export default defineChallenge({
         move.lerp(vel, dt / 0.08); // the rollers rattle while the robot pushes against a wall
         slide = Math.abs(-move.x * Math.sin(yaw) + move.y * Math.cos(yaw));
         if (round === BAYS.length) return;
+        slid += slide * dt;
+        turned = Math.max(turned, Math.abs(yaw));
         const still = move.length() < 0.03, docked = still && zones[round].contains(robot.pos);
         stuck = go && still && !docked ? stuck + dt : 0;
         if (stuck > 1.2) {
@@ -89,6 +91,15 @@ export default defineChallenge({
         }
       },
       progress: () => (round + held * 0.9) / BAYS.length,
+      live(n) {
+        const [a, b, c, d] = wheels.map(({ ahead }) => (ahead.value ? SPEED : -SPEED));
+        n.a = a;
+        n.b = b;
+        n.s = (a - b) / 2;
+        n.back = (d - c) / 2;
+        n.slid = slid;
+        n.turned = (turned * 180) / Math.PI;
+      },
       frame() {
         const p = robot.pos, yaw = yawOf(robot.quat);
         // A free roller passes on only the motion along its own axis: cos 45° of the wheel's speed.
