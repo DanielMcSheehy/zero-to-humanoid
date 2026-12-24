@@ -5,8 +5,8 @@ const K = 1300; // N/m
 const TRAVEL = 0.2; // of the spring
 const PUSH = 0.08, STRONGEST = 130; // the motor moves the upper end of the spring this far, with at most this many newtons
 const HEAD = 0.27; // top of the head above the hip
-/** Where the bells hang, and how high the foot must leave the floor to reach them. */
-const BELLS = [{ x: -0.45, hop: 0.25 }, { x: 0.45, hop: 0.34 }] as const;
+/** Where the bells hang, how high the foot must leave the floor to reach them, and the joules of spring and push together that do it (measured). */
+const BELLS = [{ x: -0.45, hop: 0.25, need: 18 }, { x: 0.45, hop: 0.34, need: 23 }] as const;
 const EDGE = 0.95;
 const NEAR = 0.16; // m to the side of a bell that still hits it
 const FASTEST = 0.45; // m/s
@@ -81,7 +81,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Where the energy is', unit: 'J', min: 0, max: 20, lines: [{ label: 'Spring', color: 'energy' }, { label: 'Hop', color: 'signal' }], seconds: 4 });
     const gauge = hud.gauge({ label: 'Best hop', unit: 'cm', min: 0, max: 45, color: 'signal' });
     const a = v(0, 0, 0), b = v(0, 0, 0), f = v(0, 0, 0);
-    let turn = 0, ground = true, pushing = false, waiting = false, lost = false, since = 0, apex = 0, best = 0, over = false;
+    let turn = 0, ground = true, pushing = false, waiting = false, lost = false, since = 0, apex = 0, best = 0, over = false, deepest = 0, work = 0, stored = 0, pushed = 0;
     zones[1].visible = false;
 
     return {
@@ -97,8 +97,17 @@ export default defineChallenge({
           if (ground) {
             sfx('tap', 0.5);
             best = apex;
-          } else apex = 0;
+            deepest = work = 0;
+          } else {
+            apex = 0;
+            stored = 0.5 * K * deepest ** 2;
+            pushed = Math.max(0, work);
+          }
           since = 0;
+        }
+        if (ground) {
+          deepest = Math.max(deepest, spring.pos);
+          work += motor.force * seat.vel * dt;
         }
         const up = Math.max(0, foot.pos.z - FOOT);
         if (!ground) apex = Math.max(apex, up);
@@ -124,8 +133,7 @@ export default defineChallenge({
         const aim = -Math.asin(place / LEG);
         swing.ctrl = ground ? 0 : 60 * (aim - hip.pos) - 2 * hip.vel;
 
-        const stored = 0.5 * K * spring.pos ** 2;
-        plot.push(stored, Math.max(0, weight * (z.pos + seat.pos) + 0.5 * robot.mass * z.vel ** 2));
+        plot.push(0.5 * K * spring.pos ** 2, Math.max(0, weight * (z.pos + seat.pos) + 0.5 * robot.mass * z.vel ** 2));
         if (over || turn === BELLS.length) return;
         if (Math.abs(robot.pos.x) > EDGE - 0.05) {
           over = true;
@@ -142,6 +150,15 @@ export default defineChallenge({
         tell('Now the higher bell.');
       },
       progress: () => (turn + (turn < BELLS.length ? 0.9 * Math.min(1, apex / BELLS[turn].hop) : 0)) / BELLS.length,
+      live(n) {
+        n.E = stored;
+        n.W = pushed;
+        n.A = stored + pushed;
+        n.left = BELLS.length - turn;
+        n.need = BELLS[Math.min(turn, BELLS.length - 1)].need;
+        n.high = 100 * apex;
+        return { note: 'Last hop' };
+      },
       frame() {
         coil.set(plate.pos, a.copy(foot.pos).sub(plate.pos).multiplyScalar(0.84).add(plate.pos));
         gauge.set(100 * Math.max(best, apex));

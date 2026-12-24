@@ -34,8 +34,8 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Catch ring ahead of the foot', unit: 'cm', min: -30, max: 40, lines: [{ label: 'Ring', color: 'signal' }], seconds: 5 });
     // Seen from the foot, the ring runs away as e^(omega t). To repeat a step, it must start this much ahead of it.
     const gain = (Math.exp(Math.sqrt(9.81 / robot.com.z) * STEP) - 1) / STEP;
-    const still = hold(1);
-    let turn = 0, on = 0, stance = 0, landed = 0, off = 0, over = false;
+    const still = hold(1), height = robot.com.z;
+    let turn = 0, on = 0, stance = 0, landed = 0, off = 0, there = 0, back = 0, over = false;
     discs[1].visible = false;
 
     return {
@@ -52,6 +52,8 @@ export default defineChallenge({
         plot.push((capture.x - feet[stance].pos.x) * 100);
         if (robot.steps !== landed) {
           landed = robot.steps;
+          if (turn === 0 && short > 0) there = short;
+          if (turn === 1 && short < 0) back = short;
           sfx('tap', 0.3);
         }
         if (over || turn === DISCS.length) return;
@@ -73,6 +75,15 @@ export default defineChallenge({
         tell('Now back to the left disc.');
       },
       progress: () => (turn + (turn < DISCS.length ? on * 0.99 : 0)) / DISCS.length,
+      live(n) {
+        n.g = 9.81;
+        n.h = height;
+        n.v = robot.comVel.x;
+        n.d = n.v * Math.sqrt(height / 9.81);
+        n.off = 100 * off;
+        n.there = 100 * there;
+        n.back = 100 * back;
+      },
       frame() {
         balance.update();
         face.update();
