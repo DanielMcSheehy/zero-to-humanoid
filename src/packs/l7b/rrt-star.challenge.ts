@@ -105,7 +105,7 @@ export default defineChallenge({
       const enough = draw(), saved = before - nodes[goal].cost;
       sfx(saved > 0.005 ? 'pop' : 'tap');
       if (saved > 0.005) viz.pop(`${(100 * saved).toFixed(0)} cm shorter`, spot, 'goal');
-      else tell(switched ? `${switched} branches got shorter, but not the path to the goal.` : 'No branch gets shorter through this point.');
+      else tell(switched ? `${switched} ${switched === 1 ? 'branch' : 'branches'} got shorter, but not the path to the goal.` : 'No branch gets shorter through this point.');
       if (enough) {
         nav.speed = 0.5;
         nav.drive(tree.path(goal));

@@ -100,7 +100,7 @@ export default defineLesson({
       still: 4.6,
       formula: 'n = c + r',
       twice: 'A {r:road} twice as expensive adds twice as much to the number.',
-      numbers: (_, t) => (t < 5.6 ? { c: 6, r: 2, n: 8 } : { c: 8, r: 3, n: 11 }),
+      numbers: (_, t) => (t < 2.5 ? { c: 0, r: 11, n: 11 } : t < 5.5 ? { c: 6, r: 2, n: 8 } : { c: 8, r: 3, n: 11 }),
       draw(p, t) {
         const ink = track(t, [[0.4, 0], [2.2, 6], [4.4, 6], [5.2, 8], [7.4, 8], [8.6, 11]]), b = mix(11, 8, ease(t, 2.9, 3.7)), f = mix(14, 11, ease(t, 5.9, 6.7)), first = t > 2.5, second = t > 5.5;
         p.floor(height(0) - 0.7);

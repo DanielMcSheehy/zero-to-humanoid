@@ -4,7 +4,7 @@ import { topRover } from './learn-l7b-localize.ts';
 
 // A corridor of 12 m from the side, one unit for one metre, with three doors that look the same.
 const DOORS = [-4.6, -2.2, 1.2], HALF = 0.62, TRUTH = 1;
-const doorAt = (x: number) => DOORS.some((d) => Math.abs(d - x) < 0.35);
+const doorAt = (x: number) => DOORS.some((d) => Math.abs(d - x) < HALF);
 /** Would a guess that started at `x` have seen the same as the robot, at every look on its way of `d` metres? */
 const fitsUntil = (x: number, d: number) => Array.from({ length: Math.round(d * 10) + 1 }, (_, i) => i / 10).every((q) => doorAt(x + q) === doorAt(DOORS[TRUTH] + q));
 
@@ -159,5 +159,7 @@ export default defineLesson({
     formula: 'p = 1 / k',
     say: ({ k }) => (k > 6 ? 'No look yet: every room is as good.' : k > 1 ? 'Which way do their next rooms differ?' : 'Only one room fits. Found!'),
   },
-  won: ({ fit, ways }) => `Up to ${num(fit)} rooms looked alike. ${num(ways)} short drives told them apart, because each time you went where the guesses had to expect different walls.`,
+  won: ({ fit, ways, told }) => (told === ways
+    ? `Up to ${num(fit)} rooms looked alike. ${num(ways)} short drives told them apart, because each time you went where the guesses had to expect different walls.`
+    : `Up to ${num(fit)} rooms looked alike. ${num(told)} of your ${num(ways)} drives ruled guesses out: only there did they expect different walls.`),
 });

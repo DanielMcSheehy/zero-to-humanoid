@@ -21,9 +21,9 @@ const ROOM = [
   '###################',
 ];
 const WALLS = wallsOf(gridFrom(ROOM, 0.1), 0.004);
-const FAN: Fan = { rays: 72, view: 360, reach: 0.42, noise: 0.004 };
+const FAN: Fan = { rays: 72, view: 360, reach: 0.3, noise: 0.004 };
 const START = { x: -0.25, y: 0 };
-const NEEDED = 0.97, BATTERY = 5.8; // share of the building, metres of driving
+const NEEDED = 0.97, BATTERY = 6.5; // share of the building, metres of driving
 const FEWEST = 3; // squares in a frontier
 
 export default defineChallenge({
@@ -35,7 +35,7 @@ export default defineChallenge({
     'Known places show nothing new and cost battery. You can redirect the rover as it drives.',
     'Finish the edges near you before you go far, so that you never have to come back.',
   ],
-  simplified: 'The rover is told exactly where it is, and its lidar reaches only 42 cm.',
+  simplified: 'The rover is told exactly where it is, and its lidar reaches only 30 cm.',
   camera: { from: [0, -0.95, 1.8], look: [0, 0, 0] },
   mat: { size: [2, 1.2] },
   controls: {
@@ -159,7 +159,10 @@ export default defineChallenge({
             before = knew;
             trip = 0;
             trips++;
-          } else tell('No known way leads there yet.');
+          } else {
+            knew = 0;
+            tell('No known way leads there yet.');
+          }
         } else if (pilot.driving && (again -= dt) <= 0) {
           again = 0.6;
           if (!drive()) pilot.stop();

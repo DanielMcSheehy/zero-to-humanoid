@@ -170,7 +170,7 @@ export default defineChallenge({
           if (!fits(at, a, b)) {
             ended = true;
             face.mood = 'dizzy';
-            return fail('Those were two different places that look alike. The wrong link bent the whole map.');
+            return fail('Those were two different places, even if they look alike. The wrong link bent the whole map.');
           }
           closed++;
           since = 0;

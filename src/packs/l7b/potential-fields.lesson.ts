@@ -45,8 +45,10 @@ const at = <T>(list: readonly T[], t: number): T => list[clamp(Math.floor(t / 0.
 
 /** Hills and hollows, seen from the front and from above. It is worked out once and then only drawn. */
 class Land {
-  /** Strips of ground of one colour, and the lines of equal height that cross each row. */
-  private readonly rows: { strips: { points: P[]; fill: string }[]; lines: P[][] }[] = [];
+  /** Strips of ground of one colour, far ones first. */
+  private readonly strips: { points: P[]; fill: string }[] = [];
+  /** Lines of equal height, without the parts that lie behind a hill. */
+  private readonly lines: P[][] = [];
   readonly goal: Spot;
   readonly walls: readonly Box[];
 
@@ -54,14 +56,20 @@ class Land {
     this.goal = goal;
     this.walls = walls;
     const cols = 40, count = 17, x0 = -0.14, y0 = -0.38, w = 1.21 / cols, d = 0.76 / count, high = (x: number, y: number) => height(x, y, goal, walls);
+    // A place is hidden when nearer ground at the same x is higher in the picture.
+    const hidden = (x: number, y: number) => {
+      const top = this.spot(x, y)[1] + 0.02;
+      for (let near = y - d; near >= y0; near -= d) if (this.spot(x, near)[1] > top) return true;
+      return false;
+    };
     // Far rows first, so that a hill covers what is behind it.
     for (let row = count - 1; row >= 0; row--) {
-      const y = y0 + row * d, strips: { near: P[]; far: P[]; fill: string }[] = [], lines: P[][] = [];
+      const y = y0 + row * d, strips: { near: P[]; far: P[]; fill: string }[] = [];
       for (let col = 0; col < cols; col++) {
         const x = x0 + col * w, mx = x + w / 2, my = y + d / 2, slopeX = (high(x + w, my) - high(x, my)) / w, slopeY = (high(mx, y + d) - high(mx, y)) / d;
         // Light from the top left, in a few steps: neighbours of one colour are drawn at once.
         const light = Math.round(16 * clamp(0.66 + (0.34 * slopeX - 0.3 * slopeY) / Math.hypot(1, slopeX, slopeY), 0.25, 1)) / 16, inWall = walls.some((b) => Math.abs(mx - b.x) < b.hx + BODY * 0.7 && Math.abs(my - b.y) < b.hy + BODY * 0.7);
-        const tone = inWall ? [150, 186, 226] : Math.hypot(mx - goal.x, my - goal.y) < 0.075 ? [31, 174, 99] : [176, 206, 146];
+        const tone = inWall ? [150, 186, 226] : [176, 206, 146];
         const fill = `#${tone.map((c) => Math.round(Math.min(255, c * (0.4 + 0.8 * light))).toString(16).padStart(2, '0')).join('')}`;
         if (strips.at(-1)?.fill !== fill) strips.push({ near: [this.spot(x, y)], far: [this.spot(x, y + d)], fill });
         strips.at(-1)!.near.push(this.spot(x + w, y));
@@ -70,22 +78,39 @@ class Land {
         const rim = [[x, y], [x + w, y], [x + w, y + d], [x, y + d]].map(([a, b]) => ({ a, b, h: high(a, b) / 0.08 })), level = Math.ceil(Math.min(...rim.map((q) => q.h))), line: P[] = [];
         rim.forEach((q, i) => {
           const next = rim[(i + 1) % 4], k = (level - q.h) / (next.h - q.h);
-          if (k >= 0 && k < 1 && line.length < 2) line.push(this.spot(q.a + (next.a - q.a) * k, q.b + (next.b - q.b) * k));
+          const a = q.a + (next.a - q.a) * k, b = q.b + (next.b - q.b) * k;
+          if (k >= 0 && k < 1 && line.length < 2 && !hidden(a, b)) line.push(this.spot(a, b));
         });
-        if (line.length === 2) lines.push(line);
+        if (line.length === 2) this.join(line);
       }
-      this.rows.push({ lines, strips: strips.map(({ near, far, fill }) => ({ fill, points: [...near, ...far.reverse()] })) });
+      this.strips.push(...strips.map(({ near, far, fill }) => ({ fill, points: [...near, ...far.reverse()] })));
     }
+  }
+  /** Adds a piece to the line that it goes on from: a few long lines are drawn much faster than hundreds of short ones. */
+  private join(piece: P[]): void {
+    const meet = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-3;
+    let whole = piece;
+    for (let i = this.lines.length - 1; i >= 0; i--) {
+      const line = this.lines[i];
+      if (meet(line[0], whole[0]) || meet(line.at(-1)!, whole.at(-1)!)) whole.reverse();
+      if (meet(line.at(-1)!, whole[0])) whole = [...line, ...whole.slice(1)];
+      else if (meet(whole.at(-1)!, line[0])) whole = [...whole, ...line.slice(1)];
+      else continue;
+      this.lines.splice(i, 1);
+    }
+    this.lines.push(whole);
   }
   /** Where a place on the ground is in the picture. */
   spot(x: number, y: number): [number, number] { return [(x - 0.465) * 9.2, y * 5.5 - 3.5 + 4 * height(x, y, this.goal, this.walls)]; }
   draw(p: Pen): void {
     const front = Array.from({ length: 45 }, (_, i) => this.spot(-0.14 + (i * 1.21) / 44, -0.38));
     p.shape([...front, [front[44][0], -4.8], [front[0][0], -4.8]], { fill: '#6f8a58', thick: 0 });
-    for (const { strips, lines } of this.rows) {
-      for (const { points, fill } of strips) p.shape(points, { fill, thick: 0 });
-      for (const line of lines) p.line(line, 'white', { width: 0.035, alpha: 0.6 });
-    }
+    for (const { points, fill } of this.strips) p.shape(points, { fill, thick: 0 });
+    for (const line of this.lines) p.line(line, 'white', { width: 0.035, alpha: 0.6 });
+    // The goal lies flat on the ground.
+    const ring = (r: number) => Array.from({ length: 33 }, (_, i): P => this.spot(this.goal.x + r * Math.cos((i / 16) * Math.PI), this.goal.y + r * Math.sin((i / 16) * Math.PI)));
+    p.shape(ring(0.075), { fill: 'white', thick: 0 });
+    p.line(ring(0.062), 'goal', { width: 0.2 });
   }
   ball(p: Pen, way: readonly (readonly [number, number])[], t: number): [number, number] {
     const now = clamp(Math.floor(t / 0.02), 0, way.length - 1), [x, y] = this.spot(...way[now]);

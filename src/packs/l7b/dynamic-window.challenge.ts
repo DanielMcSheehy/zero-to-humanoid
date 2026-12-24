@@ -95,7 +95,7 @@ export default defineChallenge({
       Object.assign(share, { goal, speed, room: 1 - goal - speed });
     };
     let trip = 0, going = false, armed = true, won = false, lost = 0, time: number = TRIPS[0].time;
-    let startX = START.x, startY = START.y, startTurn = 0;
+    let startX = START.x, startY = START.y, startTurn = 0, missed = false;
 
     // --- /controller_server: the dynamic window approach ---
     const node = ros.node('/controller_server'), command = node.publisher('/cmd_vel', 'geometry_msgs/msg/Twist');
@@ -199,10 +199,14 @@ export default defineChallenge({
 
     const lose = (reason: string) => {
       lost = 1.5;
+      missed = true;
       face.mood = 'dizzy';
       sfx('fail');
       tell(reason);
     };
+    /** Why time ran out: the wish that counts most has pushed another one aside. */
+    const late = () => (share.room >= Math.max(share.goal, share.speed) ? 'Out of time: Room counts so much that it shuns the gaps.'
+      : share.goal >= share.speed ? 'Out of time: Speed counts too little, so it is in no hurry.' : 'Out of time: the goal counts too little, so it wanders.');
     const back = v(0, 0, 0), upright = v(0, 0, 1);
     return {
       trip: () => trip,
@@ -216,7 +220,7 @@ export default defineChallenge({
           boxes[i].y = body.pos.y;
         });
         mix.enabled = !going && !won; // the mix is set before each drive
-        go.enabled = !won && lost === 0 && (going || trip === 0 || people.every(({ body }, i) => Math.abs(body.pos.y - PEOPLE[i].stand) < 0.01));
+        go.enabled = !won && lost === 0 && (going || people.every(({ body }, i) => Math.abs(body.pos.y - (trip === 0 ? PEOPLE[i].wait : PEOPLE[i].stand)) < 0.01));
         if (won) return;
         if (!go.value) armed = true;
         if (go.value && go.enabled && armed && !going) {
@@ -233,6 +237,12 @@ export default defineChallenge({
           if (lost > 0) return;
           lost = 0;
           going = false;
+          if (missed && trip > 0) { // there and back again: one lucky mix at a time would get there as well
+            trip = 0;
+            [startX, startY, startTurn] = [START.x, START.y, 0];
+            zone.pos.set(TRIPS[0].to.x, TRIPS[0].to.y, 0.03);
+          }
+          missed = false;
           for (const person of faces) person.mood = 'calm';
           time = TRIPS[trip].time;
           rover.place(back.set(startX, startY, 0.028), rover.quat.setFromAxisAngle(upright, startTurn));
@@ -248,7 +258,7 @@ export default defineChallenge({
           return lose('Too close! It took the short way past a person. Give Room more weight.');
         }
         if (sim.touching(rover, walls)) return lose('It touched a wall. Give Room more weight.');
-        if (time === 0) return lose(share.goal < 0.15 ? 'Out of time: the goal hardly counts, so it wanders.' : share.speed < 0.2 ? 'Out of time: Speed hardly counts, so it is in no hurry.' : 'Out of time: Room counts so much that it shuns the gaps.');
+        if (time === 0) return lose(late());
         const { to: goal } = TRIPS[trip];
         if (Math.hypot(rover.pos.x - goal.x, rover.pos.y - goal.y) > NEAR) return;
         if (share.goal < 0.07) return lose('It only came by here: the goal does not count, so it would never stop. Add some Goal.');

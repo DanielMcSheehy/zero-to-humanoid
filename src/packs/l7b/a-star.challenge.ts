@@ -27,6 +27,7 @@ const TRIPS = [
 ] as const;
 const PACE = 22; // cells per second, slow enough to watch
 const PAY = 2, REST = 1.5; // seconds: to follow a path until the battery is empty, and to look at a miss
+const TRIES = 5; // misses until the attempt ends: enough to try both sides of the right guess, too few to go through them all
 const LOOKED = 0x5a78b8, WAITING = 0xc3d3f2; // tints of the signal colour
 const { x: STARTX, y: STARTY } = spotsOf(gridFrom(ROOM, CELL), [TRIPS[0].from])[0];
 
@@ -59,7 +60,7 @@ export default defineChallenge({
   },
   mjcf: bench(`<worldbody>${boxGeoms(wallsOf(gridFrom(ROOM, CELL)))}${roverBody({ x: STARTX, y: STARTY })}</worldbody>
     <actuator>${roverMotors}</actuator>`),
-  start({ sim, controls, viz, hud, ros, tell, sfx }) {
+  start({ sim, controls, viz, hud, ros, tell, fail, sfx }) {
     const map = gridFrom(ROOM, CELL), nav = new Navigation({ sim, ros, map });
     const face = viz.face(sim.body('rover_head'), v(0, -0.012, 0.004), 0.027);
     const looked = hud.gauge({ label: 'Cell limit used', unit: '%', min: 0, max: 150, color: 'signal', digits: 0, goal: [0, 100] });
@@ -67,9 +68,10 @@ export default defineChallenge({
     const ground = viz.add(new Tiles(map, 0.002, 0.8)), seen = viz.add(new Tiles(map, 0.004, 0.85));
     const good = viz.add(new Bars(60, 'goal', 0.01, 0.012)), bad = viz.add(new Bars(60, 'danger', 0.01, 0.012));
     const zone = goalMark(viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03)), 0.085);
-    const sign = viz.label('', 'signal'), limit = viz.label('', 'signal'), empty = viz.label('battery empty', 'danger');
+    const sign = viz.label('', 'signal'), limit = viz.label('', 'signal'), chances = viz.label('', 'danger'), empty = viz.label('battery empty', 'danger');
     empty.visible = false;
 
+    let left = TRIES, high = false; // tries, and whether the last miss came from a guess that was too high
     let trip = 0, search: AStar | null = null, wait = 0, arrivals = 0, count = 0, cost = 0, everywhere = 0, rest = 0;
     let short: { path: Spot[]; metres: number } | null = null; // a path that is too expensive, and how far the battery gets
     const last = { g: 0, w: 0, d: 0 };
@@ -88,6 +90,7 @@ export default defineChallenge({
     plan();
     sign.pos.set(0.72, -0.62, 0.02);
     limit.pos.set(-0.72, -0.62, 0.02);
+    chances.pos.set(0, 0.68, 0.02);
 
     const finish = (found: AStar) => {
       const blind = new AStar(map, found.start, found.goal, 0, () => TRIPS[trip].price);
@@ -99,6 +102,8 @@ export default defineChallenge({
       if (cost > battery) {
         short = { path: spots, metres: (battery / TRIPS[trip].price) * CELL };
         rest = PAY + REST;
+        left--;
+        high = true;
         face.mood = 'worried';
         tell(`This path costs ${cost.toFixed(1)}, but the battery holds ${battery}: a cheaper way was missed.`);
         return;
@@ -113,7 +118,7 @@ export default defineChallenge({
 
     return {
       trip: () => trip,
-      ready: () => trip < TRIPS.length && !search && !nav.driving && nav.arrivals === arrivals && rest === 0,
+      ready: () => trip < TRIPS.length && left > 0 && !search && !nav.driving && nav.arrivals === arrivals && rest === 0,
       step(dt) {
         nav.step();
         if (nav.arrivals > arrivals) {
@@ -136,7 +141,12 @@ export default defineChallenge({
               sfx('thud');
             }
           }
+          if (rest === 0 && left === 0) {
+            return fail(high ? 'Out of tries. It believed that a cell costs more than it does, and gave up the cheap way.'
+              : 'Out of tries. It believed that a cell costs less than it does, and looked everywhere.');
+          }
         }
+        if (left === 0 && rest === 0) return;
         controls.search.enabled = controls.guess.enabled = !search && !nav.driving && rest === 0;
         const { from, to, price: each, cells } = TRIPS[trip];
         if (controls.search.value && !search && !nav.driving && rest === 0) {
@@ -161,6 +171,8 @@ export default defineChallenge({
           else if (count >= cells) {
             search = null;
             rest = REST;
+            left--;
+            high = false;
             face.mood = 'worried';
             sfx('fail');
             tell(controls.guess.value < each ? `${cells} cells and still no path: it looks in too many directions.` : `${cells} cells and still no path.`);
@@ -181,6 +193,7 @@ export default defineChallenge({
         looked.set((100 * count) / TRIPS[trip].cells);
         price.set((100 * cost) / TRIPS[trip].battery);
         limit.number(TRIPS[trip].cells - count, 'cells left');
+        chances.number(left, left === 1 ? 'try left' : 'tries left');
       },
     };
   },
