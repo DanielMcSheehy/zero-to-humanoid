@@ -29,7 +29,7 @@ const LINES = [
 ] as const;
 const DRILLS = 2; // so often a cable breaks that the player could prepare for
 const WARNING = 14; // seconds until then
-const PLUGGED = 0.4; // seconds that the plug must rest at a socket: passing by does not count
+const PLUGGED = 0.4, STILL = 0.03; // seconds that the plug must rest at a socket, and how far it may move meanwhile: following the cable does not count
 
 export default defineChallenge({
   hook: 'Ten joints, one cable. Without data a joint goes limp.',
@@ -86,11 +86,11 @@ export default defineChallenge({
     const online = hud.gauge({ label: 'Joints online', min: 0, max: N, digits: 0, color: 'goal', goal: [N - 0.5, N] });
     const says = viz.label('', 'danger');
 
-    const start = pelvis.pos.clone(), upright = pelvis.quat.clone(), hang = start.clone(), turn = new Quaternion(), up = v(0, 0, 0), a = v(0, 0, 0), b = v(0, 0, 0);
+    const start = pelvis.pos.clone(), upright = pelvis.quat.clone(), hang = start.clone(), turn = new Quaternion(), up = v(0, 0, 0), a = v(0, 0, 0), b = v(0, 0, 0), halt = v(0, 0, 0);
     /** Which nodes hang on the cable, in this order. The computer comes first. */
     const chain: number[] = [];
     let phase: 'wire' | 'lower' | 'stand' | 'fall' | 'mend' | 'ready' | 'done' = 'wire', t = 0, used = 0, cut = -1, ring = false, armed = false, complained = 0, hold = 0;
-    /** The first cable is mended; breaks survived since then; the last line in LINES; the joint at which the plug rests, and for how long. */
+    /** The first cable is mended; breaks survived since then; the last line in LINES; the joint at which the plug rests, and for how long. It rests at `halt`. */
     let mended = false, drills = 0, line = -1, socket = -1, rest = 0;
 
     const go = (next: typeof phase) => { phase = next; t = 0; };
@@ -194,7 +194,8 @@ export default defineChallenge({
           // One cable, one try: the plug has to rest at a socket.
           let near = -1;
           for (let i = 0; i < N; i++) if (nodes[i].at.distanceTo(p) < REACH) near = i;
-          rest = near >= 0 && near === socket ? rest + dt : 0;
+          if (near >= 0 && near === socket && halt.distanceTo(p) < STILL) rest += dt;
+          else { rest = 0; halt.copy(p); }
           socket = near;
           if (rest > PLUGGED) {
             nodes[near].flash = 1;

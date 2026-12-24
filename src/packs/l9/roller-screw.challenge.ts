@@ -13,7 +13,7 @@ const TILTING = 9; // degrees per second
 const ANKLE = 0.17, TIP = 0.94; // heights in metres
 const WIDE = 0.075, FRONT = 0.08; // from the ankle to each screw
 const UP = 0.34; // from the ankle to the motors
-const HOLD = 1.5, FREE = 0.055; // seconds in the green ball, and its radius
+const HOLD = 2, FREE = 0.055; // seconds in the green ball, and its radius
 const ROD = 0.12; // from the foot joint to the nut
 
 export default defineChallenge({

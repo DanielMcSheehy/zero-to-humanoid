@@ -9,7 +9,8 @@ const REACH = 0.36, FAR = 0.94, BALLOON = 0.055; // elbow to hand, elbow to ball
 const AIMS = [-17, -6, 5, 13, 21]; // degrees where a balloon can be
 const POPS = 5; // to do; every miss takes one away
 const HEATING = 2; // seconds of light on one spot
-const NOTICE = 2.2; // seconds from the first sight of wind or hammer to the first push
+const NOTICE = 2.2, AIMED = 1.3; // seconds from the first sight of wind or hammer to the first push, and how many of them are left once the light is on the balloon
+const CHANGE = 0.3; // the share of new balloons with other weather: at one half, pressing the other button each time would win
 const TURNS = 0.6; // the share of balloons where the weather turns while the light is on
 const GUST = 11; // N, upwards on the hand
 const BLOW = 150, BEAT = 1.3, FALL = 0.3; // N downwards for a moment, seconds from blow to blow, seconds the hammer falls
@@ -109,11 +110,11 @@ export default defineChallenge({
       sfx('pop', 0.6);
     };
     const other = (): Weather => (weather === 'wind' ? 'blows' : 'wind');
-    /** The next balloon, somewhere else. After a miss the same weather comes again. */
-    const next = (missed = false) => {
+    /** The next balloon, somewhere else. */
+    const next = () => {
       const was = aimed;
       while (Math.abs(aimed - was) < 9) aimed = rng.pick(AIMS);
-      comes(!missed && rng.next() < 0.5 ? other() : weather);
+      comes(rng.next() < CHANGE ? other() : weather);
       mark = rng.next() < TURNS ? rng.range(0.4, 0.7) : Infinity;
       warm = skipped = 0;
       seen = false;
@@ -148,7 +149,7 @@ export default defineChallenge({
         const goal = controls.turns.value * TAU;
         servo.ctrl += MathUtils.clamp(goal - servo.ctrl, -9 * dt, 9 * dt);
         const busy = turn < POPS;
-        pause -= dt;
+        if (pause > AIMED || seen) pause -= dt; // nobody has to aim and to change gears at once
         if (weather === 'wind' && pause <= 0 && (wait -= dt) <= 0) {
           blow = 0.4;
           wait = rng.range(0.85, 1.15);
@@ -179,7 +180,7 @@ export default defineChallenge({
         if (over > 0) {
           // The balloon floats away.
           balloon.place(end.copy(place).setZ(place.z + 0.5 * (1.2 - over)));
-          if ((over -= dt) <= 0) next(true);
+          if ((over -= dt) <= 0) next();
           return;
         }
         const hit = Math.abs(off()) * DEG < Math.asin(BALLOON / FAR);

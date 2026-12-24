@@ -94,7 +94,7 @@ export default defineChallenge({
     const hardest = hud.gauge({ label: 'Landing', unit: '% of glass', min: 0, max: 100, digits: 0, color: 'danger' });
     const zone = viz.zone('disc', v(0.09, 0, 0.012), v(0, 0, 0)), push = viz.arrow('force', { scale: 0.0002 }), gears = viz.label('', 'signal'), weight = viz.label('', 'signal');
     const place = v(0, 0, 0), up = v(0, 0, 0), spot = v(0, 0, 0);
-    let turn = 0, load = PACKS[0], phase: 'stand' | 'push' | 'air' | 'land' | 'broken' = 'stand', t = 0, force = 0, peak = 0, rang = false, released = true, best = 0, happy = 0, short = 0, spun = 0, tried = 0, landing = 0;
+    let turn = 0, load = PACKS[0], phase: 'stand' | 'push' | 'air' | 'land' | 'broken' = 'stand', t = 0, force = 0, peak = 0, rang = false, released = true, best = 0, happy = 0, short = 0, spun = 0, early = false, tried = 0, landing = 0;
 
     const go = (next: typeof phase) => {
       phase = next;
@@ -139,7 +139,10 @@ export default defineChallenge({
           go('push');
         }
         if (phase === 'push') spun = Math.max(spun, (Math.abs(knee.vel) * n) / FREE);
-        if (phase === 'push' && (!jump.value || knee.pos < 2 * STRAIGHT * DEG || t > 1)) go('air');
+        if (phase === 'push' && (!jump.value || knee.pos < 2 * STRAIGHT * DEG || t > 1)) {
+          early = !jump.value && knee.pos > 2 * STRAIGHT * DEG;
+          go('air');
+        }
 
         // Pushing: all the motor has. Otherwise the motor acts as a soft spring that bends the knee again.
         const want = phase === 'push' ? -1000 : phase === 'broken' ? 0 : SPRING * (2 * CROUCH * DEG - knee.pos) - DAMP * knee.vel;
@@ -185,7 +188,7 @@ export default defineChallenge({
               }
             } else {
               short = 100 * (high - best);
-              miss(`${Math.max(1, Math.round(short))} cm too low. ${spun > 0.8 ? 'The motor ran out of speed: fewer gears.' : 'Not enough force for this load: more gears.'}`);
+              miss(`${Math.max(1, Math.round(short))} cm too low. ${early ? 'You let go before the leg was straight: hold longer.' : spun > 0.8 ? 'The motor ran out of speed: fewer gears.' : 'Not enough force for this load: more gears.'}`);
             }
             go('stand');
           }
