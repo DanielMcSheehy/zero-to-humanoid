@@ -30,7 +30,7 @@ function beads(p: Pen, way: P[], flow: number): void {
 
 export default defineLesson({
   symbols: {
-    U: { name: 'motor voltage', color: 'electric', unit: 'V' },
+    U: { name: 'motor voltage', sign: 'V', color: 'electric', unit: 'V' },
     V_l: { name: 'left end', color: 'signal', unit: 'V', sign: 'V_left' },
     V_r: { name: 'right end', color: 'signal', unit: 'V', sign: 'V_right' },
   },

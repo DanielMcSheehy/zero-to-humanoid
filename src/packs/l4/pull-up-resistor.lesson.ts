@@ -32,7 +32,7 @@ function meter(p: Pen, x: number, low: number, high: number, volts: number): voi
 export default defineLesson({
   symbols: {
     I: { name: 'current', color: 'electric', unit: 'mA', digits: 2, times: 1000 },
-    U: { name: 'voltage across', unit: 'V', digits: 1 },
+    U: { name: 'voltage across', sign: 'V', unit: 'V', digits: 1 },
     R: { name: 'resistor', color: 'signal', unit: 'kΩ', times: 0.001 },
   },
 

@@ -43,7 +43,7 @@ const GRAPH = { x: 0, y: 1.75, w: 11.4, h: 5.9, from: [0, -30], to: [WIDE, 100],
 
 export default defineLesson({
   symbols: {
-    U: { name: 'voltage', color: 'electric', unit: 'V', digits: 1 },
+    U: { name: 'voltage', sign: 'V', color: 'electric', unit: 'V', digits: 1 },
     K: { name: 'correction', digits: 1 },
     w: { name: 'asked', color: 'signal', unit: '%', times: 100 },
     I: { name: 'measured', color: 'electric', unit: '%', times: 100 },
