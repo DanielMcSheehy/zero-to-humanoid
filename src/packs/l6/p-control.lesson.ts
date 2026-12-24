@@ -141,7 +141,7 @@ export default defineLesson({
 
   live: {
     formula: 'F = K * d',
-    say: ({ F, W }) => (Math.abs(F) > 45 ? 'The motor can only give {F:45 N}.' : W > 0.5 ? `The hill pulls back with {F:${num(W)} N}.` : 'On the flat, nothing pulls back.'),
+    say: ({ F, W }) => (Math.abs(F) > 45 ? 'The motor can only give {F:45 N}.' : Math.abs(W) > 0.5 ? `The hill pulls ${W > 0 ? 'back' : 'ahead'} with {F:${num(Math.abs(W))} N}.` : 'On the flat, nothing pulls back.'),
   },
-  won: ({ K, d, W, past }) => `The steep road pulled back with {F:${num(W)} N}. At your gain of {K:${num(K)} N/m} that push needs a {d:gap of ${num(100 * d, 1)} cm}. So you put the flag ${num(100 * past, 1)} cm past the bay.`,
+  won: ({ up, down, pushUp, pushDown }) => `Uphill your flag led by {d:${num(100 * up, 1)} cm}, downhill it trailed by {d:${num(100 * down, 1)} cm}. Times your {K:gain}, that made {F:${num(pushUp)} N} and {F:${num(pushDown)} N}: just what balanced the weight.`,
 });
