@@ -107,6 +107,8 @@ export class ControlSet {
   /** A `rebuild` control changed. */
   rebuildNeeded = false;
   private taps: AnyLive[] = [];
+  /** What was pressed since the last physics step, and whether the player has already let go again. */
+  private readonly unseen = new Map<AnyLive, boolean>();
 
   constructor(specs: ControlSpecs) {
     for (const [name, spec] of Object.entries(specs)) this.live[name] = { spec, value: undefined, enabled: true };
@@ -119,6 +121,7 @@ export class ControlSet {
       c.enabled = true;
     }
     this.taps.length = 0;
+    this.unseen.clear();
     this.rebuildNeeded = false;
     this.version++;
   }
@@ -129,11 +132,19 @@ export class ControlSet {
     return c;
   }
 
+  /** A press that ends before any physics step has seen it stays for one step, or a quick tap would be lost. */
   set(name: string, input: unknown): void {
-    const c = this.get(name);
-    const { spec } = c;
-    if (!c.enabled && !isRelease(spec, input)) return;
-    const before = c.value;
+    const c = this.get(name), release = isRelease(c.spec, input);
+    if (!c.enabled && !release) return;
+    if (release && this.unseen.has(c)) {
+      this.unseen.set(c, true);
+      return;
+    }
+    if (!release && (this.unseen.has(c) || isRelease(c.spec, c.value))) this.unseen.set(c, false);
+    this.put(name, c, input);
+  }
+  private put(name: string, c: AnyLive, input: unknown): void {
+    const { spec, value: before } = c;
     switch (spec.type) {
       case 'slider': {
         const steps = spec.step ? spec.min + Math.round(((input as number) - spec.min) / spec.step) * spec.step : (input as number);
@@ -182,6 +193,7 @@ export class ControlSet {
     if (!(body in c.spec.bodies)) throw new Error(`"${name}" cannot grab "${body}"`);
     const g = c.value as GrabState;
     g.body = body;
+    this.unseen.set(c, false);
     g.local.copy(local as Vector3);
     g.target.copy(target as Vector3);
     this.version++;
@@ -189,25 +201,41 @@ export class ControlSet {
   moveGrab(name: string, target: Vec3): void {
     (this.get(name).value as GrabState).target.copy(target as Vector3);
   }
+  /** The player lets go of a grab. Like every press, it lasts at least one step. */
   letGo(name: string): void {
-    const g = this.get(name).value as GrabState;
-    g.body = null;
-    g.force.set(0, 0, 0);
-    this.version++;
+    const c = this.get(name);
+    if (this.unseen.has(c)) this.unseen.set(c, true);
+    else this.free(name, c);
   }
-
-  /** Lets go of everything that is held: the window lost focus, or a solution took over. */
-  releaseAll(): void {
-    for (const [name, { spec }] of Object.entries(this.live)) {
-      if (spec.type === 'hold') this.set(name, false);
-      else if (spec.type === 'pad') this.set(name, { x: 0, y: 0 });
-      else if (spec.type === 'slider' && spec.spring) this.set(name, spec.value);
-      else if (spec.type === 'grab') this.letGo(name);
+  /** Lets go at once, seen or not. */
+  drop(name: string): void {
+    const c = this.get(name);
+    this.unseen.delete(c);
+    this.free(name, c);
+  }
+  private free(name: string, c: AnyLive): void {
+    const { spec } = c;
+    if (spec.type === 'hold') this.put(name, c, false);
+    else if (spec.type === 'pad') this.put(name, c, { x: 0, y: 0 });
+    else if (spec.type === 'slider' && spec.spring) this.put(name, c, spec.value);
+    else if (spec.type === 'grab') {
+      const g = c.value as GrabState;
+      g.body = null;
+      g.force.set(0, 0, 0);
+      this.version++;
     }
   }
+  /** Lets go of everything that is held: the window lost focus, or a solution took over. */
+  releaseAll(): void {
+    for (const name of Object.keys(this.live)) this.drop(name);
+  }
 
-  /** Taps last one step. */
+  /** Taps last one step, and so does everything that was let go before this step. */
   endStep(): void {
+    if (this.unseen.size > 0) {
+      for (const [name, c] of Object.entries(this.live)) if (this.unseen.get(c)) this.free(name, c);
+      this.unseen.clear();
+    }
     if (this.taps.length === 0) return;
     for (const c of this.taps) c.value = false;
     this.taps.length = 0;

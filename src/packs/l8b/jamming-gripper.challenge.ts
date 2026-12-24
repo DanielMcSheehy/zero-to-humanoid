@@ -69,7 +69,7 @@ export default defineChallenge({
         <geom name="to" type="cylinder" size=".085 ${TABLE / 2}" pos="${TO} 0 ${TABLE / 2}" material="mint"/>
         ${SETS.flatMap((set, turn) => set.map(({ name, x, y, high, material, geoms }) => `
         <body name="${name}" pos="${turn ? x : FROM + x} ${turn ? 0.13 + y : y} ${(turn ? 0 : TABLE) + high + 0.0005}"><freejoint/>
-          ${geoms.map((g) => `<geom ${g} material="${material}" friction=".7 .01 .002" condim="6" priority="1" solref=".006 1"/>`).join('')}</body>`)).join('')}
+          ${geoms.map((g) => `<geom ${g} material="${material}" friction="1 .01 .002" condim="6" priority="1" solref=".006 1"/>`).join('')}</body>`)).join('')}
       </worldbody>${crane.sections}`, { memory: '8M', timestep: 0.004 });
   },
 
@@ -86,6 +86,7 @@ export default defineChallenge({
     const skin = new Skin();
     viz.add(skin.mesh);
     const at = v(0, 0, 0);
+    const touched = [0, 0]; // grains on each set while it was carried
     let turn = 0, air = 0, locked = false, spots = 0, calm = 0, sad = 0, pressed = false, soft = false, carried = false, lost = 0;
     const lay = (): void => {
       for (const { body, x, y, high } of sets[turn]) body.place(at.set(FROM + x, y, TABLE + high + 0.002), still);
@@ -144,7 +145,10 @@ export default defineChallenge({
           else if (zone.contains(pos)) home++;
           if (pos.z < TABLE - 0.005 || (pos.z < TABLE + 0.05 && !zone.contains(pos) && Math.abs(pos.x - FROM) > 0.09)) down++;
         }
-        if (up === set.length) carried = true;
+        if (up === set.length) {
+          carried = true;
+          touched[turn] = Math.max(touched[turn], spots);
+        }
         const lifted = crane.z > Z[0] + 0.07, clear = spots === 0;
         if (air > 0.9 && !pressed && crane.z < Z[0] + 0.045) {
           pressed = true;
@@ -175,6 +179,13 @@ export default defineChallenge({
         zone.fill = turn / 2;
       },
       progress: () => turn / 2,
+      live(n) {
+        n.m = 0.6; // of coffee grains
+        n.p = 8 * air; // N/cm²: what is left of 10 when a pump has done its work
+        n.s = n.m * n.p;
+        n.n = spots;
+        [n.first, n.second] = touched;
+      },
       frame() {
         vacuum.set(100 * air);
         touch.set(spots);
