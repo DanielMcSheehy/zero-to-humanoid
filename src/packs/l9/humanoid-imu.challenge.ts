@@ -121,7 +121,7 @@ export default defineChallenge({
         if (state === 'down' && wait <= 0) {
           robot.reset();
           straight();
-          round = Math.max(1, round - 1); // a fall costs one
+          round = Math.max(1, round - 2); // a fall costs two, or guessing the way would win
           next(1.2);
         }
         if (state === 'wait') ball.place(post, still);

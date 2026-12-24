@@ -8,8 +8,8 @@ const START = -1.95, GOAL = 1.95, SPEED = 0.32; // metres, m/s
 const BALANCE = 30, JOB = 50;
 /** Seconds that a job needs to load its network, and between two balance results when the computer is overloaded. */
 const LOAD = 0.5, LATE = 0.075;
-/** What lies in the way, in this order: boxes on the floor, and lanes that a cart crosses. */
-const BOXES = [-1.1, 1.4] as const, LANES = [-0.25, 0.3] as const;
+/** What lies in the way, in turn: boxes on the floor, and lanes that a cart crosses. */
+const BOXES = [-1.1, 0.75] as const, LANES = [-0.3, 1.5] as const;
 const BOX = { x: 0.06, y: 0.09, z: 0.05 }, SIDE = -0.32; // half sizes, and how far the robot steps aside
 const SIGHT = 0.95; // metres that the networks see
 const TRAVEL = 0.62, ROLL = 0.65, NEAR = 0.5; // a cart rolls from one side to the other, m/s, when the robot is this near
@@ -52,7 +52,7 @@ export default defineChallenge({
     const look = viz.line('signal', { width: 0.006, shadow: false }), status = viz.label('', 'signal');
     const eye = v(0, 0, 0), spot = v(0, 0, 0);
     LANES.forEach((_, i) => { sim.joint(`cart${i}`).pos = carts[i].motor.ctrl = TRAVEL; });
-    let over = false, won = false, punctual = 9, waiting = false, age = 0, watching = -1, looking = -1, told = false;
+    let over = false, won = false, awake = false, punctual = 9, waiting = false, age = 0, watching = -1, looking = -1, told = false;
     let running = 0, switches = 0, most = 0, overloaded = 0; // for the lesson
 
     return {
@@ -91,7 +91,8 @@ export default defineChallenge({
           if (watching < 0) watching = i;
           if (started) waiting = true;
         }
-        const go = !over && com.x < GOAL && sim.time > 0.4;
+        if (running > 0) awake = true; // it waits for the first job, or nobody could be quick enough for the first box
+        const go = awake && !over && com.x < GOAL && sim.time > 0.4;
         command.forward = go ? (waiting ? 0 : SPEED) : 0;
         command.side = go ? clamp(2 * (y - com.y), 0.25) : 0;
         if (waiting && Math.abs(command.side) < 0.04) command.side = 0;
@@ -150,7 +151,7 @@ export default defineChallenge({
         look.visible = target !== undefined;
         status.color = late ? 'danger' : 'signal';
         const loading = jobs.some((job) => job.control.value && job.ready < 1);
-        status.text = late ? 'Overload' : loading ? 'Loading...' : waiting ? 'Wait for the cart' : looking >= 0 ? 'Box!' : watching >= 0 ? 'Cart!' : load > BALANCE ? 'Looking' : 'Blind';
+        status.text = late ? 'Overload' : loading ? 'Loading...' : waiting ? 'Wait for the cart' : looking >= 0 ? 'Box!' : watching >= 0 ? 'Cart!' : load > BALANCE ? 'Looking' : awake ? 'Blind' : 'Blind: it waits for a job';
         status.at(eye, 0.3);
         for (const motor of robot.motors) if (sim.idOf('GEOM', motor.name) >= 0) viz.tint(motor.name, late ? heat(1) : 0x59626e, late ? 0.4 : 0);
         face.update();
@@ -164,13 +165,17 @@ export default defineChallenge({
     s.say('First a box. Run only the job that looks for boxes.');
     yield s.set('boxes', true);
     yield s.until(past(-0.95));
-    s.say('Now carts. Boxes off first: both together are too much.');
+    s.say('Now a cart. Boxes off first: both together are too much.');
     yield s.set('boxes', false);
     yield s.set('carts', true);
-    yield s.until(past(0.15), 20);
-    s.say('Both lanes are done, and another box comes. Switch in time.');
+    yield s.until(past(-0.3), 20);
+    s.say('Across the lane, and another box comes. Switch in time.');
     yield s.set('carts', false);
     yield s.set('boxes', true);
+    yield s.until(past(0.8), 20);
+    s.say('And the last cart.');
+    yield s.set('boxes', false);
+    yield s.set('carts', true);
     yield s.until(past(GOAL - 0.15));
     yield s.wait(1);
   },

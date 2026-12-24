@@ -51,7 +51,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Knee load', unit: 'N m', min: 0, max: 100, seconds: 5, lines: [{ label: 'left', color: 'torque' }, { label: 'right', color: 'signal' }], goal: [0, KNEE] });
     const spot = v(0, 0, 0), up = v(0, 0, 0);
     const took = [0, 0]; // kg of battery that brought each crate home
-    let job = 0, kg = 1, crateKg: number = JOBS[0].crate, joules = kg * JOULES, walked = 0, last = -Math.PI / 2, over = false, rest = 0, again = 0;
+    let job = 0, kg = 1, crateKg: number = JOBS[0].crate, joules = kg * JOULES, walked = 0, last = -Math.PI / 2, over = false, rest = 0, again = 0, misses = 0;
 
     const weigh = () => {
       half.set(CELL.x, CELL.y, CELL.z * kg);
@@ -61,12 +61,12 @@ export default defineChallenge({
     };
     weigh();
     sim.forward();
-    /** The first job starts over. The second one only itself: nobody has to walk the first round again. */
+    /** The first job starts over. The second one may be missed once, or trying any weight would do. */
     const lose = (why: string) => {
       over = true;
       if (job === 0) return fail(why);
       sfx('thud');
-      tell(why);
+      tell(++misses === 2 ? `${why} Second miss: back to the heavy crate.` : why);
       again = 3;
     };
 
@@ -78,6 +78,7 @@ export default defineChallenge({
         const { command, com } = robot;
         if (again > 0 && (again -= dt) <= 0) {
           robot.reset();
+          if (misses === 2) job = misses = 0;
           over = false;
           walked = 0;
           last = -Math.PI / 2;
@@ -114,7 +115,7 @@ export default defineChallenge({
         if (joules <= 0) {
           robot.powered = false;
           sfx('whoosh');
-          lose(`Empty after ${(walked / FULL).toFixed(1)} rounds. It needs more battery.`);
+          lose(walked > goal - 0.05 * FULL ? 'Empty on the very last steps. A little more battery.' : `Empty after ${(walked / FULL).toFixed(1)} rounds. It needs more battery.`);
         } else if (robot.fallen || Math.max(squares[0], squares[1]) > KNEE ** 2) {
           // The drivers of the knees switch off before the motors burn. Without them it sinks down.
           for (const knee of knees) knee.enabled = false;

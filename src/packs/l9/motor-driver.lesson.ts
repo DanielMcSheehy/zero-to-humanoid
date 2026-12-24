@@ -190,8 +190,8 @@ export default defineLesson({
     },
   ],
   live: { formula: 'U = K * (w - I)', say: ({ heat }) => (heat > 0.3 ? '{danger:It overshoots, and the driver heats up.}' : 'What is missing decides the voltage.') },
-  won: ({ first, second, third }) => {
+  won: ({ first, second, third, fourth }) => {
     const k = (value: number) => num(value, value % 1 && 1);
-    return `Slow motors followed at a correction of ${k(first)}, quick ones at ${k(second)}, the last at ${k(third)}. No number fits all: you looked at how each {I:current} followed what was {w:asked}.`;
+    return `Slow motors followed at a correction of ${k(first)}, quick ones at ${second === fourth ? k(second) : `${k(second)} and ${k(fourth)}`}, the third at ${k(third)}. No number fits all: you looked at how each {I:current} followed what was {w:asked}.`;
   },
 });

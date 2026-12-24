@@ -2,29 +2,30 @@ import { bench, defineChallenge, QUANTITY, v } from '@kit';
 import { Humanoid, humanoid, RobotFace } from '../../kits/legged/index.ts';
 import { Cheer } from './l9-body-robot.ts';
 
-const START = -1.15, WAYS = [1.15, 0.8, 0.8] as const; // metres along x, and from pad to pad
+const START = -1.55, WAYS = [1.15, 0.8, 0.8, 0.8] as const; // metres along x, and from pad to pad
 const SPEED = 0.5; // m/s
 /**
  * One winding, in shares of the motor's full current. R: volts that full current needs, L: how slowly the current
  * follows, E: volts that the spinning motor makes against the driver, per rad/s.
  */
-const MOTORS = [{ R: 1, L: 0.2, E: 0.7 }, { R: 0.05, L: 0.0045, E: 0.03 }, { R: 0.5, L: 0.012, E: 0.4 }] as const;
+const MOTORS = [{ R: 0.5, L: 0.4, E: 0.2 }, { R: 0.05, L: 0.0045, E: 0.03 }, { R: 1, L: 0.012, E: 0.3 }, { R: 0.05, L: 0.0045, E: 0.03 }] as const;
 const SUPPLY = 20; // volts on the same scale
 const SPARES = 2; // so often it may fall and go on from the same pad
 const PULSE = 0.9; // seconds from one test pulse to the next
+const BEHIND = 0.2; // the mean missing current at which a walking driver cuts out: whether a late current carries must not be luck
 
 export default defineChallenge({
   hook: 'The brain asks for current. Somebody has to make it happen.',
-  goal: 'Walk to three green pads. Tune the drivers so that the current follows.',
+  goal: 'Walk to four green pads. Tune the drivers so that the current follows.',
   why: 'Torque is current. A motor driver measures it and corrects it thousands of times a second, or the robot cannot balance.',
   hints: [
     'Compare the two lines. If the current comes late and weak, the driver must correct harder.',
     'If the current jumps up and down and the driver glows, it corrects too hard.',
-    'About 16 for the first motors, about 2 for the quick ones, about 8 for the last.',
+    'About 16 for the first motors, 2 for the second, 8 for the third, 2 for the last.',
   ],
   simplified: 'Motor and driver are a small circuit model for each leg joint, slower than real ones. MuJoCo gets the torque.',
   camera: { from: [START + 1.15, -2.4, 1.05], look: [START + 0.22, 0, 0.62], follow: 'pelvis' },
-  mat: { size: [4.6, 1] },
+  mat: { size: [5, 1] },
   controls: {
     gain: { type: 'slider', label: 'Correction', min: 0, max: 30, value: 0, step: 0.5, unit: 'V/A', keys: ['ArrowLeft', 'ArrowRight'] },
     walk: { type: 'hold', label: 'Walk', key: 'Space' },
@@ -51,6 +52,8 @@ export default defineChallenge({
     const brake = () => { brakes = true; released = false; burn = stop = watched = 0; };
     /** Seconds of test pulses since the correction was last changed. Nobody walks before one whole pulse. */
     let watched = 0, tuned = gain.value;
+    /** What the leg drivers miss while it walks, smoothed, as a share of full current. */
+    let behind = 0;
 
     return {
       turn: () => turn,
@@ -78,25 +81,29 @@ export default defineChallenge({
         if (turn === WAYS.length) cheer.step(dt);
         robot.step();
 
-        const { R, L, E } = MOTORS[Math.min(turn, 2)], k = gain.value, pulse = clock % PULSE < PULSE / 2 ? 0.5 : 0;
-        let swing = 0;
+        const { R, L, E } = MOTORS[Math.min(turn, MOTORS.length - 1)], k = gain.value, pulse = clock % PULSE < PULSE / 2 ? 0.5 : 0;
+        let swing = 0, missing = 0;
         for (let i = 0; i < drivers.length; i++) {
           const d = drivers[i], full = d.motor.fullLimit, want = brakes ? pulse : d.out.ctrl / full, before = d.now;
           // The voltage is one step old: measuring and computing take time.
           d.now = Math.max(-1, Math.min(1, d.now + (dt / L) * (d.volts - R * d.now - (brakes ? 0 : E * d.motor.vel))));
           d.volts = over ? 0 : Math.max(-SUPPLY, Math.min(SUPPLY, k * (want - d.now)));
-          if (!brakes) d.out.ctrl = d.now * full;
+          if (!brakes) {
+            missing += Math.abs(want - d.now) / drivers.length;
+            d.out.ctrl = d.now * full;
+          }
           swing += Math.max(0, (d.now - before) ** 2 - 0.01); // jumps from one measurement to the next
           if (d === knee) asked = want;
         }
         plot.push(100 * asked, 100 * knee.now);
+        behind = brakes || over ? 0 : behind + ((missing - behind) * dt) / 0.4;
         shaky += ((swing > 0 ? 1 : 0) - shaky) * Math.min(1, dt / 0.15);
         burn = Math.max(0, Math.min(1, burn + (shaky > 0.3 ? 0.5 : -0.3) * dt));
         if (burn > 0.6 && !hot) { hot = true; sfx('pop', 0.5); if (brakes) tell('It corrects too hard: the current overshoots, back and forth. Less correction.'); }
         if (burn < 0.2) hot = false;
 
         if (over || turn === WAYS.length) return;
-        if (robot.fallen || burn === 1 && !brakes) {
+        if (robot.fallen || behind > BEHIND || burn === 1 && !brakes) {
           over = true;
           down = 1.6;
           stop = 0;
@@ -110,7 +117,7 @@ export default defineChallenge({
         }
         stop = there && robot.mode === 'stand' ? stop + dt : 0;
         if (stop < 1) return;
-        viz.pop(turn < 2 ? 'New motors!' : 'Smooth!', robot.head.pos, 'goal');
+        viz.pop(turn < WAYS.length - 1 ? 'New motors!' : 'Smooth!', robot.head.pos, 'goal');
         sfx('ding');
         happy = 1.5;
         used[turn] = gain.value;
@@ -119,7 +126,7 @@ export default defineChallenge({
           brake();
           pad.pos.x += WAYS[turn];
           viz.puff(robot.trunk.pos, undefined, { count: 12, size: 0.03, spread: 0.5 });
-          tell(turn === 1 ? 'It got quick new motors, and the brakes hold it. Look at the test pulses, then walk on.' : 'New motors again, neither slow nor quick. Look at the test pulses first.');
+          tell(turn === 1 ? 'It got quick new motors, and the brakes hold it. Look at the test pulses, then walk on.' : turn === 2 ? 'New motors again, neither slow nor quick. Look at the test pulses first.' : 'The last motors. Slow or quick? The test pulses show it.');
         }
       },
       progress: () => (turn + 0.9 * Math.min(1, stop)) / WAYS.length,
@@ -133,6 +140,7 @@ export default defineChallenge({
         n.first = used[0];
         n.second = used[1];
         n.third = used[2];
+        n.fourth = used[3];
       },
       frame() {
         warm.set(100 * burn);
@@ -174,5 +182,10 @@ export default defineChallenge({
     yield s.set('gain', 8, 1);
     yield s.wait(1);
     yield s.hold('walk', () => s.run.turn() === 3);
+    s.say('It jumps up and down again: quick motors, so correct gently.');
+    yield s.wait(1.4);
+    yield s.set('gain', 2, 1);
+    yield s.wait(1);
+    yield s.hold('walk', () => s.run.turn() === 4);
   },
 });

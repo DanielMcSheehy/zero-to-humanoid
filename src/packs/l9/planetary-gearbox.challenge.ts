@@ -8,7 +8,8 @@ const M = 0.1 / RING; // metres of radius per tooth
 const STALL = 5, FREE = 16; // the motor: N·m at standstill, rad/s without a load
 const LEG = 0.36, BAG = 3.2; // knee to foot in metres, the sandbag in kg
 const LIFT = 80; // degrees, where the bag must stay
-const JOBS = 6, COST = 2; // to do, and what a miss takes away: more than a coin flip can win back
+const JOBS = 7, COST = 3; // to do, and what a miss takes away: more than a coin flip can win back
+const LOST = ['', 'One job less.', 'Two jobs less.', 'Three jobs less.'];
 type Job = 'bag' | 'ball';
 const TEE = 42; // degrees of the knee when the foot meets the ball
 const BALL = 0.055, GOAL = 0.53, BAR = 0.46; // radius of the ball, x of the goal and height of its bar
@@ -19,7 +20,7 @@ tee.z += (BALL + 0.034) * Math.sin(TEE * DEG);
 
 export default defineChallenge({
   hook: 'Three gears orbit a fourth, inside a ring. Who may turn?',
-  goal: 'Lift bags into the green, kick balls into the goal. 6 jobs, a miss costs two.',
+  goal: 'Lift bags into the green, kick balls into the goal. 7 jobs, a miss costs three.',
   why: 'Three planets share the load, so a gearbox as small as a cup can carry a knee. In most joints the ring is bolted down.',
   hints: [
     'The motor turns the small gear in the middle. The leg hangs on the three planets.',
@@ -93,8 +94,8 @@ export default defineChallenge({
     const fast = hud.gauge({ label: 'Knee speed', unit: 'rad/s', min: 0, max: 14, digits: 0, color: 'velocity' });
     const axis = v(0, 0, 0), front = v(X, -0.08, Z), a = v(0, 0, 0), b = v(0, 0, 0), place = v(tee.x, -0.05, tee.z + 0.001), away = v(0.35, 0.3, BALL);
     const held = hold(1.2);
-    let turn = 0, filled = 0, mode: string = 'free', push = 0, stuck = 0, kicked = 0, happy = 0, best = 0, kick = 0;
-    // Nobody knows what comes next, but never three of a kind.
+    let turn = 0, filled = 0, mode: string = 'free', push = 0, stuck = 0, top = 0, kicked = 0, happy = 0, best = 0, kick = 0;
+    // Nobody knows what comes next, but never four of a kind. The other job is a little rarer than not, or switching each time would win.
     let job: Job | 'rest' = 'bag', last: Job = 'bag', same = 1;
 
     /** Joins the ring to its new partner where both are now. */
@@ -117,7 +118,7 @@ export default defineChallenge({
     }
     /** The next job, once the leg hangs down again. */
     function deal(): void {
-      const next: Job = same === 2 ? (last === 'bag' ? 'ball' : 'bag') : rng.pick(['bag', 'ball'] as const);
+      const next: Job = same < 3 && rng.next() < 0.55 ? last : last === 'bag' ? 'ball' : 'bag';
       same = next === last ? same + 1 : 1;
       job = last = next;
       stuck = kicked = 0;
@@ -137,7 +138,7 @@ export default defineChallenge({
     }
     function miss(why: string): void {
       const lost = Math.min(turn, COST);
-      tell(lost > 0 ? `${why} ${lost === 1 ? 'One job' : 'Two jobs'} less.` : why);
+      tell(lost > 0 ? `${why} ${LOST[lost]}` : why);
       turn -= lost;
       filled = 0;
       held(false);
@@ -178,7 +179,10 @@ export default defineChallenge({
           const inside = zone.contains(bag.pos);
           filled = held(inside);
           zone.fill = filled;
-          if (stalls(!inside && Math.abs(knee.vel) < 0.12 && knee.pos / DEG < LIFT - 15, dt)) return;
+          // A weak leg swings below the bag's place. Only a new highest point counts as lifting.
+          const higher = !controls.motor.value || knee.pos > top + DEG;
+          if (higher) top = knee.pos;
+          if (stalls(!inside && !higher && knee.pos / DEG < LIFT - 15, dt)) return;
           if (filled >= 1) done('Strong!', zone.pos);
           return;
         }

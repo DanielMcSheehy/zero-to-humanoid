@@ -14,6 +14,8 @@ const MOST = CROOKED.length;
 const ROUNDS = [{ exact: 2.4, disc: 0.15 }, { exact: 8, disc: 0.1125 }, { exact: 1.7, disc: 0.18 }] as const;
 /** The robot must wake up this often with one disc: once where the player left the arm, then on two of these borders of the pattern. */
 const WAKES = 3, BORDERS = [90, 180, 270, 360] as const;
+/** So many misses in a row cost the disc before: guessing must not be cheaper than looking. */
+const PATIENCE = 2;
 /** The arm turns between these angles, so that it never swings through the glass. One dot for every few degrees. */
 const FIRST = 80, LAST = 390, DOT = 5, DOTS = (LAST - FIRST) / DOT;
 const GLASS = { r: 0.028, h: 0.045, z: 0.925 };
@@ -112,7 +114,7 @@ export default defineChallenge({
     let turn = 0, phase: 'sleep' | 'cut' | 'move' | 'look' | 'lost' | 'back' = 'sleep', t = 0, goal = 0, began = 0, believed = 0, flicker = 0, noise = 0, mounted = 0, count = rings.value as number, fitted: string = code.value, hit = false, happy = 0;
     /** Angles of the next wake-ups in degrees, drawn anew for every disc. */
     const poses = [0, 0];
-    let woken = 0;
+    let woken = 0, misses = 0;
 
     const round = () => ROUNDS[Math.min(turn, ROUNDS.length - 1)];
     /** Rings narrower than an eye: every eye sees two of them at once, cannot decide, and flickers. */
@@ -140,9 +142,10 @@ export default defineChallenge({
     const missed = (text: string) => {
       const n = rings.value, off = Math.abs(wrap(believed - began));
       viz.pop(text, hand.pos, 'danger');
-      tell(blurred() ? 'The rings are narrower than an eye, so they blur together. Fewer rings.'
+      const why = blurred() ? 'The rings are narrower than an eye, so they blur together. Fewer rings.'
         : off > 360 / 2 ** n ? 'It woke up on a border: several rings change there at once, and one eye was late. A wild guess!'
-          : `With ${n} rings the robot knows its angle only in steps of ${(360 / 2 ** n).toFixed(0)}°. Finer!`);
+          : `With ${n} rings the robot knows its angle only in steps of ${(360 / 2 ** n).toFixed(1)}°. Finer!`;
+      tell(++misses === PATIENCE && turn > 0 ? `${why} Second miss: back to the last disc.` : why);
       sfx('thud', 0.6);
       go('lost');
     };
@@ -223,12 +226,19 @@ export default defineChallenge({
           }
           happy = 1.5;
           turn++;
+          misses = 0;
           found.fill(NaN);
           go('back');
           if (turn === 1) tell('A smaller joint: a smaller disc, but the same eyes. The hand may be less exact here.');
           else if (turn === 2) tell('The hip: a big disc, and the whole leg hangs on it. Now it must be very exact.');
-        } else if (phase === 'lost' && t > 1.6) go('back');
-        else if (phase === 'back' && turn < ROUNDS.length && t > 0.5) {
+        } else if (phase === 'lost' && t > 1.6) {
+          if (misses === PATIENCE) {
+            misses = 0;
+            turn = Math.max(0, turn - 1);
+            found.fill(NaN);
+          }
+          go('back');
+        } else if (phase === 'back' && turn < ROUNDS.length && t > 0.5) {
           if (t - dt <= 0.5) { hang(); turnTo(rest); }
           else if (there) {
             letHang();

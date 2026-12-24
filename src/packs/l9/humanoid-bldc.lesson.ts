@@ -31,7 +31,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Hold half a squat. Nothing moves, yet your thighs burn. A humanoid has a motor in each knee, and it gets {danger:hot} the same way.',
+      say: 'Hold half a squat. Nothing moves, yet your thighs burn. A humanoid has a brushless motor in each knee. It gets {danger:hot} the same way.',
       alt: 'Two humanoids stand still. One stands tall and its knees stay blue. The other has bent knees, and they turn from blue to red.',
       seconds: 7,
       still: 6,
