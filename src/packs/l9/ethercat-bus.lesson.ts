@@ -1,4 +1,4 @@
-import { along, clamp, cross, defineLesson, ease, mix, robot, tick } from '@lesson';
+import { along, clamp, cross, defineLesson, ease, mix, num, robot, tick } from '@lesson';
 import type { P, Pen } from '@lesson';
 
 const N = 10; // joints, as in the game
@@ -162,5 +162,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'n = a + b', say: ({ n }) => (n < N ? 'A joint without data goes limp.' : 'Every joint gets fresh orders.') },
-  won: ({ a, b }) => `The cable broke behind joint ${a}, so ${b} joints heard nothing. You closed the ring: now {a:${a}} get their data from the front and {b:${b}} from the back. One break cannot make this robot fall.`,
+  won: ({ a, b }) => `The last cable broke behind joint ${num(a)}, but your ring was closed already: {a:${num(a)}} joints got their data from the front and {b:${num(b)}} from the back. The robot did not even notice.`,
 });

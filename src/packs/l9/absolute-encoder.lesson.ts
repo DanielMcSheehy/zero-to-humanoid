@@ -194,6 +194,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 's = 360 / 2^N', say: ({ exact }) => `The hand may miss the green by {goal:${num(exact)}°}.` },
+  live: { formula: 's = 360 / 2^N', say: ({ exact }) => `The hand may miss the green by {goal:${num(exact, exact % 1 && 1)}°}.` },
   won: ({ N, s }) => `Your last disc had ${num(N)} rings, so one step was {s:${num(s, 1)}°}. In Gray code only one ring changes at a border. That is how a humanoid knows its pose at power-on, before it moves.`,
 });
