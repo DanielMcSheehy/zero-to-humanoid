@@ -88,7 +88,8 @@ export default defineLesson({
       say: 'Walk the voice around. Straight ahead, both ears hear it together. The more to the {a:side}, the longer the {s:extra way}.',
       alt: 'A voice that can be moved from straight ahead to the side. A right triangle on the two ears shows the extra way to the far ear.',
       seconds: 4, still: 1,
-      drag: { a: { label: 'Voice', min: 0, max: 90 * DEG, value: 12 * DEG, step: 3 * DEG, at: ({ a }) => [4.9 * Math.sin(a), -2.1 + 5.4 * Math.cos(a)] } },
+      // A hair over 90: rounding must not cost the slider its last step.
+      drag: { a: { label: 'Voice', min: 0, max: 90.01 * DEG, value: 12 * DEG, step: 3 * DEG, at: ({ a }) => [4.9 * Math.sin(a), -2.1 + 5.4 * Math.cos(a)] } },
       numbers: ({ a }) => ({ a, d: GAP, s: GAP * Math.sin(a), t: (GAP * Math.sin(a)) / SOUND }),
       formula: 's = d * sin(a)',
       twice: 'Ears twice as far {d:apart}: twice the {s:extra way}, so the angle is easier to hear.',
