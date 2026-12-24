@@ -261,7 +261,7 @@ function sceneChip(label: string, help: string, { point, tell, hands, keys }: Pa
   const press = () => { if (live.enabled && mover && !mover.holding) mover.toggle(); };
   const release = () => {
     if (!live.enabled && !mover?.holding) return;
-    setTimeout(() => mover?.drop(), 60); // the physics must see even the shortest tap
+    mover?.drop();
     const free = !MOVE_KEYS.some((key) => keys.challenge.has(key)); // else the challenge's own keys go on working
     if (free) chip.focus({ preventScroll: true });
     point(control, body, free ? undefined : 2500);
@@ -284,7 +284,7 @@ const grab: Build<GrabSpec> = (name, spec, deps) => {
   const chips = Object.entries(spec.bodies).map(([body, label]) => {
     const mover = new GrabMover(deps.hands, deps.camera, deps.sim, name, body, deps.reach);
     const chip = sceneChip(label, spec.tap ? 'Tap it here or in the scene' : 'Drag it in the scene, or press Space to hold it and use the arrow keys', deps, name, mover, body);
-    const pick: KeyAction = { down: () => mover.toggle(), up: () => { if (spec.tap) setTimeout(() => mover.drop(), 60); } };
+    const pick: KeyAction = { down: () => mover.toggle(), up: () => { if (spec.tap) mover.drop(); } };
     deps.keys.focused.set(chip, new Map<string, KeyAction>([...mover.keys, ['Space', pick], ['Enter', pick]]));
     chip.addEventListener('blur', () => mover.drop());
     movers.push(mover);
