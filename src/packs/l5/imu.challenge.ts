@@ -5,11 +5,11 @@ const { degToRad, radToDeg, clamp } = MathUtils;
 const WHEEL = 0.05, BASE = 0.12, SPEED = 0.42; // m: wheel radius, half the distance between the axles; m/s
 const START = -2.7, END = 2.2, WARM = -0.2; // metres along the road, and where the gyroscope gets warm
 const AWAY = 0.78, PLATE = 0.05, BALLOON = 0.055; // how far ahead the drone flies, half the height of its plate, balloon radius
-const DRIFT = [[0.6, 1], [0.9, 1.5]] as const; // degrees per second that the gyroscope is off, cool and warm, new after every check
+const DRIFT = [[0.6, 1], [0.9, 1.7]] as const; // degrees per second that the gyroscope is off, cool and warm, new after every check
 const SHAKE = 11, RHYTHM = 1.5 * 2 * Math.PI; // m/s² and rad/s of a loose motor
-const RUN_ON = [0, 1.3] as const; // seconds that the loose motor goes on shaking after a stop, other every time: only the arrow tells when it is over
+const RUN_ON = [0, 2.8] as const; // seconds that the loose motor goes on shaking after a stop, other every time: only the arrow tells when it is over
 const LISTEN = 0.15; // seconds in which the accelerometer pulls the tilt right
-const LIVES = 3, BURN = 0.14, REFILL = 2.2; // balloons, the seconds a beam needs to pop one, and to blow up the next
+const LIVES = 3, BURN = 0.14, REFILL = 0.6; // balloons, the seconds a beam needs to pop one, and the seconds of driving until the next can pop
 
 /** A low hill: flat pieces along a big circle. */
 const hill = (at: number) => Array.from({ length: 12 }, (_, i) => {
@@ -110,7 +110,7 @@ export default defineChallenge({
     const downTag = viz.label('accelerometer', 'acceleration'), thoughtTag = viz.label('gyroscope', 'velocity');
     const balloons = [-1, 1].map((side) => ({ side, mesh: viz.scene.meshes[sim.geom(`balloon${side}`).id]!, geom: sim.geom(`balloon${side}`) }));
     const dir = new Vector3(), hit = new Vector3(), at = new Vector3(), side = rng.pick([-1, 1]);
-    let started = false, warm = false, shaking = 0, off = 0, left = LIVES, popped = 0, refill = 0, stops = 0, correcting = false, done = 0;
+    let started = false, warm = false, shaking = 0, off = 0, left = LIVES, popped = 0, refill = 0, stops = 0, correcting = false, lit = true, done = 0;
     let runOn = 0, driven = false, pace: number = rng.range(...DRIFT[0]);
     let unchecked = 0, crept = 0, worst = 0; // seconds and degrees since the last good check, for the lesson
 
@@ -154,11 +154,12 @@ export default defineChallenge({
         done = clamp((cart.pos.x - START) / (END - START), 0, 1);
 
         const miss = hit.z - drone.pos.z, out = Math.abs(miss) > PLATE;
-        if (popped !== 0) {
-          if (left > 0 && (!out || (refill -= dt) < 0)) popped = 0;
+        lit = want || correct || !started; // the laser rests while the robot stands and waits, so patience costs no balloon
+        if (popped !== 0) { // the next balloon waits while the player stands and corrects: one mistake costs one
+          if (left > 0 && want && (refill -= dt) < 0) popped = 0;
           return;
         }
-        off = out ? off + dt : 0;
+        off = out && lit ? off + dt : 0;
         if (off < BURN || done === 1) return;
         popped = Math.sign(miss);
         off = 0;
@@ -185,8 +186,9 @@ export default defineChallenge({
       progress: () => done,
       frame() {
         const beam = off > 0 || popped !== 0;
-        (beam ? bad : good).set(laser.pos, hit);
-        (beam ? good : bad).hide();
+        if (lit) (beam ? bad : good).set(laser.pos, hit);
+        else good.hide();
+        (beam && lit ? good : bad).hide();
         for (const { side, mesh } of balloons) mesh.visible = side !== popped;
         // Down, as each sensor has it: both start at the chip, so that they can be compared.
         at.copy(imu.pos).setY(-0.12).setZ(imu.pos.z + 0.02);
