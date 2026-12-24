@@ -50,6 +50,8 @@ export interface Reading {
   note?: string;
   /** Symbols that the player has yet to find out. The strip shows them as "?". */
   unknown?: readonly string[];
+  /** The name of the formula that fits now, when the lesson has several. Left out, it is the first. */
+  formula?: string;
 }
 
 export interface Challenge<C extends ControlSpecs = ControlSpecs, R extends Run = Run> {

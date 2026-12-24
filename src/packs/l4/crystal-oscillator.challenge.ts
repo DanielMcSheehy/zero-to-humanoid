@@ -172,6 +172,7 @@ export default defineChallenge({
         n.a = 2 * Math.PI;
         n.e = (step1 * Math.PI) / 180;
         n.r = n.e / n.a;
+        return turns > 0 ? { note: 'Last turn' } : { unknown: ['e', 'r'] };
       },
       progress: () => (good + (good < NEEDED ? 0.9 * caught / RUN : 0)) / NEEDED,
       frame() {

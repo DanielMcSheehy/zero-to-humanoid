@@ -62,6 +62,7 @@ export default defineChallenge({
     const grip = viz.arrow('force', { scale: 0.006, unit: 'N', labelAt: 'tail' }), main = new Flow(viz, MAIN, BACK - 0.045), around = new Flow(viz, AROUND, BACK - 0.045), spark = new Flow(viz, MAIN, BACK - 0.045, 'danger', 0.018);
     const plot = hud.plot({ label: 'Coil current', unit: 'A', min: 0, max: 3.5, seconds: 5, lines: [{ label: 'Current', color: 'electric' }] });
     const gauge = hud.gauge({ label: 'Switch voltage', unit: 'V', min: 0, max: 60, color: 'danger' });
+    const plus = viz.label('+', 'signal'), plusAt = v(CELL_X - 0.09, BACK - 0.04, 0);
     const seat = v(START, 0, HANG - PUCK - 0.005), at = v(CUP, 0, 0), pull = v(0, 0, 0), top = v(0, 0, 0), hot = v(SWITCH_X, BACK - 0.03, (WIRE + LOW) / 2);
     let turn = 0, amps = 0, volts: number = CELL, target: number = START, state: 'load' | 'run' | 'back' = 'load', held = 0, rest = 0, dead = 0, down = false; // `down`: plus is below
     const last = { amps: 0, hold: 0, was: false }; // the current at the last switch-off, and how long the magnet still held
@@ -140,6 +141,8 @@ export default defineChallenge({
         main.run(on ? amps * way : 0, sim.time);
         around.run(!on ? amps * way : 0, sim.time);
         spark.run(dead > 1 ? 1.2 : 0, sim.time);
+        plusAt.z = cellAt.z + (down ? -0.05 : 0.05);
+        plus.at(plusAt);
         top.x = puck.pos.x; top.y = -0.05; top.z = puck.pos.z;
         grip.set(top, pull);
         gauge.set(volts);

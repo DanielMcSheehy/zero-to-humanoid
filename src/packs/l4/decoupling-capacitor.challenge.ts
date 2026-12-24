@@ -22,7 +22,7 @@ export default defineChallenge({
   goal: 'Start the dance. Keep moving the tank to the chip that needs it most.',
   why: 'Every chip on a robot has small capacitors right beside its power pins. Without them it resets at random.',
   hints: ['Watch the lines of volts: one of them sinks a little deeper with every gulp.', 'A big gulp through a short wire is harmless. A long wire sags sooner.', 'Push the tank right up to the chip. Wire behind the tank still sags.'],
-  simplified: 'The wire and the tanks are a small model, slowed down about a million times. Arms, balls and gravity are MuJoCo.',
+  simplified: 'A small model, a million times slower. In a real gulp, the inductance of the wire costs even more volts than its ohms. Arms and balls are MuJoCo.',
   camera: { from: [0, -1.75, 0.72], look: [0, 0, 0.45] },
   mat: { size: [1.14, 0.5] },
   controls: {

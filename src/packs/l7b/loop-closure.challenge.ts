@@ -94,6 +94,7 @@ export default defineChallenge({
       carrot.y = a.y + (b.y - a.y) * k;
       return carrot;
     };
+    const joined = [{ E: 0, n: 0 }, { E: 0, n: 0 }]; // for the lesson: the gap (m) that each loop closed, and the steps it had grown over
     let ended = false, nudged = false, closed = 0, since = 0, picked = -1, judge = Infinity, error = 0, wait = 0;
     follower.timer(0.02, () => {
       const go = controls.drive.value && controls.drive.enabled;
@@ -114,6 +115,12 @@ export default defineChallenge({
         icp.match(views[picked], views[last], match, 0.15);
         if (icp.move(views[picked], views[last], match) < 1e-4) break;
       }
+    };
+    /** How far the newest place lies from where the picked one says it is, and the steps since the map was last right. */
+    const measure = (out: { E: number; n: number }) => {
+      const last = places.length - 1, to = compose(places[picked], match, back);
+      out.E = Math.hypot(to.x - places[last].x, to.y - places[last].y);
+      out.n = closed > 0 ? Math.max(1, Math.min(since, last - picked)) : last - picked;
     };
     /** Is `at` really where place `b` is, seen from place `a`? */
     const fits = (at: Pose, a: number, b: number) => {
@@ -179,6 +186,7 @@ export default defineChallenge({
           // The right place, but the matching has slipped: that is not the player's mistake.
           if (Math.hypot(truth[picked].x - truth[id].x, truth[picked].y - truth[id].y) < RIGHT && !fits(match, picked, id)) return tell('The right place, but the two views do not fit from here. Drive a little further.');
           edges.push({ a: picked, b: id, at: { ...match }, xy: 0.008, yaw: 0.02 });
+          measure(joined[closed]);
           relax(places, edges);
           links.set(closed, places[picked], places[id]);
           error = off();
@@ -189,6 +197,15 @@ export default defineChallenge({
           face.mood = 'worried';
           fail('The tour is over and the map is still bent. Stop when the rover sees an old place again.');
         }
+      },
+      live(n) {
+        n.picked = picked >= 0 && judge === Infinity && !ended ? 1 : 0;
+        n.closed = closed;
+        n.E = n.n = n.d = 0;
+        if (n.picked) measure(n as { E: number; n: number } & typeof n);
+        if (n.picked) n.d = n.E / n.n;
+        joined.forEach(({ E, n: steps }, i) => { n[`gap${i}`] = E; n[`steps${i}`] = steps; });
+        if (!n.picked) return { unknown: ['E', 'n', 'd'] };
       },
       progress: () => (closed >= 2 ? 1 : (closed + 0.4 * Math.min(1, since / 26)) / 2),
       frame() {

@@ -3,7 +3,7 @@ import type { MainModule } from '../src/core/mujoco.ts';
 import type { Session } from '../src/core/session.ts';
 import { parse, symbolsIn, wrongIn } from '../src/lesson/formula.ts';
 import type { Lesson, Numbers, Step } from '../src/lesson/lesson.ts';
-import { numbersOf, reachable, secondsOf, shareOf, valueAt, words } from '../src/lesson/lesson.ts';
+import { formulasOf, numbersOf, reachable, secondsOf, shareOf, valueAt, words } from '../src/lesson/lesson.ts';
 import { Pen } from '../src/lesson/pen.ts';
 import type { Ink, Paint } from '../src/lesson/pen.ts';
 import { ScenePicture, framed } from '../src/lesson/scene.ts';
@@ -223,20 +223,22 @@ export function checkLesson(lesson: Lesson, mj: MainModule): string[] {
 export class LiveCheck {
   readonly problems = new Set<string>();
   private readonly lesson: Lesson;
-  private readonly node;
+  private readonly formulas;
 
   constructor(lesson: Lesson) {
     this.lesson = lesson;
-    this.node = lesson.live.formula === undefined ? undefined : parse(lesson.live.formula, lesson.symbols);
+    this.formulas = Object.entries(formulasOf(lesson)).map(([name, text]) => ({ name, text, node: parse(text, lesson.symbols) }));
   }
   look(session: Session): void {
     if (this.problems.size > 2) return;
-    const n = session.numbers(), { note = '', unknown = [] } = session.reading ?? {}, when = `at ${session.sim.time.toFixed(2)} s`;
+    const n = session.numbers(), { note = '', unknown = [], formula } = session.reading ?? {}, when = `at ${session.sim.time.toFixed(2)} s`;
     if (note.length > 12) this.problems.add(`${when}: the note "${note}" has more than 12 characters`);
     for (const key of unknown) if (!(key in this.lesson.symbols)) this.problems.add(`${when}: "${key}" is unknown, but it is no symbol`);
     for (const [key, value] of Object.entries(n)) if (!Number.isFinite(value) && !unknown.includes(key)) this.problems.add(`${when}: live number "${key}" is ${value}`);
-    const sum = this.node && !unknown.some((key) => symbolsIn(this.node!).has(key)) && wrongIn(this.node, n);
-    if (sum) this.problems.add(`${when}: the strip ${this.lesson.live.formula} does not add up: ${sum}. Fix: \`live(n)\` in the challenge must set every symbol, from the same moment`);
+    const named = this.formulas.find(({ name }) => name === formula), shown = named ?? this.formulas[0];
+    if (formula !== undefined && !named) this.problems.add(`${when}: \`live\` picks the formula "${formula}", which the lesson does not have`);
+    const sum = shown && !unknown.some((key) => symbolsIn(shown.node).has(key)) && wrongIn(shown.node, n);
+    if (sum) this.problems.add(`${when}: the strip ${shown.text} does not add up: ${sum}. Fix: \`live(n)\` in the challenge must set every symbol, from the same moment`);
     this.text(`${when}: the strip`, this.lesson.live.say?.(n), LIMITS['live.say']);
   }
   won(session: Session): void {
