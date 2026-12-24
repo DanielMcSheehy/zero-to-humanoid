@@ -46,6 +46,7 @@ class Viewer implements Mounted {
   private readonly picture: HTMLElement;
   private readonly text = h('div', { class: 'lesson-text', 'aria-live': 'polite' });
   private readonly extra = h('div', { class: 'lesson-extra' });
+  private readonly drags = h('div', { class: 'lesson-drags' });
   private readonly dots: HTMLButtonElement[];
   private readonly back: HTMLButtonElement;
   private readonly next: HTMLButtonElement;
@@ -85,7 +86,7 @@ class Viewer implements Mounted {
       h('header', {}, h('h2', {}, host.title), h('nav', { 'aria-label': 'Steps' }, ...this.dots),
         h('button', { type: 'button', class: 'lesson-skip', onclick: () => this.close() }, h('span', {}, 'Skip'), icon('close'))),
       this.picture,
-      h('div', { class: 'lesson-side' }, this.text, this.extra,
+      h('div', { class: 'lesson-side' }, h('div', { class: 'lesson-words' }, this.text, this.extra), this.drags,
         h('label', { class: 'lesson-auto' }, this.auto, 'Show lessons before new games')),
       h('footer', {}, this.back, this.pauseButton, this.next));
     document.body.append(this.el);
@@ -174,7 +175,7 @@ class Viewer implements Mounted {
   }
   /** Formula, rule and sliders of a step. */
   private fill(step: Step): void {
-    const { symbols } = this.lesson, parts: HTMLElement[] = [];
+    const { symbols } = this.lesson, parts: HTMLElement[] = [], drags: HTMLElement[] = [];
     this.formulas = [];
     this.sliders = [];
     if (step.formula) {
@@ -190,9 +191,11 @@ class Viewer implements Mounted {
       const input = h('input', { type: 'range', ...(log ? { min: 0, max: 1, step: 1 / Math.floor(Math.min(100, Math.log(max / min) / Math.log(1.1)) || 1) } : { min, max, step: drag.step ?? (max - min) / 100 }), value: log ? shareOf(drag, drag.value) : drag.value });
       input.addEventListener('input', () => this.drag(key, log ? valueAt(drag, Number(input.value)) : Number(input.value)));
       this.sliders.push({ key, input, value });
-      parts.push(h('label', { class: 'lesson-drag' }, h('span', {}, drag.label), h('b', {}, value.node), input));
+      drags.push(h('label', { class: 'lesson-drag' }, h('span', {}, drag.label), h('b', {}, value.node), input));
     }
     this.extra.replaceChildren(...parts);
+    this.drags.replaceChildren(...drags);
+    this.text.parentElement!.scrollTop = 0;
     this.fit();
   }
   /** A long formula gets smaller letters instead of leaving its card. */
