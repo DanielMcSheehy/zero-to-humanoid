@@ -183,8 +183,8 @@ export default defineLesson({
     },
   ],
 
-  live: { formula: '(H + n) - (L + n) = d', every: 0.25 },
-  won: ({ worst }) => `Noise moved both wires by up to {n:${num(worst, 1)} V}. Both moved alike, so the {d:gap} between them never changed, and every motor read its message.`,
+  live: { formula: '(H + n) - (L + n) = d', say: () => 'What the motor measured at the last bit.' },
+  won: ({ worst }) => `Noise moved the wires by up to {n:${num(worst, 1)} V}, more than the bars did. But it moved both alike. You read only the {d:gap}, so every bit was right.`,
 });
 
 /** Height of a voltage in the picture of the third step. */

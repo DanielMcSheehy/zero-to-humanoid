@@ -5,7 +5,7 @@ const HIGH = 0.58, LOW = 0.22, MID = (HIGH + LOW) / 2; // heights of the 3.3 V r
 const BOARD = 0.12, FRONT = 0.085; // y of the board's middle and of the parts on it
 const SOCKET = 0.36, SWITCH = 0.49, METER = 0.235; // x of each pin's sockets, switch and voltage tube
 const SPAN = 0.24, BOTTOM = MID - SPAN / 2; // the voltage tube: 0 V to 3.3 V
-const WALL = 0.62, TURNS = 4;
+const WALL = 0.62, NEEDED = 3, SPEED = 0.5; // boards, m/s
 /** How firmly things hold a pin's voltage, as springs in N/m: this is 1/R. */
 const NOISE = 4, RESISTOR = 60, WIRE = 900, SWITCH_ON = 1200;
 const LAG = 1.5; // N s/m, slows the voltage down a little, like the capacitance of a pin
@@ -14,12 +14,12 @@ const SIDES = [-1, 1] as const;
 
 export default defineChallenge({
   hook: 'Nobody touches the bumpers, yet the robot feels bumps.',
-  goal: `Wire both pins so that it turns ${TURNS} times at the walls and nowhere else.`,
+  goal: `Stop the ghost bumps: turn at both walls and nowhere else. ${NEEDED} boards.`,
   why: 'An open switch connects a pin to nothing, so it picks up noise. Limit switches and emergency stops all need a defined level.',
   hints: [
-    'A pin that is connected to nothing drifts. Drag a part between it and a power rail.',
-    'A pressed bumper pulls its pin to ground. So at rest something must hold it at 3.3 V.',
-    'One 10 kΩ resistor from each pin up to 3.3 V. A bare wire there would be a short circuit.',
+    'Look at each switch: to which rail does it pull its pin when the bumper is pressed?',
+    'An open switch pulls nowhere. Something soft must hold the pin at the other rail.',
+    'Switch to ground: resistor up to 3.3 V. Switch to 3.3 V: resistor down to ground.',
   ],
   simplified: 'The circuit is a spring model: a pin is a small mass, a resistor is a soft spring and a closed switch is a stiff one.',
   camera: { from: [0, -1.95, 0.78], look: [0, 0, 0.31] },
@@ -64,14 +64,16 @@ export default defineChallenge({
     <actuator><velocity name="drive" joint="drive" kv="14"/>
       ${PARTS.map(({ name }) => ['x', 'z'].map((a) => `<position name="${name}_${a}" joint="${name}_${a}" kp="60" dampratio="1" forcerange="-5 5"/>`).join('')).join('')}</actuator>`),
 
-  start({ sim, controls, viz, hud, rng, tell, fail, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const hand = controls.hand.value, robot = sim.body('robot'), drive = sim.actuator('drive');
     const face = viz.face(robot, v(0, -0.047, 0.07), 0.038);
     const sides = SIDES.map((s) => ({
       s, pin: sim.joint(`pin${s}`), ball: sim.body(`pin${s}`), bumper: sim.joint(`bumper${s}`), geom: `bumper${s}`,
-      // The switch on the board copies the bumper: closed, it joins the pin to ground.
-      blade: viz.line('signal', { width: 0.006 }), post: v(s * SWITCH, FRONT, LOW + 0.012), end: v(s * SWITCH, FRONT, MID),
-      phase: rng.range(0, 6), pull: 0, down: 0, u: 0.5, low: false, pressed: false, since: 9,
+      // The switch on the board copies the bumper: closed, it joins the pin to ground or to 3.3 V.
+      blades: [viz.line('signal', { width: 0.009 }), viz.line('electric', { width: 0.009 })], posts: [v(s * SWITCH, FRONT, LOW + 0.012), v(s * SWITCH, FRONT, HIGH - 0.012)], end: v(s * SWITCH, FRONT, MID),
+      /** 1 when the switch joins the pin to 3.3 V, 0 when it joins it to ground. */
+      to: 0,
+      phase: rng.range(0, 6), pull: 0, down: 0, u: 0.5, on: false, pressed: false, turned: false, since: 9,
     }));
     const parts = PARTS.map(({ name, x }) => ({
       name, body: sim.body(name), home: x, jx: sim.joint(`${name}_x`), jz: sim.joint(`${name}_z`), ax: sim.actuator(`${name}_x`), az: sim.actuator(`${name}_z`),
@@ -84,14 +86,36 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Pin voltage', unit: 'V', min: 0, max: 3.3, lines: [{ label: 'Left', color: 'electric' }, { label: 'Right', color: 'signal' }] });
     const above = new Vector3(0, -0.17, 0.2);
     for (const side of sides) side.pin.pos = SPAN / 2;
-    let turns = 0, going = 1, quiet = 0, lastWall = 0, dead = 0, shown = sides[0], peak = 0; // `shown`: the pin pressed last, for the formula
+    let good = 0, board = 0, going = 1, swap = 0, quiet = 0, shown = sides[0], peak = 0; // `shown`: the pin pressed last, for the formula
     /** Volts across the resistor of a pin, and the amperes through it. A loose resistor has none of both. */
     const across = ({ pull, down, u }: typeof sides[number]) => 3.3 * Math.min(1, Math.max(0, pull > 0 ? 1 - u : down > 0 ? u : 0));
-    const current = (side: typeof sides[number]) => across(side) / ohms(side);
     const ohms = ({ pull, down }: typeof sides[number]) => (pull + down >= WIRE ? 0.1 : 10_000);
+    const current = (side: typeof sides[number]) => across(side) / ohms(side);
+    /** Another board: bit 0 is the left switch, bit 1 the right one. Never the same twice. */
+    const fresh = () => {
+      board = (board + 1 + rng.int(3)) % 4;
+      sides[0].to = board & 1;
+      sides[1].to = board >> 1;
+      for (const side of sides) side.turned = side.on = false;
+    };
+    /** Something went wrong: both walls count again, on the same board. */
+    const miss = (text: string, why: string) => {
+      for (const side of sides) side.turned = false;
+      face.mood = 'dizzy';
+      if (quiet > 0) return;
+      quiet = 2.5;
+      viz.pop(text, above.setX(robot.pos.x), 'danger');
+      plot.mark('danger');
+      sfx('thud', 0.5);
+      tell(why);
+    };
+    fresh();
     return {
-      turns: () => turns,
+      good: () => good,
+      /** Which rail each switch pulls to: 0 ground, 1 3.3 V. */
+      pulls: () => sides.map(({ to }) => to),
       step(dt) {
+        quiet = Math.max(0, quiet - dt);
         for (const side of sides) side.pull = side.down = 0;
         for (const part of parts) {
           const held = hand.body === part.name, x = part.body.pos.x, z = part.body.pos.z;
@@ -119,59 +143,55 @@ export default defineChallenge({
             else side.down += k;
           }
         }
-        quiet = Math.max(0, quiet - dt);
-        const { time } = sim, last = going;
+        controls.hand.enabled = good < NEEDED;
+        const { time } = sim;
         for (const side of sides) {
           side.u = side.pin.pos / SPAN;
           side.pressed = side.bumper.pos > 0.006;
-          side.since = side.pressed ? 0 : side.since + dt;
           const noise = 0.5 + 0.8 * Math.sin(2.9 * time + side.phase) + 0.5 * Math.sin(5.3 * time + 2 * side.phase);
-          const ground = side.down + (side.pressed ? SWITCH_ON : 0);
-          side.pin.push(SPAN * (NOISE * (noise - side.u) + side.pull * (1 - side.u) - ground * side.u));
+          side.pin.push(SPAN * (NOISE * (noise - side.u) + side.pull * (1 - side.u) - side.down * side.u + (side.pressed ? SWITCH_ON * (side.to - side.u) : 0)));
           if (side.pressed) {
             shown = side;
             peak = Math.max(peak, current(side));
           }
-          const low = side.u < 0.4 || (side.low && side.u < 0.5);
-          if (low && !side.low) {
-            if (side.since < 0.1) {
-              if (lastWall !== side.s && turns < TURNS) {
-                turns++;
-                sfx('pop');
-                viz.pop(`Turn ${turns}`, above.setX(robot.pos.x), 'goal');
-              }
-              lastWall = side.s;
-              face.mood = 'happy';
-            } else if (turns < TURNS) {
-              turns = 0;
-              lastWall = 0;
-              face.mood = 'dizzy';
-              if (quiet === 0) {
-                quiet = 2.5;
-                viz.pop('Ghost bump!', above.setX(robot.pos.x), 'danger');
-                plot.mark('danger');
-                sfx('thud', 0.5);
-                tell('No wall there: a pin drifted down to 0 V by itself.');
-              }
+          // The chip reads "pressed" when the pin is near the rail of its switch.
+          const near = side.to ? side.u : 1 - side.u, was = side.on;
+          side.on = near > 0.6 || (was && near > 0.5);
+          side.since = side.pressed ? 0 : side.since + dt;
+          if (good === NEEDED || swap > 0) continue;
+          if (side.pressed && (side.to ? side.down : side.pull) >= WIRE) {
+            viz.puff(side.end, undefined, { count: 20, size: 0.05, spread: 0.6 });
+            miss('Short circuit!', 'The switch joined 3.3 V to ground through a bare wire. The wire flew out.');
+            for (const part of parts) if (part.name === 'wire' && part.socket >= 0) {
+              sockets[part.socket].used = false;
+              part.socket = -1;
             }
             going = -side.s;
+          } else if (side.on && !was) {
+            if (side.since < 0.1) {
+              side.turned = true;
+              face.mood = 'happy';
+              sfx('pop');
+              viz.pop('Wall!', above.setX(robot.pos.x), 'goal');
+            } else miss('Ghost bump!', 'No wall there: nothing holds this pin, so it drifted to "pressed" by itself.');
+            going = -side.s;
+          } else if (side.on && side.since > 1) miss('Always pressed', 'This pin already sits at the rail of its switch, so a bump changes nothing.');
+          if (side.on && side.pressed) going = -side.s; // a pin that was "pressed" before the wall sends it back too
+        }
+        if (swap > 0) {
+          swap -= dt;
+          if (swap <= 0) {
+            fresh();
+            sfx('tap');
           }
-          side.low = low;
-          if (side.pressed && side.pull >= WIRE) {
-            viz.puff(side.end, undefined, { count: 20, size: 0.05, spread: 0.6 });
-            fail('Short circuit: the bumper joined 3.3 V to ground through a bare wire.');
-          }
+        } else if (good < NEEDED && sides[0].turned && sides[1].turned) {
+          good++;
+          sfx('ding');
+          viz.pop(`Board ${good} works!`, above.setX(robot.pos.x), 'goal');
+          if (good < NEEDED) swap = 0.8;
         }
         // Both bumpers at once makes no sense, so the robot waits.
-        const stuck = sides[0].low && sides[1].low;
-        // A part that holds a pin low hides every bump.
-        dead = turns < TURNS && sides.some((side) => side.low && side.down > side.pull) ? dead + dt : 0;
-        if (dead > 1.5) {
-          dead = -4;
-          tell('A pin tied to ground reads 0 V all the time, so a bump changes nothing.');
-        }
-        drive.ctrl = stuck ? 0 : going * 0.42;
-        if (last !== going) sfx('whoosh', 0.2);
+        drive.ctrl = good === NEEDED || (sides[0].on && sides[1].on) ? 0 : going * SPEED;
         plot.push(sides[0].u * 3.3, sides[1].u * 3.3);
       },
       live(n) {
@@ -182,14 +202,16 @@ export default defineChallenge({
         n.right = (sides[1].pull > 0 ? 1 : 0) + (sides[1].down > 0 ? 2 : 0);
         n.peak = peak;
       },
-      progress: () => turns / TURNS,
+      progress: () => (good + (good < NEEDED && sides.some((side) => side.turned) ? 0.5 : 0)) / NEEDED,
       frame() {
         viz.tint('rail_high', QUANTITY.electric, 0.4);
         for (const side of sides) {
+          const up = side.to ? 1 : -1;
           side.end.x = side.s * (side.pressed ? SWITCH : SWITCH + 0.055);
-          side.end.z = side.pressed ? MID - 0.005 : MID - 0.03;
-          side.blade.set(side.post, side.end);
-          viz.tint(`pin${side.s}`, side.low ? QUANTITY.danger : QUANTITY.electric, 0.4);
+          side.end.z = MID + up * (side.pressed ? 0.005 : 0.03);
+          side.blades[side.to].set(side.posts[side.to], side.end);
+          side.blades[1 - side.to].visible = false;
+          viz.tint(`pin${side.s}`, side.on ? QUANTITY.danger : QUANTITY.electric, 0.4);
           viz.tint(side.geom, side.pressed ? QUANTITY.danger : 0xe8b4b8, side.pressed ? 0.5 : 0);
         }
         for (const part of parts) {
@@ -202,17 +224,19 @@ export default defineChallenge({
   },
 
   *solution(s) {
-    s.say('Both pins hang in the air. Motor noise moves them, and the robot turns at nothing.');
-    yield s.wait(4);
-    s.say('A resistor up to 3.3 V holds the pin high while the bumper is open.');
-    yield s.drag('hand', 'r1', [-SOCKET, FRONT - 0.01, MID + (HIGH - LOW) / 4], 1.2);
-    yield s.wait(0.5);
-    yield s.drop('hand');
-    yield s.wait(0.5);
-    yield s.drag('hand', 'r2', [SOCKET, FRONT - 0.01, MID + (HIGH - LOW) / 4], 1.2);
-    yield s.wait(0.5);
-    yield s.drop('hand');
-    s.say('A pressed bumper still wins: the switch pulls much harder than 10 kΩ.');
-    yield s.until(() => s.run.turns() === TURNS, 25);
+    const at = [-1, -1], captions = ['Look where each switch goes. The resistor goes to the other rail.', 'A new board: only a pin with a new switch needs a change.', 'Closed, the switch pulls harder than 10 kΩ, and wins.'];
+    for (let done = 0; done < NEEDED; done++) {
+      s.say(captions[done]);
+      yield s.wait(done ? 1.2 : 2.5);
+      const pulls = s.run.pulls();
+      for (let i = 0; i < 2; i++) {
+        if (at[i] === pulls[i]) continue;
+        at[i] = pulls[i];
+        yield s.drag('hand', i ? 'r2' : 'r1', [SIDES[i] * SOCKET, FRONT - 0.01, MID + (pulls[i] ? -1 : 1) * (HIGH - LOW) / 4], 1);
+        yield s.wait(0.4);
+        yield s.drop('hand');
+      }
+      yield s.until(() => s.run.good() > done);
+    }
   },
 });

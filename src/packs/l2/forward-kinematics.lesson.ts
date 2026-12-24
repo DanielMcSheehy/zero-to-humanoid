@@ -39,7 +39,7 @@ export default defineLesson({
       alt: 'A robot closes its eyes and lifts its hand to its round nose. Arcs at its shoulder and elbow show the two angles that it feels.',
       seconds: 7, still: 4.2,
       draw(p, t) {
-        const k = ease(t, 1.4, 3.4) - ease(t, 6, 6.9), shut = t > 0.8 && t < 6.4, shoulder: P = [2, -2.6], nose: P = [-1.7, 0.1], long = 2.9;
+        const k = ease(t, 1.4, 3.4) - ease(t, 6, 6.9), shut = t > 0.8 && t < 6.4, shoulder: P = [1.65, -2.6], nose: P = [-1.7, 0.1], long = 2.9;
         const hand: P = [mix(3.7, nose[0] + 0.45, k), mix(0.8, nose[1] - 0.1, k) + 0.12 * Math.sin(t * 3) * (1 - k)];
         p.floor(-4.5);
         p.box(-1.7, -3.4, 6.2, 3, { fill: 'shell', round: 0.6 });
@@ -48,6 +48,7 @@ export default defineLesson({
         if (shut) p.box(-1.7, 0.7, 3.4, 2.1, { fill: '#1b2036', round: 0.55, thick: 0 });
         if (shut) for (const side of [-1, 1]) p.line([[-1.7 + side * 0.85 - 0.38, 1.1], [-1.7 + side * 0.85 + 0.38, 1.1]], '#8ff3ff', { width: 0.2 });
         p.disc(...nose, 0.3, { fill: 'rose' });
+        p.disc(...shoulder, 0.55, { fill: 'graphite' });
         limb(p, shoulder, hand, { link: long, width: 0.8, bend: -1 });
         const dx = hand[0] - shoulder[0], dy = hand[1] - shoulder[1], d = Math.hypot(dx, dy), up = Math.sqrt(long ** 2 - (d / 2) ** 2);
         const elbow: P = [(shoulder[0] + hand[0]) / 2 + (dy / d) * up, (shoulder[1] + hand[1]) / 2 - (dx / d) * up];
