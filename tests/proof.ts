@@ -7,6 +7,7 @@ import type { Files } from '../src/core/session.ts';
 import { loadChallenge, loadLesson } from '../src/packs/loaders.ts';
 import { allEntries, hasLesson } from '../src/packs/registry.ts';
 import type { Entry } from '../src/packs/registry.ts';
+import { checkFrames } from './lesson-frames.ts';
 import { LiveCheck, checkLesson } from './lesson-proof.ts';
 import { Monkey } from './monkey.ts';
 
@@ -176,6 +177,11 @@ const prove = (entries: Entry[]) => describe.each(entries.map((e) => ({ id: e.id
   test.runIf(hasLesson(id))('its lesson is short, moves, stays in the picture and adds up', async () => {
     const wrong = checkLesson((await loadLesson(id))!, mj);
     if (wrong.length > 0) failWith(`the lesson of ${name}:\n- ${wrong.join('\n- ')}`, `src/packs/${name}.lesson.ts, see docs/LESSONS.md. Look at it with \`npm run lessons -- ${id}\`.`);
+  });
+
+  test.runIf(hasLesson(id))('its lesson draws in every moment and at every stop of its knobs', async () => {
+    const wrong = checkFrames((await loadLesson(id))!, mj);
+    if (wrong.length > 0) failWith(`the lesson of ${name} stops or loses a part:\n- ${wrong.join('\n- ')}`, `src/packs/${name}.lesson.ts: draw a part only once it is large enough, and never divide by zero.`);
   });
 
   test('its solution passes, also without its script and at 20 frames a second', async () => {

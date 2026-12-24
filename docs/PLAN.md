@@ -42,6 +42,7 @@ One headless test covers every registered challenge, with fixed seeds:
 - doing nothing does **not** pass;
 - the shown solution **does** pass, through the same controls as the player;
 - its lesson is short, moves, stays inside the picture on a desk and on a phone, has one thing to touch, and its sums are right, also live during the solution. A missing lesson is allowed until all are written: `npm run lessons` lists them;
+- its lesson draws in every moment, at 60 pictures a second on a desk and on a phone, and at every stop of its knobs, without an error or a number that is NaN;
 - repeated enter and exit does not leak MuJoCo objects.
 
 Each batch also has browser screenshots, which its builder looks at.

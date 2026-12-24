@@ -8,32 +8,18 @@ import { Pen } from '../src/lesson/pen.ts';
 import type { Ink, Paint } from '../src/lesson/pen.ts';
 import { ScenePicture, framed } from '../src/lesson/scene.ts';
 import { QUANTITY, css } from '../src/viz/palette.ts';
+import { Canvas, SIZES } from './lesson-canvas.ts';
 
 /*
  * What every lesson must do before a person looks at it. It returns all problems at once, each with a way out.
  */
 const LIMITS = { say: 140, twice: 110, rule: 140, name: 18, label: 24, 'live.say': 60, won: 190 };
-/** Inside of the picture on a desk of 1280x800 and on a phone of 390x844, in pixels. */
-const SIZES = { desk: [850, 720], phone: [390, 325] } as const;
 const TIMES = 12;
 
-/** Letters as wide as in the real font, a little on the safe side. */
-const wide = (text: string) => [...text].reduce((sum, c) => sum + (/[iljI.,:;'!|]/.test(c) ? 0.29 : /[ftr ()]/.test(c) ? 0.4 : /[mwMW%]/.test(c) ? 0.88 : /[A-Z0-9]/.test(c) ? 0.65 : 0.56), 0);
-
 /** A canvas that measures instead of drawing. */
-class Probe {
-  strokeStyle = '';
-  fillStyle = '';
-  private wide = 1;
-  private seen = 1;
-  lineCap = 'round';
-  lineJoin = 'round';
-  font = '';
-  textAlign = 'left';
-  textBaseline = 'middle';
+class Probe extends Canvas {
   /** Everything that was drawn, to tell two pictures apart. */
   readonly log: string[] = [];
-  readonly problems = new Set<string>();
   private readonly pen: Pen;
   private readonly width: number;
   private readonly height: number;
@@ -41,18 +27,10 @@ class Probe {
   private clips = 0;
 
   constructor(pen: Pen, width: number, height: number) {
+    super();
     this.pen = pen;
     this.width = width;
     this.height = height;
-  }
-  // A canvas ignores a width or an alpha of NaN and draws on with the last one.
-  get lineWidth(): number { return this.wide; }
-  set lineWidth(v: number) { this.wide = this.sane(v, 'a line width'); }
-  get globalAlpha(): number { return this.seen; }
-  set globalAlpha(v: number) { this.seen = this.sane(v, 'an alpha'); }
-  private sane(v: number, what: string): number {
-    if (!Number.isFinite(v)) this.problems.add(`draws with ${what} of ${v}`);
-    return v;
   }
   private point(...xy: number[]): void { this.path.push(...xy); }
   private inspect(what: string, points: number[]): void {
@@ -67,32 +45,30 @@ class Probe {
     }
     this.log.push(`${what} ${this.fillStyle} ${this.strokeStyle} ${this.globalAlpha.toFixed(2)} ${points.map((v) => v.toFixed(1)).join(' ')}`);
   }
-  beginPath(): void { this.path = []; }
-  closePath(): void {}
-  moveTo(x: number, y: number): void { this.point(x, y); }
-  lineTo(x: number, y: number): void { this.point(x, y); }
-  arc(x: number, y: number, r: number): void { this.point(x - r, y - r, x + r, y + r); }
-  arcTo(x1: number, y1: number, x2: number, y2: number): void { this.point(x1, y1, x2, y2); }
-  fill(): void { this.inspect('filled', this.path); }
-  stroke(): void {
+  override beginPath(): void { this.path = []; }
+  override moveTo(x: number, y: number): void { this.point(x, y); }
+  override lineTo(x: number, y: number): void { this.point(x, y); }
+  override arc(x: number, y: number, r: number): void {
+    super.arc(x, y, r);
+    this.point(x - r, y - r, x + r, y + r);
+  }
+  override arcTo(x1: number, y1: number, x2: number, y2: number, r: number): void {
+    super.arcTo(x1, y1, x2, y2, r);
+    this.point(x1, y1, x2, y2);
+  }
+  override fill(): void { this.inspect('filled', this.path); }
+  override stroke(): void {
     if (this.path.length === 0) this.problems.add('draws a line without points: is an angle NaN?');
     this.inspect('drawn', this.path);
   }
-  fillRect(x: number, y: number, w: number, h: number): void { this.inspect('filled', [x, y, x + w, y + h]); }
-  save(): void {}
-  clip(): void { this.clips++; }
-  restore(): void { this.clips = Math.max(0, this.clips - 1); }
-  setLineDash(): void {}
-  private size(): number { return Number(/([\d.]+)px/.exec(this.font)?.[1] ?? NaN); }
-  measureText(text: string): { width: number } { return { width: wide(text) * this.size() }; }
-  fillText(text: string, x: number, y: number): void {
+  override fillRect(x: number, y: number, w: number, h: number): void { this.inspect('filled', [x, y, x + w, y + h]); }
+  override clip(): void { this.clips++; }
+  override restore(): void { this.clips = Math.max(0, this.clips - 1); }
+  override fillText(text: string, x: number, y: number): void {
     const w = this.measureText(text).width, from = this.textAlign === 'center' ? x - w / 2 : this.textAlign === 'right' ? x - w : x;
-    if (/NaN|undefined|Infinity/.test(text)) this.problems.add(`writes "${text}"`);
-    this.inspect(`written ("${text}")`, [from, y - this.size() / 2, from + w, y + this.size() / 2]);
+    super.fillText(text, x, y);
+    this.inspect(`written ("${text}")`, [from, y - this.letterSize / 2, from + w, y + this.letterSize / 2]);
   }
-  strokeText(): void {}
-  createLinearGradient(): { addColorStop(): void } { return { addColorStop() {} }; }
-  createRadialGradient(): { addColorStop(): void } { return { addColorStop() {} }; }
 }
 
 /**
