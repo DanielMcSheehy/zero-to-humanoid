@@ -12,6 +12,7 @@ const Z = [LOW, 0.48] as const;
 const PULL = 26; // N: the strongest pull on one finger cable
 const CRUSH = 35; // N: a tighter grip squeezes the pressure out
 const PUSH = 0.0065; // m: a full stroke of the pump
+const LEVER = 0.027; // m: from the hinge of the trigger to its end
 const STROKE = 0.4; // rad: the trigger sprays here, and is ready again below half of it
 
 export default defineChallenge({
@@ -72,7 +73,7 @@ export default defineChallenge({
     });
     const burning = CANDLES.map(() => true);
     const dir = v(1, 0, 0), up = v(0, 0, 1), nozzle = v(0, 0, 0), a = v(0, 0, 0), b = v(0, 0, 0), flat = bottle.quat.clone().identity();
-    let out = 0, ready = true, pushed = false, full = false, stuck = 0, grip = 0, quiet = 0, spray = 0, lean = 0, squeeze = 0, lost = 0, sad = 0, drops = 0;
+    let out = 0, ready = true, pushed = false, full = false, stuck = 0, grip = 0, quiet = 0, spray = 0, lean = 0, squeeze = 0, lost = 0, sad = 0, drops = 0, hold = 0;
     return {
       out: () => out,
       aim: () => nozzle.z,
@@ -129,6 +130,7 @@ export default defineChallenge({
             if (!burning[i] || dir.x < 0.5 || Math.abs(nozzle.z + dir.z * far - z) > HIT.up || Math.abs(nozzle.y + dir.y * far) > HIT.side) continue;
             burning[i] = false;
             hit = true;
+            hold += grip / CANDLES.length;
             out++;
             viz.pop(`${out} of 3`, flames[i].position, 'goal');
             viz.puff(flames[i].position, a.set(0, 0, 0.3), { count: 5, size: 0.014, spread: 0.1 });
@@ -179,6 +181,14 @@ export default defineChallenge({
           flames[i].scale.z = 1 + 0.12 * Math.sin(17 * sim.time + 2 * i);
         }
         face.mood = out === 3 ? 'happy' : sad > 0 ? 'worried' : 'calm';
+      },
+      live(n) {
+        n.turn = Math.max(0, trigger.pos);
+        n.r = LEVER;
+        n.d = n.turn * LEVER; // the way of the fingertip along with it
+        n.grip = grip;
+        n.full = full ? 1 : 0;
+        n.hold = hold; // average grip of the three hits
       },
     };
   },

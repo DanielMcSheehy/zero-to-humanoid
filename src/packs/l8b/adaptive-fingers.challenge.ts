@@ -44,7 +44,8 @@ export default defineChallenge({
     const press = hud.gauge({ label: 'Hardest spot', unit: 'N', min: 0, max: 25, color: 'force', digits: 1 });
     viz.contacts({ scale: 0.005, bodies: things.map((t) => t.body), max: 12 });
     const kept = hold(3), seat = v(0, 0, 0);
-    let turn = 0, t = 0, meter = 0, count = 0, hardest = 0, crushed = 0, wait = 0, ready = true;
+    let turn = 0, t = 0, meter = 0, count = 0, hardest = 0, crushed = 0, wait = 0, ready = true, all = 0, top = 0;
+    const spread = things.map(() => 0), hard = things.map(() => 0); // of the grips that held: spots, and the hardest of them
     const show = (i: number) => {
       things[i].body.place(seat.set(0, 0, STAND + things[i].high + 0.004));
       viz.puff(seat, undefined, { count: 6 });
@@ -63,6 +64,7 @@ export default defineChallenge({
         t = high && up ? t + dt : 0;
         crane.to(t > 0 ? 0.03 * Math.min(1, t) * Math.sin(2 * Math.PI * 1.6 * t) : 0, WORK[1] + (up || (height > 0.02 && root.pos > 0.25) ? UP : 0), dt); // comes down only with open fingers
         count = 0;
+        all = 0;
         let most = 0;
         for (let i = 0; i < parts.length; i++) parts[i].touch = 0;
         if (turn < things.length) {
@@ -71,13 +73,19 @@ export default defineChallenge({
             const c = contacts[k], other = body.owns(c.geom1) ? c.geom2 : body.owns(c.geom2) ? c.geom1 : -1;
             for (let i = 0; i < parts.length; i++) if (parts[i].ref.id === other) parts[i].touch += c.normalForce;
           }
-          for (let i = 0; i < parts.length; i++) { if (parts[i].touch > 0.05) count++; most = Math.max(most, parts[i].touch); }
+          for (let i = 0; i < parts.length; i++) {
+            if (parts[i].touch <= 0.05) continue;
+            count++;
+            all += parts[i].touch;
+            most = Math.max(most, parts[i].touch);
+          }
         }
         hardest += (most - hardest) * Math.min(1, 12 * dt);
         if (turn === things.length) return;
         const { body, crush } = things[turn];
         crushed = hardest > crush ? crushed + dt : 0;
         meter = kept(ready && high && up && body.pos.z > STAND + 0.09 && count > 1);
+        top = meter > 0 ? Math.max(top, hardest) : 0;
         if (!ready) { // the next one, or the same one again, once the hand is open and down
           wait += dt;
           if (up || pull > 5 || height > 0.004) { wait = 0; return; }
@@ -100,6 +108,8 @@ export default defineChallenge({
           sfx('thud', 0.5);
           ready = false;
         } else if (meter === 1) {
+          spread[turn] = count;
+          hard[turn] = top;
           viz.pop('Held', body.pos, 'goal');
           sfx('ding');
           body.place(seat.set(-0.17 - 0.01 * turn, 0.11 - 0.09 * turn, things[turn].high + 0.004));
@@ -122,6 +132,16 @@ export default defineChallenge({
           viz.tint(part.name, shade === 2 ? 0xd81f45 : shade === 1 ? 0xff6a13 : 0xf5f6fa, shade ? 0.25 : 0);
         }
         face.mood = turn === things.length ? 'happy' : !ready ? 'worried' : t > 0 ? 'dizzy' : 'calm';
+      },
+      live(n) {
+        n.S = all;
+        n.n = count;
+        n.p = count ? all / count : 0;
+        n.free = locked ? 0 : 1;
+        n.crush = things[Math.min(turn, 2)].crush;
+        [n.n0, n.n1, n.n2] = spread;
+        n.hard0 = hard[0];
+        return count ? undefined : { unknown: ['S', 'p'] };
       },
     };
   },
