@@ -46,8 +46,8 @@ function certainty(echoes: number, misses: number): number {
 
 export default defineLesson({
   symbols: {
-    a: { name: 'cracked beeps', color: 'danger', digits: 1 },
-    b: { name: 'good beeps', color: 'goal', digits: 1 },
+    a: { name: 'cracked ones', color: 'danger', digits: 1 },
+    b: { name: 'good ones', color: 'goal', digits: 1 },
     c: { name: 'chance of a crack', color: 'signal', unit: '%', times: 100 },
   },
 
@@ -102,7 +102,7 @@ export default defineLesson({
         return { a, b, c: a / (a + b) };
       },
       formula: 'c = a / (a + b)',
-      twice: 'Twice as many {b:good beeps}: in a crate with few cracks, the {c:chance} almost halves.',
+      twice: 'Twice as many {b:good ones} that beep: in a crate with few cracks, the {c:chance} almost halves.',
       draw(p, t, { share, a, b, c }) {
         const left = -5.5, low = -3.4, size = 7.2, edge = left + (size * share) / 100, glow = 0.85 + 0.15 * Math.sin(t * Math.PI);
         p.mat();
@@ -172,7 +172,7 @@ export default defineLesson({
 
   live: {
     formula: 'c = a / (a + b)',
-    say: ({ tests }) => (tests > 0 ? 'Of 100 such parts, so many answer like this one.' : 'So 100 parts of this crate look before a test.'),
+    say: ({ decided }) => (decided ? 'Of 100 parts, so many would answer just like this one.' : 'The crate alone, before the tester says a word.'),
   },
-  won: ({ rare, common }) => `Where cracks are rare, you asked the tester ${rare} times for 4 parts; where they are common, ${common} times for 3. The same beep says {c:33 %} in one crate and {c:98 %} in the other.`,
+  won: ({ beeps, chance, crate }) => `Two beeps from the crate with 1 crack in 50, and you kept the part: only {c:29 %}. ${beeps === 2 ? 'Two' : 'Three'} beeps, but 1 crack in ${crate}: {c:${num(100 * chance)} %}, so you scrapped that one. The crate counts as much as the beeps.`,
 });
