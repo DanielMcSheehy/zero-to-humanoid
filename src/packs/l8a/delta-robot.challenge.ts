@@ -99,6 +99,8 @@ export default defineChallenge({
     const labels = SIDES.map(() => viz.label('', 'signal')), places = SIDES.map(({ c, s }) => v(1.6 * BASE_R * c, 1.6 * BASE_R * s, TOP + (s > 0 ? 0.17 : -0.03)));
     const want = v(0, 0, HOME), at = v(0, 0, 0), upright = new Quaternion(); // from a bin they come on their rim, and would roll off the belt
     let score = 0, held = -1, travelled = 0, last = -1, pace = 0, mood = 0, missed = 0, warned = -10;
+    let way = 0, top = 0; // metres that the hand flew, and its best speed
+    const moving = hand.mass + SIDES.reduce((sum, _, i) => sum + sim.body(`arm${i}`).mass, 0);
 
     const spawn = (y: number) => {
       const side = rng.next() < 0.5 ? -1 : 1;
@@ -142,6 +144,11 @@ export default defineChallenge({
         want.z += dz * k;
         for (let i = 0; i < 3; i++) motors[i].ctrl = motor(i, want.x, 0, want.z) - START;
         trail.add(hand.pos, dt);
+        if (score < GOAL) {
+          const speed = hand.vel.length();
+          way += speed * dt;
+          top = Math.max(top, speed);
+        }
 
         // The belt really moves; every stripe it jumps back by one stripe, which nobody can see.
         const speed = score < GOAL / 2 ? SLOW : QUICK;
@@ -193,6 +200,14 @@ export default defineChallenge({
         }
       },
       progress: () => score / GOAL,
+      live(n) {
+        n.a_1 = joints[1].pos + START;
+        n.a_2 = joints[2].pos + START;
+        n.x = hand.pos.x;
+        n.way = way;
+        n.top = top;
+        n.m = moving;
+      },
       frame() {
         for (let i = 0; i < 3; i++) labels[i].number((joints[i].pos + START) / DEG, '°').at(places[i]);
         const side = held < 0 ? 0 : sweets[held].side;

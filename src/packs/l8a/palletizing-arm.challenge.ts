@@ -102,6 +102,7 @@ export default defineChallenge({
     const want = { ...HOME }, angle = { ...home };
     const settled = hold(0.4), standing = hold(0.6);
     let held = -1, stacked = 0, first = 0, y = 0, final = 0, wasOn = controls.grip.value, fell = false;
+    let swung = 0, most = 0; // degrees that the forearm turned and the hand tipped with a box
 
     /** Degrees between the up of a body and the real up; positive when it leans to the right. */
     const lean = (body: typeof hand) => {
@@ -157,6 +158,10 @@ export default defineChallenge({
           tell('It tipped and slipped off. What could keep the hand level?');
         }
         wasOn = on;
+        if (held >= 0) {
+          swung = Math.max(swung, Math.abs(angle.fore - home.fore) / DEG);
+          most = Math.max(most, leaning);
+        }
 
         if (fell) return;
         for (let i = 0; i < 3; i++) if (sim.touching(shapes[i], floor)) {
@@ -174,6 +179,12 @@ export default defineChallenge({
         final = standing(stacked === 3 && placed(0) && placed(1) && placed(2));
       },
       progress: () => final === 1 ? 1 : (stacked * 0.96) / 3,
+      live(n) {
+        n.fore = (angle.fore - home.fore) / DEG;
+        n.tilt = lean(hand);
+        n.swung = swung;
+        n.most = most;
+      },
       frame() {
         const now = lean(hand);
         tilt.set(now);
