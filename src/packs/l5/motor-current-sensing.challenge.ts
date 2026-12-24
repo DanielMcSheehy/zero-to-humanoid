@@ -18,6 +18,7 @@ const UP = 0.03, BIT = 0.17; // m: the tip above the lid at rest, the length of 
 const PUSH = 40; // N at 100 %
 const DRAG = { air: 260, wood: 2000 }; // N per m/s of feed
 const AMP = 0.02; // N·m of drill torque for every ampere
+const SPIN = 40, BEARING = 0.0001; // rad/s, and N·m of drag for each rad/s: 0.2 A on top of `idle`
 const RETURN = 0.3; // m/s
 
 export default defineChallenge({
@@ -64,7 +65,7 @@ export default defineChallenge({
           <geom name="motor" type="cylinder" size=".045 .045" pos="0 0 .19" mass=".5" material="graphite"/>
           <geom type="box" size=".062 .055 .05" pos="0 0 .1" mass=".6" material="shell"/>
           <geom type="box" size=".014 .03 .02" pos="0 .07 .1" mass=".1" material="graphite"/>
-          <body name="bit" pos="0 0 0" gravcomp="1"><joint name="spin" axis="0 0 1" armature=".0004" damping=".0001"/>
+          <body name="bit" pos="0 0 0" gravcomp="1"><joint name="spin" axis="0 0 1" armature=".0004" damping="${BEARING}"/>
             <geom type="cylinder" size=".02 .025" pos="0 0 .025" mass=".1" material="iron"/>
             <geom type="box" size=".026 .006 .012" pos="0 0 .026" mass=".02" material="brass"/>
             <geom type="cylinder" size=".008 ${BIT / 2 - 0.008}" pos="0 0 ${-BIT / 2 + 0.008}" mass=".05" material="steel"/>
@@ -106,10 +107,10 @@ export default defineChallenge({
 
     const plot = hud.plot({ label: 'Drill current', unit: 'A', min: 0, max: 4, seconds: 7, lines: [{ label: 'now', color: 'electric' }] });
     const reading = viz.label('', 'electric'), face = viz.face(sim.body('head'), v(0, -0.056, 0.1), 0.048);
-    spin.vel = motor.ctrl = 40; // rad/s, always
+    spin.vel = motor.ctrl = SPIN;
     sim.joint('carriage').pos = carriage.ctrl = CRATE[0];
     const at = v(0, 0, 0), chips = v(0, 0, 0.35);
-    let turn = 0, deepest = 0, amps = 0, chip = 0, popped = false, opening = -1, resting = 0, ready = true;
+    let turn = 0, deepest = 0, amps = 0, chip = 0, popped = false, opening = -1, resting = 0, ready = true, wood = 0;
 
     return {
       turn: () => turn, amps: () => amps, ready: () => ready,
@@ -139,6 +140,7 @@ export default defineChallenge({
         model.dof_frictionloss[spinDof] = AMP * (lid.idle + lid.bite * load);
         amps += (Math.max(0, Math.abs(motor.force) / AMP + rng.gauss(0, 0.25)) - amps) * Math.min(1, dt / 0.06);
         plot.push(amps);
+        if (cutting) wood = lid.idle + (SPIN * BEARING) / AMP + (lid.bite * PUSH * controls.push.value) / 100;
         if (cutting && (chip += dt) > 0.12) {
           chip = 0;
           viz.puff(at.set(CRATE[turn], -0.02, TOP + 0.005), chips, { size: 0.007, count: 2, spread: 0.4 });
@@ -168,6 +170,15 @@ export default defineChallenge({
         if (turn === 2) tell('Now a stiff old drill: it needs a lot of current even in the air.');
       },
       progress: () => turn / lids.length,
+      live(n) {
+        const lid = lids[Math.min(turn, lids.length - 1)];
+        n.I_0 = lid.idle + (SPIN * BEARING) / AMP;
+        n.b = lid.bite;
+        n.F = (PUSH * controls.push.value) / 100;
+        n.I = n.I_0 + n.b * n.F;
+        n.wood = wood;
+        n.boards = lids.length - turn;
+      },
       frame() {
         const { x, z } = head.pos;
         reading.number(amps, 'A', 1).at(at.set(x + 0.16, 0, z + 0.19));

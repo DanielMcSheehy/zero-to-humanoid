@@ -160,6 +160,14 @@ export default defineChallenge({
         }
       },
       progress: () => turn / DIGS.length,
+      live(n) {
+        n.s = step;
+        n.a = reading();
+        n.n = Math.round(n.a / step);
+        n.homed = +homed;
+        n.slots = SLOTS[controls.disc.value];
+        n.last = DIGS[DIGS.length - 1];
+      },
       frame() {
         const deg = reading();
         gauge.set(deg);
