@@ -29,6 +29,7 @@ export default defineLesson({
     d: { name: 'distance', color: 'signal', unit: 'cm', times: 100 },
     v: { name: 'speed of sound', unit: 'm/s' },
     t: { name: 'echo time', color: 'goal', unit: 'ms', digits: 1, times: 1000 },
+    s: { name: 'whole flight', color: 'signal', unit: 'cm', times: 100 },
   },
   steps: [
     {
@@ -150,7 +151,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Parking cars listen like this too. In the game, stop by the {t:echo}, and be careful when it is quiet.',
+      say: 'Parking cars listen like this too. In the game nobody sees the glass, but you see its {t:echo time}. How far may you drive?',
       alt: 'A car backs towards a wall. Rings of sound run between its bumper and the wall, faster and faster, and the car stops just in time.',
       seconds: 7, still: 5.4,
       draw(p, t) {
@@ -172,8 +173,8 @@ export default defineLesson({
     },
   ],
   live: {
-    formula: 'd = 1/2 * v * t',
-    say: ({ heard }) => (heard ? 'The echo time covers both ways.' : 'Silence. These numbers are the last echo.'),
+    formula: 's = v * t',
+    say: ({ heard }) => (heard ? 'So far the sound flew in all.' : 'Silence. These numbers are the last echo.'),
   },
-  won: ({ d, t }) => `The last echo took {t:${num(t * 1000, 1)} ms}. In that time sound flies ${num(200 * d)} cm, there and back: the glass was {d:${num(100 * d)} cm} away. Slanted glass only answered when faced.`,
+  won: ({ s, t, sent, stopped }) => `The last echo took {t:${num(t * 1000, 1)} ms}: {s:${num(100 * s)} cm} of flight, there and back, so the glass was ${num(50 * s)} cm away. You drove ${num(100 * sent)} cm and stopped {d:${num(100 * stopped)} cm} in front of it.`,
 });

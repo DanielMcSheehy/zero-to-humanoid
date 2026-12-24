@@ -20,7 +20,7 @@ export default defineLesson({
   symbols: {
     d: { name: 'way', color: 'signal', unit: 'm', digits: 2 },
     n: { name: 'turns', color: 'velocity', digits: 2 },
-    r: { name: 'wheel radius', unit: 'cm', times: 100 },
+    r: { name: 'wheel radius', unit: 'cm', digits: 1, times: 100 },
   },
   steps: [
     {
@@ -112,7 +112,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So robots look for a {goal:known mark} now and then and start the count afresh. In the game there is none: do not slip!',
+      say: 'So robots look for a {goal:known mark} now and then and start the count afresh. In the game there is none, only your own thinking.',
       alt: 'A rover and its blue ghost drive apart. The rover sees a flag at a known place, and the ghost jumps back onto it.',
       seconds: 8, still: 5.2,
       draw(p, t) {
@@ -130,7 +130,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'd = n * 2 pi r',
-    say: ({ need, left }) => (left ? `The green hatch is at {d:${num(need, 2)} m}.` : 'Both balls are in.'),
+    say: ({ choosing }) => (choosing ? 'So much road the wheels have counted.' : ''),
   },
-  won: ({ n, d, slip }) => `{n:${num(n, 2)} turns} of 0.188 m make {d:${num(d, 2)} m}, and the robot was really within ${num(Math.max(0.1, slip * 100), 1)} cm of that. The count held because the wheels hardly slipped.`,
+  won: ({ asked, slipped, far }) => `You stopped the last robot at {n:${num(asked, 1)} turns}: ${num(slipped, 1)} of them had only spun on the ice. The count kept that error, so you added the {n:${num(far, 1)} turns} that were still ahead.`,
 });

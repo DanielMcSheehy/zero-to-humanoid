@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So a robot can turn to whoever speaks. In the game, ask: which side is {t:first}? And is the {energy:rear ear} early or late?',
+      say: 'So a robot can turn to whoever speaks. In the game, three ears hear one chirp. Which of the eight boxes was it?',
       alt: 'A robot stands between two smaller robots. Whoever speaks sends out rings, and the robot in the middle turns its face to them.',
       seconds: 8, still: 2.6,
       draw(p, t) {
@@ -164,7 +164,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 's = c * t' },
-  won: ({ s, t }) => (t < 6e-5
-    ? `At your last throw left and right agreed to {t:${num(t * 1000, 2)} ms}: only {s:${num(s * 100, 1)} cm} of extra way. The rear ear heard it last, so the box was in front of you, not behind.`
-    : `The last delay was {t:${num(t * 1000, 2)} ms}, so {s:${num(s * 100, 1)} cm} of extra way. That tells the side and the angle, and the rear ear tells front from behind.`),
+  won: ({ s, t, side, rear, turned }) => `${side === 0 ? 'At last left and right heard it together' : `At last the ${side > 0 ? 'left' : 'right'} ear was first by {t:${num(t * 1000, 2)} ms}, {s:${num(s * 100)} cm} of 20`}, and the rear ear came ${rear < -0.1 ? 'first' : rear > 0.1 ? 'last' : 'in between'}. Only the box at ${num(Math.abs(turned))}°${turned === 0 || Math.abs(turned) === 180 ? '' : ` to the ${turned > 0 ? 'right' : 'left'}`} fits.`,
 });

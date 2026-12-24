@@ -16,7 +16,7 @@ function satellite(p: Pen, x: number, y: number, size = 1, turn = 0): void {
 function base(p: Pen, x: number, y: number, h = 2): void {
   for (const s of [-0.55, 0, 0.55]) p.line([[x, y + h * 0.72], [x + s, y + 0.05]], 'iron', { width: 0.12 });
   p.box(x, y + h * 0.78, 0.2, h * 0.4, { fill: 'steel', round: 0.05 });
-  p.box(x, y + h, 1.1, 0.34, { fill: 'player', round: 0.14 });
+  p.box(x, y + h, 1.1, 0.34, { fill: 'brass', round: 0.14 });
 }
 /** The tractor from above, driving to the right. x, y is its antenna. */
 function tractor(p: Pen, x: number, y: number, size = 1): void {
@@ -70,7 +70,7 @@ export default defineLesson({
         p.mat();
         // The base from above: three legs on a mark that somebody measured
         for (let i = 0; i < 3; i++) p.line([spots[0], [spots[0][0] + 0.95 * Math.cos((90 + 120 * i) * DEG), spots[0][1] + 0.95 * Math.sin((90 + 120 * i) * DEG)]], 'iron', { width: 0.16 });
-        p.disc(...spots[0], 0.5, { fill: 'player' });
+        p.disc(...spots[0], 0.5, { fill: 'brass' });
         tractor(p, ...spots[1], 1.7);
         for (const [x, y] of spots) {
           for (let i = 24; i > 0; i--) {
@@ -154,7 +154,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Base and tractor need the {x:same satellites}. In the game, give the base a clear view, and wait for the RTK fix.',
+      say: 'To compare, both must hear the {x:same satellites}: no roof above the base! In the game, you do the sum for the tractor.',
       alt: 'A base station next to a barn. Red lines to some satellites are blocked by the roof. It moves into the open and all lines turn green.',
       seconds: 8, still: 6.4,
       draw(p, t) {
@@ -188,8 +188,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'x = g - e',
-    every: 0.4,
-    say: ({ fixed }) => (fixed ? 'Error seen by the base, taken off.' : 'No fix: nobody knows the error yet.'),
+    say: ({ up }) => `From left to right. Near to far, take off {e:${num(up, 1)} m}.`,
   },
-  won: ({ off }) => `Near the end GPS was {e:${num(off, 1)} m} off. The base saw the same error on its own spot and sent it over. Taken off, it left the tractor about 2 cm: no plant was harmed.`,
+  won: ({ taken, true: real, away }) => `At last the base saw {e:${num(real, 1)} m} of error, and you took off {e:${num(taken, 1)} m} the same way. So the tractor knew its place to ${num(100 * away)} cm, not to two metres.`,
 });
