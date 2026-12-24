@@ -130,6 +130,10 @@ export default defineChallenge({
       for (let i = 0; i < map.size; i++) n += +grid.known(i);
       return n;
     };
+    // For the lesson: what the map knew when the trip began, metres driven on it, how many there were, and the most squares per metre.
+    let before = 0, trip = 0, trips = 0, best = 0;
+    const found = () => Math.max(0, known() - before);
+    const rate = () => (trip > 0.1 ? found() / trip : 0);
     return {
       frontiers, driving: () => pilot.driving, half: () => half, left: () => left,
       step(dt) {
@@ -137,6 +141,7 @@ export default defineChallenge({
         const moved = Math.hypot(rover.pos.x - last.x, rover.pos.y - last.y);
         if (moved > 0.002) {
           left = Math.max(0, left - moved);
+          trip += moved;
           last.copy(rover.pos);
         }
         controls.go.enabled = !ended;
@@ -152,8 +157,13 @@ export default defineChallenge({
           goal.y = controls.flag.value.y;
           knew = known();
           again = 0.6;
-          if (drive()) sfx('whoosh');
-          else tell('No known way leads there yet.');
+          if (drive()) {
+            sfx('whoosh');
+            best = Math.max(best, rate());
+            before = knew;
+            trip = 0;
+            trips++;
+          } else tell('No known way leads there yet.');
         } else if (pilot.driving && (again -= dt) <= 0) {
           again = 0.6;
           if (!drive()) pilot.stop();
@@ -182,6 +192,18 @@ export default defineChallenge({
         for (let i = 0; i < map.size; i++) if (Math.abs(map.x(i)) < 0.07 && Math.abs(map.y(i)) < 0.14) grid.forget(i);
       },
       progress: () => (half === 2 ? 1 : (half + 0.98 * share[half] / NEEDED) / 2),
+      live(n) {
+        n.n = found();
+        n.d = Math.max(0.01, trip);
+        n.g = n.n / n.d;
+        n.left = left;
+        n.driven = BATTERY - left;
+        n.all = known();
+        n.trips = trips;
+        n.best = Math.max(best, rate());
+        if (trips === 0) return { unknown: ['g', 'n', 'd'] };
+        return { note: pilot.driving ? 'This trip' : 'Last trip' };
+      },
       frame() {
         view.update();
         for (let i = 0; i < 2; i++) gauges[i].set(Math.floor(share[i] * 100));
