@@ -92,6 +92,7 @@ export default defineChallenge({
     const gauge = hud.gauge({ label: 'Oil pressure', unit: 'bar', min: 0, max: 100, color: 'force', goal: [0, RELIEF - 2] });
     const push = v(0, 0, 0), from = v(0, 0, 0), bed = truck.pos.clone(), spot = v(LOADS[1].x, 0, LOADS[1].h + 0.003), done = v(0.42, 0.4, LOADS[0].h + 0.003), kept = hold(1);
     let turn = 0, stage: 'lift' | 'truck' | 'leave' = 'lift', inside = false, stuck = 0, wait = 0;
+    let most = 0, held = 0; // bar, for the heavy weight: to tell after a win
 
     /** Lets oil in or out. The piston follows, unless the load asks for more than the pressure can give. */
     const flow = ({ oil, tendon }: (typeof parts)[number], speed: number, dt: number) => {
@@ -139,6 +140,10 @@ export default defineChallenge({
         if (turn === loads.length) return 1;
         const full = kept(stage === 'lift' && inside);
         zone.fill = stage === 'lift' ? full : 1;
+        if (turn === 1 && stage === 'lift' && loads[1].grip.active) {
+          held = Math.abs(boom.oil.force) / AREA / 1e5;
+          most = Math.max(most, held);
+        }
         if (stage === 'lift' && full === 1) {
           stage = 'truck';
           wait = 0;
@@ -156,6 +161,13 @@ export default defineChallenge({
           }
         }
         return (turn + (turn < loads.length ? (stage === 'lift' ? 0.7 * full : 0.8) : 0)) / loads.length;
+      },
+      live(n) {
+        n.A = AREA;
+        n.F = Math.abs(boom.oil.force);
+        n.p = n.F / n.A;
+        n.most = most;
+        n.held = held;
       },
       frame() {
         for (const { oil, a, b, look } of parts) look.set(a.pos, b.pos, heat(Math.abs(oil.force) / LIMIT));

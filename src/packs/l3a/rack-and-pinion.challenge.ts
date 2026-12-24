@@ -3,22 +3,27 @@ import { bench, defineChallenge, v } from '@kit';
 import { follow, gear, rack } from './l3a-gears-parts.ts';
 
 const TAU = 2 * Math.PI;
-/** Metres per turn, teeth, and seconds until the ball drops. The rail fits both: 2.5 cm per tooth. */
-const PINIONS = [{ turn: 0.5, teeth: 20, wait: 2.6 }, { turn: 0.25, teeth: 10, wait: 3.6 }] as const;
-const EACH = 3; // balls in a row with each gear
+/** Metres per turn and teeth. The rail fits all three: 2.5 cm per tooth. `at` is where balls may drop, in metres from the middle. */
+const PINIONS = [
+  { turn: 0.5, teeth: 20, at: [0.2, 0.25, 0.3] },
+  { turn: 0.3, teeth: 12, at: [0.3, 0.33, 0.36] },
+  { turn: 0.2, teeth: 8, at: [0.25, 0.28, 0.3] },
+] as const;
+const ROW = 4; // balls in a row
 const RAIL = 0.1, RIM = 0.47, DROP = 0.95; // heights in metres
 const SPIN = 9; // rad/s, the motor's top speed
 const FRONT = -0.1;
+const RULES = PINIONS.map(({ turn }) => `1 turn = ${turn * 100} cm`);
 
 export default defineChallenge({
   hook: 'This robot only knows how to turn. The balls want it to slide.',
-  goal: 'Catch 3 balls in a row with the big gear, then 3 with the small one.',
+  goal: 'Set the turns, then press Roll. Catch 4 balls in a row.',
   why: 'Motors spin, but many robots must slide: rack and pinion moves gantries, lifts, grippers and steering.',
-  hints: ['One turn of the gear always rolls the same distance.', 'The big gear rolls 50 cm per turn: for 20 cm turn it 0.4.', 'The small gear rolls only 25 cm per turn: turn it twice as far.'],
+  hints: ['One turn of the gear always rolls one rim. The rim is written next to the gear.', 'How often does the rim fit into the way? Half a rim is half a turn.', 'A rim of 50 cm and a way of 10 cm: 10 / 50 = 0.2 turns. To the left it is minus.'],
   simplified: 'The teeth are drawn. The physics links turning and sliding exactly, without play or friction.',
   camera: { from: [0, -2.05, 0.95], look: [0, 0, 0.45] },
   mat: { size: [1.3, 0.8] },
-  controls: { turns: { type: 'slider', label: 'Turn the gear', min: -1.5, max: 1.5, value: 0, step: 0.05, unit: 'turns', keys: ['ArrowLeft', 'ArrowRight'] } },
+  controls: { turns: { type: 'slider', label: 'Turn the gear', min: -1.5, max: 1.5, value: 0, step: 0.05, unit: 'turns', keys: ['ArrowLeft', 'ArrowRight'] }, roll: { type: 'tap', label: 'Roll', key: 'Space' } },
   mjcf: bench(`
     <default><default class="ghost"><geom contype="0" conaffinity="0"/></default></default>
     <worldbody>
@@ -48,67 +53,69 @@ export default defineChallenge({
       <geom class="ghost" type="capsule" size=".01" fromto="-.5 .05 1.02 -.5 .05 .03" material="steel"/>
       <geom class="ghost" type="capsule" size=".01" fromto=".5 .05 1.02 .5 .05 .03" material="steel"/>
       <body name="ball" pos="0 0 ${DROP}"><freejoint/><geom type="sphere" size=".022" mass=".05" material="rose"/></body>
-      ${Array.from({ length: 2 * EACH }, (_, i) => `<geom name="lamp_${i}" class="ghost" type="sphere" size=".018" pos="${(i - EACH + 0.5) * 0.07 + (i < EACH ? -0.03 : 0.03)} .02 1.06" material="glass"/>`).join('')}
+      ${Array.from({ length: ROW }, (_, i) => `<geom name="lamp_${i}" class="ghost" type="sphere" size=".018" pos="${(i - (ROW - 1) / 2) * 0.07} .02 1.06" material="glass"/>`).join('')}
     </worldbody>
     <equality><joint name="mesh" joint1="slide" joint2="pinion" polycoef="0 ${-PINIONS[0].turn / TAU} 0 0 0" solref=".004 1" solimp=".99 .999 .001"/></equality>
     <actuator><position name="motor" joint="pinion" kp="20" dampratio="1"/></actuator>`),
-  start({ sim, controls, viz, hud, rng, tell, sfx }) {
+  start({ sim, controls, viz, rng, tell, sfx }) {
     const slide = sim.joint('slide'), pinion = sim.joint('pinion'), motor = sim.actuator('motor'), mesh = sim.equality('mesh');
     const robot = sim.body('robot'), wheel = sim.body('pinion'), hopper = sim.body('hopper'), ball = sim.body('ball');
     const rail = viz.add(rack(1.04, PINIONS[0].turn / PINIONS[0].teeth, 0.03, 'steel'));
     rail.position.set(0, FRONT, RAIL);
-    const gears = PINIONS.map(({ turn, teeth }) => viz.add(gear(teeth, turn / TAU, 0.03, 'player', teeth > 12 ? 5 : 3)));
+    const gears = PINIONS.map(({ turn, teeth }) => viz.add(gear(teeth, turn / TAU, 0.03, 'player', teeth > 12 ? 5 : teeth > 8 ? 3 : 0)));
     const face = viz.face(robot, v(0, -0.033, 0.215), 0.06);
     const zone = viz.zone('box', v(0.035, 0.05, 0.16), v(0, 0, 0.72));
     const way = viz.line('signal', { width: 0.004 }), wayLabel = viz.label('', 'signal');
     const target = viz.label('', 'goal'), rule = viz.label('', 'signal');
-    const position = hud.gauge({ label: 'Robot at', unit: 'cm', min: -40, max: 40, digits: 0, color: 'signal' });
-    const at = v(0, 0, DROP), from = v(0, -0.2, 0.012), to = v(0, -0.2, 0.012), ruleAt = new Vector3();
-    let caught = 0, size = 0, x = 0, wait = 0, falling = false, rest = 0, lit = 0, last = 0;
+    const from = v(0, -0.2, 0.012), to = v(0, -0.2, 0.012), ruleAt = new Vector3();
+    let caught = 0, size = -1, x = 0, phase: 'set' | 'roll' | 'fall' | 'back' = 'set', rest = 0, fallen = 0, lit = 0, last = 0, turn: number = PINIONS[0].turn;
 
+    /** A new ball, and after the big gear a smaller one, or the other way round: the same turns never fit twice. */
     function next(): void {
+      size = size === 0 || (size < 0 && rng.next() < 0.5) ? 1 + rng.int(PINIONS.length - 1) : 0;
       const before = x;
-      do x = (rng.pick([-1, 1]) * Math.round(rng.range(3, 7))) / 20;
-      while (Math.abs(x - before) < 0.24);
-      wait = PINIONS[size].wait;
-      falling = false;
-      at.x = x;
-    }
-    /** The other gear on the same shaft: the robot stays where it is. */
-    function fit(which: number): void {
-      size = which;
-      const perRad = PINIONS[size].turn / TAU;
-      sim.model.eq_data[mesh.address + 1] = -perRad;
-      pinion.pos = motor.ctrl = -slide.pos / perRad;
-      pinion.vel = -slide.vel / perRad;
+      do x = rng.pick([-1, 1]) * rng.pick(PINIONS[size].at);
+      while (Math.abs(x - before) < 0.13);
+      ({ turn } = PINIONS[size]);
+      sim.model.eq_data[mesh.address + 1] = -turn / TAU;
+      pinion.pos = motor.ctrl = -slide.pos / (turn / TAU);
+      pinion.vel = 0;
+      phase = 'set';
+      rest = 0;
     }
     next();
     return {
       caught: () => caught,
-      waiting: () => !falling && caught < 2 * EACH,
-      turnsNeeded: () => x / PINIONS[size].turn,
+      /** What the solution sets, or undefined while the robot is busy. */
+      turnsNeeded: () => (phase === 'set' && caught < ROW ? x / turn : undefined),
       step(dt) {
-        const goal = -controls.turns.value * TAU, most = SPIN * dt;
+        const free = phase === 'set' && caught < ROW, most = SPIN * dt;
+        controls.turns.enabled = controls.roll.enabled = free;
+        if (free && controls.roll.value) {
+          phase = 'roll';
+          sfx('whoosh', 0.4);
+        }
+        const goal = phase === 'set' || phase === 'back' ? 0 : -controls.turns.value * TAU;
         motor.ctrl += Math.max(-most, Math.min(most, goal - motor.ctrl));
+        // The hopper waits over the place of the next ball.
         const { pos } = hopper;
         ruleAt.copy(pos);
-        ruleAt.x += Math.max(-dt, Math.min(dt, x - pos.x));
+        ruleAt.x += Math.max(-1.5 * dt, Math.min(1.5 * dt, x - pos.x));
         hopper.place(ruleAt);
-        if (caught === 2 * EACH) {
+        const there = Math.abs(goal - pinion.pos) < 0.05 && Math.abs(slide.vel) < 0.01;
+        if (phase !== 'fall') {
           ruleAt.z = DROP - 0.03;
-          ball.place(ruleAt);
-          return;
-        }
-        if (!falling) {
-          ruleAt.z = DROP - 0.03;
-          ball.place(ruleAt);
-          if ((wait -= dt) <= 0) {
-            falling = true;
-            rest = 0;
+          if (phase !== 'back') ball.place(ruleAt);
+          rest = there ? rest + dt : 0;
+          if (phase === 'roll' && rest > 0.25) {
+            phase = 'fall';
+            rest = fallen = 0;
             sfx('tap');
-          }
+          } else if (phase === 'back' && rest > 0.1) next();
           return;
         }
+        if (caught === ROW) return;
+        fallen += dt;
         const { z } = ball.pos, off = ball.pos.x - robot.pos.x;
         const inside = Math.abs(off) < 0.062 && z > RIM - 0.1 && z < RIM - 0.045;
         rest = inside ? rest + dt : 0;
@@ -116,32 +123,29 @@ export default defineChallenge({
           caught++;
           last = x;
           viz.pop('Caught!', ball.pos, 'goal');
-          sfx('pop');
-          if (caught === EACH) {
-            fit(1);
-            sfx('ding');
-            tell('New gear, half the size: the same turn now rolls half as far.');
-          }
-          if (caught < 2 * EACH) next();
-        } else if (z < 0.13 || (wait -= dt) < -2.5) {
-          tell(`Missed. ${Math.round(Math.abs(x) * 100)} cm is ${(Math.abs(x) / PINIONS[size].turn).toFixed(1)} turns of this gear.`);
+          sfx(caught === ROW ? 'ding' : 'pop');
+          if (caught < ROW) phase = 'back';
+          rest = 0;
+        } else if (z < 0.13 || fallen > 2) {
+          tell(`Missed. You rolled ${Math.round(robot.pos.x * 100)} cm, the ball fell at ${Math.round(x * 100)} cm.`.replaceAll('-', '\u2212'));
           sfx('thud', 0.4);
-          caught = size * EACH;
-          next();
+          caught = 0;
+          phase = 'back';
+          rest = 0;
         }
       },
-      progress: () => caught / (2 * EACH),
+      progress: () => caught / ROW,
       live(m) {
-        m.C = PINIONS[size].turn;
-        m.r = m.C / TAU;
+        m.C = turn;
+        m.r = turn / TAU;
         m.x = robot.pos.x;
-        m.n = m.x / m.C;
+        m.n = m.x / turn;
         m.ball = x;
-        m.left = 2 * EACH - caught;
+        m.left = ROW - caught;
         m.last = last;
       },
       frame() {
-        const { turn } = PINIONS[size], r = turn / TAU;
+        const r = turn / TAU;
         for (let i = 0; i < gears.length; i++) gears[i].visible = i === size;
         follow(gears[size], wheel);
         gears[size].position.z += r;
@@ -150,29 +154,32 @@ export default defineChallenge({
         way.visible = Math.abs(to.x) > 0.01;
         wayLabel.number(to.x * 100, 'cm').at(to, -0.05);
         zone.pos.x = x;
-        zone.visible = caught < 2 * EACH;
-        target.visible = zone.visible;
+        zone.visible = target.visible = caught < ROW && phase !== 'back';
         target.number(x * 100, 'cm').at(zone.pos, 0.1);
         ruleAt.set(robot.pos.x + (robot.pos.x > 0 ? -0.33 : 0.33), FRONT, 0.25);
-        rule.text = size === 0 ? '1 turn = 50 cm' : '1 turn = 25 cm';
+        rule.text = RULES[size];
         rule.at(ruleAt);
-        position.set(robot.pos.x * 100);
         if (lit !== caught) {
-          for (let i = 0; i < 2 * EACH; i++) viz.tint(`lamp_${i}`, i < caught ? 0x1fae63 : 0xcfe4f5, i < caught ? 0.5 : 0);
+          for (let i = 0; i < ROW; i++) viz.tint(`lamp_${i}`, i < caught ? 0x1fae63 : 0xcfe4f5, i < caught ? 0.5 : 0);
           lit = caught;
         }
-        face.mood = caught === 2 * EACH ? 'happy' : falling ? 'worried' : 'calm';
+        face.mood = caught === ROW ? 'happy' : phase === 'fall' ? 'worried' : 'calm';
       },
     };
   },
   *solution(s) {
-    for (let i = 0; i < 2 * EACH; i++) {
+    while (s.run.progress() < 1) {
       const { run } = s, turns = run.turnsNeeded();
-      if (i === 0) s.say(`The big gear rolls 50 cm per turn. This ball needs ${Math.abs(turns).toFixed(1)} turns.`);
-      if (i === EACH) s.say('The small gear rolls 25 cm per turn: twice the turns.');
+      if (turns === undefined) {
+        yield s.wait(0.1);
+        continue;
+      }
+      if (run.caught() === 0) s.say('How often does the rim of this gear fit into the way of the ball?');
+      if (run.caught() === 1) s.say('Another gear, another rim: divide again.');
       yield s.set('turns', turns, 0.7);
-      yield s.until(() => run.caught() > i);
-      yield s.wait(0.2);
+      yield s.wait(0.3);
+      yield s.tap('roll');
+      yield s.until(() => run.turnsNeeded() !== undefined || run.progress() >= 1);
     }
   },
 });
