@@ -1,53 +1,41 @@
-import { InstancedMesh, MathUtils, Matrix4, MeshBasicMaterial, Color, Quaternion, SphereGeometry, Vector3 } from 'three';
-import { bench, defineChallenge, QUANTITY, v } from '@kit';
+import { MathUtils, Quaternion, Vector3 } from 'three';
+import { bench, defineChallenge, v } from '@kit';
 
-const WHEEL = 0.05, BASE = 0.12; // m: wheel radius, half the distance between the axles
-const LEFT = -0.95, RIGHT = 0.3; // the ends of the road
-const WALL = 0.98, PLATE = 0.31; // where the laser must land, and how high
-const HALF = 0.1; // half the height of the plate
-const SPEED = 0.34; // m/s
-const LAMPS = 14;
-/** What the gyroscope reports while standing still, in rad/s, on each lap. */
-const BIAS = [MathUtils.degToRad(0.8), MathUtils.degToRad(9)] as const;
-/** A loose motor shakes the accelerometer on lap one, in m/s². So lap one needs 66 to 80 % and lap two 50 to 60 %. */
-const SHAKE = [6, 0] as const, SHAKES = 2.2 * 2 * Math.PI; // rad/s
-const LEAST = [66, 50] as const; // %: below this the shaking wins, above it the drift
-const bumps = [-0.36, -0.29, -0.22, -0.15, -0.08, -0.01] as const;
+const { degToRad, radToDeg, clamp } = MathUtils;
+const WHEEL = 0.05, BASE = 0.12, SPEED = 0.42; // m: wheel radius, half the distance between the axles; m/s
+const START = -2.7, END = 2.2, WARM = -0.2; // metres along the road, and where the gyroscope gets warm
+const AWAY = 0.78, PLATE = 0.05, BALLOON = 0.055; // how far ahead the drone flies, half the height of its plate, balloon radius
+const DRIFT = [0.8, 1.6] as const; // degrees per second that the gyroscope is off, cool and warm
+const SHAKE = 8, RHYTHM = 2.2 * 2 * Math.PI; // m/s² and rad/s of a loose motor
+const LISTEN = 0.25; // seconds in which the accelerometer pulls the tilt right
+const LIVES = 3, BURN = 0.16, REFILL = 2.2; // balloons, the seconds a beam needs to pop one, and to blow up the next
 
 /** A low hill: flat pieces along a big circle. */
-const hump = Array.from({ length: 12 }, (_, i) => {
+const hill = (at: number) => Array.from({ length: 12 }, (_, i) => {
   const a = ((i - 5.5) / 12) * 0.54; // rad from the top
-  return `<geom type="box" size=".0235 .16 .008" pos="${-0.66 + 0.992 * Math.sin(a)} 0 ${0.992 * Math.cos(a) - 0.965}" euler="0 ${MathUtils.radToDeg(a)} 0" material="stone"/>`;
+  return `<geom type="box" size=".0235 .16 .008" pos="${at + 0.992 * Math.sin(a)} 0 ${0.992 * Math.cos(a) - 0.965}" euler="0 ${radToDeg(a)} 0" material="stone"/>`;
 }).join('');
-
-/** 0: only the accelerometer. 1: only the gyroscope. Between them: seconds the filter believes the gyroscope. */
-const memory = (trust: number) => (trust >= 1 ? Infinity : 0.004 * 10 ** (3.6 * trust));
+const bumps = (at: number) => Array.from({ length: 5 }, (_, i) => `<geom type="capsule" size=".02 .15" pos="${at + 0.08 * i} 0 -.008" euler="90 0 0" material="stone"/>`).join('');
 
 export default defineChallenge({
-  hook: 'One sense shakes. The other one slowly forgets. Use both.',
-  goal: 'Keep the laser on the green plate while driving, and light every lamp twice.',
-  why: 'Drones and walking robots blend these two sensors hundreds of times a second to know which way is up.',
-  hints: [
-    'Bumps shake the accelerometer. The gyroscope stays calm, but it slowly drifts.',
-    'Trust the gyroscope more than half, then drive over the whole road.',
-    'Lap one: about 73 %. On lap two the gyroscope drifts faster: about 55 %.',
-  ],
+  hook: 'Two senses for tilt. One slowly forgets, the other hates being shaken.',
+  goal: 'Drive to the flag with the laser on the green plate. Save the balloons!',
+  why: 'Drones and walking robots do both hundreds of times a second: turn with the gyroscope, correct with the accelerometer.',
+  hints: ['The beam creeps off while you drive: the gyroscope drifts a little every second.', 'Only the accelerometer can correct it. But motors and bumps look like a tilt to it.', 'Stop, wait until the cyan arrow is calm, hold Correct tilt. Warm: stop more often.'],
   simplified: 'The gyroscope drifts much faster than a real one. Drift, noise and the shaking of a loose motor are computed, not simulated.',
-  camera: { from: [0.02, -2.2, 0.95], look: [0.02, 0, 0.17] },
-  mat: { size: [2.2, 0.9] },
+  camera: { from: [START + 0.4, -2.1, 0.8], look: [START + 0.4, 0, 0.22], follow: 'cart' },
+  mat: { size: [6.6, 0.9] },
   controls: {
-    trust: { type: 'slider', label: 'Trust the gyroscope', min: 0, max: 100, value: 0, step: 1, unit: '%', keys: ['ArrowDown', 'ArrowUp'] },
-    left: { type: 'hold', label: 'Drive left', key: 'ArrowLeft' },
-    right: { type: 'hold', label: 'Drive right', key: 'ArrowRight' },
+    drive: { type: 'hold', label: 'Drive', key: 'ArrowRight' },
+    correct: { type: 'hold', label: 'Correct tilt', key: 'Space' },
   },
   mjcf: bench(`
     <default><default class="ghost"><geom contype="0" conaffinity="0"/></default></default>
     <worldbody>
-      ${hump}
-      ${bumps.map((x) => `<geom type="capsule" size=".02 .15" pos="${x} 0 -.008" euler="90 0 0" material="stone"/>`).join('')}
-      <geom class="ghost" type="box" size=".012 .17 .27" pos="${WALL + 0.014} 0 .27" material="shell"/>
-      <geom class="ghost" type="box" size=".003 .1 ${HALF}" pos="${WALL} 0 ${PLATE}" material="goal"/>
-      <body name="cart" pos="${LEFT} 0 ${WHEEL}">
+      ${hill(-1.6)}${bumps(-0.75)}${hill(0.5)}${bumps(1.35)}
+      <geom class="ghost" type="cylinder" size=".008 .22" pos="${END + 0.1} .22 .22" material="steel"/>
+      <geom class="ghost" type="box" size=".07 .004 .045" pos="${END + 0.17} .22 .39" material="goal"/>
+      <body name="cart" pos="${START} 0 ${WHEEL}">
         <joint name="x" type="slide" axis="1 0 0"/>
         <joint name="z" type="slide" axis="0 0 1"/>
         <joint name="pitch" axis="0 1 0"/>
@@ -68,6 +56,14 @@ export default defineChallenge({
           <site name="laser" pos=".095 0 .02"/>
         </body>
       </body>
+      <body name="drone" mocap="true" pos="${START + AWAY} 0 .27">
+        <geom class="ghost" type="box" size=".005 .06 ${PLATE}" material="goal"/>
+        <geom class="ghost" type="box" size=".035 .045 .03" pos=".05 0 0" material="shell"/>
+        ${[-1, 1].map((s) => `<geom class="ghost" type="capsule" size=".005" fromto=".05 0 .02 .05 ${s * 0.11} .04" material="graphite"/>
+          <geom class="ghost" type="cylinder" size=".05 .003" pos=".05 ${s * 0.11} .046" material="glass"/>
+          <geom class="ghost" type="capsule" size=".002" fromto=".01 0 0 .01 0 ${s * 0.1}" material="graphite"/>
+          <geom name="balloon${s}" class="ghost" type="sphere" size="${BALLOON}" pos=".01 0 ${s * (PLATE + BALLOON + 0.004)}" material="rose"/>`).join('')}
+      </body>
     </worldbody>
     <actuator>
       <velocity name="drive-1" joint="wheel-1" kv=".3" forcerange="-1.2 1.2"/>
@@ -76,8 +72,8 @@ export default defineChallenge({
     </actuator>
     <sensor><accelerometer name="acc" site="imu"/><gyro name="gyro" site="imu"/></sensor>`),
 
-  start({ sim, controls, viz, hud, ros, rng, tell, sfx }) {
-    const x = sim.joint('x'), pitch = sim.joint('pitch'), cart = sim.body('cart'), head = sim.body('head'), laser = sim.site('laser');
+  start({ sim, controls, viz, hud, ros, rng, tell, fail, sfx }) {
+    const pitch = sim.joint('pitch'), cart = sim.body('cart'), head = sim.body('head'), drone = sim.body('drone'), laser = sim.site('laser'), imu = sim.site('imu');
     const drives = [sim.actuator('drive-1'), sim.actuator('drive1')], gimbal = sim.actuator('gimbal');
     const acc = sim.sensor('acc'), gyro = sim.sensor('gyro');
 
@@ -87,8 +83,8 @@ export default defineChallenge({
     const data = filter.publisher('/imu/data', 'sensor_msgs/msg/Imu', { reliability: 'best_effort', depth: 5 });
     raw.msg.header.frame_id = data.msg.header.frame_id = 'imu_link';
     raw.msg.orientation_covariance[0] = -1; // the ROS way to say: this sensor does not know its orientation
-    const Y = new Vector3(0, 1, 0), believed = new Quaternion();
-    let feltTilt = 0, turned = 0, tilt = 0, rate = 0, lap = 0;
+    const Y = new Vector3(0, 1, 0), believed = new Quaternion(), felt = new Vector3();
+    let feltTilt = 0, tilt = 0, rate = 0;
     filter.subscribe('/imu/data_raw', 'sensor_msgs/msg/Imu', ({ angular_velocity, linear_acceleration }) => {
       Object.assign(data.msg.angular_velocity, angular_velocity);
       Object.assign(data.msg.linear_acceleration, linear_acceleration);
@@ -104,111 +100,110 @@ export default defineChallenge({
 
     const plot = hud.plot({
       label: 'Tilt', unit: '°', min: -30, max: 30, seconds: 6,
-      lines: [{ label: 'accelerometer', color: 'acceleration' }, { label: 'gyroscope', color: 'velocity' }, { label: 'blend', color: 'signal' }, { label: 'real', color: 'goal' }],
+      lines: [{ label: 'accelerometer', color: 'acceleration' }, { label: 'robot thinks', color: 'velocity' }, { label: 'real', color: 'goal' }],
     });
+    const saved = hud.gauge({ label: 'Balloons left', min: 0, max: LIVES, color: 'signal', digits: 0 });
     const good = viz.line('goal', { width: 0.008, shadow: false }), bad = viz.line('danger', { width: 0.008, shadow: false });
-    const dot = viz.label('', 'danger'), lapLabel = viz.label('Lap 1 of 2', 'goal');
-    const face = viz.face(head, v(0, -0.056, 0), 0.05);
-    const down = viz.arrow('acceleration', { scale: 0.016, width: 0.007 });
-    const lamps = viz.add(new InstancedMesh(new SphereGeometry(0.018, 16, 12), new MeshBasicMaterial(), LAMPS));
-    const place = new Matrix4(), on = new Color(QUANTITY.goal), off = new Color(0x9aa0ac);
-    const lampX = Array.from({ length: LAMPS }, (_, i) => LEFT + 0.06 + ((RIGHT - LEFT - 0.12) * i) / (LAMPS - 1));
-    const lit = new Uint8Array(LAMPS);
-    for (let i = 0; i < LAMPS; i++) {
-      lamps.setMatrixAt(i, place.makeTranslation(lampX[i], -0.24, 0.018));
-      lamps.setColorAt(i, off);
-    }
-    const lapAt = v(0.52, -0.24, 0.02), dir = new Vector3(), hit = new Vector3(), felt = new Vector3(), imu = sim.site('imu');
-    let onPlate = false, before = LEFT, count = 0, told = '', lost = 0, trusted = controls.trust.value;
+    const faces = [viz.face(head, v(0, -0.056, 0), 0.05), viz.face(drone, v(0.05, -0.046, 0), 0.03)];
+    const down = viz.arrow('acceleration', { scale: 0.028, width: 0.008 }), thought = viz.arrow('velocity', { scale: 0.028, width: 0.008 });
+    const downTag = viz.label('accelerometer', 'acceleration'), thoughtTag = viz.label('gyroscope', 'velocity');
+    const balloons = [-1, 1].map((side) => ({ side, mesh: viz.scene.meshes[sim.geom(`balloon${side}`).id]!, geom: sim.geom(`balloon${side}`) }));
+    const dir = new Vector3(), hit = new Vector3(), at = new Vector3(), side = rng.pick([-1, 1]);
+    let started = false, warm = false, shaking = 0, off = 0, left = LIVES, popped = 0, refill = 0, stops = 0, correcting = false, moved = 0, done = 0;
 
     return {
-      lap: () => lap,
-      lit: () => count,
+      /** What the player sees: how far the beam is from the middle of the plate, and how much the sensor shakes. */
+      look: () => ({ off: Math.abs(hit.z - drone.pos.z), calm: shaking < 0.05 && Math.abs(cart.vel.x) < 0.02 }),
       step(dt) {
+        const want = controls.drive.value && done < 1, correct = controls.correct.value;
+        started ||= want;
+        if (!warm && cart.pos.x > WARM) {
+          warm = true;
+          tell('The gyroscope gets warm: now it drifts twice as fast.');
+        }
         // Both sensors, with noise. The accelerometer cannot tell a shake from gravity.
-        const round = Math.min(lap, 1);
-        felt.set(acc.at(0) + SHAKE[round] * Math.sin(SHAKES * sim.time) + rng.gauss(0, 0.4), 0, acc.at(2) + rng.gauss(0, 0.4));
+        shaking += (+want - shaking) * (dt / 0.12);
+        felt.set(acc.at(0) + SHAKE * shaking * Math.sin(RHYTHM * sim.time) + rng.gauss(0, 0.4), 0, acc.at(2) + rng.gauss(0, 0.4));
         feltTilt = Math.atan2(-felt.x, felt.z);
-        rate = gyro.at(1) + BIAS[round] + rng.gauss(0, 0.02);
-        turned += rate * dt;
-        const keep = Math.exp(-dt / memory(controls.trust.value / 100));
-        tilt = keep * (tilt + rate * dt) + (1 - keep) * feltTilt;
-        gimbal.ctrl = MathUtils.clamp(-tilt, -1.2, 1.2);
-        plot.push(MathUtils.radToDeg(feltTilt), MathUtils.radToDeg(turned), MathUtils.radToDeg(tilt), MathUtils.radToDeg(pitch.pos));
+        const drift = started ? degToRad(side * DRIFT[warm ? 1 : 0]) : 0;
+        rate = gyro.at(1) + drift + rng.gauss(0, 0.02);
+        tilt += rate * dt;
+        if (correct) tilt += (feltTilt - tilt) * (dt / LISTEN);
+        if (correct && !correcting && !want) stops++;
+        correcting = correct;
+        gimbal.ctrl = clamp(-tilt, -1.2, 1.2);
+        plot.push(radToDeg(feltTilt), radToDeg(tilt), radToDeg(pitch.pos));
 
-        const at = LEFT + x.pos;
-        const want = +controls.right.value - +controls.left.value;
-        const room = want > 0 ? RIGHT - at : at - LEFT;
-        const goal = (want * Math.min(SPEED, Math.max(0, 3 * room))) / WHEEL;
-        for (const drive of drives) drive.ctrl += MathUtils.clamp(goal - drive.ctrl, -25 * dt, 25 * dt);
-
+        for (const drive of drives) drive.ctrl += clamp((want ? SPEED : 0) / WHEEL - drive.ctrl, -40 * dt, 40 * dt);
+        // The drone flies ahead at the height of the laser: a level beam always finds its plate.
+        at.set(cart.pos.x + AWAY, 0, drone.pos.z + (laser.pos.z - drone.pos.z) * Math.min(1, dt / 0.05));
+        drone.place(at);
         dir.set(1, 0, 0).applyQuaternion(head.quat);
-        hit.copy(laser.pos);
-        const reach = dir.x > 0.05 ? (WALL - hit.x) / dir.x : 3;
-        hit.addScaledVector(dir, Math.min(3, reach));
-        onPlate = Math.abs(hit.z - PLATE) < HALF && dir.x > 0.05;
-        if (lap === 2) return;
-        if (controls.trust.value !== trusted) {
-          trusted = controls.trust.value;
-          lost = -2; // the old tilt fades first
+        hit.copy(laser.pos).addScaledVector(dir, Math.min(2, (drone.pos.x - laser.pos.x) / Math.max(0.05, dir.x)));
+        done = clamp((cart.pos.x - START) / (END - START), 0, 1);
+        moved = cart.pos.x - START;
+
+        const miss = hit.z - drone.pos.z, out = Math.abs(miss) > PLATE;
+        if (popped !== 0) {
+          if (left > 0 && (!out || (refill -= dt) < 0)) popped = 0;
+          return;
         }
-        if (want !== 0) lost = onPlate ? Math.min(lost, Math.max(0, lost - dt / 3)) : lost + dt;
-        if (lost > 0.8) {
-          const why = controls.trust.value < LEAST[round]
-            ? 'Too much accelerometer: every shake and bump looks like a tilt.'
-            : 'Too much gyroscope: it adds up a small error, so the laser wanders off.';
-          if (why !== told) tell(told = why);
-          lost = 0;
-        }
-        for (let i = 0; i < LAMPS; i++) {
-          if ((lampX[i] - before) * (lampX[i] - at) > 0 || before === at) continue;
-          if (lit[i] === +onPlate) continue;
-          lit[i] = +onPlate;
-          count += onPlate ? 1 : -1;
-          lamps.setColorAt(i, onPlate ? on : off);
-          lamps.instanceColor!.needsUpdate = true;
-          sfx(onPlate ? 'tap' : 'thud', 0.4);
-        }
-        before = at;
-        if (count < LAMPS) return;
-        lap++;
-        viz.pop(`Lap ${lap} done`, cart.pos, 'goal');
-        sfx('ding');
-        if (lap === 2) return;
-        tell('The loose motor is fixed. But the gyroscope got warm: it drifts much faster.');
-        count = turned = lost = 0;
-        told = '';
-        lit.fill(0);
-        for (let i = 0; i < LAMPS; i++) lamps.setColorAt(i, off);
+        off = out ? off + dt : 0;
+        if (off < BURN || done === 1) return;
+        popped = Math.sign(miss);
+        off = 0;
+        refill = REFILL;
+        left--;
+        at.set(drone.pos.x, 0, drone.pos.z + popped * (PLATE + BALLOON));
+        viz.puff(at, undefined, { count: 10, size: 0.03, spread: 0.5 });
+        sfx('pop');
+        const why = correct
+          ? 'Pop! You corrected while it shook. The accelerometer took the shaking for a tilt.'
+          : `Pop! The gyroscope added up its small error to ${Math.abs(radToDeg(tilt - pitch.pos)).toFixed(0)}°. Nobody corrected it.`;
+        if (left === 0) fail(why);
+        else tell(why);
       },
-      progress: () => Math.min(1, (lap + (lap < 2 ? count / LAMPS : 0)) / 2),
+      live(n) {
+        n.gyro = radToDeg(tilt);
+        n.acc = radToDeg(feltTilt);
+        n.real = radToDeg(pitch.pos);
+        n.off = n.gyro - n.real;
+        n.drift = DRIFT[warm ? 1 : 0];
+        n.stops = stops;
+        n.way = moved;
+      },
+      progress: () => done,
       frame() {
-        (onPlate ? good : bad).set(laser.pos, hit);
-        (onPlate ? bad : good).hide();
-        dot.visible = !onPlate;
-        if (!onPlate) { dot.text = 'Off the plate'; dot.pos.set(WALL - 0.12, 0, 0.6); }
-        // What the accelerometer takes for "up".
-        down.set(imu.pos, dir.copy(felt).applyQuaternion(cart.quat));
-        lapLabel.text = lap < 2 ? `Lap ${lap + 1}: ${count} of ${LAMPS}` : 'Done';
-        lapLabel.at(lapAt);
-        face.mood = lap === 2 ? 'happy' : onPlate ? 'calm' : 'dizzy';
+        const beam = off > 0 || popped !== 0;
+        (beam ? bad : good).set(laser.pos, hit);
+        (beam ? good : bad).hide();
+        for (const { side, mesh } of balloons) mesh.visible = side !== popped;
+        // Down, as each sensor has it: both start at the chip, so that they can be compared.
+        at.copy(imu.pos).setY(-0.12).setZ(imu.pos.z + 0.02);
+        down.set(at, dir.copy(felt).negate().applyQuaternion(cart.quat));
+        downTag.at(dir.multiplyScalar(0.028).add(at), -0.07).pos.x -= 0.06;
+        thought.set(at.setY(-0.14), dir.set(9.81 * Math.sin(pitch.pos - tilt), 0, -9.81 * Math.cos(pitch.pos - tilt)));
+        thoughtTag.at(at, 0.07).pos.x -= 0.12;
+        saved.set(left);
+        faces[0].mood = done === 1 ? 'happy' : beam ? 'dizzy' : correcting ? 'happy' : 'calm';
+        faces[1].mood = popped !== 0 ? 'dizzy' : off > 0 || Math.abs(hit.z - drone.pos.z) > 0.6 * PLATE ? 'worried' : 'calm';
       },
     };
   },
 
   *solution(s) {
-    s.say('Only the accelerometer: every bump throws the laser off.');
-    yield s.hold('right', 2.2);
-    s.say('Only the gyroscope: smooth, but it wanders away.');
-    yield s.set('trust', 100, 0.5);
-    yield s.hold('left', 4.5);
-    s.say('Blend: gyroscope for quick turns, accelerometer to stop the drift.');
-    yield s.set('trust', 73, 0.5);
-    yield s.wait(2);
-    for (let i = 0; i < 4 && s.run.lap() === 0; i++) yield s.hold(i % 2 ? 'left' : 'right', 4.4);
-    s.say('More drift: trust the gyroscope less.');
-    yield s.set('trust', 55, 0.5);
-    yield s.wait(1);
-    for (let i = 0; i < 6 && s.run.lap() < 2; i++) yield s.hold(s.sim.joint('x').pos > 0.6 ? 'left' : 'right', 4.4);
+    const { look } = s.run;
+    s.say('Driving: the gyroscope keeps the beam level, also over the hill.');
+    for (let i = 0; i < 20 && s.sim.body('cart').pos.x < END; i++) {
+      yield s.hold('drive', () => look().off > 0.7 * PLATE || s.sim.body('cart').pos.x >= END);
+      if (s.sim.body('cart').pos.x >= END) break;
+      s.say(i === 0 ? 'The beam creeps off. Stop, and wait until the shaking is over.' : 'Drifted again: stop and wait for the cyan arrow.');
+      yield s.until(() => look().calm);
+      yield s.wait(0.2);
+      s.say('Still now: the accelerometer feels only gravity. It corrects the tilt.');
+      yield s.hold('correct', 0.9);
+      s.say(s.sim.body('cart').pos.x > WARM ? 'A warm gyroscope drifts faster: shorter hops.' : 'On with the gyroscope alone.');
+    }
+    yield s.wait(0.5);
   },
 });

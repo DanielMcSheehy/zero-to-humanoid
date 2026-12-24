@@ -1,149 +1,236 @@
-import { bench, defineChallenge, v } from '@kit';
-import { boxGeoms, gridFrom, wallsOf } from './l7b-plan-map.ts';
-import type { Box } from './l7b-plan-map.ts';
-import { MapView, publishGrid, rightShare, sees, truthOf, VoteMap } from './l7b-localize-grid.ts';
-import { Base, lidarRover, mapFrame, roverParts, steer, teleop, truePose, WALL_HEIGHT } from './l7b-localize-rover.ts';
-import type { Fan } from './l7b-localize-rover.ts';
+import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshStandardMaterial } from 'three';
+import { bench, defineChallenge, Quaternion, v } from '@kit';
+import { Bars, goalMark, Tiles } from './l7b-plan-draw.ts';
+import { GridMap } from './l7b-plan-map.ts';
+import { Navigation, roverBody, roverMotors } from './l7b-plan-rover.ts';
+import { Beams, FREE, FULL, UNKNOWN } from './l7b-localize-beams.ts';
+import type { Shot } from './l7b-localize-beams.ts';
 
-const ROOM = [
-  '################',
-  '#......#.......#',
-  '#......#.......#',
-  '#......#...##..#',
-  '#..............#',
-  '#..............#',
-  '#..............#',
-  '#...#.....#....#',
-  '#...#.....#....#',
-  '#...#.....#....#',
-  '################',
-];
-const BIG = 0.1, CELL = 0.05; // metres: one letter above, one square of the map
-const WALLS = wallsOf(gridFrom(ROOM, BIG), 0.004);
-/** Boxes that get moved behind the rover's back: where each stands, and how far it moves along x. */
-const CRATES = [{ x: -0.55, y: 0.4, by: 0.2 }, { x: 0.55, y: -0.4, by: -0.2 }];
-const HALF = 0.048;
-const FAN: Fan = { rays: 27, view: 62, reach: 1.1, noise: 0.006 };
-const NEEDED = 0.95; // share of squares that must be right
-const START = { x: -0.1, y: 0 };
+const COLS = 8, ROWS = 6, CELL = 0.15; // squares, metres
+const BOXES = 15, HALF = 0.062, HIGH = 0.1; // boxes under the grey lids, half their width, their height
+const BEAMS = 8, ROUNDS = 2;
+const EDGE = 0.085, EYE = 0.085; // metres: the lidar stands this far outside the squares, and looks over the rover
+const FLIP = 0.05, NOISE = 0.004; // seconds per square, metres
+const HALF_X = (COLS * CELL) / 2, HALF_Y = (ROWS * CELL) / 2;
+const DARK = 0x3b4668, WHITE = 0xffffff;
 
 export default defineChallenge({
-  hook: 'Grey squares: nobody knows. The rover maps with a beam like a torch.',
-  goal: `Look around until ${NEEDED * 100} % of the map is right. Then a box moves: fix the map.`,
-  why: 'Nav2 plans on exactly such a grid: free, full or unknown. Old squares stay wrong until a beam looks again.',
+  hook: 'Grey means that nobody has looked. The rover drives on white only.',
+  goal: 'Join the rover to the green spot with white squares. You have 8 beams, twice.',
+  why: 'Nav2 plans on exactly such a grid: free, full or unknown. What no beam has crossed is never called free.',
   hints: [
-    'Beams stop at walls. Drive around corners to see what is behind.',
-    'Dark lids are full squares, white floor is free. Turn on the spot to sweep the beam.',
-    'After the box has moved, find a dark lid with nothing below it. Look there for a second.',
+    'A beam frees each square it crosses. The one that stops it is full. Behind stays grey.',
+    'A box stops the beam? Look at the squares behind it from another side.',
+    'First think of a way for the rover. Then shoot along its longest stretch.',
   ],
-  simplified: 'The rover is told exactly where it is, so only the map is new to it. Hidden rails move the boxes.',
-  camera: { from: [0, -0.95, 1.75], look: [0, -0.02, 0] },
-  mat: { size: [1.75, 1.25] },
-  controls: { drive: { type: 'pad', label: 'Drive', keys: 'arrows' } },
-  mjcf: bench(`<worldbody>${boxGeoms(WALLS, WALL_HEIGHT)}${lidarRover(START, 0, FAN)}
-      ${CRATES.map(({ x, y }, i) => `<body name="crate${i}" pos="${x} ${y} ${HALF}"><joint name="crate${i}" type="slide" axis="1 0 0" damping="5"/>
-        <geom type="box" size="${HALF} ${HALF} ${HALF}" mass=".4" friction=".2" material="card"/><geom type="box" size=".012 ${HALF + 0.0005} ${HALF + 0.0005}" mass=".01" contype="0" conaffinity="0" material="wood"/></body>`).join('')}
-    </worldbody>${roverParts(FAN, CRATES.map((_, i) => `<position name="crate${i}" joint="crate${i}" kp="60" dampratio="1" forcerange="-8 8"/>`).join(''))}`),
-  start({ sim, controls, viz, hud, ros, rng, tell, sfx }) {
-    const base = new Base({ sim, ros, rng, fan: FAN, exact: true, every: 0.08 }), { rover } = base;
-    const face = viz.face(sim.body('rover_head'), v(0, -0.012, 0.004), 0.027);
-    teleop(ros, controls.drive);
-    const grid = new VoteMap(ROOM[0].length * 2, ROOM.length * 2, CELL), { map } = grid;
-    const slam = mapFrame(ros, '/slam_toolbox'), origin = { x: 0, y: 0, yaw: 0 }, here = truePose(rover, { x: 0, y: 0, yaw: 0 });
-    publishGrid(slam.node, grid);
-    // The rover stands here, so the squares under it are free.
-    for (let i = 0; i < map.size; i++) if (Math.hypot(map.x(i) - START.x, map.y(i) - START.y) < 0.09) grid.vote(i, -2);
-    slam.node.subscribe('/scan', 'sensor_msgs/msg/LaserScan', () => grid.scan(base.odom, base, FAN), { reliability: 'best_effort' });
-    slam.node.timer(0.1, () => slam.send(origin));
+  simplified: 'This lidar sends one beam at a time instead of a whole fan. Hidden rails move the lidar and the boxes.',
+  camera: { from: [0, -1.05, 1.5], look: [0, -0.03, 0] },
+  mat: { size: [1.6, 1.3], grid: CELL },
+  controls: {
+    lidar: { type: 'handle', label: 'Lidar', at: [-CELL / 2, -HALF_Y - EDGE, EYE], x: [-HALF_X - EDGE, HALF_X + EDGE], y: [-HALF_Y - EDGE, HALF_Y + EDGE], knob: false, geoms: ['foot', 'eye'] },
+    beam: { type: 'tap', label: 'Beam', key: 'Space' },
+  },
+  mjcf: bench(`<worldbody>
+    ${[-1, 1].map((s) => `<geom type="box" size="${HALF_X + EDGE} .006 .004" pos="0 ${s * (HALF_Y + EDGE)} .004" contype="0" conaffinity="0" material="steel"/>
+      <geom type="box" size=".006 ${HALF_Y + EDGE} .004" pos="${s * (HALF_X + EDGE)} 0 .004" contype="0" conaffinity="0" material="steel"/>`).join('')}
+    ${Array.from({ length: BOXES }, (_, i) => `<body name="box${i}" mocap="true" pos="0 0 -1"><geom type="box" size="${HALF} ${HALF} ${HIGH / 2}" pos="0 0 ${HIGH / 2}" material="card"/>
+      <geom type="box" size=".012 ${HALF + 0.001} ${HIGH / 2 + 0.001}" pos="0 0 ${HIGH / 2}" contype="0" conaffinity="0" material="wood"/></body>`).join('')}
+    <body name="lidar" mocap="true" pos="0 ${-HALF_Y - EDGE} 0">
+      <geom name="foot" type="cylinder" size=".042 .03" pos="0 0 .035" contype="0" conaffinity="0" material="player"/>
+      <geom name="eye" type="cylinder" size=".03 .016" pos="0 0 ${EYE}" contype="0" conaffinity="0" material="graphite"/>
+      <geom type="box" size=".008 .012 .008" pos=".026 0 ${EYE}" contype="0" conaffinity="0" material="rose"/>
+      <site name="ray" pos="0 0 ${EYE}" zaxis="1 0 0" group="4"/>
+    </body>
+    ${roverBody({ x: -HALF_X + CELL / 2, y: 0 }, 0)}
+  </worldbody><actuator>${roverMotors}</actuator><sensor><rangefinder name="ray" site="ray"/></sensor>`),
+  start({ sim, controls, viz, hud, ros, rng, tell, fail, sfx }) {
+    const map = new GridMap(COLS, ROWS, CELL), known = map.data, beams = new Beams(map), nav = new Navigation({ sim, ros, map }), { rover } = nav;
+    const face = viz.face(sim.body('rover_head'), v(0, -0.012, 0.004), 0.027), boxes = Array.from({ length: BOXES }, (_, i) => sim.body(`box${i}`));
+    const lidar = sim.body('lidar'), ray = sim.sensor('ray');
+    const scan = ros.node('/lidar').publisher('/scan', 'sensor_msgs/msg/LaserScan');
+    scan.msg.header.frame_id = 'laser';
 
-    const view = new MapView(grid, WALL_HEIGHT + 0.012);
-    for (const layer of view.layers) viz.add(layer);
-    const rays = [0, FAN.rays - 1].map(() => viz.line('danger', { width: 0.002, shadow: false }));
-    const share = hud.gauge({ label: 'Map is right', unit: '%', min: 0, max: 100, color: 'signal', goal: [NEEDED * 100, 100] });
-    const redo = hud.gauge({ label: 'Moved box corrected', unit: '%', min: 0, max: 100, color: 'signal', goal: [90, 100] });
+    // Lids lie on every square that nobody has looked at. They shrink away when a beam tells something.
+    const lids = viz.add(new InstancedMesh(new BoxGeometry(CELL * 0.95, CELL * 0.95, HIGH + 0.012), new MeshStandardMaterial({ roughness: 0.9 }), map.size));
+    lids.castShadow = lids.receiveShadow = true;
+    lids.frustumCulled = false;
+    const plain = new Color(0x9aa1ae), aimed = new Color(0xffdf94); // yellow lids lie where the next beam would go
+    let lit: Shot | undefined;
+    for (let i = 0; i < map.size; i++) lids.setColorAt(i, plain);
+    const size = new Float32Array(map.size), m = new Matrix4(), tiles = viz.add(new Tiles(map, 0.004, 0.95)), way = viz.add(new Bars(COLS * ROWS, 'goal', 0.008, 0.012));
+    const spot = goalMark(viz.zone('disc', v(0.055, 0, 0.02), v(0, 0, 0.02)), 0.055, 0.02), light = viz.line('danger', { width: 0.007, shadow: false });
+    const left = hud.gauge({ label: 'Beams left', min: 0, max: BEAMS, digits: 0, color: 'energy' });
+    const grey = hud.gauge({ label: 'Unknown squares', min: 0, max: map.size, digits: 0, color: 'signal' });
 
-    const boxes: Box[] = CRATES.map(({ x, y }) => ({ x, y, hx: HALF, hy: HALF })), solid = [...WALLS, ...boxes];
-    let truth = truthOf(map, solid), right = 0, fixed = 0, moved = -1, done = false, wait = 0;
-    const changes: number[] = [], servos = CRATES.map((_, i) => sim.actuator(`crate${i}`)), a = v(0, 0, 0), b = v(0, 0, 0);
-    /** The box is moved only where the rover cannot see it, before or after. */
-    const hidden = ({ x, y, by }: (typeof CRATES)[number]) => {
-      for (let k = -1; k <= 3; k++) for (const side of [-0.055, 0.055]) if (sees(WALLS, here, x + (by * k) / 2, y + side, { ...FAN, view: FAN.view + 16, reach: 3 })) return false;
-      return Math.hypot(here.x - x, here.y - y) > 0.3 && Math.hypot(here.x - x - by, here.y - y) > 0.3;
+    const at = v(0, 0, 0), end = v(0, 0, 0), up = v(0, 0, 1), quat = new Quaternion(), hand = controls.lidar.value, before = hand.clone();
+    let state: 'aim' | 'shoot' | 'drive' | 'done' = 'aim', round = 0, t = 0, rest = 0, from = 0, to = 0, shot: Shot = beams.shots[0], number = BEAMS, crossed = 0, stopped = false, read = false, shown = 0, path: number[] = [];
+
+    const begin = (start: number, side: 0 | 1) => {
+      from = start;
+      to = Math.floor(rng.next() * ROWS) * COLS + side * (COLS - 1);
+      const full = beams.scatter(rng, BOXES, from, to, BEAMS);
+      for (let i = 0, k = 0; i < map.size; i++) if (full[i]) boxes[k++].place(at.set(map.x(i), map.y(i), 0));
+      known.fill(UNKNOWN);
+      known[from] = known[to] = FREE;
+      tiles.wipe();
+      tiles.paint(from, WHITE);
+      tiles.paint(to, WHITE);
+      way.wipe();
+      spot.pos.set(map.x(to), map.y(to), 0.02);
+      spot.fill = 0;
+      number = BEAMS;
+      state = 'aim';
+      nav.publishMap();
     };
-    const move = (i: number) => {
-      moved = i;
-      const { x, y, by } = CRATES[i], old = truth;
-      servos[i].ctrl = by;
-      solid[WALLS.length + i] = { x: x + by, y, hx: HALF, hy: HALF };
-      truth = truthOf(map, solid);
-      for (let k = 0; k < map.size; k++) if (old[k] !== truth[k] && truth[k] !== 2) changes.push(k);
-      tell('Somebody moved a box. Now the map is wrong: look there again.');
-      sfx('whoosh');
+    const row = Math.floor(rng.next() * ROWS);
+    rover.place(at.set(map.x(row * COLS), map.y(row * COLS), 0.028));
+    begin(row * COLS, 1);
+    sim.forward();
+
+    /** The place on the rails that is nearest to the hand. */
+    const nearest = () => {
+      const sideways = HALF_X + EDGE - Math.abs(hand.x) < HALF_Y + EDGE - Math.abs(hand.y);
+      const col = Math.max(0, Math.min(COLS - 1, Math.floor(hand.x / CELL + COLS / 2))), line = Math.max(0, Math.min(ROWS - 1, Math.floor(hand.y / CELL + ROWS / 2)));
+      return beams.shots[sideways ? 2 * COLS + 2 * line + (hand.x > 0 ? 1 : 0) : 2 * col + (hand.y > 0 ? 1 : 0)];
+    };
+    const stand = (out: typeof at) => out.set(map.x(shot.first) - shot.dx * (CELL / 2 + EDGE), map.y(shot.first) - shot.dy * (CELL / 2 + EDGE), 0);
+    const flip = (i: number, value: number) => {
+      if (known[i] === value) return;
+      known[i] = value;
+      tiles.paint(i, value === FREE ? WHITE : DARK);
+      viz.puff(at.set(map.x(i), map.y(i), HIGH), undefined, { count: 3 });
+      sfx(value === FREE ? 'tap' : 'thud', 0.5);
     };
     return {
-      moved: () => moved, right: () => right, fixed: () => fixed,
+      state: () => state, round: () => round, left: () => number,
+      /** What a player can see: the squares, and where the rover is and wants to go. */
+      advice: () => beams.advise(known, from, to), place: stand, aimed: () => shot,
       step(dt) {
-        base.step(dt);
-        truePose(rover, here);
-        if ((wait -= dt) > 0) return;
-        wait = 0.05;
-        right = rightShare(grid, truth);
-        if (moved < 0) {
-          if (right < NEEDED && !done) return;
-          if (!done) {
-            done = true;
-            viz.pop('Map is good', rover.pos, 'goal');
-            sfx('ding');
+        t += dt;
+        nav.step();
+        controls.beam.enabled = controls.lidar.enabled = state === 'aim';
+        if (state === 'aim') {
+          shot = nearest();
+          rest = before.distanceToSquared(hand) > 1e-10 ? 0 : rest + dt;
+          if (rest > 0.3) hand.setX(stand(at).x).setY(at.y); // the hand lets go: it stays on the lidar
+          before.copy(hand);
+          lidar.place(stand(at), quat.setFromAxisAngle(up, Math.atan2(shot.dy, shot.dx)));
+          if (!controls.beam.value) return;
+          if (known[shot.first] === FULL) {
+            tell('That square is full: no beam gets past it. Look from another side.');
+            sfx('thud', 0.4);
+            return;
           }
-          for (let i = 0; i < CRATES.length && moved < 0; i++) if (hidden(CRATES[i])) move(i);
-          return;
+          state = 'shoot';
+          t = 0;
+          crossed = shown = 0;
+          read = false;
+        } else if (state === 'shoot') {
+          if (!read) {
+            if (t < 0.01) return; // the lidar stands still now
+            read = true;
+            // The sensor measures from the middle of the lidar to the first box, or -1 when nothing comes back.
+            const range = ray.value < 0 ? Infinity : ray.value + rng.gauss(0, NOISE);
+            crossed = Math.min(shot.length, Math.max(0, Math.floor((range - EDGE) / CELL)));
+            stopped = crossed < shot.length;
+            scan.msg.ranges = [range];
+            scan.publish();
+            number--;
+            sfx('whoosh', 0.6);
+          }
+          const reached = Math.min(crossed, Math.floor(t / FLIP));
+          for (; shown < reached; shown++) flip(shot.first + shown * shot.by, FREE);
+          if (t < crossed * FLIP + 0.05) return;
+          if (stopped) flip(shot.first + crossed * shot.by, FULL);
+          if (t < crossed * FLIP + 0.3) return;
+          nav.publishMap();
+          path = beams.path(known, from, to);
+          if (path.length > 0) {
+            const spots = path.map((i) => ({ x: map.x(i), y: map.y(i) }));
+            way.path(spots);
+            nav.drive(spots);
+            viz.pop('A white path!', at.set(map.x(to), map.y(to), 0.1), 'goal');
+            sfx('ding');
+            state = 'drive';
+            t = 0;
+          } else if (number === 0) {
+            state = 'done';
+            face.mood = 'dizzy';
+            fail('No beams left, and no white path. Grey squares may be free, but nobody has looked.');
+          } else state = 'aim';
+        } else if (state === 'drive' && !nav.driving && t > 0.2) {
+          round++;
+          spot.fill = 1;
+          face.mood = 'happy';
+          if (round === ROUNDS) state = 'done';
+          else {
+            tell('Now all boxes stand somewhere else. The old map is worth nothing.');
+            sfx('whoosh');
+            begin(to, 0);
+          }
         }
-        fixed = changes.reduce((sum, k) => sum + +(truth[k] === 0 ? grid.free(k) : grid.full(k)), 0) / changes.length;
       },
-      progress: () => (moved < 0 ? (0.5 * Math.min(1, right / NEEDED)) : fixed >= 0.9 && right >= NEEDED ? 1 : 0.5 + 0.45 * fixed),
+      progress: () => (round === ROUNDS ? 1 : (round + (state === 'drive' ? 0.9 : 0)) / ROUNDS),
       frame() {
-        view.update();
-        share.set(Math.floor(right * 100));
-        redo.set(Math.floor(fixed * 100));
-        for (let k = 0; k < 2; k++) {
-          const i = k * (FAN.rays - 1), angle = here.yaw + base.angles[i], length = Math.min(FAN.reach, base.ranges[i]);
-          rays[k].set(a.set(here.x, here.y, 0.08), b.set(here.x + Math.cos(angle) * length, here.y + Math.sin(angle) * length, 0.08));
+        let unknown = 0;
+        for (let i = 0; i < map.size; i++) {
+          const goal = known[i] === UNKNOWN && !(state === 'done' && round < ROUNDS) ? 1 : 0; // lost: all lids come off
+          if (known[i] === UNKNOWN) unknown++;
+          if (size[i] !== goal) {
+            size[i] = goal ? 1 : Math.max(0, size[i] - 0.12); // back at once, or the player would see the new places
+            lids.setMatrixAt(i, m.makeScale(size[i], size[i], size[i]).setPosition(map.x(i), map.y(i), ((HIGH + 0.012) / 2) * size[i]));
+            lids.instanceMatrix.needsUpdate = true;
+          }
         }
-        face.mood = moved >= 0 && fixed < 0.9 ? 'worried' : right >= NEEDED ? 'happy' : 'calm';
+        stand(at).setZ(EYE);
+        const next = state === 'aim' ? shot : undefined;
+        if (next !== lit) {
+          lit = next;
+          for (let i = 0; i < map.size; i++) lids.setColorAt(i, plain);
+          if (next) for (let k = 0, i = next.first; k < next.length && known[i] !== FULL; k++, i += next.by) lids.setColorAt(i, aimed);
+          lids.instanceColor!.needsUpdate = true;
+        }
+        light.visible = state === 'shoot';
+        if (light.visible) {
+          const far = EDGE + Math.min(crossed * CELL + (stopped ? 0.012 : 0), (t / FLIP) * CELL);
+          light.set(at, end.set(at.x + shot.dx * far, at.y + shot.dy * far, EYE));
+        }
+        left.set(number);
+        grey.set(unknown);
+      },
+      live(n) {
+        n.free = n.full = n.unknown = 0;
+        for (let i = 0; i < map.size; i++) {
+          if (known[i] === UNKNOWN) n.unknown++;
+          else if (known[i] === FREE) n.free++;
+          else n.full++;
+        }
+        n.beams = number;
+        n.crossed = crossed; // by the last beam
+        n.round = Math.min(round, ROUNDS - 1) + 1;
       },
     };
   },
   *solution(s) {
-    const { run } = s, rover = s.sim.body('rover'), here = { x: 0, y: 0, yaw: 0 };
-    const drive = function* (x: number, y: number, stop = () => false) {
-      for (let k = 0; k < 160 && Math.hypot(truePose(rover, here).x - x, here.y - y) > 0.05 && !stop(); k++) {
-        yield s.set('drive', steer(here, { x, y }));
-        yield s.wait(0.05);
+    const { run } = s, at = v(0, 0, 0), lines = [
+      'Shoot along a way that the rover could take. Each square the beam crosses is free.',
+      'A box stopped it. Behind the box stays grey: look there from another side.',
+      'Now join the white pieces.',
+    ];
+    for (let round = 0; round < ROUNDS; round++) {
+      for (let k = 0; run.round() === round; k++) {
+        yield s.until(() => run.state() === 'aim' || run.round() !== round);
+        if (run.round() !== round) break;
+        if (round > 0 && k === 0) s.say('Other boxes, so everything is unknown again.');
+        else if (round === 0 && k < 3) s.say(lines[k]);
+        const shot = run.advice()!, x = ((shot.first % COLS) - (COLS - 1) / 2) * CELL, y = (Math.floor(shot.first / COLS) - (ROWS - 1) / 2) * CELL;
+        at.set(x - shot.dx * (CELL / 2 + EDGE), y - shot.dy * (CELL / 2 + EDGE), EYE);
+        yield s.set('lidar', [at.x, at.y, at.z], 0.7);
+        yield s.wait(0.3);
+        yield s.tap('beam');
+        yield s.until(() => run.state() !== 'aim');
+        yield s.until(() => run.state() === 'aim' || run.round() !== round);
       }
-      yield s.set('drive', { x: 0, y: 0 });
-    };
-    const spin = function* (seconds: number, way = 1) {
-      yield s.set('drive', { x: way, y: 0 });
-      yield s.wait(seconds);
-      yield s.set('drive', { x: 0, y: 0 });
-    };
-    s.say('Every beam marks the squares it crosses free, and the last one full.');
-    yield* spin(2.8);
-    s.say('Behind a wall stays unknown. Go and look.');
-    for (const [x, y] of [[-0.3, 0.1], [-0.3, 0.3], [-0.45, 0.05], [-0.6, -0.25], [-0.45, 0.05], [0, -0.1], [0, -0.3], [0.05, 0.1], [0.1, 0.3], [0.2, 0.05], [0.62, 0.05], [0.6, 0.3], [0.62, 0.0], [0.4, -0.2]]) {
-      yield* drive(x, y, () => run.right() >= NEEDED);
-      if (run.right() < NEEDED) yield* spin(2.7);
-      else break;
     }
-    if (run.moved() < 0) yield* drive(0, 0, () => run.moved() >= 0);
-    yield s.wait(1);
-    s.say('A box moved. Its old squares are still full: look again, and new votes win.');
-    const crate = CRATES[run.moved()], x = crate.x + crate.by / 2, inFront = crate.y > 0 ? 0.05 : -0.1;
-    yield* drive(0, 0);
-    yield* drive(x, inFront);
-    yield* drive(x, crate.y, () => Math.abs(steer(truePose(rover, here), { x, y: crate.y }).x) < 0.1);
-    yield s.wait(1);
-    for (const side of [0.12, -0.12, 0.2, -0.2]) yield* drive(x + side, crate.y - Math.sign(crate.y) * 0.24, () => run.fixed() >= 0.9);
-    yield s.wait(1);
   },
 });

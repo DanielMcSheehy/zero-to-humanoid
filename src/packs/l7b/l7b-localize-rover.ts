@@ -139,26 +139,6 @@ export function mapFrame(ros: Ros, name: string): { readonly node: ReturnType<Ro
   return { node, send: ({ x, y, yaw }) => frame.send(at.set(x, y, 0), heading.setFromAxisAngle(UPRIGHT, yaw)) };
 }
 
-/** Turns a stick into /cmd_vel: up is ahead, sideways turns. */
-export function teleop(ros: Ros, stick: { readonly value: { readonly x: number; readonly y: number } }, speed = 0.35, turn = 2.4): (on: boolean) => void {
-  const node = ros.node('/teleop_twist_joy'), velocity = node.publisher('/cmd_vel', 'geometry_msgs/msg/Twist');
-  let active = true;
-  node.timer(0.04, () => {
-    if (!active) return;
-    const { x, y } = stick.value;
-    velocity.msg.linear.x = y * speed;
-    velocity.msg.angular.z = -x * turn;
-    velocity.publish();
-  });
-  return (on) => { active = on; };
-}
-
-/** Stick position that leads from a pose to a point, for solutions. */
-export function steer(from: Readonly<Pose>, to: Readonly<Spot>): { x: number; y: number } {
-  const off = turned(Math.atan2(to.y - from.y, to.x - from.x) - from.yaw);
-  return { x: Math.max(-1, Math.min(1, -2 * off)), y: Math.abs(off) > 0.6 ? 0 : Math.cos(off) };
-}
-
 /**
  * /planner_server (/map to /plan; `map` is false where there is none), /bt_navigator (navigate_to_pose) and
  * /controller_server, which follows the plan by /tf: when the robot is wrong about where it is, it really drives to the

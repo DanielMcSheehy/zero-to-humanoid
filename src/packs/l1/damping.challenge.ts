@@ -1,16 +1,20 @@
 import { bench, defineChallenge, v } from '@kit';
 
-/** Photos in the order they come: camera mass (kg), and where the subject stands (degrees from upright). */
+/**
+ * Photos in the order they come: where the subject stands (degrees from upright), and the cameras that may come,
+ * each with its mass (kg) and the time from the tap to the flash (s). A light arm could settle sooner, so its flash
+ * comes sooner: the damping of one camera is never right for the next.
+ */
 const PHOTOS = [
-  { kg: 1, lens: 'lens_1', at: 50 },
-  { kg: 3.5, lens: 'lens_2', at: -50 },
-  { kg: 0.3, lens: 'lens_0', at: 50 },
+  { lens: 'lens_1', at: 50, cameras: [[1, 0.9]] },
+  { lens: 'lens_2', at: -50, cameras: [[3.5, 1.5], [3, 1.35], [4, 1.6]] },
+  { lens: 'lens_0', at: 50, cameras: [[0.3, 0.6], [0.25, 0.55]] },
 ] as const;
+const FILM = 5; // photos in the camera, for three sharp ones
 const START = -50;
 const PIVOT = 0.42, ARM = 0.36, FAR = 0.57; // metres: height of the pivot, pivot to camera, pivot to subject
 const SPRING = 7.3; // N·m/rad, the pull towards the subject
-const SHUTTER = 1.3; // seconds from the tap to the photo
-const SHARP = 3, STILL = 0.12; // degrees off target, rad/s
+const SHARP = 3, STILL = 0.2; // degrees off target, rad/s
 const DEG = 180 / Math.PI;
 
 const stand = (deg: number, what: string) => {
@@ -31,13 +35,13 @@ const plant = `
 
 export default defineChallenge({
   hook: 'This robot arm is on a spring. It swings and swings and swings.',
-  goal: 'Take three sharp photos: the camera must be on target and still at the flash.',
+  goal: 'Take three sharp photos: on target and still at the flash. Your film has five.',
   why: 'Every robot joint needs damping: too little and it shakes, too much and it is slow.',
   hints: ['Damping works against the motion. Without it the spring never comes to rest.', 'Shaking? More damping. Not there in time? Less.', 'About 1.8 for the first camera, 3 for the heavy one, 1 for the light one.'],
   camera: { from: [0, -2.35, 0.95], look: [0, 0, 0.5] },
   mat: { size: [1.8, 1] },
   controls: {
-    damping: { type: 'slider', label: 'Damping', min: 0, max: 6, step: 0.1, value: 0.2, unit: 'N·m·s', keys: ['ArrowLeft', 'ArrowRight'] },
+    damping: { type: 'slider', label: 'Damping', min: 0, max: 5, step: 0.1, value: 0.2, unit: 'N·m·s', keys: ['ArrowLeft', 'ArrowRight'] },
     shoot: { type: 'tap', label: 'Next photo', key: 'Space' },
   },
   // A servo that only acts as a spring (no kv), and a damper on the same joint that the player sets.
@@ -68,7 +72,7 @@ export default defineChallenge({
       </body>
     </worldbody>
     <actuator><position name="spring" joint="arm" kp="${SPRING}"/></actuator>`),
-  start({ sim, controls, viz, hud, tell, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, fail, sfx }) {
     const arm = sim.joint('arm'), spring = sim.actuator('spring'), camera = sim.body('camera'), robot = sim.body('robot');
     const { damping, shoot } = controls, dof = sim.model.jnt_dofadr[arm.id];
     const face = viz.face(robot, v(0, -0.053, 0.15), 0.066);
@@ -76,18 +80,22 @@ export default defineChallenge({
     const speed = viz.arrow('velocity', { scale: 0.12 }), drag = viz.arrow('force', { scale: 0.015 });
     const tag = viz.label('');
     const plot = hud.plot({ label: 'Angle to target', unit: '°', min: -110, max: 110, seconds: 4, lines: [{ label: 'Angle', color: 'signal' }], goal: [-SHARP * 2, SHARP * 2] });
-    const timer = hud.gauge({ label: 'Flash in', unit: 's', min: 0, max: SHUTTER, digits: 1, color: 'electric' });
+    const timer = hud.gauge({ label: 'Flash in', unit: 's', min: 0, max: 1.6, digits: 1, color: 'electric' });
+    const roll = hud.gauge({ label: 'Film left', min: 0, max: FILM, digits: 0, color: 'signal' });
+    const cameras = PHOTOS.map(({ cameras: some }) => rng.pick<readonly [kg: number, shutter: number]>(some));
     const lenses = ['lens_0', 'lens_1', 'lens_2', 'weight_2'].map((name) => ({ name, mesh: viz.scene.meshes[sim.geom(name).id]! }));
     const at = v(0, 0, 0), f = v(0, 0, 0), flash = v(0, 0, 0);
     const used = [0, 0, 0]; // the damping of each sharp photo
     let photo = 0, t = 0, from = START / DEG, brakes = 0, crossed = false, missed = 0, turning = 0;
+    let [kg, shutter] = cameras[0], film = FILM;
     let phase: 'ready' | 'swing' | 'after' | 'back' = 'ready';
 
     const aim = (deg: number) => {
       zone.pos.set(FAR * Math.sin(deg / DEG), 0, PIVOT + FAR * Math.cos(deg / DEG));
     };
     const load = () => {
-      const { kg, lens, at: deg } = PHOTOS[photo];
+      const { lens, at: deg } = PHOTOS[photo];
+      [kg, shutter] = cameras[photo];
       sim.model.body_mass[camera.id] = kg;
       brakes = 1.8 * Math.sqrt(SPRING * (kg * ARM * ARM + 0.01));
       for (const { name, mesh } of lenses) mesh.visible = name === lens || (name === 'weight_2' && lens === 'lens_2');
@@ -119,7 +127,8 @@ export default defineChallenge({
           face.mood = 'calm';
         } else if (phase === 'swing') {
           if ((arm.pos - target) * (from - target) < 0) crossed = true;
-          if (t < SHUTTER) return;
+          if (t < shutter) return;
+          film--;
           const off = (arm.pos - target) * DEG, moving = Math.abs(arm.vel) > STILL;
           const sharp = Math.abs(off) < SHARP && !moving;
           missed = Math.abs(off);
@@ -143,7 +152,8 @@ export default defineChallenge({
           } else {
             viz.pop('Blurred', zone.pos, 'danger');
             face.mood = 'dizzy';
-            tell(crossed ? 'Still swinging. More damping calms it down.' : 'Still on its way. Too much damping makes it slow.');
+            if (film < PHOTOS.length - photo) return fail('Not enough film left. Think first: is this camera easy or hard to stop?');
+            tell(crossed ? 'Still swinging: too little damping for this much mass.' : 'Too slow: this much damping holds the arm back, and it is still creeping.');
           }
         } else if (phase === 'after') {
           if (t < 1) return;
@@ -161,7 +171,8 @@ export default defineChallenge({
         n.c = damping.value;
         n.w = own ? 0 : Math.abs(arm.vel);
         n.T = n.c * n.w;
-        n.kg = PHOTOS[Math.min(photo, PHOTOS.length - 1)].kg;
+        n.kg = kg;
+        n.shutter = shutter;
         n.own = Number(own);
         n.left = PHOTOS.length - photo;
         n.flashed = Number(phase === 'after');
@@ -182,7 +193,8 @@ export default defineChallenge({
         f.z = vel.z * k;
         drag.set(at, f);
         tag.at(pos, -0.13);
-        timer.set(phase === 'swing' ? SHUTTER - t : phase === 'ready' ? SHUTTER : 0);
+        timer.set(phase === 'swing' ? shutter - t : phase === 'ready' ? shutter : 0);
+        roll.set(film);
         zone.visible = photo < PHOTOS.length;
       },
     };
@@ -191,9 +203,9 @@ export default defineChallenge({
     for (const [damping, text] of [
       [0.2, 'Almost no damping: it is still swinging at the flash.'],
       [1.8, 'More damping eats the motion, so it settles in time.'],
-      [1.8, 'A heavy camera: the same damping is not enough now.'],
-      [3, 'More mass needs more damping.'],
-      [1, 'A light one needs only a little, or it gets slow.'],
+      [3, 'A heavy camera: more mass needs more damping.'],
+      [3, 'A light one with so much damping only creeps.'],
+      [1, 'It needs only a little.'],
     ] as const) {
       s.say(text);
       yield s.set('damping', damping, 0.6);

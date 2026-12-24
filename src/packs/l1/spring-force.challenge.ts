@@ -1,208 +1,208 @@
 import { bench, defineChallenge, v } from '@kit';
 
-/** One spring gives K newtons per metre. Each shot: how many springs, and where the robot waits. */
-const K = 90;
-const SHOTS = [
-  { springs: 1, at: 0.02 },
-  { springs: 1, at: 0.56 },
-  { springs: 2, at: 0.56 },
-  { springs: 2, at: 0.27 },
+/**
+ * The rounds. `k` is the stiffness of one spring (N/m), `cm` where the robot may stop: every load is drawn
+ * anew, also after a miss, so that only working it out helps. Weights come out in whole newtons.
+ */
+const ROUNDS = [
+  { springs: 1, k: 100, cm: [16, 36], why: 'This spring gives way 1 cm for every newton.' },
+  { springs: 2, k: 100, cm: [8, 26], why: 'Two springs share the weight, so each stretches for half of it.' },
+  { springs: 1, k: 50, cm: [18, 40], why: 'A soft spring stretches further to pull just as hard.' },
+  { springs: 2, k: 200, cm: [8, 22], why: 'Two stiff springs: add up what both pull for each centimetre.' },
 ] as const;
-const REST = -0.55, LONGEST = 0.42; // x of the relaxed cup, and how far it can be pulled back
-const TABLE = 0.62, R = 0.05; // height of the track, radius of the ball
-const RIM = 0.27; // height of the bucket's rim
-const SCALE = 0.007; // m per N
+const MISSES = 3; // this many end the attempt
+const APART = 6; // cm between two answers in a row, so that the last one never helps
+const NEAR = 0.022; // m, how far off the ring may be
+const BEAM = 1.24, ZERO = 0.93; // heights of the beam, and of the robot's belt on a relaxed spring
+const DEEPEST = 0.44, HIGHEST = 0.04; // m below that, for the ring
+const SPRING = 0.2; // length of a relaxed spring
+const G = 9.81;
 
-/** One plank of the bucket. The far side is a backboard, higher than the rim. */
-const wall = (angle: number) => {
-  const a = (angle * Math.PI) / 180, r = 0.135, board = Math.cos(a) > 0.5 ? 0.025 : 0;
-  return `<geom type="box" size=".006 .054 ${0.065 + board}" pos="${r * Math.cos(a)} ${r * Math.sin(a)} ${board - 0.065}" euler="0 0 ${angle}" mass=".01" material="mint" friction=".4" priority="1" solref=".025 2"/>`;
-};
+const RING = Array.from({ length: 16 }, (_, i) => {
+  const at = (k: number) => `${(0.15 * Math.cos((k * Math.PI) / 8)).toFixed(4)} ${(0.15 * Math.sin((k * Math.PI) / 8)).toFixed(4)} 0`;
+  return `<geom name="ring_${i}" type="capsule" size=".009" fromto="${at(i)} ${at(i + 1)}" material="player"/>`;
+});
+const inCm = (k: number) => `${k / 100} N/cm`;
 
 export default defineChallenge({
-  hook: 'The further you pull a spring, the harder it pulls back.',
-  goal: 'Shoot four balls into the bucket. Halfway, the spring is doubled.',
+  hook: 'Let go, and the spring decides where the robot stops. Can you tell?',
+  goal: 'Set the yellow ring where the robot will stop. Four loads, two misses at most.',
   why: 'Many robot joints hide a spring: its stretch tells the robot how hard it is pushing.',
-  hints: ['Drag the yellow knob to the left, then let go of the ball.', 'Twice the stretch gives twice the force, and twice the distance.', 'With two springs, pull back only about 0.7 times as far.'],
-  camera: { from: [0, -2.6, 1.0], look: [-0.06, 0, 0.42] },
-  mat: { size: [2.3, 1] },
+  hints: ['It stops where the springs pull up as hard as the weight pulls down.', '1 N/cm means: 1 newton for every centimetre. Two springs pull together.', 'Stretch = weight ÷ stiffness. Two springs of 1 N/cm make 2 N/cm.'],
+  camera: { from: [0, -2.15, 0.95], look: [0, 0, 0.7] },
+  mat: { size: [1.6, 1] },
   controls: {
-    cup: { type: 'handle', label: 'Pull back', at: [REST - 0.06, -0.14, TABLE], x: [REST - LONGEST, REST - 0.02] },
-    fire: { type: 'tap', label: 'Let go', key: 'Space' },
+    ring: { type: 'handle', label: 'Ring', at: [0.24, 0, ZERO - 0.06], z: [ZERO - DEEPEST, ZERO - HIGHEST], geoms: Array.from({ length: 16 }, (_, i) => `ring_${i}`) },
+    drop: { type: 'tap', label: 'Let go', key: 'Space' },
   },
   mjcf: bench(`
-    <default><default class="ghost"><geom contype="0" conaffinity="0"/></default></default>
+    <default><geom contype="0" conaffinity="0"/></default>
     <worldbody>
-      <geom name="track" type="box" size=".255 .09 .012" pos="${REST - 0.215} 0 ${TABLE - R - 0.012}" material="shell" friction="0.001" priority="1"/>
-      ${[-0.42, -0.02].map((x) => `<geom class="ghost" type="box" size=".018 .06 ${(TABLE - R - 0.024) / 2}" pos="${REST + x} 0 ${(TABLE - R - 0.024) / 2}" material="graphite"/>`).join('')}
-      ${[-1, 1].map((s) => `<geom class="ghost" type="cylinder" size=".013 .045" pos="${REST + 0.03} ${s * 0.1} ${TABLE - 0.02}" material="iron"/>`).join('')}
-      ${[1, 2, 3, 4].map((i) => `<geom class="ghost" type="box" size=".002 .091 .0125" pos="${REST - i * 0.1} 0 ${TABLE - R - 0.012}" material="graphite"/>`).join('')}
-      <body name="cup" pos="${REST} 0 ${TABLE}">
-        <joint name="cup" type="slide" axis="1 0 0" range="${-LONGEST - 0.05} 0" stiffness="${K}" solreflimit=".006 1"/>
-        <geom type="box" size=".008 .05 .035" pos="${-R - 0.008} 0 0" mass=".06" material="player"/>
-        <geom class="ghost" type="box" size=".03 .006 .012" pos="${-R + 0.02} -.056 0" mass=".01" material="player"/>
-        <geom class="ghost" type="box" size=".03 .006 .012" pos="${-R + 0.02} .056 0" mass=".01" material="player"/>
+      <geom type="capsule" size=".02" fromto="-.5 0.06 ${BEAM} .5 0.06 ${BEAM}" material="graphite"/>
+      ${[-0.5, 0.5].map((x) => `<geom type="capsule" size=".018" fromto="${x} .06 ${BEAM} ${x} .06 .02" material="steel"/><geom type="box" size=".05 .2 .012" pos="${x} .06 .012" material="graphite"/>`).join('')}
+      <geom type="box" size=".034 .006 ${(DEEPEST + 0.08) / 2}" pos="-.27 .02 ${ZERO - DEEPEST / 2}" material="shell"/>
+      ${Array.from({ length: 10 }, (_, i) => `<geom type="box" size="${i % 2 ? 0.009 : 0.018} .002 .0018" pos="${i % 2 ? -0.254 : -0.262} .012 ${(ZERO - i * 0.05).toFixed(3)}" material="graphite"/>`).join('')}
+      <body name="robot" pos="0 0 ${ZERO}">
+        <joint name="robot" type="slide" axis="0 0 -1" stiffness="100"/>
+        <inertial pos="0 0 0" mass="2" diaginertia=".01 .01 .01"/>
+        <geom type="box" size=".07 .05 .052" pos="0 0 .05" material="shell"/>
+        <geom type="box" size=".074 .054 .006" material="graphite"/>
+        <geom type="box" size=".06 .045 .035" pos="0 0 -.042" material="sky"/>
+        <geom type="capsule" size=".013" fromto="-.03 0 -.08 -.03 0 -.115" material="graphite"/>
+        <geom type="capsule" size=".013" fromto=".03 0 -.08 .03 0 -.115" material="graphite"/>
+        <geom type="box" size=".062 .012 .008" pos="0 0 ${BEAM - SPRING - ZERO}" material="graphite"/>
       </body>
-      <body name="ball" pos="${REST} 0 ${TABLE}"><freejoint/><geom type="sphere" size="${R}" mass=".5" material="steel" friction=".001" solref=".01 1"/></body>
-      <body name="robot" mocap="true" pos="${SHOTS[0].at} 0 ${RIM}">
-        ${[0, 45, 90, 135, 180, 225, 270, 315].map(wall).join('')}
-        <geom type="cylinder" size=".13 .006" pos="0 0 -.125" material="mint" friction="1" priority="1" solref=".03 2"/>
-        <geom class="ghost" type="box" size=".08 .06 .05" pos="0 0 -.185" material="shell"/>
-        <geom class="ghost" type="cylinder" size=".05 .016" pos="0 0 -.25" material="graphite"/>
+      <body name="shelf" mocap="true" pos="0 .03 ${ZERO - 0.14}"><geom type="box" size=".09 .07 .01" material="wood"/></body>
+      <body name="ring" mocap="true" pos="0 0 ${ZERO - 0.06}">${RING.join('')}
+        <geom type="capsule" size=".007" fromto=".15 0 0 .24 0 0" material="player"/>
+        <geom type="capsule" size=".005" fromto="-.15 0 0 -.235 0 0" material="player"/>
       </body>
-    </worldbody>
-    <actuator><position name="hand" joint="cup" kp="6000" dampratio="1.2"/></actuator>`),
-  start({ sim, controls, viz, hud, tell, sfx }) {
-    const cup = sim.joint('cup'), hand = sim.actuator('hand'), cupBody = sim.body('cup'), ball = sim.body('ball'), robot = sim.body('robot');
-    const { cup: knob, fire } = controls;
-    const face = viz.face(robot, v(0, -0.062, -0.185), 0.066);
-    const bucket = viz.zone('disc', v(0.12, 0, 0.055), v(SHOTS[0].at, 0, RIM - 0.062));
-    const springs = [-1, 1].map((s) => [viz.spring('steel', { radius: 0.014, turns: 12 }), viz.spring('steel', { radius: 0.014, turns: 12 }), s] as const);
-    const force = viz.arrow('force', { scale: SCALE, unit: 'N', width: 0.014 });
-    const stretch = viz.line('signal');
-    const trail = viz.trail('velocity', { every: 0.03, beads: 40, size: 0.01 });
-    const gauge = hud.gauge({ label: 'Spring force', unit: 'N', min: 0, max: 80, color: 'force' });
-    const kg = hud.gauge({ label: 'Stretch', unit: 'm', min: 0, max: LONGEST, digits: 2, color: 'signal' });
-    const a = v(0, 0, 0), b = v(0, 0, 0), f = v(0, 0, 0), seat = v(0, 0, 0), magnet = v(0, 0, 0), stand = v(SHOTS[0].at, 0, RIM);
-    const kp = 6000, gain = 10 * hand.id;
-    const pulls = [0, 0, 0, 0]; // m, the stretch that hit the bucket
-    let shot = 0, t = 0, rested = 0, pulled = 0;
-    let phase: 'pull' | 'fly' = 'pull';
+    </worldbody>`),
+  start({ sim, controls, viz, hud, rng, tell, fail, sfx }) {
+    const load = sim.joint('robot'), robot = sim.body('robot'), ring = sim.body('ring'), shelf = sim.body('shelf');
+    const { ring: knob, drop } = controls, dof = sim.model.jnt_dofadr[load.id];
+    const face = viz.face(robot, v(0, -0.052, 0.055), 0.055);
+    const zone = viz.zone('disc', v(0.135, 0, NEAR), v(0, 0, ZERO - 0.06));
+    // One pair of coils for every stiffness: the stiffer, the thicker.
+    const coils = [50, 100, 200].map((k) => ({ k, pair: [-1, 1].map((side) => ({ side, coil: viz.spring('steel', { radius: 0.012 + k * 0.00007, turns: 13 - k / 40 }) })) }));
+    const pull = viz.arrow('force', { scale: 0.0035, unit: 'N' });
+    const weight = viz.label('', 'force'), each = [viz.label(''), viz.label('')], chosen = viz.label('', 'signal');
+    const gauge = hud.gauge({ label: 'Spring force', unit: 'N', min: 0, max: 100, color: 'force' });
+    const missed = hud.gauge({ label: 'Misses', min: 0, max: MISSES, digits: 0, color: 'danger' });
+    const a = v(0, 0, 0), b = v(0, 0, 0), f = v(0, 0, 0), ringAt = v(0, 0, ZERO - 0.06), shelfAt = v(0, 0.03, ZERO - 0.14);
+    const set = [0, 0, 0, 0]; // m, where the ring was in every round that was won
+    let hung = ROUNDS[0] as (typeof ROUNDS)[number]; // the springs that hang there: they change after the round is won
+    let round = 0, misses = 0, newtons = 0, answer = 0, t = 0, rest = 0, aim = 0;
+    let phase: 'aim' | 'fall' | 'after' | 'lift' = 'aim';
 
-    /** The hand holds the cup, or lets the spring have it. */
-    const grip = (on: boolean) => {
-      const { actuator_gainprm: g, actuator_biasprm: bias } = sim.model;
-      g[gain] = on ? kp : 0;
-      bias[gain + 1] = on ? -kp : 0;
-      bias[gain + 2] = on ? -120 : 0;
-    };
-    const load = () => {
-      phase = 'pull';
-      t = 0;
-      sim.model.jnt_stiffness[cup.id] = K * SHOTS[shot].springs;
-      cup.pos = cup.vel = 0;
-      hand.ctrl = 0;
-      grip(true);
-      ball.place(seat);
+    /** A new load for this round. The spring and the weight change; the weight is what the player reads. */
+    const deal = () => {
+      hung = ROUNDS[round];
+      const { springs, k, cm: [from, to] } = hung, last = answer;
+      do answer = from + rng.int(to - from + 1); while (Math.abs(answer - last) < APART || (answer * k * springs) % 100 !== 0);
+      newtons = (answer * k * springs) / 100;
+      const mass = newtons / G;
+      sim.model.body_mass[robot.id] = mass;
+      sim.model.jnt_stiffness[load.id] = k * springs;
+      sim.model.dof_damping[dof] = 0.9 * Math.sqrt(k * springs * mass); // it swings past once or twice, then hangs still
+      weight.text = `${newtons} N`;
+      each[0].text = each[1].text = inCm(k);
+      phase = 'aim';
       face.mood = 'calm';
+      t = 0;
     };
-    seat.x = REST;
-    seat.z = TABLE + 0.001;
-    load();
+    deal();
 
     return {
-      shot: () => shot,
-      ready: () => phase === 'pull' && t > 0.3,
-      stretch: () => -cup.pos,
+      round: () => round,
+      ready: () => phase === 'aim' && t > 0.3,
+      /** What the labels say, for the solution: newtons, and newtons per centimetre of one spring. */
+      load: () => newtons,
       step(dt) {
         t += dt;
-        if (shot === SHOTS.length) return;
-        const { springs: n, at } = SHOTS[shot];
-        stand.x += Math.max(-0.9 * dt, Math.min(0.9 * dt, at - stand.x));
-        robot.place(stand);
-        bucket.pos.x = stand.x;
-        const goal = knob.value.x - REST;
-        fire.enabled = phase === 'pull' && t > 0.3 && stand.x === at && Math.abs(goal - cup.pos) < 0.02;
-        if (phase === 'pull') {
-          hand.ctrl += Math.max(-0.7 * dt, Math.min(0.7 * dt, goal - hand.ctrl));
-          // A weak magnet keeps the ball in the cup until the cup is let go.
-          magnet.x = -4;
-          ball.push(magnet);
-          magnet.x = 4;
-          cupBody.push(magnet);
-          if (!fire.value) return;
-          phase = 'fly';
-          t = rested = 0;
-          pulled = -cup.pos;
-          grip(false);
-          trail.clear();
-          sfx('whoosh');
-          return;
-        }
-        const { pos } = ball;
-        if (pos.x > REST + 0.02) trail.add(pos, dt);
-        rested = bucket.contains(pos) ? rested + dt : 0;
-        if (rested > 0.25) {
-          viz.pop('In!', stand, 'goal');
-          sfx('ding');
-          face.mood = 'happy';
-          pulls[shot] = pulled;
-          if (++shot === SHOTS.length) return;
-          if (SHOTS[shot].springs > n) tell('A second spring beside the first: double force at the same stretch.');
-          return load();
-        }
-        if (t > 0.3 && pos.z < R + 0.02 && t < 5) {
-          const short = pos.x < at;
-          viz.pop(short ? 'Too short' : 'Too far', pos, 'danger');
+        const over = round === ROUNDS.length;
+        knob.enabled = phase === 'aim' && !over;
+        if (phase === 'aim') ringAt.z = knob.value.z;
+        ring.place(ringAt);
+        zone.pos.z = ringAt.z;
+        shelfAt.y += Math.max(-1.2 * dt, Math.min(1.2 * dt, (phase === 'aim' || phase === 'lift' ? 0.03 : 0.3) - shelfAt.y));
+        shelf.place(shelfAt);
+        drop.enabled = phase === 'aim' && t > 0.3 && !over;
+        if (over) return;
+        if (phase === 'aim') {
+          load.pos = load.vel = 0;
+          if (!drop.value || t <= 0.3) return;
+          phase = 'fall';
+          aim = ZERO - ringAt.z;
+          t = rest = 0;
+          sfx('whoosh', 0.5);
+        } else if (phase === 'fall') {
+          rest = Math.abs(load.vel) < 0.012 ? rest + dt : 0;
+          if (rest < 0.3 && t < 5) return;
+          phase = 'after';
+          t = 0;
+          if (Math.abs(load.pos - aim) < NEAR) {
+            viz.pop('Right there!', ringAt, 'goal');
+            sfx('ding');
+            face.mood = 'happy';
+            set[round] = aim;
+            round++;
+            return;
+          }
+          misses++;
           sfx('thud', 0.6);
           face.mood = 'worried';
-          t = 5;
+          const high = load.pos < aim;
+          viz.pop(high ? 'Stopped above' : 'Sank past it', ringAt, 'danger');
+          if (misses === MISSES) return fail('Third miss. Work out the stretch first: weight divided by stiffness.');
+          tell(`${high ? 'It stopped above the ring.' : 'It sank past the ring.'} ${hung.why}`);
+        } else if (phase === 'after') {
+          if (t > 1.3 && misses < MISSES) phase = 'lift';
+        } else {
+          load.vel = 0;
+          load.pos = Math.max(0, load.pos - 0.9 * dt);
+          if (load.pos === 0) deal();
         }
-        if (t > 5.7 || (t > 2.5 && t < 5)) load();
       },
-      progress: () => shot / SHOTS.length,
+      progress: () => round / ROUNDS.length,
       live(n) {
-        const { springs: count, at } = SHOTS[Math.min(shot, SHOTS.length - 1)];
-        n.k = K * count;
-        n.x = Math.max(0, -cup.pos);
-        n.F = n.k * n.x;
-        n.springs = count;
-        n.away = at - REST;
-        n.left = SHOTS.length - shot;
-        n.one = pulls[1];
-        n.two = pulls[2];
+        const { springs, k } = hung;
+        n.n = springs;
+        n.k = k;
+        n.x = Math.max(0, load.pos);
+        n.F = n.n * n.k * n.x;
+        n.weight = newtons;
+        n.left = ROUNDS.length - round;
+        n.set = set[ROUNDS.length - 1];
       },
       frame() {
-        const n = SHOTS[Math.min(shot, SHOTS.length - 1)].springs, x = cupBody.pos.x;
-        a.z = b.z = TABLE - 0.005;
-        for (const [one, two, side] of springs) {
-          a.x = REST + 0.03;
-          b.x = x - 0.045;
-          a.y = side * 0.1;
-          b.y = side * 0.062;
-          one.set(a, b);
-          two.visible = n > 1;
-          if (n < 2) continue;
-          a.z = b.z = TABLE + 0.03;
-          two.set(a, b);
-          a.z = b.z = TABLE - 0.005;
+        const { springs, k } = hung, z = robot.pos.z, top = z + BEAM - SPRING - ZERO;
+        for (const { k: own, pair } of coils) for (const { side, coil } of pair) {
+          coil.visible = own === k && (springs === 2 || side > 0);
+          if (!coil.visible) continue;
+          a.set(springs === 2 ? side * 0.045 : 0, 0.0, BEAM - 0.01);
+          b.set(a.x, 0, top);
+          coil.set(a, b);
         }
-        const newtons = -K * n * cup.pos;
-        f.x = newtons;
-        a.x = x;
-        a.y = 0;
-        a.z = TABLE + 0.13;
-        force.set(a, f);
-        gauge.set(newtons);
-        kg.set(-cup.pos);
-        a.x = REST;
-        b.x = x;
-        a.y = b.y = -0.16;
-        a.z = b.z = TABLE - 0.1;
-        stretch.visible = -cup.pos > 0.01;
-        if (stretch.visible) stretch.set(a, b);
+        for (const [i, label] of each.entries()) {
+          label.visible = springs === 2 || i === 1;
+          label.at(a.set(i ? 0.15 : -0.15, 0, BEAM - 0.1));
+        }
+        const force = Math.max(0, load.pos) * k * springs;
+        gauge.set(force);
+        missed.set(misses);
+        f.z = phase === 'aim' ? 0 : force;
+        pull.set(a.set(0.1, -0.03, z), f);
+        weight.at(a.set(-0.15, -0.03, z + 0.07));
+        chosen.number((ZERO - ringAt.z) * 100, 'cm').at(a.set(-0.36, 0, ringAt.z));
       },
     };
   },
   *solution(s) {
-    s.say('A small stretch, a small force: too short.');
-    yield s.set('cup', [REST - 0.1, 0, 0], 0.8);
+    s.say('One spring, 1 N/cm: as many centimetres as newtons.');
+    const ring = (cm: number, seconds = 1.2) => s.set('ring', [0.24, 0, ZERO - cm / 100], seconds);
+    yield ring(s.run.load());
     yield s.wait(0.4);
-    yield s.tap('fire');
-    yield s.wait(0.6);
+    yield s.tap('drop');
+    yield s.until(() => s.run.round() === 1);
     yield s.until(() => s.run.ready());
-    for (const [back, text] of [
-      [0.16, 'Stretch the spring further.'],
-      [0.33, 'Twice as far away: twice the stretch.'],
-      [0.24, 'Two springs pull twice as hard, so stretch them less.'],
-      [0.175, 'Closer: less stretch, less force.'],
+    s.say('Two springs, and the ring as if there were one: a miss.');
+    yield ring(Math.min(42, s.run.load()));
+    yield s.wait(0.4);
+    yield s.tap('drop');
+    yield s.wait(1);
+    yield s.until(() => s.run.ready());
+    for (const [round, perCm, text] of [
+      [1, 2, 'Together 2 N for every centimetre: half as many centimetres.'],
+      [2, 0.5, 'A soft spring: 2 cm for every newton.'],
+      [3, 4, 'Two of 2 N/cm make 4 N/cm: a quarter of the newtons.'],
     ] as const) {
-      const before = s.run.shot();
+      yield s.until(() => s.run.round() === round && s.run.ready());
       s.say(text);
-      yield s.set('cup', [REST - back, 0, 0], 1.2);
-      yield s.wait(1);
-      yield s.tap('fire');
-      yield s.until(() => s.run.shot() > before);
+      yield ring(s.run.load() / perCm);
+      yield s.wait(0.4);
+      yield s.tap('drop');
+      yield s.until(() => s.run.round() > round);
     }
   },
 });
