@@ -105,7 +105,7 @@ export default defineLesson({
     {
       say: 'Roll it yourself. The {x:way} is the rim, 2π times the {r:radius}, as often as the gear {n:turns}.',
       alt: 'A gear on a toothed bar with a ruler below. A yellow knob rolls the gear. The dark line of the way grows with the turns.',
-      drag: { n: { label: 'Turns', min: 0, max: 1, value: 0.1, step: 0.05, digits: 2, at: ({ n }) => [-4.1 + n * 0.5 * M, -0.6 + radius(20) * M] } },
+      drag: { n: { label: 'Turns', min: 0, max: 1, value: 0.1, step: 0.05, at: ({ n }) => [-4.1 + n * 0.5 * M, -0.6 + radius(20) * M] } },
       numbers: ({ n }) => ({ r: radius(20), x: TAU * radius(20) * n }),
       formula: 'x = 2 pi * r * n',
       twice: 'Twice the {n:turns}, or twice the {r:radius}: twice the {x:way}.',
@@ -154,7 +154,7 @@ export default defineLesson({
 
   live: {
     formula: 'x = 2 pi * r * n',
-    say: ({ ball, left }) => (left > 0 ? `The ball will drop at {x:${num(100 * ball)} cm}.` : 'All six balls are in the basket.'),
+    say: ({ ball, left }) => (left > 0 ? `The ball will drop at {x:${num(100 * ball)} cm}.` : 'Four balls in a row.'),
   },
-  won: ({ last, C }) => `The last ball fell ${num(100 * Math.abs(last))} cm from the middle. That is ${num(Math.abs(last) / C, 2)} {n:turns} of the small gear, and only ${num(Math.abs(last) / C / 2, 2)} of the big one, with twice the rim.`,
+  won: ({ last, C }) => `The last ball fell ${num(100 * Math.abs(last))} cm from the middle, and your gear had a rim of ${num(100 * C)} cm. The rim fits in ${num(Math.abs(last) / C, 2)} times, so that many {n:turns} brought you there.`,
 });

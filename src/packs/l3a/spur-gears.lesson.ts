@@ -146,10 +146,10 @@ export default defineLesson({
 
   live: {
     formula: 'T_arm = T_motor * N_arm / N_motor',
-    say: ({ kg, need, time }) => (kg ? `${num(kg, 1)} kg: more than {T_arm:${num(need)} N·m}, within ${num(time, 1)} s.` : 'All three bells have rung.'),
+    say: ({ kg, need, time, won }) => (won ? 'Three bells in a row.' : `${num(kg, 1)} kg: more than {T_arm:${num(need)} N·m}, within ${num(time, 1)} s.`),
   },
-  won: ({ light, heavy }) => {
-    const strong = (TEETH - heavy) / heavy, quick = (strong * light) / (TEETH - light);
-    return `The 6 kg got a ${heavy}-tooth gear: ${num(strong, 1)} times the {T_arm:torque} of the motor. The ½ kg got ${light} teeth, for an arm ${num(quick, 1)} times as {velocity:fast} as that.`;
+  won: ({ lastKg, lastTeeth }) => {
+    const strong = (TEETH - lastTeeth) / lastTeeth;
+    return `The last one weighed ${num(lastKg, 1)} kg. ${lastTeeth} : ${TEETH - lastTeeth} teeth gave the arm ${num(strong, 1)} times the {T_arm:torque} of the motor${strong > 1.05 ? ` and divided its {velocity:speed} by the same number: enough of both` : ' and all of its {velocity:speed}: a light load needs no more'}.`;
   },
 });
