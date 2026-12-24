@@ -10,11 +10,10 @@ const PANES = [
   { from: 0, to: HALF, text: 'Now the upper half is dusty.' },
 ] as const;
 const ROWS = [-0.055, -0.033, -0.011, 0.011, 0.033, 0.055]; // rows of hairs on the pad
-const STRONG = 5.6; // N along the hairs per row, on clean glass
+const STRONG = 4.6; // N along the hairs per row, on clean glass
 const DUSTY = 0.1; // share of that on dust
-const SLIDING = 0.8; // share of it while the hairs slide: a clean pad catches the glass again after a jerk
 const PEEL = 0.8, REST = 0.6; // N away from the glass for every N along the hairs, and without any
-const STIFF = 2200, STIFF_AWAY = 1500, DAMP = 12; // N/m and N s/m per row
+const STIFF = 2200, STIFF_AWAY = 1500, DAMP = 18; // N/m and N s/m per row
 const KNOB = -0.1; // the yellow knob is on the arm, left of the pad
 
 export default defineChallenge({
@@ -99,8 +98,8 @@ export default defineChallenge({
           row.anchor = leaving ? h : Math.min(row.anchor, h);
           row.along = Math.max(0, STIFF * (h - row.anchor) + (h > row.anchor ? DAMP * speed : 0));
           if (row.along > limit) {
-            row.anchor = h - (SLIDING * limit) / STIFF;
-            row.along = SLIDING * limit;
+            row.anchor = h - (0.4 * limit) / STIFF;
+            row.along = 0.4 * limit;
             slipped = true;
           }
           row.away = Math.max(0, STIFF_AWAY * gap);
