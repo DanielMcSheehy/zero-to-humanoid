@@ -133,7 +133,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pinball kickers, valves and locks live from this snap. In the game the rod is a gate for balls: watch when it jumps.',
+      say: 'Pinball kickers and valves live from this snap. In the game you build locks: the longer the bolt, the wider the gap at the start.',
       alt: 'A pinball rolls down a slope. As it touches the kicker, a coil lights up, a rod snaps up and the ball flies away.',
       seconds: 5,
       still: 2.35,
@@ -160,7 +160,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'F = C / g^2',
-    say: ({ on }) => (on ? '{electric:On}: watch the gap close.' : '{electric:Off}: switched on here, it would pull this hard.'),
+    say: ({ testing }) => (testing ? 'The test of this coil. How far does it beat the spring?' : 'Watch the {g:gap} close and the {F:pull} grow.'),
   },
-  won: ({ pulses, longest }) => `Closing the {g:gap} from 8.7 to 3.7 cm lifts the {F:pull} from 2.5 to 14 N: a snap. Your ${num(pulses)} pulses, the longest ${num(longest, 2)} s, let 7 balls through.`,
+  won: ({ longest, pull: start, against }) => `Your longest gap was {g:${num(longest * 100, 1)} cm}. Even there the coil pulled {F:${num(start, 1)} N} against a spring of {F:${num(against, 1)} N}. Once the bolt moved, the pull grew and it snapped in.`,
 });

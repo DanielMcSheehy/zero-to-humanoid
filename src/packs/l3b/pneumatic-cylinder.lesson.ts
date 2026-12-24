@@ -131,7 +131,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'p * h = N',
-    say: () => '{p:Pressure}: the gauge plus 1 bar of air around us.',
+    say: ({ adds }) => `This robot will add {p:${num(adds / BAR)} bar}.`,
   },
-  won: ({ need, had }) => `Both robots needed {p:${num(need, 1)} bar} more than the air around us. You pressed the lift against the stop with {p:${num(had, 1)} bar}, so there was nothing left to squeeze.`,
+  won: ({ best_from, best_line, best_p }) => `The longest way down: from {h:${num(best_from * 100, 1)} cm} at {p:2 bar} to {h:${num(best_line * 100, 1)} cm} at {p:${num(best_p / BAR, 1)} bar}. Both make ${num(best_from * 200)} bar·cm, because no air got out.`,
 });
