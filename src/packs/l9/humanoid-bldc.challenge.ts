@@ -75,7 +75,7 @@ export default defineChallenge({
           sfx('thud');
           fail('It hit its head. Duck before the roof, and stay low until the end of it.');
         } else if (robot.fallen) { over = true; fail('It fell.'); }
-        if (cleared < ROOFS.length && robot.com.x > ROOFS[cleared].to + 0.25) {
+        if (cleared < ROOFS.length && robot.com.x > ROOFS[cleared].to + 0.12) {
           cleared++;
           sfx('ding');
           if (cleared === 1) {
