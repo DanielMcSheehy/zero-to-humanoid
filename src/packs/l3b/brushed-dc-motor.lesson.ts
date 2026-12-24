@@ -144,7 +144,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Toys, pumps and small robots drive like this. In the game you are the {I:ring} first: flip in time. Then give each crate its {F:push}.',
+      say: 'Toys, pumps and small robots drive like this: just add a battery. In the game you are the {I:ring} first, then the ring takes over.',
       alt: 'A small rover drives. A round window shows its motor: a coil turns between two magnets while a split ring flips the current.',
       seconds: 6,
       still: 1.2,
@@ -166,7 +166,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'F = k * I',
-    say: ({ reach, ring }) => (ring ? 'Every volt gives {F:0.2 N} of push.' : `The {F:push} sits ${num(100 * reach)} cm beside the shaft.`),
+    say: ({ reach, ring }) => (ring ? 'The ring flips the {I:current} for you.' : `The {F:push} sits ${num(100 * reach)} cm beside the shaft.`),
   },
-  won: ({ volts, need, flips }) => `Your ${num(flips)} flips did the work of the split ring. The last crate needed {F:${num(need, 1)} N}: ${num(volts, 1)} V sent {I:${num(volts / OHM, 2)} A}, and pushed every wire with {F:${num((PUSH * volts) / OHM, 2)} N}.`,
+  won: ({ one, volts, I, F, flips }) => `One crate hung still at ${num(one, 1)} V, two at ${num(volts, 1)} V: {I:${num(I, 2)} A}, so {F:${num(F, 1)} N} on every wire. Before the ring, your ${num(flips)} flips did its work.`,
 });

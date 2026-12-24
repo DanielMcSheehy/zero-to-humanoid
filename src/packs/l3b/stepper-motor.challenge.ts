@@ -3,39 +3,34 @@ import { bench, defineChallenge, v } from '@kit';
 import { TURN, around, lightCoil } from './l3b-electric-parts.ts';
 
 const STEP = TURN / 8; // radians: this simple motor has 8 coils, one is on at a time
-const LONG = 0.02, PULLEY = LONG / STEP; // metres: one step moves the belt 20 mm
-const TORQUE = 0.4; // N m that holds the rotor on its coil
+const PULLEY = 0.028; // metres: one step moves the belt 22 mm
+const TORQUE = .4; // N m that holds the rotor on its coil
 const MX = -0.6, MZ = 0.42; // the motor
 const HOME = -0.26, RAIL = MZ + PULLEY; // the trolley
-const BLOCKS = [4, 5]; // kg, one more for each round
-/**
- * What the trolley carries, the slowest speed that is in time, and the seconds it may take. The rotor keeps up with
- * 27, 19 and 11 steps/s, so no speed is right for two rounds.
- */
-const LOADS = [
-  { kg: 0, slowest: 20, seconds: [1.2, 1.4, 1.5, 1.6] },
-  { kg: BLOCKS[0], slowest: 14, seconds: [1, 1.5, 2, 2.5] },
-  { kg: BLOCKS[0] + BLOCKS[1], slowest: 8, seconds: [1.5, 2, 2.5, 3] },
-] as const;
-const PAUSE = 0.6; // seconds to stand still before the ball drops
+const CUPS = [12, 23, 34] as const; // in steps from home
+const LOADS = [0, 0, 1, 1, 0, 1] as const; // is the block on top, for each ball
+/** Steps/s that a cup asks for, without and with the block. The rotor keeps up with 27 and 15, so no speed is right for both. */
+const BRISK = [17, 8] as const;
+const REST = 0.5, DROP = 0.6; // seconds to stand still before a ball drops, and until it lies in the cup
+const BLOCK_KG = 6, HOVER = 0.13; // the block, and how high the crane holds it above its place
+const SPARE = 9; // balls in the scene, used in turn
 const BALL = 0.017;
+const cupX = (cup: number) => HOME + CUPS[cup] * STEP * PULLEY;
 
 export default defineChallenge({
   hook: 'This motor counts its steps. Nobody checks if it really made them.',
-  goal: 'One step is 20 mm. Set steps and speed for each cup: exact, and in time.',
+  goal: 'Fill six cups before their light runs out. The block changes the right speed.',
   why: '3D printers count steps and never look. Push them too fast and every layer after it is shifted.',
   hints: [
-    'One step moves the trolley 20 mm. So how many steps are 200 mm?',
-    'Too fast and the rotor misses steps. The slowest speed that is in time is the safest.',
-    '20 steps in 2 seconds are 10 steps a second.',
+    'Too fast and the rotor misses steps. The count goes on, the trolley does not.',
+    'Light, the trolley can hurry. The block makes it slow to follow.',
+    'About 20 steps a second without the block, about 11 with it.',
   ],
   simplified: 'It makes 8 steps per turn, a real one 200. The pull between coil and rotor is a formula.',
   camera: { from: [0, -2.05, 0.85], look: [-0.03, 0, 0.3] },
   mat: { size: [1.7, 0.9] },
   controls: {
-    steps: { type: 'slider', label: 'Steps', min: 0, max: 40, value: 5, step: 1, keys: ['ArrowLeft', 'ArrowRight'] },
-    rate: { type: 'slider', label: 'Speed', min: 4, max: 36, value: 36, step: 1, unit: 'steps/s', keys: ['ArrowDown', 'ArrowUp'] },
-    go: { type: 'tap', label: 'Go', key: 'Space' },
+    rate: { type: 'slider', label: 'Speed', min: 4, max: 32, value: 30, step: 1, unit: 'steps/s', keys: ['ArrowLeft', 'ArrowRight'] },
   },
   mjcf: bench(`
     <default><default class="ghost"><geom contype="0" conaffinity="0"/></default></default>
@@ -60,82 +55,78 @@ export default defineChallenge({
         <geom class="ghost" type="box" size=".05 .03 .012" pos="0 0 -.022" mass=".02" material="graphite"/>
         <geom class="ghost" type="cylinder" size=".022 .024" pos="0 0 -.056" mass=".02" material="glass"/>
       </body>
-      <geom class="ghost" type="capsule" size=".007" fromto="${HOME} .09 .01 ${HOME} .09 ${RAIL + 0.2}" material="steel"/>
-      <geom class="ghost" type="capsule" size=".007" fromto="${HOME} .09 ${RAIL + 0.2} ${HOME} -.035 ${RAIL + 0.2}" material="steel"/>
-      ${BLOCKS.map((kg, i) => `<body name="block_${i}" pos="${HOME} -.035 ${RAIL + 0.15 + 0.08 * i}">
-        <joint name="block_${i}" type="slide" axis="1 0 0"/><joint name="drop_${i}" type="slide" axis="0 0 1" range="-.035 .01" damping="20"/>
-        <geom class="ghost" type="box" size=".055 .035 .035" mass="${kg}" material="${i ? 'stone' : 'iron'}"/>
-      </body>`).join('')}
-      <body name="cup" mocap="true" pos="${HOME + 0.3} -.035 0">
+      <body name="block" pos="${HOME} -.035 ${RAIL + 0.15}">
+        <joint name="block" type="slide" axis="1 0 0"/><joint name="drop" type="slide" axis="0 0 1" range="-.035 .2" damping="20"/>
+        <geom class="ghost" type="box" size=".055 .035 .035" mass="${BLOCK_KG}" material="iron"/>
+      </body>
+      ${CUPS.map((_, i) => `<body pos="${cupX(i)} -.035 0">
         <geom type="cylinder" size=".05 .006" pos="0 0 .006" material="wood"/>
         ${around(10, (k, a) => `<geom type="box" size=".003 .0155 .04" pos="${0.045 * Math.cos(a)} ${0.045 * Math.sin(a)} .046" euler="0 0 ${36 * k}" material="wood"/>`)}
-      </body>
-      ${LOADS.map((_, i) => `<body name="ball_${i}" pos="${HOME - 0.1 + 0.04 * i} .25 ${BALL}"><joint type="free" damping=".0006"/>
-        <geom type="sphere" size="${BALL}" mass=".02" friction=".6" condim="6" material="steel"/></body>`).join('')}
+      </body>`).join('')}
+      ${around(SPARE, (i) => `<body name="ball_${i}" pos="${HOME - 0.1 + 0.04 * (i % 3)} ${0.21 + 0.04 * Math.floor(i / 3)} ${BALL}"><joint type="free" damping=".0006"/>
+        <geom type="sphere" size="${BALL}" mass=".02" friction=".6" condim="6" material="steel"/></body>`)}
     </worldbody>
     <equality>
       <joint joint1="trolley" joint2="rotor" polycoef="0 ${PULLEY} 0 0 0" solref=".004 1"/>
-      ${BLOCKS.map((_, i) => `<joint name="loaded_${i}" joint1="block_${i}" joint2="trolley" polycoef="0 1 0 0 0" solref=".004 1" active="false"/>
-      <joint name="hang_${i}" joint1="drop_${i}" polycoef="0 0 0 0 0" solref=".01 1"/>`).join('')}
+      <joint name="loaded" joint1="block" joint2="trolley" polycoef="0 1 0 0 0" solref=".004 1" active="false"/>
+      <joint name="hang" joint1="drop" polycoef="${HOVER} 0 0 0 0" solref=".01 1"/>
     </equality>`),
-  start({ sim, controls, rng, viz, hud, tell, fail, sfx }) {
-    const rotor = sim.joint('rotor'), slide = sim.joint('trolley'), trolley = sim.body('trolley'), cup = sim.body('cup');
-    const blocks = BLOCKS.map((_, i) => ({ slide: sim.joint(`block_${i}`), hang: sim.equality(`hang_${i}`), loaded: sim.equality(`loaded_${i}`) }));
-    const balls = LOADS.map((_, i) => sim.body(`ball_${i}`));
-    const tasks = LOADS.map(({ kg, slowest, seconds }) => { const time = rng.pick(seconds); return { kg, time, steps: Math.round(slowest * time) }; });
+  start({ sim, controls, rng, viz, hud, tell, sfx }) {
+    const rotor = sim.joint('rotor'), slide = sim.joint('trolley'), trolley = sim.body('trolley');
+    const block = sim.body('block'), blockSlide = sim.joint('block'), loaded = sim.equality('loaded'), hang = sim.equality('hang');
+    const balls = Array.from({ length: SPARE }, (_, i) => sim.body(`ball_${i}`));
     const face = viz.face(trolley, v(0, -0.036, 0.038), 0.045);
-    const zone = viz.zone('disc', v(0.055, 0, 0.004), v(0, -0.035, 0.09));
+    const zone = viz.zone('disc', v(0.055, 0, 0.004), v(cupX(0), -0.035, 0.09));
     const target = viz.arrow('electric', { scale: 1 }), belt = [viz.line('signal', { width: 0.005 }), viz.line('signal', { width: 0.005 })];
-    const tag = viz.label('', 'electric').at(v(MX + 0.02, -0.2, 0.02)), way = viz.line('goal', { width: 0.006 });
-    const from = v(HOME, -0.16, 0.01), to = v(HOME, -0.16, 0.01), wanted = viz.label('', 'goal');
-    const clock = hud.gauge({ label: 'Time', unit: 's', min: 0, max: 4, digits: 1, color: 'signal' });
-    const plot = hud.plot({ label: 'Steps', min: 0, max: 40, seconds: 6, lines: [{ label: 'Count', color: 'electric' }, { label: 'Real', color: 'signal' }] });
+    const crane = viz.line('signal', { width: 0.005 }), tag = viz.label('Count 0, real 0', 'signal').at(v(MX + 0.02, -0.2, 0.02));
+    const clock = hud.gauge({ label: 'Light left', unit: 's', min: 0, max: 3, digits: 1, color: 'goal' });
+    const plot = hud.plot({ label: 'Steps', min: 0, max: 40, seconds: 7, lines: [{ label: 'Count', color: 'electric' }, { label: 'Real', color: 'signal' }] });
     const nozzle = new Vector3(), at = new Vector3(), dir = new Vector3(), hub = v(MX, -0.045, MZ);
-    let round = 0, state: 'ready' | 'run' | 'rest' | 'done' = 'ready', t = 0, time = 0, phase = 0;
-    let count = 0, real = 0, sent = 0, rate = 0, slipped = false, shownCount = -1, shownReal = -1;
+    let hits = 0, tries = 0, cup = -1, load = 0, state: 'wait' | 'run' | 'rest' | 'drop' = 'wait', t = 0, pause = 2.2, light = 0, allowed = 1, sad = 0;
+    let count = 0, rate = 0, phase = 0, slipped = false, real = 0, shownCount = 0, shownReal = 0;
+    const rates = [0, 0]; // the last speeds that worked, without and with the block
 
-    /** Sets up the cup and the load of this round, with the trolley back at its start. */
-    const prepare = () => {
-      const { steps, time: limit, kg } = tasks[round];
-      rotor.pos = rotor.vel = slide.pos = slide.vel = 0;
-      blocks.forEach((block, i) => {
-        block.slide.pos = block.slide.vel = 0;
-        block.hang.active = i >= round;
-        block.loaded.active = i < round;
-      });
-      count = phase = t = time = 0;
-      state = 'ready';
-      to.x = HOME + steps * LONG;
-      cup.place(at.set(to.x, -0.035, 0));
-      zone.pos.set(to.x, -0.035, 0.09);
-      wanted.text = `${steps * LONG * 1000} mm in ${limit} s`;
-      controls.steps.enabled = controls.rate.enabled = controls.go.enabled = true;
-      if (kg > 0) { sfx('thud'); tell(`Now with ${kg} kg on top. It follows more slowly.`); }
+    /** Picks the next cup, and lets the crane set the block down or take it away. */
+    const next = () => {
+      const old = cup, was = load;
+      while (cup === old) cup = rng.int(CUPS.length);
+      load = LOADS[Math.min(hits, LOADS.length - 1)];
+      if (load !== was) {
+        hang.active = load === 0;
+        loaded.active = load === 1;
+        sfx('thud');
+        tell(load ? 'The block is on. Now the trolley follows slowly.' : 'The block is off. Hurry again!');
+        pause = 2.2;
+      }
+      zone.pos.x = cupX(cup);
+      light = allowed = Math.abs(CUPS[cup] - count) / BRISK[load] + 0.05;
+      state = 'wait';
+      t = 0;
     };
-    prepare();
+    next();
     return {
-      ready: () => state === 'ready' && t > 0.5,
-      task: () => tasks[Math.min(round, tasks.length - 1)],
+      load: () => load,
+      progress: () => hits / LOADS.length,
       step(dt) {
         t += dt;
-        if (state === 'ready' && controls.go.value) {
-          state = 'run';
-          sent = controls.steps.value;
-          rate = controls.rate.value;
-          t = 0;
-          controls.steps.enabled = controls.rate.enabled = controls.go.enabled = false;
-          sfx('pop');
-        }
+        sad -= dt;
+        rate = 0;
+        if (state === 'wait' && t > pause) { state = 'run'; t = phase = 0; pause = 0.8; }
         if (state === 'run') {
-          // The program only counts what it sends.
+          // The program: so many steps to the cup. It only counts what it sends.
+          rate = controls.rate.value;
+          light -= dt;
           phase += rate * dt;
-          if (phase >= 1 && count < sent) { phase -= 1; count++; }
-          time = t;
-          if (count === sent) { state = 'rest'; t = 0; }
-        }
+          if (phase >= 1) { phase -= 1; count += Math.sign(CUPS[cup] - count); }
+          if (count === CUPS[cup]) { state = 'rest'; t = 0; }
+        } else if (state === 'rest' && t > REST) {
+          state = 'drop';
+          t = 0;
+          sfx('tap');
+        } else if (state === 'drop' && t > DROP) judge();
         // The lit coil pulls the magnet, hardest when it is a quarter turn away. Fast steps leave the current less time to rise.
         const error = count * STEP - rotor.pos;
-        rotor.push((TORQUE / (1 + ((state === 'run' ? rate : 0) / 60) ** 2)) * Math.sin(error));
+        rotor.push((TORQUE / (1 + (rate / 60) ** 2)) * Math.sin(error));
         real = Math.round(rotor.pos / STEP);
         if (!slipped && Math.abs(error) > 1.3 * Math.PI) {
           slipped = true;
@@ -143,69 +134,72 @@ export default defineChallenge({
           viz.pop('Missed!', hub, 'danger');
         }
         plot.push(count, real);
+        if (load === 0) { blockSlide.pos = slide.pos; blockSlide.vel = slide.vel; }
         // The ball rides in the trolley until it drops.
         nozzle.copy(trolley.pos).z -= 0.05;
-        if (round < balls.length && (state !== 'rest' || t < PAUSE)) balls[round].place(nozzle);
-        if (state === 'rest' && t > PAUSE + 0.6) judge();
-        else if (state === 'done' && t > 0.8 && round < tasks.length) {
-          viz.puff(trolley.pos, undefined, { count: 8 });
-          prepare();
-        }
+        if (state !== 'drop') balls[tries % SPARE].place(nozzle);
       },
-      progress: () => round / tasks.length,
       live(n) {
         n.N = count;
-        n.s = LONG;
+        n.s = STEP * PULLEY;
         n.x = n.N * n.s;
         n.lost = slipped ? Math.abs(count - real) : 0;
-        n.rate = rate;
-        n.sent = sent;
-        n.kg = tasks[Math.min(round, tasks.length - 1)].kg;
+        n.first = rates[0];
+        n.heavy = rates[1];
       },
       frame() {
         if (count !== shownCount || real !== shownReal) {
           shownCount = count; shownReal = real;
           tag.text = `Count ${count}, real ${real}`;
         }
-        for (let i = 0; i < 8; i++) lightCoil(viz, `coil_${i}`, i === count % 8 ? 1 : 0);
+        for (let i = 0; i < 8; i++) lightCoil(viz, `coil_${i}`, i === ((count % 8) + 8) % 8 ? 1 : 0);
         target.set(hub, dir.set(0.1 * Math.sin(count * STEP), 0, 0.1 * Math.cos(count * STEP)));
         for (let i = 0; i < 2; i++) {
           const z = MZ + (i === 0 ? PULLEY : -PULLEY);
           at.set(MX, -0.035, z); dir.set(0.68, -0.035, z);
           belt[i].set(at, dir);
         }
-        way.set(from, to);
-        wanted.at(at.lerpVectors(from, to, 0.5), 0.03);
-        clock.set(time);
-        zone.fill = state === 'done' ? 1 : 0;
-        face.mood = slipped ? 'dizzy' : state === 'done' ? 'happy' : 'calm';
+        crane.set(block.pos, dir.copy(block.pos).setZ(block.pos.z + 0.16));
+        crane.visible = load === 0;
+        zone.fill = Math.max(0, light / allowed);
+        clock.set(Math.max(0, light));
+        face.mood = slipped ? 'dizzy' : sad > 0 ? 'worried' : hits === LOADS.length ? 'happy' : 'calm';
       },
     };
 
-    /** After the drop: is the ball in the cup, and was it in time? */
+    /** The ball lies somewhere: in the cup, and in time? */
     function judge(): void {
-      const { steps, time: limit } = tasks[round], { x, z } = balls[round].pos, inside = Math.abs(x - to.x) < 0.045 && z < 0.09;
-      if (slipped) return fail(`Too fast for this load: the count says ${count} steps, the trolley made ${real}.`);
-      if (!inside) return fail(`${sent} steps of 20 mm are ${sent * 20} mm. The cup stood at ${steps * 20} mm.`);
-      if (time > limit + 0.05) return fail(`Too late: ${sent} steps at ${rate} a second take ${time.toFixed(1)} s, not ${limit} s.`);
-      state = 'done';
-      t = 0;
-      round++;
-      viz.pop('Exact!', trolley.pos, 'goal');
-      sfx('ding');
+      const { x, z } = balls[tries % SPARE].pos;
+      if (Math.abs(x - cupX(cup)) < 0.045 && z < 0.12 && light > 0) {
+        rates[load] = controls.rate.value;
+        hits++;
+        viz.pop(`${hits} of ${LOADS.length}`, trolley.pos, 'goal');
+        sfx('ding');
+      } else {
+        hits = Math.max(0, hits - 1);
+        sad = 1.5;
+        sfx('fail', 0.5);
+        tell(slipped ? `Too fast: the rotor missed ${Math.abs(count - real)} steps. Counting afresh.` : 'Too slow: the light of the cup went out.');
+        // Somebody measures where the trolley really is.
+        count = real;
+        slipped = false;
+      }
+      tries++;
+      if (hits < LOADS.length) next();
+      else { state = 'wait'; pause = Infinity; }
     }
   },
   *solution(s) {
-    for (const text of ['Way ÷ 20 mm gives the steps', 'Heavier: the slowest speed that is in time', 'Heavier still, and slower']) {
-      yield s.until(() => s.run.ready());
-      const { steps, time } = s.run.task(), rate = Math.ceil(steps / time);
-      s.say(`${text}. ${steps} steps in ${time} s: ${rate} a second.`);
-      yield s.set('steps', steps, 0.8);
-      yield s.set('rate', rate, 0.8);
-      yield s.wait(0.4);
-      yield s.tap('go');
-      yield s.until(() => !s.run.ready());
+    s.say('Light, it can hurry. But the rotor must keep up with the coils.');
+    let load = -1;
+    while (s.run.progress() < 1) {
+      if (s.run.load() !== load) {
+        load = s.run.load();
+        if (load === 1) s.say('The block is slow to follow, so the coils must wait for it.');
+        yield s.wait(0.4);
+        yield s.set('rate', load ? 11 : 21, 0.6);
+      }
+      yield s.wait(0.1);
     }
-    yield s.until(() => s.run.progress() === 1);
   },
 });

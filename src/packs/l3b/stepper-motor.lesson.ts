@@ -2,7 +2,7 @@ import { clamp, cross, defineLesson, face, num, TAU, tick } from '@lesson';
 import type { P, Paint, Pen } from '@lesson';
 import { coilRing, magnet } from './learn-l3b-electric.ts';
 
-const EIGHTH = TAU / 8, STEP = 0.02; // the motor of the game: 8 coils, and a belt that moves 20 mm for each step
+const EIGHTH = TAU / 8, STEP = 0.022; // the motor of the game: 8 coils, and a belt that moves 22 mm for each step
 
 /** The motor: a magnet in a ring of eight coils, and only one coil is on. Both numbers count steps. */
 function stepper(p: Pen, x: number, y: number, r: number, count: number, real: number): void {
@@ -42,8 +42,8 @@ function run(steps: number, inertia: number, speed: number): { count: number; re
   return all;
 }
 const FAR = 24, SLOW = 5; // steps to the cup, and how much slower the picture runs
-const LIGHT = 0.0012, HEAVY = 0.0039; // kg·m², the trolley alone, and with a block of 4 kg
-const RUSHED = run(FAR, LIGHT, 28), FAST = run(FAR, HEAVY, 24), STEADY = run(FAR, HEAVY, 14);
+const LIGHT = 0.0012, HEAVY = 0.0061; // kg·m², the trolley alone, and with the block of the game
+const RUSHED = run(FAR, LIGHT, 28), FAST = run(FAR, HEAVY, 22), STEADY = run(FAR, HEAVY, 12);
 const during = (all: typeof RUSHED, t: number, slow = SLOW) => all[Math.round(clamp((t / slow) * 100, 0, all.length - 1))];
 
 function belt(p: Pen, x0: number, x1: number, y: number): void {
@@ -72,7 +72,7 @@ export default defineLesson({
     },
     {
       say: 'A belt turns {N:steps} into {x:way}. So count to the cup! The motor needs no sensor to know where it is.',
-      alt: 'A stepper motor drives a trolley on a belt above a ruler. The player sets the number of steps, and the trolley stands as many times 20 millimetres away.',
+      alt: 'A stepper motor drives a trolley on a belt above a ruler. The player sets the number of steps, and the trolley stands as many times 22 millimetres away.',
       seconds: 4,
       still: 2,
       drag: { N: { label: 'Steps', min: 0, max: 20, value: 5, step: 1, at: ({ N }) => [-3.6 + 0.42 * N, 2.35] } },
@@ -92,7 +92,7 @@ export default defineLesson({
         if (N > 1) p.measure([at(0), -0.6], [at(N), -0.6], '', 'signal');
         p.disc(at(N), there ? Math.max(-2.2, -0.1 - 2.4 * Math.max(0, (t % 2) - 0.6) ** 2) : -0.1, 0.2, { fill: 'steel' });
         p.label(`${num(1000 * x)} mm`, at(N) - (N > 9 ? 0.6 : 0), -0.75, 'signal', N > 9 ? 'left' : 'right');
-        p.label('280 mm', cup, -3.2, 'goal', 'down');
+        p.label('308 mm', cup, -3.2, 'goal', 'down');
       },
     },
     {
@@ -115,15 +115,15 @@ export default defineLesson({
       },
     },
     {
-      say: 'A heavy load follows slowly. Take the {goal:slowest speed} that is still in time, and the magnet makes every {N:step}.',
-      alt: 'Two trolleys with heavy blocks. The upper one gets 24 steps a second and stays short of its mark. The lower one gets 14 and stops at the mark.',
+      say: 'A heavy load is slow to follow. Give it {goal:fewer steps a second}, and the magnet makes every one of them.',
+      alt: 'Two trolleys with heavy blocks. The upper one gets 22 steps a second and stays short of its mark. The lower one gets 12 and stops at the mark.',
       seconds: 9,
       still: 8.6,
       draw(p, t) {
         const at = (n: number) => -3.3 + 0.3 * n;
         p.mat();
-        for (const [all, y, color, name] of [[FAST, 2.7, 'danger', '24 steps a second'], [STEADY, -2.1, 'goal', '14 steps a second']] as const) {
-          const { count, real } = during(all, t, 4), end = t > 7.6, right = Math.abs(all[all.length - 1].real - FAR) < 0.6;
+        for (const [all, y, color, name] of [[FAST, 2.7, 'danger', '22 steps a second'], [STEADY, -2.1, 'goal', '12 steps a second']] as const) {
+          const { count, real } = during(all, t, 3.5), end = t > 7.6, right = Math.abs(all[all.length - 1].real - FAR) < 0.6;
           p.line([[at(FAR), y - 1.5], [at(FAR), y + 1.6]], 'white', { width: 0.1, dash: true });
           belt(p, -4.7, 5.3, y - 0.2);
           stepper(p, -4.6, y - 0.2, 1.15, count, real);
@@ -134,7 +134,7 @@ export default defineLesson({
       },
     },
     {
-      say: '3D printers count like this. Miss one {N:step}, and every layer after it sits wrong. In the game, work out the steps and dare a speed.',
+      say: '3D printers count like this. Miss one {N:step}, and every layer after it sits wrong. In the game, watch {N:count} and {x:real}.',
       alt: 'A 3D printer builds a tower layer by layer. After a jerk in the middle, all higher layers sit to the right.',
       seconds: 9,
       still: 8.4,
@@ -163,7 +163,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'x = N * s',
-    say: ({ lost, sent, rate }) => (lost > 0 ? `{danger:${num(lost)} steps missed.} The count does not know.` : sent > 0 ? `{N:${num(sent)} steps} at ${num(rate)} a second: ${num(sent / rate, 1)} s.` : 'No sensor: nobody checks the {N:count}.'),
+    say: ({ lost }) => (lost > 0 ? `{danger:${num(lost)} steps missed.} The count does not know.` : 'No sensor: the motor trusts its {N:count}.'),
   },
-  won: ({ sent, rate, kg, x }) => `With ${num(kg)} kg on top you took ${num(rate)} steps a second, slow enough for the magnet to follow. So {N:${num(sent)} steps} really were {x:${num(1000 * x)} mm}, and nobody had to measure.`,
+  won: ({ first, heavy }) => `Light, the trolley took ${num(first)} steps a second. With the block you slowed down to ${num(heavy)}, so the magnet kept up, and the {N:count} was true without any sensor.`,
 });

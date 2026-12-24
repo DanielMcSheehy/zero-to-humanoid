@@ -116,7 +116,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Drones, e-bikes and humanoid joints do this all the time. In the game, the {signal:magnets} stand anywhere: you point the {a:field}.',
+      say: 'Drones, e-bikes and humanoid joints hold that {a:lead} many times a second. In the game, your stick is the field: lead the magnets round.',
       alt: 'A robot waves. In each shoulder a small motor turns: teal arrow ahead, dark arrow behind. A drone hovers next to it.',
       seconds: 6,
       still: 1.5,
@@ -143,6 +143,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'T = T_max * sin(a)', say: ({ need }) => `A ramp needs {T:${num(need, 1)} N·m}.` },
-  won: ({ a, T, need }) => `On the last climb your field ran {a:${num(Math.abs(a / DEG))}°} ahead of the magnets, to the ${a < 0 ? 'left' : 'right'}. So {T:${num(Math.abs(T), 1)} N·m} pulled sideways, and the ramp needs ${num(need, 1)}.`,
+  live: { formula: 'T = T_max * sin(a)' },
+  won: ({ steep }) => `On the steep ramp your field ran {a:${num(steep / DEG)}°} ahead and gave {T:${num(STRONGEST * Math.sin(steep), 1)} N·m}. With no lead it pulls straight along the magnets: no twist, so you could park.`,
 });

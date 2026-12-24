@@ -4,38 +4,27 @@ import { TURN, around, lightCoil } from './l3b-electric-parts.ts';
 
 const MOTOR = 0.09, TOP = 0.74; // heights of the motor and of the arms
 const ARM = 0.17, ROPE = 0.3; // metres
-const PEAK = 0.6; // N m, the most the motor can pull
-const GRIP = 0.6; // turns/s of slip where it pulls hardest: with more slip it loses its grip
-const AIR = 0.01; // N per (m/s)² on each chair
-const DRUM = 0.06, RUBBER = 0.5; // radius of the brake drum, and its friction
-const BAND = 0.035; // turns/s that the chairs may be too slow or too fast
-const LOADS = [0.1, 0.2, 0.3]; // N m, once each in any order
-const SPEEDS = [0.6, 0.65, 0.7, 0.75, 0.8]; // turns/s
+const PEAK = 0.75; // N m, the most the motor can pull
+const GRIP = 0.4; // turns/s of slip where it pulls hardest: with more slip it loses its grip
+const AIR = 0.05; // N per (m/s)² on each chair
+const BAND = [0.72, 0.8] as const; // turns/s that lift the chairs to the ring
+const BRAKE = 13; // N on the brake shoe in the second round
 const CHAIRS = 4;
-
-/** The angle of the chairs at a speed: gravity against the turn. */
-function leanAt(speed: number): number {
-  const w = speed * TURN;
-  let lean = 0.8;
-  for (let i = 0; i < 80; i++) lean = Math.atan((w * w * (ARM + ROPE * Math.sin(lean))) / 9.81);
-  return lean;
-}
 
 export default defineChallenge({
   hook: 'Nothing touches this rotor. A turning field drags it, always late.',
-  goal: 'Set the field so that the rotor turns at the speed on the sign, three times.',
+  goal: 'Keep the chairs at the green ring, when the brake bites and when it lets go.',
   why: 'Factory motors and some electric cars work like this: no magnets, and no brushes to wear out.',
   hints: [
     'The rotor is always slower than the field. Without that slip nothing pulls it.',
-    'More load, more slip: 0.05 turns/s for every 0.1 N m.',
-    'For 0.50 turns/s with 0.4 N m, the field must turn 0.50 + 0.20 = 0.70 turns/s.',
+    'Turn the field a little faster than the chairs should fly. Braked, faster still.',
+    'Lost its grip? Slow the field down until the rotor catches up, then speed up gently.',
   ],
   simplified: 'The pull of the field on the copper cage comes from the standard slip curve, not from a field simulation.',
   camera: { from: [0, -2, 1.25], look: [0, 0, 0.4] },
   mat: { size: [1.5, 1.3] },
   controls: {
-    field: { type: 'slider', label: 'Field speed', min: 0.4, max: 1.2, value: 0.4, step: 0.01, unit: 'turns/s', keys: ['ArrowLeft', 'ArrowRight'] },
-    go: { type: 'tap', label: 'Start', key: 'Space' },
+    field: { type: 'slider', label: 'Field speed', min: 0, max: 2.4, value: 0, step: 0.02, unit: 'turns/s', keys: ['ArrowLeft', 'ArrowRight'] },
   },
   mjcf: bench(`
     <default><default class="ghost"><geom contype="0" conaffinity="0"/></default></default>
@@ -44,7 +33,7 @@ export default defineChallenge({
       ${around(6, (i, a) => `<geom class="ghost" name="coil_${i}" type="box" size=".04 .05 .055" pos="${0.2 * Math.cos(a)} ${0.2 * Math.sin(a)} ${MOTOR}" euler="0 0 ${60 * i}"/>
         <geom class="ghost" type="box" size=".012 .034 .036" pos="${0.15 * Math.cos(a)} ${0.15 * Math.sin(a)} ${MOTOR}" euler="0 0 ${60 * i}" material="steel"/>`)}
       <body name="rotor">
-        <joint name="rotor" axis="0 0 1" armature=".02" damping=".002"/>
+        <joint name="rotor" axis="0 0 1" armature=".02" damping=".01"/>
         <geom class="ghost" type="cylinder" size=".018 ${TOP / 2}" pos="0 0 ${TOP / 2 + 0.02}" mass=".5" material="steel"/>
         <!-- the squirrel cage: copper bars between two rings, around iron -->
         <geom class="ghost" type="cylinder" size=".1 .05" pos="0 0 ${MOTOR}" mass=".5" material="iron"/>
@@ -77,125 +66,99 @@ export default defineChallenge({
       </body>
     </worldbody>
     <actuator><motor name="motor" joint="rotor"/><motor name="shoe" joint="shoe"/></actuator>`),
-  start({ sim, controls, rng, viz, hud, tell, sfx, hold }) {
+  start({ sim, controls, viz, hud, tell, sfx, hold }) {
     const rotor = sim.joint('rotor'), motor = sim.actuator('motor'), shoe = sim.actuator('shoe');
     const chairs = Array.from({ length: CHAIRS }, (_, i) => sim.body(`chair_${i}`));
     const ring = viz.add(new Mesh(new TorusGeometry(1, 0.012, 12, 72), new MeshStandardMaterial({ color: 0x1fae63, transparent: true, opacity: 0.75 })));
-    const sign = viz.label('', 'goal'), plate = viz.label('', 'force').at(v(0.36, -0.05, 0.37));
+    // Where the chairs hang at the middle of the band: gravity against the turn.
+    const spin = ((BAND[0] + BAND[1]) / 2) * TURN;
+    let lean = 0.5;
+    for (let i = 0; i < 60; i++) lean = Math.atan((spin * spin * (ARM + ROPE * Math.sin(lean))) / 9.81);
+    ring.scale.set(ARM + ROPE * Math.sin(lean) + 0.075, ARM + ROPE * Math.sin(lean) + 0.075, 1);
+    ring.position.z = TOP - ROPE * Math.cos(lean);
     const field = viz.arrow('electric', { scale: 1 }), notch = viz.arrow('signal', { scale: 1 });
-    const plot = hud.plot({ label: 'Speed', unit: 'turns/s', min: 0, max: 1.2, seconds: 8, lines: [{ label: 'Field', color: 'electric' }, { label: 'Rotor', color: 'signal' }] });
-    const slipGauge = hud.gauge({ label: 'Slip', unit: 'turns/s', min: 0, max: 1.2, digits: 2, color: 'signal' });
-    const pull = hud.gauge({ label: 'Pull', unit: 'N m', min: 0, max: PEAK, digits: 2, color: 'torque' });
-    const drag = new Vector3(), at = v(0, 0, MOTOR + 0.085), dir = v(0, 0, 0), top = new Vector3();
-    const loads = [...LOADS], steady = hold(1.2);
-    let rides = 0, state: 'ready' | 'run' | 'rest' = 'ready', t = 0, angle = 0, slip = 0, load = 0, wanted = 0, n = 0, happy = false, air = 0, share = 0;
-    const last = { n_f: 0, n_r: 0, load: 0 };
-
-    /** A load that was not used yet, and a speed that asks for quite another field than the last ride. */
-    const place = () => {
-      const old = wanted + load / 2;
-      load = loads.splice(rng.int(loads.length), 1)[0];
-      do wanted = rng.pick(SPEEDS); while (Math.abs(wanted + load / 2 - old) < 0.09);
-      if (loads.length === 0) loads.push(...LOADS.filter((x) => x !== load));
-      const lean = leanAt(wanted), r = ARM + ROPE * Math.sin(lean) + 0.075;
-      ring.scale.set(r, r, 1);
-      ring.position.z = TOP - ROPE * Math.cos(lean);
-      sign.text = `${wanted.toFixed(2)} turns/s`;
-      sign.at(top.set(-r, 0, ring.position.z), 0.06);
-      plate.text = `load ${load.toFixed(1)} N m`;
-      state = 'ready';
-      t = 0;
-      controls.field.enabled = controls.go.enabled = true;
-    };
-    place();
+    const plot = hud.plot({ label: 'Speed', unit: 'turns/s', min: 0, max: 1.6, seconds: 10, lines: [{ label: 'Field', color: 'electric' }, { label: 'Rotor', color: 'signal' }], goal: BAND });
+    const slipGauge = hud.gauge({ label: 'Slip', unit: 'turns/s', min: 0, max: 1.2, digits: 2, color: 'signal', goal: [0, GRIP] });
+    const pull = hud.gauge({ label: 'Pull', unit: 'N m', min: 0, max: 0.8, digits: 2, color: 'torque' });
+    const drag = new Vector3(), at = v(0, 0, MOTOR + 0.085), dir = v(0, 0, 0);
+    const rounds = [hold(2.5), hold(2.5), hold(2.5)];
+    let angle = 0, slip = 0, round = 0, share = 0, lost = 0, brake = 0;
+    const slips = [0, 0, 0], fields = [0, 0, 0]; // of the rounds that were won
     return {
-      ready: () => state === 'ready' && t > 0.5,
-      task: () => ({ wanted, load }),
+      round: () => round,
+      speed: () => rotor.vel / TURN,
       step(dt) {
-        t += dt;
-        if (state === 'ready' && controls.go.value && rides < LOADS.length) {
-          n = controls.field.value;
-          state = 'run';
-          t = 0;
-          controls.field.enabled = controls.go.enabled = false;
-          sfx('whoosh', 0.5);
-        }
-        const speed = rotor.vel / TURN;
-        angle += n * TURN * dt;
-        slip = n - speed;
+        angle += controls.field.value * TURN * dt;
+        slip = controls.field.value - rotor.vel / TURN;
         // Only a rotor that lags gets a current, and so a pull. Too much lag: the current comes too late to pull well.
-        motor.ctrl = n > 0 ? (2 * PEAK) / (slip / GRIP + GRIP / (slip || 1e-9)) : 0;
-        air = 0;
+        motor.ctrl = controls.field.value > 0 ? (2 * PEAK) / (slip / GRIP + GRIP / (slip || 1e-9)) : 0;
         for (let i = 0; i < CHAIRS; i++) {
           drag.copy(chairs[i].vel);
-          const v2 = drag.length();
-          air += AIR * v2 * v2 * Math.hypot(chairs[i].pos.x, chairs[i].pos.y);
-          chairs[i].push(drag.multiplyScalar(-AIR * v2));
+          chairs[i].push(drag.multiplyScalar(-AIR * drag.length()));
         }
-        // The brake adds what is missing to the load on the plate.
-        shoe.ctrl = Math.max(0, load - air - 0.002 * rotor.vel) / (DRUM * RUBBER);
-        plot.push(n, speed);
-        if (state === 'run') {
-          share = steady(t > 2 && Math.abs(speed - wanted) < BAND);
-          if (share === 1) finish(true);
-          else if (t > 7) finish(false);
-        } else if (state === 'rest' && t > 1.6 && rides < LOADS.length) place();
+        brake = Math.min(round === 1 ? BRAKE : 0, brake + 12 * dt);
+        shoe.ctrl = round === 1 ? brake : -2;
+        plot.push(controls.field.value, rotor.vel / TURN);
+        lost = slip > 1.6 * GRIP && Math.abs(controls.field.value) > 0 ? lost + dt : 0;
+        if (lost > 2) { lost = -8; tell('The field runs away from the rotor. Slow it down to grip again.'); }
       },
-      progress: () => (rides + (state === 'run' ? 0.9 * share : 0)) / LOADS.length,
-      live(m) {
-        m.n_f = n;
-        m.n_r = rotor.vel / TURN;
-        m.s = m.n_f - m.n_r;
-        m.load = last.load;
-        m.last_f = last.n_f;
-        m.last_r = last.n_r;
+      progress() {
+        if (round < rounds.length) {
+          const speed = rotor.vel / TURN;
+          share = rounds[round]((round !== 1 || brake === BRAKE) && speed > BAND[0] && speed < BAND[1]);
+          if (share === 1) {
+            slips[round] = slip;
+            fields[round] = controls.field.value;
+            round++;
+            share = 0;
+            sfx('ding');
+            viz.pop(['Flying!', 'Still flying!', 'What a ride!'][round - 1], ring.position, 'goal');
+            if (round === 1) tell('Now a brake rubs on the shaft. The same field is not enough.');
+            else if (round === 2) tell('The brake lets go. Not too fast now!');
+          }
+        }
+        return (round + share) / rounds.length;
+      },
+      live(n) {
+        n.n_f = controls.field.value;
+        n.n_r = rotor.vel / TURN;
+        n.s = n.n_f - n.n_r;
+        n.pull = motor.ctrl;
+        n.slip_1 = slips[0];
+        n.slip_2 = slips[1];
+        n.braked = fields[1];
       },
       frame() {
-        for (let i = 0; i < 6; i++) lightCoil(viz, `coil_${i}`, n > 0 ? Math.cos(angle - (i * TURN) / 6) : 0);
+        for (let i = 0; i < 6; i++) lightCoil(viz, `coil_${i}`, controls.field.value > 0 ? Math.cos(angle - (i * TURN) / 6) : 0);
         for (let i = 0; i < 12; i++) {
           // The bars where the field sweeps past fastest carry the most current.
-          const current = Math.min(1, (2 * Math.abs(slip)) / GRIP) * Math.cos(angle - rotor.pos - (i * TURN) / 12);
+          const current = Math.min(1, slip / GRIP) * Math.cos(angle - rotor.pos - (i * TURN) / 12);
           viz.tint(`bar_${i}`, 0xc9783a, 0.9 * Math.abs(current));
         }
         dir.x = 0.27 * Math.cos(angle); dir.y = 0.27 * Math.sin(angle);
-        field.visible = n > 0;
+        field.visible = controls.field.value > 0;
         field.set(at, dir);
         dir.x = 0.13 * Math.cos(rotor.pos); dir.y = 0.13 * Math.sin(rotor.pos);
         notch.set(at, dir);
         slipGauge.set(Math.max(0, slip));
         pull.set(motor.ctrl);
         (ring.material as MeshStandardMaterial).emissive.setHex(0x1fae63);
-        (ring.material as MeshStandardMaterial).emissiveIntensity = state === 'rest' && happy ? 1 : state === 'run' ? share : 0;
+        (ring.material as MeshStandardMaterial).emissiveIntensity = share;
       },
     };
-
-    function finish(won: boolean): void {
-      const speed = rotor.vel / TURN;
-      state = 'rest';
-      t = share = steady(false);
-      happy = won;
-      if (won) {
-        rides++;
-        Object.assign(last, { n_f: n, n_r: speed, load });
-        viz.pop(`${rides} of ${LOADS.length}`, ring.position, 'goal');
-        sfx('ding');
-        return;
-      }
-      rides = Math.max(0, rides - 1);
-      tell(`Field ${n.toFixed(2)}, rotor ${speed.toFixed(2)}, sign ${wanted.toFixed(2)}. With ${load.toFixed(1)} N m it slipped ${slip.toFixed(2)}.`);
-      sfx('fail', 0.5);
-    }
   },
   *solution(s) {
-    for (let i = 0; i < LOADS.length; i++) {
-      yield s.until(() => s.run.ready());
-      const { wanted, load } = s.run.task(), slip = load / 2;
-      s.say(`${load.toFixed(1)} N m needs a slip of ${slip.toFixed(2)}. So ${wanted.toFixed(2)} + ${slip.toFixed(2)} = ${(wanted + slip).toFixed(2)}.`);
-      yield s.set('field', wanted + slip, 0.8);
-      yield s.wait(0.6);
-      yield s.tap('go');
-      yield s.until(() => !s.run.ready());
-    }
-    yield s.until(() => s.run.progress() === 1);
+    s.say('The field turns at just the wanted speed. The rotor stays behind.');
+    yield s.set('field', 0.72, 3);
+    yield s.wait(3);
+    s.say('It needs some slip to be pulled. So turn the field faster.');
+    yield s.set('field', 0.86, 1);
+    yield s.until(() => s.run.round() === 1, 12);
+    s.say('The brake asks for more pull: that takes more slip.');
+    yield s.set('field', 1, 1);
+    yield s.until(() => s.run.round() === 2, 12);
+    s.say('Brake off: less load, less slip. So the field slows down as well.');
+    yield s.set('field', 0.86, 1);
+    yield s.until(() => s.run.round() === 3, 12);
   },
 });
