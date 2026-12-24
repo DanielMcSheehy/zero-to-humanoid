@@ -83,11 +83,11 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Steps', min: 0, max: 40, seconds: 7, lines: [{ label: 'Count', color: 'electric' }, { label: 'Real', color: 'signal' }] });
     const nozzle = new Vector3(), at = new Vector3(), dir = new Vector3(), hub = v(MX, -0.045, MZ);
     let hits = 0, tries = 0, cup = -1, load = 0, state: 'wait' | 'run' | 'rest' | 'drop' = 'wait', t = 0, pause = 2.2, light = 0, allowed = 1, sad = 0;
-    let count = 0, rate = 0, phase = 0, slipped = false, real = 0, shownCount = 0, shownReal = 0;
+    let count = 0, rate = 0, sent = 0, phase = 0, slipped = false, real = 0, shownCount = 0, shownReal = 0;
     const rates = [0, 0]; // the last speeds that worked, without and with the block
 
     /** Picks the next cup, and lets the crane set the block down or take it away. */
-    const next = () => {
+    const next = (missed = '') => {
       const old = cup, was = load;
       while (cup === old) cup = rng.int(CUPS.length);
       load = LOADS[Math.min(hits, LOADS.length - 1)];
@@ -95,9 +95,9 @@ export default defineChallenge({
         hang.active = load === 0;
         loaded.active = load === 1;
         sfx('thud');
-        tell(load ? 'The block is on. Now the trolley follows slowly.' : 'The block is off. Hurry again!');
+        tell(missed ? `${missed} The block is ${load ? 'back on' : 'off again'}.` : load ? 'The block is on. Now the trolley follows slowly.' : 'The block is off. Hurry again!');
         pause = 2.2;
-      }
+      } else if (missed) tell(missed);
       zone.pos.x = cupX(cup);
       light = allowed = Math.abs(CUPS[cup] - count) / BRISK[load] + 0.05;
       state = 'wait';
@@ -114,7 +114,7 @@ export default defineChallenge({
         if (state === 'wait' && t > pause) { state = 'run'; t = phase = 0; pause = 0.8; }
         if (state === 'run') {
           // The program: so many steps to the cup. It only counts what it sends.
-          rate = controls.rate.value;
+          rate = sent = controls.rate.value;
           light -= dt;
           phase += rate * dt;
           if (phase >= 1) { phase -= 1; count += Math.sign(CUPS[cup] - count); }
@@ -170,8 +170,9 @@ export default defineChallenge({
     /** The ball lies somewhere: in the cup, and in time? */
     function judge(): void {
       const { x, z } = balls[tries % SPARE].pos;
+      let missed = '';
       if (Math.abs(x - cupX(cup)) < 0.045 && z < 0.12 && light > 0) {
-        rates[load] = controls.rate.value;
+        rates[load] = sent;
         hits++;
         viz.pop(`${hits} of ${LOADS.length}`, trolley.pos, 'goal');
         sfx('ding');
@@ -179,13 +180,13 @@ export default defineChallenge({
         hits = Math.max(0, hits - 1);
         sad = 1.5;
         sfx('fail', 0.5);
-        tell(slipped ? `Too fast: the rotor missed ${Math.abs(count - real)} steps. Counting afresh.` : 'Too slow: the light of the cup went out.');
+        missed = slipped ? `Too fast: the rotor missed ${Math.abs(count - real)} steps.` : 'Too slow: the light of the cup went out.';
         // Somebody measures where the trolley really is.
         count = real;
         slipped = false;
       }
       tries++;
-      if (hits < LOADS.length) next();
+      if (hits < LOADS.length) next(missed);
       else { state = 'wait'; pause = Infinity; }
     }
   },

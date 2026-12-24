@@ -161,7 +161,7 @@ export default defineLesson({
     formula: 'F = p * A',
     say: () => 'The pump stops at {p:80 bar}, on any piston.',
   },
-  won: ({ most, quickest }) => `At {p:80 bar} the thin piston, {A:2.3 cm²}, gives {F:1800 N}, the thick one, {A:7.1 cm²}, gives {F:5700 N}. 120 kg took {p:${num(most)} bar} on the thick one. The light one was up in ${num(quickest)} s.`,
+  won: ({ held, quickest }) => `At {p:80 bar} the thin piston, {A:2.3 cm²}, gives {F:1800 N}, the thick one, {A:7.1 cm²}, gives {F:5700 N}. In the box, 120 kg took {p:${num(held)} bar} of the thick one. The light one was up in ${num(quickest)} s.`,
 });
 
 /** Width of a round piston in the picture. */

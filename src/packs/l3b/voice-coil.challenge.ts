@@ -82,7 +82,8 @@ export default defineChallenge({
     const place = robot.pos.clone(), lamp = v(0, 0, 0), hit = v(0, 0, 0), chip = v(CHIP, 0, 0), arrowAt = v(0, -0.15, 0.03), force = v(0, 0, 0), under = v(0, 0, 0), post = v(-0.241, 0, 0.068);
     const shot = hold(0.8);
     const shots = [0, 0, 0]; // amperes at each click
-    let film = 0, photos = 0, off = 1, walk = 0, sharp = false, stiff = false, k = SOFT, most = 0;
+    const film = [0, 0]; // share that is done: with the soft springs, and with the stiff ones. Each makes half of it
+    let photos = 0, off = 1, walk = 0, sharp = false, stiff = false, k = SOFT, most = 0;
     return {
       photos: () => photos,
       robotX: () => place.x,
@@ -110,8 +111,9 @@ export default defineChallenge({
         if (photos === 3) return 1;
         const last = photos === 2, still = shot(sharp && !last);
         // The last photo slowly fades while it is blurred. The robot walks and the springs change, so a parked lens never gets it.
-        if (last) film = clamp(film + ((sharp ? 1 : -0.3) * sim.dt) / FILM, 0, 1);
-        const full = last ? film : still;
+        const part = stiff ? 1 : 0;
+        if (last) film[part] = clamp(film[part] + ((sharp ? 1 : -0.3) * sim.dt) / FILM, 0, 0.5);
+        const full = last ? film[0] + film[1] : still;
         if (full === 1) {
           shots[photos++] = coil.ctrl;
           sfx('ding');
@@ -159,7 +161,7 @@ export default defineChallenge({
         const glow = Math.abs(controls.current.value) / 2;
         for (let i = 0; i < 5; i++) viz.tint(`wire_${i}`, glow > 0.02 ? 0x00a896 : 0xc9a86a, glow * 0.7);
         caption.at(card.position, 0.17);
-        caption.text = photos === 3 ? 'All sharp!' : photos === 2 ? `Film: ${Math.round(film * 100)} %` : `Photo ${photos + 1} of 2`;
+        caption.text = photos === 3 ? 'All sharp!' : photos === 2 ? `Film: ${Math.round((film[0] + film[1]) * 100)} %` : `Photo ${photos + 1} of 2`;
         springs.forEach(({ site }, i) => {
           post.y = site.pos.y;
           extra[i].visible = stiff;
