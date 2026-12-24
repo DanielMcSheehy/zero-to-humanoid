@@ -6,6 +6,7 @@ const N = 10, STEP = 0.025; // hinges in each half, metres between them
 const LONG = N * STEP; // length of one half
 const HIGH = 0.4, POST = 0.2, START = POST - 0.62; // height of the arm, x of its root when pulled back
 const CABLE = 0.02; // from the middle of the arm to a cable
+const LEVEL = 15 * RAD; // the tip looks into the pocket only if it leans less
 /** Two places a straight arm cannot see: right behind the post, and inside the high pocket. */
 const SPOTS = [{ x: POST + 0.1, z: HIGH }, { x: POST + 0.16, z: HIGH + 0.22 }] as const;
 
@@ -24,7 +25,7 @@ const bend = (name: string, from: number) => `<fixed name="${name}">${Array.from
 
 export default defineChallenge({
   hook: 'No elbow at all. This arm bends everywhere at once.',
-  goal: 'Bring the brass tip to the spot behind the post, then into the high pocket.',
+  goal: 'Bring the brass tip behind the post, then level into the high pocket.',
   why: 'Without elbows a thin arm can snake past parts, to look inside a jet engine or a body without opening it.',
   hints: ['Straight ahead is the post. Bend the first half up and the second half down.', 'For the post: first half about 45°, second half about -150°. Then push in or pull back.', 'For the pocket the tip must point level: first half 55° up, second half as much down.'],
   simplified: 'Twenty small springy hinges stand in for one rod that bends smoothly. Cable friction is left out.',
@@ -59,7 +60,7 @@ export default defineChallenge({
     // An even bend is a piece of a circle. The two circles show it.
     const circles = bends.map(() => viz.add(new Mesh(new TorusGeometry(1, 0.014, 6, 90).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: QUANTITY.signal, transparent: true, opacity: 0.35, depthWrite: false }))));
     const labels = bends.map(() => viz.label('', 'signal')), out = v(0, 0, 0), at = v(0, 0, 0);
-    let turn = 0, stuck = 0;
+    let turn = 0, stuck = 0, crooked = 0, hook = 0; // hook: where the tip pointed behind the post
     return {
       turn: () => turn,
       step(dt) {
@@ -74,13 +75,21 @@ export default defineChallenge({
           sfx('thud', 0.4);
           stuck = -6;
         }
-        const share = there(zone.contains(tip.pos) && tip.vel.length() < 0.05);
+        const points = bends[0].length + bends[1].length, resting = zone.contains(tip.pos) && tip.vel.length() < 0.05, level = turn === 0 || Math.abs(points) < LEVEL;
+        crooked = resting && !level ? crooked + dt : Math.min(0, crooked + dt);
+        if (crooked > 0.6) {
+          tell(`There, but the tip points ${points > 0 ? 'up' : 'down'}. Level means: as much bend up as down.`);
+          sfx('thud', 0.4);
+          crooked = -5;
+        }
+        const share = there(resting && level);
         zone.fill = share;
         if (share < 1) return;
         there(false);
         sfx('ding');
         viz.pop('Seen!', tip.pos, 'goal');
         turn++;
+        if (turn === 1) hook = points;
         if (turn === SPOTS.length) return;
         zone.pos.set(SPOTS[turn].x, 0, SPOTS[turn].z);
         tell('Now the pocket. It is open only to the left: come in level.');
@@ -91,6 +100,7 @@ export default defineChallenge({
         n.a = Math.round(bends[0].length / RAD) * RAD;
         n.b = Math.round(bends[1].length / RAD) * RAD;
         n.h = n.a + n.b;
+        n.hook = hook;
       },
       frame() {
         zone.visible = turn < SPOTS.length;

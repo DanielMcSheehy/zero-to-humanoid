@@ -120,7 +120,10 @@ export default defineChallenge({
           }
           const { x, y } = passenger.quat;
           if (1 - 2 * (x * x + y * y) < 0.75) return lose(goal < kg || part > 0 && goal < loads[part - 1] ? 'Tipped over! Less mass needs less push. Ease off while the sand runs out.' : 'Tipped over: too much acceleration for a tall passenger. Push more gently.');
-          if (cart.pos > LONG) return lose('End of the track. A heavier cart needs more push: keep up with the sand.');
+          if (cart.pos > LONG) {
+            const why = a > FAST ? 'Push more gently, into the green.' : part === 0 ? 'Push harder, into the green.' : goal > loads[part - 1] ? 'A heavier cart needs more push: keep up with the sand.' : 'You eased off too far: a light cart still needs some push.';
+            return lose(`End of the track. ${why}`);
+          }
           if (a < SLOW || a > FAST) return;
           held += dt;
           if (kg === goal) {

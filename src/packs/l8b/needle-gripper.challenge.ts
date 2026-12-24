@@ -59,7 +59,7 @@ export default defineChallenge({
     const layers = LAYERS.map((l, i) => ({
       ...l, pile: PILE[i], body: sim.body(`${l.name}_0`), strips: NEEDLES.map(([s]) => sim.body(`${l.name}_${s}`)),
       joints: PARTS.filter((p) => p !== 0).map((p) => sim.joint(`${l.name}_${p}`)),
-      hooks: NEEDLES.map(() => v(0, 0, 0)), text: `${l.label}: ${l.thick * 1000} mm thick`, drop: 0, slipped: false, deep: 0, load: 0, done: false,
+      hooks: NEEDLES.map(() => v(0, 0, 0)), text: `${l.label}: ${l.thick * 1000} mm thick`, drop: 0, slipped: false, deep: 0, used: 0, load: 0, done: false,
     }));
     const face = viz.face(hand, v(0, -0.032, 0.026), 0.032);
     const pull = hud.gauge({ label: 'Pull on the needles', unit: 'N', min: 0, max: 5, digits: 1, color: 'force' });
@@ -128,6 +128,7 @@ export default defineChallenge({
           }
           if (l.deep === 0) continue;
           l.deep = near ? inside : Math.min(l.deep, out);
+          if (!near && hand.pos.x < 0) l.used = l.deep;
           if (out < 0.0005 || l.deep <= 0) { l.deep = 0; continue; }
           let sum = 0;
           for (let i = 0; i < NEEDLES.length; i++) {
@@ -189,6 +190,14 @@ export default defineChallenge({
         zone.fill = count / 3;
       },
       progress: () => count / 3,
+      live(n) {
+        const l = layers[Math.min(count, 2)];
+        n.g = 1000 * l.grip; // N for every metre
+        n.x = l.deep;
+        n.F = n.g * n.x;
+        n.W = 9.81 * l.kg;
+        n.d0 = layers[0].used; n.d1 = layers[1].used; n.d2 = layers[2].used;
+      },
       frame() {
         pull.set(load);
         holds.set(strength);

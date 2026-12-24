@@ -14,11 +14,11 @@ const REPORTS = [[2, 1], [2, -1], [3, 1], [3, -1], [1, 2], [1, -2], [3, 2], [3, 
 
 const model = sixAxisArm({ pos: [BASE, 0, 0], tool: parallelGripper() });
 
-/** Red and green needles for the x and y of a frame, one step long, in the quiet colours of the arm kit. */
-function needles(size: number): Group {
+/** Red and green needles for the x and y of a frame, one step long, in the quiet colours of the arm kit. `through`: also seen behind the scout, when it looks away. */
+function needles(size: number, through = false): Group {
   const group = new Group();
   [0xd9858c, 0x74bd9b].forEach((color, i) => {
-    const material = new MeshBasicMaterial({ color });
+    const material = new MeshBasicMaterial({ color, depthTest: !through, transparent: through });
     const rod = new Mesh(new CylinderGeometry(0.0075, 0.0075, size * 0.8, 12).translate(0, size * 0.4, 0), material), tip = new Mesh(new CylinderGeometry(0, 0.019, size * 0.26, 16).translate(0, size * 0.87, 0), material);
     if (i === 0) rod.rotation.z = tip.rotation.z = -Math.PI / 2;
     group.add(rod, tip);
@@ -108,7 +108,7 @@ export default defineChallenge({
     const arm = openArm({ sim, viz }, model), gripper = new Gripper(sim), face = viz.face(sim.body('arm_base'), v(...model.face), 0.04);
     arm.handSpeed = 1.3;
     const lids = LIDS.map((name) => sim.body(name)), ball = sim.body('ball'), scout = sim.body('scout'), scoutFace = viz.face(scout, v(0, -0.029, 0.069), 0.034);
-    const names = LIDS.map((name) => viz.label(name)), report = viz.label('').at(v(0.16, 0.45, 0.3)), own = viz.add(needles(0.07)), its = viz.add(needles(STEP)), plate = board(viz, 0.3, 0.272);
+    const names = LIDS.map((name) => viz.label(name)), report = viz.label('').at(v(0.16, 0.45, 0.3)), own = viz.add(needles(0.07)), its = viz.add(needles(STEP, true)), plate = board(viz, 0.3, 0.272);
     own.position.set(BASE, -0.13, 0.008);
     plate.mesh.position.set(0.3, 0.45, 0.137);
     const Z = new Vector3(0, 0, 1), ONE = new Vector3(1, 1, 1), down = aim(v(0, 0, -1)), home = new Vector3(BASE + 0.15, 0.12, 0.4), // out of the way of the eyes
@@ -117,10 +117,10 @@ export default defineChallenge({
     const now = { x: 0, y: 0, turn: 0, steps: REPORTS[0] as readonly [number, number] }, won = { d: 0, turn: 0, x: 0, y: 0 };
     let found = 0, phase = 0, clock = 0, busy = false, chosen = 0, shown = false;
 
-    /** Clear of the scout and of the lids before it, and where the arm can pick it up. */
+    /** Clear of the scout and of the lids before it, where the arm can pick it up, and not hidden behind the arm. */
     const fits = (places: readonly (readonly [number, number])[], i: number, x: number, y: number) => {
       const [a, b] = places[i], far = Math.hypot(a - BASE, b);
-      return far > 0.19 && far < 0.54 && Math.abs(b) < 0.35 && a < 0.45 && Math.hypot(a - x, b - y) > 0.09 && places.every(([e, f], k) => k >= i || Math.hypot(a - e, b - f) > 0.115);
+      return far > 0.19 && far < 0.54 && Math.abs(b) < 0.35 && a < 0.45 && (b < 0 || a > BASE + 0.1) && Math.hypot(a - x, b - y) > 0.09 && places.every(([e, f], k) => k >= i || Math.hypot(a - e, b - f) > 0.115);
     };
     /** A new place for the scout, a new report, and a lid for the right answer and for the usual mistakes. */
     const deal = () => {

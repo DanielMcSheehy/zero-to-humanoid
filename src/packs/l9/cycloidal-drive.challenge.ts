@@ -1,5 +1,5 @@
 import { Color, CylinderGeometry, InstancedMesh, MathUtils, Matrix4, MeshStandardMaterial, Path, Shape } from 'three';
-import { bench, defineChallenge, heat, v } from '@kit';
+import { bench, defineChallenge, heat, QUANTITY, v } from '@kit';
 import { cycloidDisk, DEG, gear, group, plate, solid, TAU } from './l9-gears-parts.ts';
 
 /** The posts in the order they come: how hard the ground holds them, in newtons, and where their tops must end. */
@@ -8,23 +8,25 @@ const TALL = 0.19, WINDOW = 0.015; // how far a new post sticks out; how exact i
 const STOMPS = 3; // for one post
 const LINK = 0.2, SOLE = 0.045, BENT = 35; // thigh and shin in metres, ankle to sole, thigh angle at the landing
 const LEG = 2 * LINK * Math.cos(BENT * DEG) + SOLE; // hip to sole
+const SWAY = 4.5, PERIOD = 3.4; // degrees of the thigh and seconds: the leg swings while it waits, and the cam goes round
 const LIMIT = { plain: 96, cycloidal: 400 } as const; // N·m that break the teeth
 const KP = 2600, KV = 60; // the knee holds its angle
 const PINS = 12, R = 0.082, PIN = 0.0085, WOBBLE = 0.0038; // the cycloidal drive, in metres
 const SMALL = 10, BIG = 30; // teeth of the plain gears
+const EYE = [0.45, -0.05, 0.6] as const, WIDE = 0.235; // the knee once more, cut open and large, beside the leg: its middle and radius
 
 export default defineChallenge({
-  hook: 'Every stomp goes through the teeth in the knee.',
-  goal: 'Stomp each post down until its top is in the green ring. 3 stomps for each.',
+  hook: 'Every stomp goes through the knee. And one of its pins is cracked.',
+  goal: 'Stomp each post into the green ring. Keep the cracked pin out of the blow.',
   why: 'Running legs take hard shocks. In a cycloidal drive half of all lobes push at once, so no single tooth breaks.',
   hints: [
-    'A higher drop drives the post deeper. Soft ground needs a small one.',
-    'In hard ground plain gears break: one or two teeth take the whole shock. Change the knee.',
-    'Cycloidal knee. Soft: 12 cm, once. Hard: 26 cm, three times. Firm: 16 cm, twice.',
+    'In hard ground plain gears break: one tooth takes the whole shock. Change the knee.',
+    'The violet half of the pins carries. It goes round. Drop when red is on the other side.',
+    'Higher drops go deeper. Soft: 12 cm, once. Hard: 26 cm, three times. Firm: 16 cm, twice.',
   ],
   simplified: 'Teeth and lobes are drawn. The physics gives the real knee torque of each landing, and a limit for each gearbox.',
-  camera: { from: [0.03, -1.8, 0.8], look: [0.03, 0, 0.5] },
-  mat: { size: [1, 0.7] },
+  camera: { from: [0.2, -1.8, 0.8], look: [0.2, 0, 0.47] },
+  mat: { size: [1.4, 0.7] },
   controls: {
     height: { type: 'slider', label: 'Drop height', min: 4, max: 40, value: 20, step: 1, unit: 'cm', keys: ['ArrowDown', 'ArrowUp'] },
     drop: { type: 'tap', label: 'Drop', key: 'Space' },
@@ -72,7 +74,7 @@ export default defineChallenge({
       <position name="hoist" joint="rail" kp="30000" kv="1500"/>
     </actuator>`, { timestep: 0.001 }),
 
-  start({ sim, controls, viz, hud, tell, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const rail = sim.joint('rail'), hip = sim.joint('hip'), knee = sim.joint('knee'), ankle = sim.joint('ankle'), post = sim.joint('post');
     const motor = sim.actuator('knee'), hoist = sim.actuator('hoist');
     const pelvis = sim.body('pelvis'), thigh = sim.body('thigh'), shin = sim.body('shin');
@@ -91,25 +93,33 @@ export default defineChallenge({
     }));
     const cam = solid(new CylinderGeometry(0.0085, 0.0085, 0.03, 20), 'player');
     const rim = plate(Object.assign(new Shape().absarc(0, 0, 0.1, 0, TAU, false), { holes: [new Path().absarc(0, 0, R + 0.004, 0, TAU, true)] }), 0.024, 'steel');
-    const cycloid = viz.add(group(disk, carriers, cam, rim));
-    cycloid.add(pins);
+    // Pins can only push, so one half of them takes the blow. That half goes round with the cam.
+    const half = plate(new Shape().absarc(0, 0, 0.1, Math.PI + 0.15, TAU - 0.15, false).absarc(0, 0, R + 0.011, TAU - 0.15, Math.PI + 0.15, true), 0.027, 'steel');
+    (half.material as MeshStandardMaterial).color.setHex(QUANTITY.torque);
+    const cycloid = viz.add(group(disk, carriers, cam, rim, half));
+    const red = solid(new CylinderGeometry(1.5 * PIN, 1.5 * PIN, 0.028, 20), 'steel');
+    (red.material as MeshStandardMaterial).color.setHex(QUANTITY.danger);
+    cycloid.add(pins, red);
     // Plain gears: the big one turns with the shin, the small one sits on the thigh.
     const M = 0.108 / (SMALL + BIG), big = gear(BIG, BIG * M, 0.022, 'brass'), small = gear(SMALL, SMALL * M, 0.024, 'player', 0);
     const tooth = solid(new CylinderGeometry(0.009, 0.009, 0.026, 16), 'steel');
     small.position.set(0, 0, 0.108);
     tooth.position.set(0, 0, BIG * M);
     const plain = viz.add(group(big, small, tooth));
-    plain.scale.set(1.2, 1, 1.2);
-    cycloid.scale.copy(plain.scale);
+    plain.scale.set(1.9, 1, 1.9);
+    cycloid.scale.set(2.35, 1, 2.35);
+    const eye = v(...EYE), lens = [-1, 1].map(() => viz.line('signal', { width: 0.003, shadow: false }));
+    cycloid.position.copy(eye);
+    plain.position.copy(eye).setZ(eye.z - 0.06);
 
     const ring = viz.zone('disc', v(0.085, 0, WINDOW), v(0, 0, POSTS[0].top));
     const level = [-1, 1].map(() => viz.line('goal', { width: 0.005 }));
-    const push = viz.arrow('force', { scale: 0.00022, unit: 'N', labelAt: 'tail' }), gap = viz.line('signal', { measure: true });
-    const ground = viz.label(POSTS[0].ground, 'signal'), share = viz.label('', 'torque');
-    const load = hud.gauge({ label: 'Knee shock', unit: 'N·m', min: 0, max: 160, digits: 0, color: 'torque' });
-    const worst = hud.gauge({ label: 'One tooth carries', unit: '%', min: 0, max: 100, digits: 0, color: 'danger' });
+    const push = viz.arrow('force', { scale: 0.00022, unit: 'N', labelAt: 'tail' }), gap = viz.line('signal', { width: 0.004 });
+    const bad = viz.label('cracked', 'danger'), ground = viz.label(POSTS[0].ground, 'signal'), share = viz.label('', 'torque');
+    const worst = hud.gauge({ label: 'Hardest loaded tooth', unit: '%', min: 0, max: 100, digits: 0, color: 'danger' });
     const up = v(0, 0, 0), from = v(0, 0, 0), to = v(0, 0, 0), spot = v(0, 0, 0);
     let turn = 0, stomps = 0, phase: 'lift' | 'ready' | 'fall' | 'stand' | 'broken' = 'lift', t = 0, shock = 0, now = 0, mood = 0, fresh = false, kind: 'plain' | 'cycloidal' = controls.knee.value, press = 0, hardest = 0;
+    let cracked = 0, way = 1, held = 2 * BENT * DEG, wrong = false;
 
     /** Switches a servo off and on. */
     const power = (servo: { id: number }, kp: number, kv: number) => {
@@ -126,6 +136,18 @@ export default defineChallenge({
       ring.pos.z = POSTS[turn].top;
       ground.text = POSTS[turn].ground;
     };
+    /** From the hip to the sole, as the knee is bent now. */
+    const legNow = () => 2 * LINK * Math.cos(hip.pos) + SOLE;
+    /** Where the cam points, against the thigh. The knee turns it 11 times as fast. */
+    const camAt = () => knee.pos * (PINS - 1);
+    /** From -1 to 1: above 0 a pin takes part of the blow. */
+    const carries = (pin: number) => Math.sin(camAt() - (pin / PINS) * TAU);
+    /** Another pin is cracked. In the middle of the swing it is loaded, near one end it rests. */
+    const crack = () => {
+      const middle = 2 * BENT * DEG * (PINS - 1), side = rng.next() < 0.5 ? -1 : 1;
+      cracked = MathUtils.euclideanModulo(Math.round(((middle - Math.PI / 2 + side * rng.range(0.6, 1.1)) / TAU) * PINS), PINS);
+      way = rng.next() < 0.5 ? -1 : 1;
+    };
     const bend = (thighAngle: number) => {
       hip.pos = thighAngle;
       knee.pos = 2 * thighAngle;
@@ -136,24 +158,28 @@ export default defineChallenge({
       t = 0;
     };
     plant();
+    crack();
     bend(BENT * DEG);
     rail.pos = hoist.ctrl = TALL + LEG + 0.16;
     motor.ctrl = 2 * BENT * DEG;
 
     return {
       turn: () => turn,
-      ready: () => phase === 'ready' && t > 0.2 && Math.abs(rail.pos - post.pos - LEG - height.value / 100) < 0.008,
+      ready: () => phase === 'ready' && t > 0.2 && Math.abs(rail.pos - hoist.ctrl) < 0.008 && Math.abs(hoist.ctrl - post.pos - legNow() - height.value / 100) < 0.008,
+      safe: () => kind === 'plain' || carries(cracked) < -0.3,
       left: () => (turn < POSTS.length ? post.pos - POSTS[turn].top : 0),
       step(dt) {
         t += dt;
         mood -= dt;
         // The knee stretches on the way up and bends again before the drop, so the gearbox is seen turning.
-        const sole = rail.pos - LEG - post.pos, held = phase === 'lift' || phase === 'ready', high = phase === 'lift' && t < 0.8;
-        const want = high && sole > 0.1 ? 10 : BENT;
-        motor.ctrl += MathUtils.clamp(2 * want * DEG - motor.ctrl, -4 * dt, 4 * dt);
+        const sole = rail.pos - legNow() - post.pos, waits = phase === 'lift' || phase === 'ready', high = phase === 'lift' && t < 0.8;
+        // While it waits the leg swings a little, and the cam goes round. The drop catches it where it is.
+        const want = high && sole > 0.1 ? 10 : phase === 'ready' ? BENT + way * SWAY * Math.min(1, t) * Math.sin((t / PERIOD) * TAU) : BENT;
+        const angle = phase === 'fall' || phase === 'stand' ? held : 2 * want * DEG;
+        motor.ctrl += MathUtils.clamp(angle - motor.ctrl, -4 * dt, 4 * dt);
         now += (Math.abs(motor.force) - now) * Math.min(1, dt / 0.003);
         press = phase === 'fall' || phase === 'stand' ? now / (LINK * Math.sin(hip.pos)) : 0;
-        if (held) {
+        if (waits) {
           // A new post comes when the foot is out of the way.
           if (fresh && rail.pos - LEG > TALL + 0.03) {
             plant();
@@ -161,18 +187,20 @@ export default defineChallenge({
             viz.puff(spot, undefined, { count: 6 });
             sfx('pop', 0.6);
           }
-          const aim = (fresh ? TALL : post.pos) + LEG + Math.max(height.value / 100, high ? 0.16 : 0);
+          const aim = (fresh ? TALL : post.pos) + (phase === 'ready' ? legNow() : LEG) + Math.max(height.value / 100, high ? 0.16 : 0);
           hoist.ctrl += MathUtils.clamp(aim - hoist.ctrl, -0.7 * dt, 0.7 * dt);
           if (phase === 'lift' && !fresh && t > 1.1 && Math.abs(hoist.ctrl - aim) < 0.001) go('ready');
         }
         drop.enabled = phase === 'ready' && t > 0.2;
-        controls.knee.enabled = held;
-        if (held && controls.knee.value !== kind) {
+        controls.knee.enabled = waits;
+        if (waits && controls.knee.value !== kind) {
           kind = controls.knee.value;
           sfx('tap');
         }
         if (turn === POSTS.length) return;
         if (phase === 'ready' && drop.value && Math.abs(rail.pos - hoist.ctrl) < 0.02) {
+          held = knee.pos;
+          wrong = kind === 'cycloidal' && carries(cracked) > 0;
           power(hoist, 0, 0);
           shock = now = 0;
           stomps++;
@@ -187,12 +215,12 @@ export default defineChallenge({
         } else if (phase === 'stand') {
           shock = Math.max(shock, now);
           if (shock <= LIMIT[kind]) hardest = Math.max(hardest, shock);
-          if (shock > LIMIT[kind]) {
+          if (shock > LIMIT[kind] || (wrong && t > 0.05)) {
             power(motor, 0, 1.5);
-            viz.pop('Crack!', shin.pos, 'danger');
-            viz.puff(shin.pos, undefined, { count: 12, size: 0.025, spread: 0.8 });
+            viz.pop('Crack!', eye, 'danger');
+            viz.puff(eye, undefined, { count: 12, size: 0.025, spread: 0.8 });
             sfx('fail', 0.6);
-            tell(kind === 'plain' ? `One tooth took ${Math.round(shock)} N·m and broke. This knee needs more teeth in contact.` : 'Even the lobes broke.');
+            tell(kind === 'plain' ? `One tooth took ${Math.round(shock)} N·m and broke. This knee needs more teeth in contact.` : 'The cracked pin was in the violet half: it had to carry. Drop when it rests.');
             mood = 0;
             go('broken');
           } else if (t > 0.7) {
@@ -206,6 +234,7 @@ export default defineChallenge({
               tell(miss < 0 ? 'Too deep. Here is a new post: drop from lower.' : 'Three stomps were not enough. Drop from higher.');
               fresh = true;
             }
+            crack();
             hoist.ctrl = rail.pos;
             power(hoist, 30000, 1500);
             go('lift');
@@ -216,6 +245,7 @@ export default defineChallenge({
           hoist.ctrl = rail.pos;
           power(hoist, 30000, 1500);
           fresh = true;
+          crack();
           go('lift');
         }
       },
@@ -232,9 +262,8 @@ export default defineChallenge({
         const on = kind === 'cycloidal', part = Math.min(1, (phase === 'lift' || phase === 'ready' ? 0 : now) / LIMIT[kind]);
         cycloid.visible = on;
         plain.visible = !on;
-        const at = on ? cycloid : plain;
-        at.position.copy(shin.pos).setY(-0.026);
-        at.quaternion.copy(thigh.quat);
+        (on ? cycloid : plain).quaternion.copy(thigh.quat);
+        for (let i = 0; i < 2; i++) lens[i].set(from.copy(shin.pos).setY(-0.03).setZ(shin.pos.z + (i ? 0.1 : -0.1)), to.copy(eye).setX(eye.x - 0.12).setZ(eye.z + (i ? 0.2 : -0.2)));
         // Angles below are measured against the thigh, counter-clockwise for the viewer.
         const turned = -knee.pos;
         if (on) {
@@ -242,8 +271,10 @@ export default defineChallenge({
           disk.position.set(WOBBLE * Math.cos(p), 0, WOBBLE * Math.sin(p));
           cam.position.copy(disk.position);
           disk.rotation.y = carriers.rotation.y = -turned;
-          for (let i = 0; i < PINS; i++) pins.setColorAt(i, tone.setHex(part > 0.02 ? heat(Math.max(0, Math.sin((i / PINS) * TAU - p)) * part * 1.5) : 0xb9c1cf));
+          half.rotation.y = -p;
+          for (let i = 0; i < PINS; i++) pins.setColorAt(i, tone.setHex(part > 0.02 ? heat(Math.max(0, carries(i)) * part * 1.5) : 0xb9c1cf));
           pins.instanceColor!.needsUpdate = true;
+          red.position.set(R * Math.cos((cracked / PINS) * TAU), 0, R * Math.sin((cracked / PINS) * TAU));
         } else {
           big.rotation.y = -(turned + Math.PI / 2);
           small.rotation.y = -(-turned * (BIG / SMALL) - Math.PI / 2 + Math.PI / SMALL);
@@ -252,15 +283,17 @@ export default defineChallenge({
         }
         const busy = turn < POSTS.length;
         ring.visible = ground.visible = busy;
-        ground.at(from.set(0.33, 0, 0.03));
+        ground.at(from.set(0.42, -0.1, 0.02));
         for (let i = 0; i < 2; i++) level[i].set(from.set(i ? 0.09 : -0.2, -0.02, ring.pos.z), to.set(i ? 0.2 : -0.09, -0.02, ring.pos.z));
+        bad.visible = on && busy && phase !== 'broken';
+        // Beside its pin, outside the ring.
+        if (bad.visible) bad.at(spot.set(Math.cos((cracked / PINS) * TAU) * 0.29, 0, Math.sin((cracked / PINS) * TAU) * 0.29).applyQuaternion(thigh.quat).add(eye));
         share.text = on ? '6 of 12 pins carry' : '1 tooth carries';
-        share.at(to.copy(shin.pos).setX(shin.pos.x + 0.16), 0.13);
+        share.at(eye, WIDE + 0.06);
         share.visible = phase === 'stand' && t < 0.7;
         push.set(from.set(0, -0.06, post.pos), up.set(0, 0, press));
         gap.visible = busy && phase === 'ready';
-        if (gap.visible) gap.set(from.set(-0.1, -0.05, post.pos), to.set(-0.1, -0.05, rail.pos - LEG));
-        load.set(shock);
+        if (gap.visible) gap.set(from.set(-0.1, -0.05, post.pos), to.set(-0.1, -0.05, rail.pos - legNow()));
         worst.set(Math.min(100, (100 * shock) / LIMIT[kind]));
         viz.tint('soil', !busy || turn === 0 ? 0xc49a6c : turn === 1 ? 0x6d7280 : 0x9a7b5c);
         face.mood = !busy || mood > 0 ? 'happy' : phase === 'broken' ? 'dizzy' : phase === 'fall' ? 'worried' : 'calm';
@@ -271,7 +304,7 @@ export default defineChallenge({
     const { run } = s;
     const stomp = function* (cm: number) {
       yield s.set('height', cm, 0.4);
-      yield s.until(() => run.ready());
+      yield s.until(() => run.ready() && run.safe());
       yield s.tap('drop');
       yield s.wait(0.3);
     };
@@ -281,7 +314,7 @@ export default defineChallenge({
     s.say('Hard ground stops the foot suddenly. One tooth takes it all.');
     yield* stomp(26);
     yield s.wait(1);
-    s.say('In the cycloidal drive half of the pins share the shock.');
+    s.say('In the cycloidal drive half of the pins share the shock. Red must be in the other half.');
     yield s.until(() => s.controls.knee.enabled);
     yield s.set('knee', 'cycloidal');
     for (let i = 0; i < 3; i++) yield* stomp(26);

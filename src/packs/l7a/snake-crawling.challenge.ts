@@ -2,8 +2,9 @@ import { bench, defineChallenge, v } from '@kit';
 import { SHOW, towards, wheel, wrap, yawOf } from './l7a-wheels-parts.ts';
 
 const N = 10, LINK = 0.085, R = 0.022, HALF = 0.032; // links, metres: length, wheel radius, middle to wheel
-const DELAY = 0.28; // seconds until a joint copies the one in front of it
+const DELAY = 0.36; // seconds until a joint copies the one in front of it
 const BEND = 48, SWING = 220; // degrees that the head turns at full stick, degrees per second
+const EVEN = 1.2; // how much the head gives way to a body that curls to one side: a press that is a little too long must not turn the snake round
 const HEAD = -0.28; // x of the head at the start
 const LANE = 0.12, MOUTH = 0.24, END = 0.78, WIDE = 0.1; // the dead end: how far beside the start, where it begins and ends, half its width
 const HOME = v(0.06, 0, 0.03), NEAR = 0.15; // the green spot in front of it, and how close is close enough
@@ -82,7 +83,9 @@ export default defineChallenge({
       home: () => home, carries: () => carries,
       step(dt) {
         const wish = Number(controls.left.value) - Number(controls.right.value);
-        head = towards(head, (-wish * BEND) / DEG, (SWING / DEG) * dt);
+        let bent = 0; // the mean of all joints: 0 for an even wave
+        for (const joint of joints) bent += joint.ctrl / joints.length;
+        head = towards(head, (-wish * BEND) / DEG - EVEN * bent, (SWING / DEG) * dt);
         now = (now + 1) % past.length;
         past[now] = head;
         for (let i = 0; i < joints.length; i++) joints[i].ctrl = past[(now - Math.round((i * DELAY) / dt) + 2 * past.length) % past.length];
@@ -156,8 +159,8 @@ export default defineChallenge({
         sfx('ding');
       },
       live(n) {
-        n.w = wave;
-        n.v = crawl;
+        n.w = Math.round(100 * wave) / 100; // whole cm/s, so that the sum on the strip is right as well
+        n.v = Math.round(100 * crawl) / 100;
         n.s = n.w - n.v;
         n.wavy = +wavy;
         n.fast = fast;

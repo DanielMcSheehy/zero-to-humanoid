@@ -42,7 +42,7 @@ export default defineChallenge({
   camera: { from: [0.04, -1.32, 0.9], look: [0, 0, 0.28] },
   mat: { size: [1, 0.7] },
   controls: {
-    move: { type: 'handle', label: 'Shift and lift', at: [0, -0.15, HOME], x: [-0.11, 0.11], z: [0.29, 0.43], geoms: ['deck'] },
+    move: { type: 'handle', label: 'Shift and lift', at: [0, -0.15, HOME], x: [-0.11, 0.11], z: [0.29, 0.46], geoms: ['deck'] },
     tilt: { type: 'slider', label: 'Tilt', min: -10, max: 25, value: 0, step: 0.5, unit: '°', keys: ['ArrowLeft', 'ArrowRight'] },
     twist: { type: 'slider', label: 'Twist', min: -35, max: 35, value: 0, step: 1, unit: '°', keys: ['KeyQ', 'KeyE'] },
   },
@@ -81,7 +81,7 @@ export default defineChallenge({
     viz.label('Leg lengths', 'signal').at(v(-0.42, 0.3, 0.4));
     const pos = v(0, 0, HOME), wish = v(0, 0, HOME), euler = new Euler(0, 0, 0, 'ZYX'), quat = new Quaternion(), p = v(0, 0, 0), q = v(0, 0, 0);
     const out = new Float64Array(6), filled = CUPS.map(() => false);
-    const level = hold(0.25);
+    const level = hold(0.25), lies = hold(1, { again: true }), deck = sim.body('deck');
     let tilt = 0, twist = 0, turn = 0, riding = false, blocked = 0, quiet = 0, since = 0;
     const last = new Float64Array(6); // the legs when the last ball fell into its cup
 
@@ -121,7 +121,7 @@ export default defineChallenge({
         if (blocked > 0.3 && quiet < 0 && turn < CUPS.length) {
           quiet = 6;
           sfx('thud', 0.5);
-          tell('A leg is at its end, so the whole platform stops.');
+          tell(LONG - Math.max(...out) < Math.min(...out) - SHORT ? 'Red bar: a leg is all the way out, so the whole platform stops. Go lower.' : 'Red bar: a leg is all the way in, so the whole platform stops. Go higher.');
         }
 
         if (turn === CUPS.length) return;
@@ -157,7 +157,8 @@ export default defineChallenge({
           if (turn < CUPS.length) tell('Level the platform to get the next ball.');
           return;
         }
-        if (sim.touching(ball, floor)) {
+        // On the floor, or caught between two cups, where it would lie forever.
+        if (sim.touching(ball, floor) || lies(ball.vel.length() < 0.02 && !sim.touching(ball, deck)) === 1) {
           riding = false;
           sfx('thud');
           tell('Missed. Level the platform for a new ball, and bring the open end just above a cup.');

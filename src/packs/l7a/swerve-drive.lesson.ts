@@ -101,16 +101,16 @@ export default defineLesson({
       draw(p, t) {
         const second = t >= 5, s = second ? t - 5 : t, m = 14, x = mix(-3.4, 3.4, ease(s, 0.3, 4.6)), y = -3.3, star: P = [0, 0.3];
         const bearing = Math.atan2(star[1] - y, star[0] - x), first = Math.atan2(star[1] - y, star[0] + 3.4), look = second ? bearing : first, off = Math.atan2(Math.sin(bearing - look), Math.cos(bearing - look));
-        const seen = Math.abs(off) < 16 * DEG, rate = second ? 0.35 * during(s, 0.6, 4.4, 0.8) : 0;
+        const seen = Math.abs(off) < 20 * DEG, rate = second ? 0.35 * during(s, 0.6, 4.4, 0.8) : 0;
         p.mat();
-        p.bleed(() => beam(p, x, y, look, 5, 32 * DEG, seen ? 'goal' : 'danger', 0.3));
+        p.bleed(() => beam(p, x, y, look, 5, 40 * DEG, seen ? 'goal' : 'danger', 0.3));
         p.disc(...star, 0.75, { fill: 'shell' });
         head(p, star[0], star[1], 0.8, seen ? 'happy' : 'worried');
         dolly(p, x, y, look, m, (i) => { const [ox, oy] = turned(WHEELS[i][0], WHEELS[i][1], look), [tx, ty] = swirl(ox, oy, -rate); return Math.atan2(ty, 1 + tx); }, x);
         // What the camera sees: to the left of its line of sight is left in the picture.
         p.box(0, 3.05, 5, 3.1, { fill: 'graphite', round: 0.25 });
         p.box(0, 3.05, 4.5, 2.6, { fill: seen ? '#cfe3d6' : '#e8d3d6', round: 0.1, thick: 0 });
-        const px = (-off / (16 * DEG)) * 2.1;
+        const px = (-off / (20 * DEG)) * 2.1;
         p.window(0, 3.05, 1.3, () => { if (Math.abs(px) < 3) head(p, px, 2.85, 1.5, seen ? 'happy' : 'worried'); });
         p.label(second ? 'drive and turn' : 'only drive', -4.4, 3.2, second ? 'goal' : 'danger', 'up');
         if (second) tick(p, 4, 3.1, s - 3.6, 0.6);

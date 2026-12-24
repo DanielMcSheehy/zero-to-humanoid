@@ -63,6 +63,28 @@ describe('controls', () => {
     expect(seen.map((s) => s.tap)).toEqual([false, true, false, false, true, false]);
   });
 
+  test.each([['hold', true, false], ['pad', { x: 0.5, y: 0 }, { x: 0, y: 0 }], ['stick', 0.5, 0]] as const)('a press of %s between two physics steps still counts, for exactly one step', (name, pressed, free) => {
+    const seen: unknown[] = [];
+    const { controls: specs } = buttons().challenge;
+    const session = play(defineChallenge({ ...words, mjcf: bench(''), controls: specs, start: ({ controls: c }) => ({ step: () => void seen.push(structuredClone(c[name].value)), progress: () => 0 }), * solution() {} }));
+    const { controls } = session;
+    controls.set(name, pressed);
+    controls.set(name, free);
+    steps(session, 2);
+    expect(seen.splice(0)).toEqual([pressed, free]);
+    controls.set(name, pressed);
+    controls.set(name, free);
+    controls.set(name, pressed); // pressed again: the release before it is over
+    steps(session, 2);
+    controls.set(name, free); // seen before: over at once
+    session.step();
+    expect(seen.splice(0)).toEqual([pressed, pressed, free]);
+    controls.set(name, pressed);
+    controls.set(name, free);
+    controls.releaseAll();
+    session.step();
+    expect(seen).toEqual([free]);
+  });
   test('a disabled control ignores presses but can be let go', () => {
     const { challenge } = buttons(false);
     const { controls } = play(challenge);
@@ -154,6 +176,44 @@ describe('grab', () => {
     expect([...sim.data.xfrc_applied].every((f) => f === 0)).toBe(true);
     steps(session, 1000);
     expect(body.pos.z).toBeCloseTo(0.1, 2);
+  });
+
+  /** What the physics steps see of the hand. */
+  const watched = () => {
+    const seen: (string | null)[] = [];
+    const session = play(defineChallenge({ ...crate(1), start: ({ controls }) => ({ step: () => void seen.push(controls.hand.value.body), progress: () => 0 }) }));
+    return { session, seen, controls: session.controls, press: () => session.controls.grab('hand', 'crate', { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0.1 }) };
+  };
+  test('a press and release between two physics steps still counts, for exactly one step', () => {
+    const { session, seen, controls, press } = watched();
+    for (let i = 0; i < 2; i++) {
+      press();
+      controls.letGo('hand');
+      steps(session, 2);
+    }
+    press();
+    steps(session, 2);
+    controls.letGo('hand'); // seen before: over at once
+    session.step();
+    expect(seen).toEqual(['crate', null, 'crate', null, 'crate', 'crate', null]);
+  });
+  test('a new press between the same two steps is not ended by the release before it', () => {
+    const { session, seen, controls, press } = watched();
+    press();
+    controls.letGo('hand');
+    press();
+    steps(session, 3);
+    expect(seen).toEqual(['crate', 'crate', 'crate']);
+  });
+  test.each(['releaseAll', 'reset'] as const)('%s ends even a grab that no step has seen', (end) => {
+    const { session, seen, controls, press } = watched();
+    press();
+    controls.letGo('hand');
+    controls[end]();
+    session.step();
+    press();
+    session.step();
+    expect(seen).toEqual([null, 'crate']);
   });
 
   const bar = (joint: string) => defineChallenge({

@@ -5,8 +5,8 @@ import { driveGraph, SHOW, towards, wheel, wrap, yawOf } from './l7a-wheels-part
 const R = 0.026, ARM = 0.062, SPEED = 0.3, DEG = Math.PI / 180;
 const STAR = v(0.05, 0.05, 0), START = v(-0.68, 0.12, R);
 const SPOTS = [[-0.42, -0.36], [0.2, -0.42], [0.66, -0.06], [0.38, 0.42]] as const;
-const VIEW = 16 * DEG; // half the angle that the camera sees
-const FILM = 40, LOST = 0.9; // seconds
+const VIEW = 20 * DEG; // half the angle that the camera sees
+const FILM = 40, LOST = 1.2; // seconds
 const MODULES = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, y], i) => ({ name: `m${i}`, x: x * ARM, y: y * ARM }));
 
 export default defineChallenge({
@@ -65,7 +65,7 @@ export default defineChallenge({
         const { linear, angular } = graph.wish;
         linear.x = (x * cos + y * sin) * push;
         linear.y = (y * cos - x * sin) * push;
-        angular.z = Math.max(-2, Math.min(2, 5 * wrap(facing - yaw)));
+        angular.z = Math.max(-2, Math.min(2, 10 * wrap(facing - yaw)));
         if (Math.abs(angular.z) < 0.02) angular.z = 0;
 
         // Each wheel gets its own direction and speed: the drive plus the turn at the place of the wheel.
