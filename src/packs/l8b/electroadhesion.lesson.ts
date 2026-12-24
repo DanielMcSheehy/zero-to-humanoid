@@ -132,16 +132,18 @@ export default defineLesson({
     },
     {
       say: 'Switch off, and the {V:charge} is still there. It leaks away slowly. Lift too soon, and the cloth comes along. Wait, and it stays flat.',
-      alt: 'A plate lays a cloth on the table twice, above a graph of its charge. The first time it rises at once and drags the cloth into folds. The second time it waits until the charge has faded, and the cloth stays flat.',
+      alt: 'A plate lays a cloth on the table twice, above a graph of its charge. The first time it rises at once and drags the cloth up, and it drops in a heap. The second time it waits until the charge has faded, and the cloth stays flat.',
       seconds: 11, still: 9.4,
       draw(p, t) {
         const second = t >= 4.5, s = second ? t - 4.5 : t, off = 0.6, charge = s < off ? 4 : 4 * Math.exp(-(s - off) / FADE), leave = second ? off + 2.8 : off + 0.4, y = -0.75 + 1.7 * ease(s, leave, leave + 1), low = -1.05;
         p.floor(-1.35);
         const drag = second ? 0 : ease(s, leave, leave + 1);
-        // One edge has come loose, the other still hangs on the plate.
+        // One edge comes loose, the other hangs on the plate until the charge is too weak for the weight. Then all of it drops in a heap.
+        const weak = off + FADE * Math.log(4 / Math.sqrt(DENIM.weight / PULL)), fall = second ? 0 : ease(s, weak, weak + 0.35), heap = folds(-0.4, low, 0.6);
         sheet(p, second ? flat(0, low) : flat(0, low).map(([x, z], i): P => {
           const u = clamp((26 - i) / 14);
-          return [mix(x, x * (1 - 0.35 * (1 - u)) - 0.4 * (1 - u), drag), mix(z, mix(low + (i % 2 ? 0.45 : 0), y - 0.2, ease(u, 0, 1)), drag)];
+          const hangs: P = [mix(x, x * (1 - 0.35 * (1 - u)) - 0.4 * (1 - u), drag), mix(z, mix(low + (i % 2 ? 0.45 : 0), y - 0.2, ease(u, 0, 1)), drag)];
+          return [mix(hangs[0], heap[i][0], fall), mix(hangs[1], heap[i][1], fall)];
         }), JEANS);
         plate(p, 0, y, charge / 4, { mood: s < leave + 0.6 ? 'calm' : second ? 'happy' : 'worried' });
         const graph = axes(p, TIME);
