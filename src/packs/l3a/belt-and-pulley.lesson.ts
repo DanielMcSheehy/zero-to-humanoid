@@ -119,7 +119,7 @@ export default defineLesson({
       say: 'Push the roller down. The {T:tighter} the belt, the harder it can {F:pull}. This fan needs 10 N before it follows.',
       alt: 'A belt drive with a roller under a yellow knob. Lower is tighter. A bar for the strongest pull grows. Below a mark at 10 newtons the belt slips, above it the fan runs with the motor.',
       seconds: 6,
-      drag: { T: { label: 'Tension', min: 6, max: 40, value: 8, step: 1, unit: 'N', at: ({ T }) => [-0.7, 3.25 - 0.036 * T + 0.36] } },
+      drag: { T: { label: 'Tension', min: 6, max: 40, value: 8, step: 1, at: ({ T }) => [-0.7, 3.25 - 0.036 * T + 0.36] } },
       numbers: ({ T }) => ({ mu: GRIP, F: GRIP * T }),
       formula: 'F = mu * T',
       twice: 'Twice the {T:tension}: twice the {F:pull} before the belt slips.',

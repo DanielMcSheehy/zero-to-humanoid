@@ -105,7 +105,7 @@ export default defineLesson({
     {
       say: 'Roll it yourself. The {x:way} is the rim, 2π times the {r:radius}, as often as the gear {n:turns}.',
       alt: 'A gear on a toothed bar with a ruler below. A yellow knob rolls the gear. The dark line of the way grows with the turns.',
-      drag: { n: { label: 'Turns', min: 0, max: 1, value: 0.1, step: 0.05, digits: 2, at: ({ n }) => [-4.1 + n * 0.5 * M, -0.6 + radius(20) * M] } },
+      drag: { n: { label: 'Turns', min: 0, max: 1, value: 0.1, step: 0.05, at: ({ n }) => [-4.1 + n * 0.5 * M, -0.6 + radius(20) * M] } },
       numbers: ({ n }) => ({ r: radius(20), x: TAU * radius(20) * n }),
       formula: 'x = 2 pi * r * n',
       twice: 'Twice the {n:turns}, or twice the {r:radius}: twice the {x:way}.',

@@ -137,8 +137,8 @@ export default defineLesson({
       say: 'Now you are both {left:motors}. The {nod:nod} is their middle. Half of the gap between them is the {goal:turn}.',
       alt: 'A robot head from above between two yellow boards. Knobs slide the boards down and up. The head moves by the average of both and turns by half of their difference.',
       drag: {
-        left: { label: 'Left motor', min: -75, max: 75, value: 60, step: 5, unit: '°', at: ({ left }) => [-ROLL - 0.75, -ROLL * DEG * left] },
-        right: { label: 'Right motor', min: -75, max: 75, value: 0, step: 5, unit: '°', at: ({ right }) => [ROLL + 0.75, -ROLL * DEG * right] },
+        left: { label: 'Left motor', min: -75, max: 75, value: 60, step: 5, at: ({ left }) => [-ROLL - 0.75, -ROLL * DEG * left] },
+        right: { label: 'Right motor', min: -75, max: 75, value: 0, step: 5, at: ({ right }) => [ROLL + 0.75, -ROLL * DEG * right] },
       },
       numbers: ({ left, right }) => ({ nod: (left + right) / 2, turn: (left - right) / 2 }),
       formula: 'nod = (left + right) / 2',
