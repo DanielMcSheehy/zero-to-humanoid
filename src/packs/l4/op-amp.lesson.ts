@@ -31,7 +31,7 @@ const THINGS = [{ want: 0.3 }, { want: 2.5 }, { want: 20 }]; // mV of a raspberr
 
 export default defineLesson({
   symbols: {
-    V_in: { name: 'whisper', color: 'electric', unit: 'mV', digits: 1, times: 1000 },
+    V_in: { name: 'whisper', color: 'electric', unit: 'mV', digits: 2, times: 1000 },
     G: { name: 'gain', color: 'player' },
     V_out: { name: 'output', color: 'electric', unit: 'V', digits: 2 },
     U: { name: 'rail', color: 'danger', unit: 'V', digits: 1 },
@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Fingers, feet and wrists of a robot all whisper like this. In the game, one gain is not right for every grip.',
+      say: 'Fingers, feet and wrists of a robot all whisper like this. In the game every fingertip is another one: set its gain before the grip.',
       alt: 'Three tubes with the same gain. The raspberry stays in the noise, the paper cup fits, the bottle runs against the rail.',
       seconds: 7,
       still: 4,
@@ -164,6 +164,6 @@ export default defineLesson({
     },
   ],
 
-  live: { formula: 'V_out = min(G * V_in, U)', say: ({ want }) => `This grip whispers {V_in:${num(want, 1)} mV} when it is right.` },
-  won: ({ G1, G2, G3 }) => `Loud grips got little gain, soft ones a lot: {G:${times(G1)}}, {G:${times(G2)}} and {G:${times(G3)}}. So each signal filled the tube and never hit the rail.`,
+  live: { formula: 'V_out = min(G * V_in, U)', say: ({ want }) => `This grip whispers {V_in:${num(want, 2)} mV} when it is right.` },
+  won: ({ G1, G2, G3 }) => `Loud fingertips got little gain, soft ones a lot: {G:${times(G1)}}, {G:${times(G2)}} and {G:${times(G3)}}. So each signal filled the tube and never hit the rail.`,
 });

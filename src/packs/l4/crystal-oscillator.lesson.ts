@@ -168,8 +168,8 @@ export default defineLesson({
     },
   ],
 
-  live: { formula: 'e = r * a', every: 0.4, say: () => 'The cup may be {goal:9°} off, no more.' },
-  won: ({ e, gold }) => `Quartz, gold at ${num(gold, 1)} mm: after six catches the cup was only {e:${num(Math.abs((e * 360) / TAU))}°} off. A steady clock adds up almost nothing.`,
+  live: { formula: 'e = r * a', every: 0.4, say: () => 'One mark is {e:8°}. One screw turn: one mark less per turn.' },
+  won: ({ e, was }) => `The last fork ran ${num(Math.abs(was) * 100, 1)} % too ${was > 0 ? 'fast' : 'slow'}. You took that error out of every single turn, so after three turns the cup was only {e:${num(Math.abs((e * 360) / TAU))}°} off.`,
 });
 
 /** A point on a ring around the robot, `angle` ahead of the ball. */
