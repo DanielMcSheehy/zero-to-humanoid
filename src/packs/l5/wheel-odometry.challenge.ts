@@ -5,7 +5,7 @@ const START = -0.88, WHEEL = 0.03, MASS = 1; // metres along x; every way is cou
 const TUNNEL = [-0.7, 0.86] as const, ICE = [0.24, 0.85] as const;
 const MARK = 0.1; // the flag inside the tunnel: the robot sees it, and knows its place
 const ROOF = 0.17, WALL = 0.115, BALL = 0.016;
-const LAMP = 42; // seconds of light on one battery
+const LAMP = 40; // seconds of light on one battery
 const HATCHES = [[0.34, 0.4], [-0.6, -0.54], [0.47, 0.53], [-0.5, -0.42]] as const, COUNT = HATCHES.length; // where the hatches may be: on the ice, on the dry floor, in turns
 const box = (name: string, from: number, to: number, rest: string) => `<geom name="${name}" type="box" size="${(to - from) / 2} ${rest}" `;
 
@@ -23,7 +23,7 @@ export default defineChallenge({
   mjcf: bench(`
     <default><default class="show"><geom contype="0" conaffinity="0"/></default></default>
     <worldbody>
-      ${box('ice', ICE[0], ICE[1], '.1 .001')} pos="${(ICE[0] + ICE[1]) / 2} 0 0" friction=".02 .005 .0001" priority="1" material="sky"/>
+      ${box('ice', ICE[0], ICE[1], '.1 .001')} pos="${(ICE[0] + ICE[1]) / 2} 0 0" friction=".012 .005 .0001" priority="1" material="sky"/>
       <geom type="box" size=".02 .1 .002" pos="${ICE[0] - 0.02} 0 -.0015" euler="0 ${-Math.atan(0.001 / 0.04) * (180 / Math.PI)} 0" material="sky"/>
       ${box('front', TUNNEL[0], TUNNEL[1], `.004 ${ROOF / 2}`)} pos="${(TUNNEL[0] + TUNNEL[1]) / 2} ${-WALL} ${ROOF / 2}" material="card"/>
       ${box('back', TUNNEL[0], TUNNEL[1], `.004 ${ROOF / 2}`)} pos="${(TUNNEL[0] + TUNNEL[1]) / 2} ${WALL} ${ROOF / 2}" material="card"/>
@@ -94,6 +94,7 @@ export default defineChallenge({
     viz.label('Flag', 'signal').at(v(MARK, 0, ROOF + 0.19));
     const cover = ['front', 'roof', 'frost'].map((name) => sim.geom(name).id);
     let round = 0, falling = -1, slip = 0, over = false, lost = false, left = LAMP, slips = 0, wasX = START, resets = 0, away = false;
+    let dry = 0, icy = 0; // m/s: the fastest on each floor, for the lesson
 
     return {
       odometer: () => distance,
@@ -117,6 +118,8 @@ export default defineChallenge({
           zero = rolled - (x - START);
         }
         wasX = x;
+        if (x < ICE[0]) dry = Math.max(dry, Math.abs(robot.vel.x));
+        else icy = Math.max(icy, Math.abs(robot.vel.x));
         distance = rolled - zero;
         speed = ((axles[0].vel + axles[1].vel) / 2) * WHEEL;
         slip = Math.abs(x - START - distance);
@@ -156,6 +159,8 @@ export default defineChallenge({
         n.slip = slips;
         n.resets = resets;
         n.time = LAMP - left;
+        n.dry = dry;
+        n.icy = icy;
       },
       frame() {
         ghost.position.set(START + distance, robot.pos.y, WHEEL);

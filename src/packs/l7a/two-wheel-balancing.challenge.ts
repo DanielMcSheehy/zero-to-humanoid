@@ -61,6 +61,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Dot ahead of the axle', unit: 'cm', min: -3, max: 3, seconds: 6, lines: [{ label: 'Dot', color: 'signal' }] });
     const at = v(0, 0, 0), com = v(0, 0, 0), arrow = v(0, 0, 0), drag = v(0, 0, 0), foot = v(0, -0.13, 0);
     let ref = 0, tick = 0, torque = 0, turn = 0, held = 0, over = false, warned = 0, pace = 0;
+    const stood = [0, 0, 0]; // degrees at which it stood still in each bay
     return {
       turn: () => turn,
       /** Metres from the axle to a point right below the centre of mass. */
@@ -98,12 +99,22 @@ export default defineChallenge({
         if (held < 1) return;
         viz.pop('Parked!', at.copy(robot.pos).setZ(0.65), 'goal');
         sfx('ding');
+        stood[turn] = pitch.pos * DEG;
         turn++;
         held = 0;
         parked(false);
         if (turn === ROUNDS.length) return;
         zone.pos.x = ROUNDS[turn].bay;
         tell(ROUNDS[turn].text);
+      },
+      live(n) {
+        sim.com([robot], com);
+        n.g = 9.81;
+        n.d = com.x - robot.pos.x;
+        n.H = com.z;
+        n.a = (n.g * n.d) / n.H;
+        n.front = stood[1];
+        n.back = stood[2];
       },
       progress: () => Math.min(1, (turn + held) / ROUNDS.length),
       frame() {

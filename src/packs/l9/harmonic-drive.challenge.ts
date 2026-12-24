@@ -88,7 +88,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Hand off its aim', unit: '°', min: -2, max: 10, seconds: 6, lines: [{ label: 'loose', color: 'signal' }], goal: [-1, 1] });
     const hub = v(X, -0.05, Z), end = v(0, 0, 0), gust = v(0, 0, 0), jet = v(0, 0, 1.6), nozzle = v(X + REACH - 0.03, -0.05, 0.06);
     const lit = hold(HEATING);
-    let turn = 0, blow = 0, wait = 1, warm = 0, told = 0, lost = 0;
+    let turn = 0, blow = 0, wait = 1, warm = 0, told = 0, lost = 0, way = 0;
     const off = () => (turn < AIMS.length ? arm.pos / DEG - AIMS[turn] : 90);
 
     return {
@@ -103,6 +103,7 @@ export default defineChallenge({
           sfx('whoosh', 0.15);
         }
         blow -= dt;
+        if (turn < AIMS.length) way += Math.abs(motor.vel) * dt;
         gust.z += MathUtils.clamp((blow > 0 ? GUST : 0) - gust.z, -200 * dt, 200 * dt);
         armBody.push(gust, hand.pos);
         plot.push((arm.pos - out.pos) / DEG + (harmonic ? 0 : PLAY / 2));
@@ -122,6 +123,17 @@ export default defineChallenge({
         told -= dt;
       },
       progress: () => (turn + (turn < AIMS.length ? warm : 0)) / AIMS.length,
+      live(n) {
+        n.harmonic = Number(harmonic);
+        n.N_ring = 42;
+        n.N_cup = 40;
+        n.m = motor.pos / DEG;
+        // With plain gears the arm rests on the lower side of the gap, and a gust lifts it to the other.
+        n.gap = harmonic ? 0 : (arm.pos - out.pos) / DEG + PLAY / 2;
+        n.a = n.m / RATIO + n.gap;
+        n.way = way / TAU;
+        return { formula: harmonic ? 'harmonic' : 'plain' };
+      },
       frame() {
         if (cup) cup.set(-motor.pos, out.pos);
         else {

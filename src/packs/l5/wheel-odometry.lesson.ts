@@ -132,5 +132,5 @@ export default defineLesson({
     formula: 'd = n * 2 pi r',
     say: ({ need, left }) => (left ? `The green hatch is {d:${num(need, 2)} m} from the start.` : 'All four balls are in.'),
   },
-  won: ({ slip, resets, time }) => `Four balls in ${num(time)} s. ${resets > 0 ? 'The count had slipped, and the flag set it right.' : `Ghost and robot were never more than ${num(Math.max(0.1, slip * 100), 1)} cm apart at a hatch.`} Fast where the wheels grip, gentle where they slip: so {n:turns} stay a true {d:way}.`,
+  won: ({ slip, resets, time, dry, icy }) => `Four balls in ${num(time)} s, with up to ${num(dry, 2)} m/s on the dry floor and ${num(icy, 2)} m/s on ice. ${resets > 0 ? 'The count had slipped, and the flag set it right.' : `Ghost and robot were never more than ${num(Math.max(0.1, slip * 100), 1)} cm apart at a hatch.`} The {d:way} is true only while the {n:turns} grip.`,
 });

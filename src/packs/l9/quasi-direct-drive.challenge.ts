@@ -94,7 +94,7 @@ export default defineChallenge({
     const hardest = hud.gauge({ label: 'Landing', unit: '% of glass', min: 0, max: 100, digits: 0, color: 'danger' });
     const zone = viz.zone('disc', v(0.09, 0, 0.012), v(0, 0, 0)), push = viz.arrow('force', { scale: 0.0002 }), gears = viz.label('', 'signal');
     const place = v(0, 0, 0), up = v(0, 0, 0), spot = v(0, 0, 0);
-    let turn = 0, phase: 'stand' | 'push' | 'air' | 'land' | 'broken' = 'stand', t = 0, force = 0, peak = 0, rang = false, released = true, best = 0, happy = 0;
+    let turn = 0, phase: 'stand' | 'push' | 'air' | 'land' | 'broken' = 'stand', t = 0, force = 0, peak = 0, rang = false, released = true, best = 0, happy = 0, short = 0;
 
     const go = (next: typeof phase) => {
       phase = next;
@@ -126,7 +126,7 @@ export default defineChallenge({
         if (!jump.value) released = true;
         if (on && jump.value && released) {
           released = false;
-          best = peak = 0;
+          best = peak = short = 0;
           rang = false;
           sfx('whoosh', 0.3);
           go('push');
@@ -172,7 +172,10 @@ export default defineChallenge({
                 set();
                 viz.puff(pack.pos, undefined, { count: 6 });
               }
-            } else tell(`${Math.round((high - best) * 100)} cm too low. ${n > 9 ? 'Too many gear turns: the motor runs out of speed.' : 'Not enough force: a little more gear.'}`);
+            } else {
+              short = 100 * (high - best);
+              tell(`${Math.round((high - best) * 100)} cm too low. ${n > 9 ? 'Too many gear turns: the motor runs out of speed.' : 'Not enough force: a little more gear.'}`);
+            }
             go('stand');
           }
         } else if (phase === 'broken' && t > 1.4) {
@@ -185,6 +188,13 @@ export default defineChallenge({
         }
       },
       progress: () => turn / ROUNDS.length,
+      live(n) {
+        n.n = ratio.value;
+        n.m_1 = ROTOR / (LINK * Math.sin(CROUCH * DEG)) ** 2;
+        n.m = n.m_1 * n.n ** 2;
+        n.short = short;
+        n.landing = turn < ROUNDS.length ? (100 * peak) / ROUNDS[turn].glass : 0;
+      },
       frame() {
         const n = ratio.value, broken = phase === 'broken', busy = turn < ROUNDS.length;
         flat.position.copy(shin.pos).setY(-0.012);

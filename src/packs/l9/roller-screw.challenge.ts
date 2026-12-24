@@ -105,7 +105,7 @@ export default defineChallenge({
     const leanSide = hud.gauge({ label: 'Lean left / right', unit: '°', min: -15, max: 15, digits: 0, color: 'signal', goal: [-3, 3] });
     const leanFront = hud.gauge({ label: 'Lean back / front', unit: '°', min: -15, max: 15, digits: 0, color: 'signal', goal: [-3, 3] });
     const steady = hold(HOLD), x = new Vector3(1, 0, 0), along = v(0, 0, 0), force = v(0, 0, 0), from = v(0, 0, 0);
-    let turn = 0, filled = 0, kind: 'crank' | 'screw' | '' = '', side = 0, front = 0, wait = 1.2, sag = 0, happy = 0;
+    let turn = 0, filled = 0, kind: 'crank' | 'screw' | '' = '', side = 0, front = 0, wait = 1.2, sag = 0, happy = 0, held = 0, hardest = 0;
 
     return {
       turn: () => turn,
@@ -133,6 +133,11 @@ export default defineChallenge({
         goal.copy(robot.pos).setZ(robot.pos.z + TIP - ANKLE);
         zone.pos.copy(goal);
         if (turn === STONES.length) return;
+        if (kind === 'screw') {
+          // What a screw carries for a while, without the short peak of a sudden start.
+          held += (Math.max(Math.abs(sides[0].actuator.force), Math.abs(sides[1].actuator.force)) - held) * Math.min(1, dt / 0.3);
+          hardest = Math.max(hardest, held);
+        }
         const off = tip.pos.distanceTo(goal), still = side === stone.side && front === stone.front;
         sag = off > 0.2 && kind === 'crank' ? sag + dt : 0;
         if (sag > 0.6) {
@@ -151,6 +156,15 @@ export default defineChallenge({
         turn++;
       },
       progress: () => (turn + filled) / STONES.length,
+      live(n) {
+        n.F = Math.max(...sides.map(({ actuator }) => Math.abs(actuator.force)));
+        n.r = CRANK;
+        n.L = LEAD;
+        n.screw = Number(kind === 'screw');
+        n.T = n.F * (n.screw ? LEAD / (0.8 * TAU) : CRANK);
+        n.most = hardest;
+        return { formula: n.screw ? 'screw' : 'crank' };
+      },
       frame() {
         let most = 0;
         for (const { actuator, rod, length, heel, top, all, nut, rollers, screw, motor, disc, arrow } of sides) {

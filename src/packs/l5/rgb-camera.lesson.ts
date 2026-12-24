@@ -84,7 +84,7 @@ export default defineLesson({
     {
       say: 'Slide the {W:ball} away. Its light comes through the lens in a thinner fan, so its {w:picture} shrinks.',
       alt: 'A camera cut open, from the side. Light from a ball goes through the lens and makes an upside-down picture inside. The further the ball, the smaller the picture.',
-      drag: { d: { label: 'Distance', min: 0.25, max: 1, value: 0.95, step: 0.01, at: ({ d }) => [-2.6 + 7.4 * d, -3.6] } },
+      drag: { d: { label: 'Distance', min: 0.25, max: 1, value: 0.3, step: 0.01, at: ({ d }) => [-2.6 + 7.4 * d, -3.6] } },
       numbers: ({ d }) => ({ w: photoWidth(LARGE, d) }),
       draw(p, t, { d, w }) {
         const lens: P = [-2.6, -1.4], deep = 2.1, ball: P = [lens[0] + 7.4 * d, lens[1]], size = (LARGE / 2) * 7.4, image = (deep * LARGE) / 2 / d;

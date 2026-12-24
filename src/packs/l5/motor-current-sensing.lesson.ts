@@ -51,7 +51,7 @@ export default defineLesson({
     },
     {
       say: 'Why? {I:Current} is what makes a motor twist. Hold its shaft back, and it needs a stronger twist to keep turning. So more current flows.',
-      alt: 'A battery feeds a turning motor through a wire. When two pads squeeze the shaft, more beads run through the wire and the current goes from 0.4 to 2 amperes.',
+      alt: 'A battery feeds a turning motor through a wire. When two pads squeeze the shaft, more beads run through the wire and the current goes from 0.6 to 2 amperes.',
       seconds: 7,
       still: 4,
       draw(p, t) {
