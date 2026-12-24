@@ -176,5 +176,5 @@ export default defineLesson({
     formula: 's_1 + s_2 = s',
     say: ({ waiting }) => (waiting > 0.5 ? 'Which way does the load swing now?' : 'Two swings that point against each other cancel.'),
   },
-  won: ({ last }) => `Four times you stepped while the load swung forwards, half a swing after step 1. Its {s_2:swing} cancelled the {s_1:first} one: at the end only {s:${num(100 * last)} cm} were left.`,
+  won: ({ last }) => `Four times you timed the second step so that its {s_2:swing} cancelled the {s_1:first} one. At the end only {s:${num(100 * last)} cm} were left.`,
 });

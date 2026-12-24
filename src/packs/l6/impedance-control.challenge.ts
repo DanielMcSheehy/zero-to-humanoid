@@ -109,9 +109,11 @@ export default defineChallenge({
     const ellipse = viz.add(new Lines(ROUND)), wide = viz.line('player', { width: 0.003, shadow: false }), high = viz.line('player', { width: 0.003, shadow: false });
     const gauge = hud.gauge({ label: 'Push felt', unit: 'N', min: 0, max: 40, goal: [0, OUCH], color: 'force' });
     const across = () => SHOWN / (HOME.x - controls.give.value.x), upright = () => SHOWN / (controls.give.value.z - HOME.z); // N/m
-    const turns = rng.next() < 0.5 ? [FIRST, CART, LOADED, CART] : [FIRST, LOADED, CART, LOADED];
+    // The two loads take turns, but one of them comes twice in a row: whoever swaps to a beat falls out of step.
+    const turns = [FIRST, rng.pick([CART, LOADED])], twice = rng.int(3);
+    for (let i = 0; i < 3; i++) turns.push(i === twice ? turns[i + 1] : turns[i + 1] === CART ? LOADED : CART);
     const torque = new Float64Array(2), at = new Vector3(), end = new Vector3(), dir = new Vector3(), still = hold(1);
-    let turn = 0, phase: 'wait' | 'come' | 'stay' | 'leave' | 'settle' = 'wait', t = 0, felt = 0, calm = 0, hurt = false;
+    let turn = 0, phase: 'wait' | 'come' | 'stay' | 'leave' | 'settle' = 'wait', t = 0, felt = 0, calm = 0, hurt = false, pause = 1.2;
     // For the line after a win: what the visitor felt, and the settings and the sag of the last turn.
     let peak = 0;
     const last = { peak: 0, soft: 0, stiff: 0, sag: 0 };
@@ -119,13 +121,17 @@ export default defineChallenge({
     // The tug stands outside until it is needed.
     tug.pos = AWAY;
 
-    const next = (to: typeof phase) => { phase = to; t = 0; };
+    const next = (to: typeof phase) => {
+      phase = to;
+      t = 0;
+      if (to === 'wait') pause = rng.range(1.2, 3); // visitors come when they like, not to a beat
+    };
     const load = (pull: 'none' | 'crate' | 'tug') => {
       crateHook.active = tugHook.active = false;
       if (pull === 'crate') {
         crate.place(tip.pos);
         crateHook.active = true;
-      } else if (turn > 0) crate.place(SHELF);
+      } else crate.place(SHELF);
       visitors.side.joint.pos = visitors.side.motor.ctrl = pull === 'tug' ? -AWAY : 0; // the cart needs the room
       tug.pos = AWAY;
       if (pull === 'tug') {
@@ -137,6 +143,12 @@ export default defineChallenge({
       viz.puff(tip.pos, undefined, { count: 8 });
       sfx('pop');
     };
+    /** A miss costs two visitors, more than a lucky hit wins. The first one has no load to hang on again. */
+    const back = () => {
+      if (turn > 0) load(turns[turn = Math.max(0, turn - 2)].pull);
+      next('wait');
+    };
+    const miss = (why: string) => tell(turn > 1 ? `${why} Two visitors back.` : turn > 0 ? `${why} One visitor back.` : why);
     return {
       turns: turns.length,
       turn: () => turn,
@@ -158,7 +170,7 @@ export default defineChallenge({
         calm = 0;
         peak = phase === 'wait' ? 0 : Math.max(peak, felt);
         if (phase === 'wait') {
-          if (t > 1.2) { next('come'); hurt = false; }
+          if (t > pause) { next('come'); hurt = false; }
         } else if (phase === 'come' || phase === 'stay') {
           motor.ctrl = Math.min(reach, motor.ctrl + PACE * dt);
           if (phase === 'come' && motor.ctrl === reach) next('stay');
@@ -167,12 +179,15 @@ export default defineChallenge({
             hurt = true;
             viz.pop('Ouch!', visitors[from].body.pos.setZ(HOME.z + 0.3), 'danger');
             sfx('thud');
-            tell(damping.value * PACE > OUCH / 2 ? 'Too hard for the visitor. So much damping pushes back like a stiff spring.' : from === 'side' ? 'Too hard for the visitor. Pull the ellipse wider.' : 'Too hard for the visitor. Pull the ellipse higher.');
+            miss(damping.value * PACE > OUCH / 2 ? 'Too hard for the visitor. So much damping pushes back like a stiff spring.' : from === 'side' ? 'Too hard for the visitor. Pull the ellipse wider.' : 'Too hard for the visitor. Pull the ellipse higher.');
             next('leave');
           }
         } else if (phase === 'leave') {
           motor.ctrl = Math.max(0, motor.ctrl - 2 * PACE * dt);
-          if (joint.pos < 0.05) next(hurt ? 'wait' : 'settle');
+          if (joint.pos < 0.05) {
+            if (hurt) back();
+            else next('settle');
+          }
         } else {
           calm = still(pos.distanceTo(HOME) < OFF && vel.length() < 0.06);
           if (calm === 1) {
@@ -192,8 +207,8 @@ export default defineChallenge({
           } else if (t > 2.6) {
             still(false);
             const off = pos.distanceTo(HOME);
-            tell(vel.length() > 0.06 ? 'The hand still swings. More damping calms it.' : off > OFF && pull !== 'none' ? 'The load pulls the hand away. Make the ellipse shorter that way.' : 'The hand comes back too slowly. Less damping, or a smaller ellipse.');
-            next('wait');
+            miss(vel.length() > 0.06 ? 'The hand still swings. More damping calms it.' : off > OFF && pull !== 'none' ? 'The load pulls the hand away. Make the ellipse shorter that way.' : 'The hand comes back too slowly. Less damping, or a smaller ellipse.');
+            back();
           }
         }
       },

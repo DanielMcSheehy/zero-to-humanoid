@@ -6,15 +6,15 @@ import { Dots, towards } from './l7a-wheels-parts.ts';
 const SWING = 35 * (Math.PI / 180), DEG = 180 / Math.PI;
 const SNEAK = 2, SPRINT = 5; // beats per second
 const FIN = 0.006; // N·m/rad: the fin has FIN · setting², so twice the beat needs about twice the setting
-const POOL = 0.1, HOLLOW = 0.28, RAPIDS = 0.78; // speed of the river, m/s
+const POOL = 0.1, HOLLOW = 0.3, RAPIDS = 0.78; // speed of the river, m/s
 const HEARD = 0.45; // seconds of quick beats until the pike wakes
-const END = 2.86, NET = -0.45;
+const END = 3.2, NET = -0.45;
 
 /** Along the river, in metres: how fast it runs, and half its width. The narrower, the faster. */
 const REACHES = [
   { from: 0.35, to: 0.78, river: HOLLOW, wide: 0.24, pike: true },
   { from: 1.08, to: 1.36, river: RAPIDS, wide: 0.14, pike: false },
-  { from: 2.1, to: 2.53, river: HOLLOW, wide: 0.24, pike: true },
+  { from: 2.1, to: 2.85, river: HOLLOW, wide: 0.24, pike: true },
 ] as const;
 const EDGE = 0.12; // metres over which the river changes its speed
 const WIDE = 0.36, BITS = 110, VIEW = 0.95; // half the width of a pool, floating bits, how far they are drawn
@@ -87,6 +87,7 @@ export default defineChallenge({
     viz.add(bits.mesh);
     const wake = v(0, 0, 0);
     let beat = 0, phase = 0, turned = 0, swims = 0, river = POOL, most = 0, bent = 0, noise = 0, best = 0, awake = -1, puff = 0, back = 0, quiet = 0, over = false, painted = 0;
+    const passed = REACHES.map(() => ({ fin: 1, bend: 0 })); // the fin at the end of each reach
     const soft = new Color(0xf7c3c0), stiff = new Color(0x8f2f4f), mix = new Color();
     return {
       x: () => fish.pos.x, bent: () => bent,
@@ -140,6 +141,10 @@ export default defineChallenge({
           return fail('Quick beats woke the pike. Beat slowly past it, with a fin that suits slow beats.');
         }
         best = Math.max(best, fish.pos.x);
+        for (let i = 0; i < REACHES.length; i++) if (fish.pos.x > REACHES[i].from && fish.pos.x < REACHES[i].to) {
+          passed[i].fin = controls.fin.value;
+          passed[i].bend = bent;
+        }
         // Losing against the river: say what the fin does wrong.
         quiet -= dt;
         back = river > POOL + 0.08 && fish.vel.x < 0.03 ? back + dt : Math.max(0, back - 2 * dt);
@@ -183,13 +188,14 @@ export default defineChallenge({
         face.mood = awake >= 0 ? 'dizzy' : over ? 'happy' : back > 0.6 || noise > 0 ? 'worried' : 'calm';
       },
       live(n) {
+        n.k = FIN * controls.fin.value ** 2;
+        n.b = bent;
+        n.T = n.k * n.b;
         n.f = beat;
-        n.s = controls.fin.value;
-        n.k = FIN * n.s * n.s;
-        n.bend = bent;
-        n.v = Math.max(0, swims);
-        n.river = river;
-        n.F = water.onFin.length();
+        n.sneak = passed[0].bend * DEG;
+        n.soft = passed[0].fin ** 2;
+        n.sprint = passed[1].bend * DEG;
+        n.hard = passed[1].fin ** 2;
       },
     };
   },

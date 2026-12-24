@@ -46,7 +46,7 @@ export default defineLesson({
     {
       say: 'One flash of laser light flies to the wall and back. Here it is slowed down a billion times.',
       alt: 'A small laser sends a short red flash to a wall. It bounces off and comes back, while a stopwatch counts nanoseconds.',
-      seconds: 6, still: 3,
+      seconds: 9, still: 5.5,
       draw(p, t) {
         // One second of the picture is one nanosecond, and one unit is 14 cm.
         const wall = 4.1, from = -3.4, unit = 7.2, trip = (2 * (wall - from)) / unit / LIGHT, now = clamp(t - 0.6, 0, trip), gone = now * LIGHT * unit, x = gone < wall - from ? from + gone : 2 * wall - from - gone;

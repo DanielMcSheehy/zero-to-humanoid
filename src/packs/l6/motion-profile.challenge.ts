@@ -7,7 +7,7 @@ const DECK = 0.17; // height of the tray
 const LOADS = [
   { name: 'jar', limit: 1.4, up: 0.09 },
   { name: 'tower', limit: 1.7, up: 0.15 },
-  { name: 'dish', limit: 1.8, up: 0.012 },
+  { name: 'dish', limit: 2, up: 0.012 },
 ] as const;
 const PEAS = 3, PEA = 0.016;
 // The board behind the track: time runs to the right, speed runs up.
@@ -16,16 +16,18 @@ const T_MAX = 1.5, V_MIN = 0.4, V_MAX = 2;
 const boardX = (t: number) => BOARD.x + t * BOARD.perSecond, boardZ = (speed: number) => BOARD.z + speed * BOARD.perSpeed;
 const START = { ramp: 0.12, speed: 1.6 };
 
+// A shallow rim, and peas that roll heavily: so the push alone decides if they stay, and not how fast the cart gets. They leave at about 1.65 m/s².
+const RIM = 0.14;
 const rim = Array.from({ length: 16 }, (_, i) => {
   const a = (i * Math.PI) / 8;
-  return `<geom class="solid" type="box" size=".034 .016 .0025" pos="${0.05 * Math.cos(a)} ${0.05 * Math.sin(a)} .0076" xyaxes="${0.978 * Math.cos(a)} ${0.978 * Math.sin(a)} .208 ${-Math.sin(a)} ${Math.cos(a)} 0" mass=".01" friction=".3" material="sky"/>`;
+  return `<geom class="solid" type="box" size=".034 .016 .0025" pos="${0.05 * Math.cos(a)} ${0.05 * Math.sin(a)} ${0.0008 + 0.034 * RIM}" xyaxes="${Math.cos(a)} ${Math.sin(a)} ${RIM} ${-Math.sin(a)} ${Math.cos(a)} 0" mass=".01" friction=".3" material="sky"/>`;
 }).join('');
 
 export default defineChallenge({
   hook: 'This waiter robot starts and stops like a hammer.',
   goal: 'Deliver all three loads in time. If one falls, you go back one.',
   why: 'Robot arms and lifts ramp their speed up and down, so that nothing shakes, spills or wears out.',
-  hints: ['A steep line is a hard push. A flat ramp is a gentle one.', 'Drag the yellow corner to the right for a longer ramp. Too late? Raise it.', 'Corner at about 0.45 s and 1.6 m/s, then 0.75 s and 1.45 m/s, then 0.7 s and 1.25 m/s.'],
+  hints: ['A steep line is a hard push. A flat ramp is a gentle one.', 'Drag the yellow corner to the right for a longer ramp. Too late? Raise it.', 'Corner at about 0.45 s and 1.6 m/s, then 0.75 s and 1.45 m/s, then 0.9 s and 1.35 m/s.'],
   camera: { from: [0, -2.1, 0.95], look: [0, 0, 0.4] },
   mat: { size: [1.9, 1.1] },
   controls: {
@@ -66,7 +68,7 @@ export default defineChallenge({
         <geom class="solid" type="cylinder" size=".02 .001" pos="0 0 .001" mass=".01" friction=".3" material="sky"/>
         ${rim}
       </body>
-      ${Array.from({ length: PEAS }, (_, i) => `<body name="pea${i}" pos="${0.3 + 0.019 * Math.cos(i * 2.094)} ${-0.3 + 0.019 * Math.sin(i * 2.094)} .034"><freejoint/><geom class="solid" type="sphere" size="${PEA}" mass=".02" condim="6" friction=".3 .005 .0012" material="mint"/></body>`).join('')}
+      ${Array.from({ length: PEAS }, (_, i) => `<body name="pea${i}" pos="${0.3 + 0.019 * Math.cos(i * 2.094)} ${-0.3 + 0.019 * Math.sin(i * 2.094)} .034"><freejoint/><geom class="solid" type="sphere" size="${PEA}" mass=".02" condim="6" friction=".3 .005 .0022" material="mint"/></body>`).join('')}
     </worldbody>
     <actuator><position name="cart" joint="cart" kp="40000" dampratio="1"/></actuator>`),
 
@@ -216,7 +218,7 @@ export default defineChallenge({
     for (const [ramp, speed, text] of [
       [0.45, 1.6, 'A longer ramp pushes more gently.'],
       [0.75, 1.45, 'A tall tower tips sooner: flatter ramps.'],
-      [0.7, 1.25, 'Peas roll at the smallest push: one long, gentle hill.'],
+      [0.9, 1.35, 'Peas roll at the smallest push: one long, gentle hill.'],
     ] as const) {
       s.say(text);
       yield s.wait(0.05);

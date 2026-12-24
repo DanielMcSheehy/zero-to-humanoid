@@ -127,12 +127,12 @@ export default defineChallenge({
         const off = drive.pos - BAY, ready = Math.abs(tilt.pos - slope) < 0.01, calm = Math.abs(drive.vel) < 0.03;
         held = still(held < 1 && ready && calm && Math.abs(off) < SLACK);
         // Shaking: it goes to and fro at speed, again and again.
-        shake *= 1 - dt / 0.8;
+        shake *= 1 - dt / 2.5;
         if (Math.abs(drive.vel) > 0.06 && Math.sign(drive.vel) !== way) {
           way = Math.sign(drive.vel);
           shake++;
         }
-        if (shake > 4) {
+        if (shake > 5.5) {
           tell('Too much gain: every push comes late and goes too far.');
           shake = -6;
         }
@@ -174,7 +174,7 @@ export default defineChallenge({
         pull.visible = Math.abs(weight) > 0.5;
         if (pull.visible) pull.set(b.copy(a).addScaledVector(along, -0.09 * Math.sign(weight)), arrow.copy(along).multiplyScalar(-weight));
         viz.tint('bay', 0x1fae63, held < 1 ? held : 0);
-        face.mood = round === SLOPES.length || held > 0 ? 'happy' : shake > 2 ? 'dizzy' : Math.abs(gap) > 0.05 ? 'worried' : 'calm';
+        face.mood = round === SLOPES.length || held > 0 ? 'happy' : shake > 4 ? 'dizzy' : Math.abs(gap) > 0.05 ? 'worried' : 'calm';
       },
     };
   },
