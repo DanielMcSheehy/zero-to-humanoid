@@ -181,7 +181,7 @@ export default defineChallenge({
         n.brake = state === 'brake' ? 1 : 0;
         n.guide = state === 'guide' ? 1 : 0;
         n.empty = state === 'move' ? 1 : 0;
-        n.speed = hand.vel.z;
+        n.drift = state === 'test' ? hand.pos.z - from.z : 0;
         const near = done[0].x < done[1].x ? done[0] : done[1], far = near === done[0] ? done[1] : done[0];
         n.kg_near = near.m;
         n.x_near = near.x;

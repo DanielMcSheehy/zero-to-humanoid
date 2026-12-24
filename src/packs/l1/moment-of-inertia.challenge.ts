@@ -1,5 +1,5 @@
-import { Vector3 } from 'three';
-import { bench, defineChallenge, v } from '@kit';
+import { Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
+import { bench, defineChallenge, QUANTITY, v } from '@kit';
 
 /**
  * The rounds: your weight and the partner's weights in kg, and cases as distances in cm: the partner's, then the match.
@@ -18,6 +18,7 @@ const SWEEP = 150 / 57.3; // from the start to the high five
 const TORQUE = 0.45; // N·m, the same for both motors
 const ARM = 0.34; // height of the arms
 const NEAR = 0.07, FAR = 0.42;
+const CORNER = { x: 0.1, y: -0.5 }, GAP = 0.02; // where the squares on the mat begin, left and right of the middle
 const OWN = 0.016; // kg·m², an arm without its weights
 
 const robot = (name: string, x: number, angle: number, look: string, weights: readonly string[]) => `
@@ -42,7 +43,7 @@ export default defineChallenge({
   hook: 'High five! Two equal motors, but one arm always comes late.',
   goal: 'Slide your weight so that both hands meet. Three rounds, two misses at most.',
   why: 'Weight far out makes an arm slow to start and stop, so robots keep heavy motors close to the body.',
-  hints: ['Mass counts once, distance counts twice: mass × distance × distance.', 'Add that up for all weights of the partner. Yours must come to the same.', 'Four times the mass is like twice the distance. 15 and 20 cm together are like 25 cm.'],
+  hints: ['Each square on the mat is one kilogram, as wide as its distance from the robot.', 'All your squares together must cover as much mat as all of the partner’s.', 'Four times the mass is like twice the distance. 15 and 20 cm together are like 25 cm.'],
   camera: { from: [0, -1.75, 1.6], look: [0, -0.03, 0.24] },
   mat: { size: [2.2, 1.3] },
   controls: {
@@ -99,6 +100,27 @@ export default defineChallenge({
     a.ctrl = slides[1].pos = goals[1];
     b.ctrl = slides[2].pos = goals[2];
 
+    // Every kilogram lies on the mat as a square, as wide as its distance: the tiles of the lesson. Equal areas are equal inertias.
+    const flat = new PlaneGeometry(1, 1);
+    const squares = (['player', 'signal'] as const).map((color) => Array.from({ length: 4 }, () =>
+      viz.add(new Mesh(flat, new MeshBasicMaterial({ color: QUANTITY[color], transparent: true, opacity: 0.6, depthWrite: false })))));
+    const put = (square: Mesh, x: number, y: number, wide: number) => {
+      square.position.set(x + wide / 2, y + wide / 2, 0.003);
+      square.scale.set(wide, wide, 1);
+      square.visible = true;
+    };
+    /** Yours grow to the left, two by two. The partner's stand in a row. */
+    const lay = () => {
+      for (const side of squares) for (const square of side) square.visible = false;
+      const wide = slides[0].pos;
+      for (let k = 0; k < kg[0]; k++) put(squares[0][k], -CORNER.x - wide - (k % 2) * (wide + GAP), CORNER.y + (k >> 1) * (wide + GAP), wide);
+      let x = CORNER.x, n = 0;
+      for (let i = 1; i < 3; i++) for (let k = 0; k < kg[i]; k++) {
+        put(squares[1][n++], x, CORNER.y, slides[i].pos);
+        x += slides[i].pos + GAP;
+      }
+    };
+
     /** Moment of inertia around the middle: each kilogram counts with its distance squared. */
     const inertia = (i: number) => OWN + (i === 0 ? kg[0] * slides[0].pos ** 2 : kg[1] * slides[1].pos ** 2 + kg[2] * slides[2].pos ** 2);
     /** Weights and arms are at their places and at rest, so that the start is fair. */
@@ -147,7 +169,7 @@ export default defineChallenge({
             faces[0].mood = faces[1].mood = 'worried';
             state = 'back';
             t = 0;
-            if (++misses === MISSES) return fail('Third miss. Work out the partner first: mass × distance × distance, for every weight.');
+            if (++misses === MISSES) return fail('Third miss. Compare the squares on the mat: yours together must be as big as the partner’s.');
             tell(`${early ? 'Too early: your arm has less inertia.' : 'Too late: your arm has more inertia.'} ${ROUNDS[round].why}`);
             dealt = false;
           }
@@ -189,6 +211,7 @@ export default defineChallenge({
       frame() {
         for (let i = 0; i < 2; i++) twists[i].set(centers[i], axis.set(0, 0, state === 'swing' && arrived[i] === 0 ? TORQUE : 0));
         for (let i = 0; i < 3; i++) tags[i].at(bodies[i].pos, i === 2 ? 0.12 : -0.12);
+        lay();
         missed.set(misses);
       },
     };
