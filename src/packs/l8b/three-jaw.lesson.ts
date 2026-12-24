@@ -74,7 +74,7 @@ export default defineLesson({
         for (const side of [-1, 1]) p.arrow(side * (open + 2.4), 0, -side * 1.4, 0, 'force', { width: 0.3 });
         if (t > 3) p.measure([0, 0], [0, y], '9 mm off', 'danger', { side: 'right' });
         cross(p, 4.9, 3.7, t - 3.4, 0.6);
-        p.label('left to right: centred', -2.6, -3.9, 'goal', 'down');
+        if (t > 3 && t < 5.4) p.label('left to right: centred', -2.6, -3.9, 'goal', 'down');
       },
     },
     {

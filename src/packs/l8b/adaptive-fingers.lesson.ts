@@ -45,15 +45,15 @@ export default defineLesson({
       seconds: 9, still: 7.4,
       draw(p, t) {
         const hard = t >= 4.5, s = t % 4.5, floor = -3.8, close = 0.8 * (ease(s, 0.5, 1.2) - ease(s, 4.1, 4.5)), lift = 1.3 * ease(s, 1.4, 2.3), drop = hard ? 0 : lift * ease(s, 2.3, 2.7), y = floor + 1.3 + lift - drop, top = 1 + lift;
-        // Closed far enough for the pear, also where it has slipped away.
-        const fingers = pair(0, top, close * 0.72, hard || s < 2.3 ? pear(0, y) : [[0, top - 2.3, 1.2]], false);
+        // They stay as far apart as the pear made them, also when it has slipped away.
+        const lost = !hard && s > 2.3, held = pair(0, top, close * 0.72, pear(0, floor + 1.3 + lift), false), fingers = lost ? held.map(({ points }): Finger => ({ points, spots: [] })) : held;
         p.floor(floor);
         drawPear(p, 0, y, hard ? ease(s, 1.7, 2.6) : 0);
         fingers.forEach((f) => finger(p, f));
         palm(p, 0, top, 3, s > 2.2 ? 'worried' : 'calm');
         if (count(fingers) > 0) pushes(p, fingers, hard ? 0.8 + 0.9 * ease(s, 1.3, 2.4) : 0.8);
         cross(p, 4.4, 2.6, s - 2.7, 0.6);
-        p.label(hard ? 'hard: crushed' : 'gentle: dropped', -3.9, 3.2, 'danger', 'up');
+        p.label(s < 2.3 ? (hard ? 'squeeze hard' : 'squeeze gently') : hard ? 'crushed' : 'dropped', -3.9, 3.2, 'danger', 'up');
       },
     },
     {
@@ -125,7 +125,7 @@ export default defineLesson({
       seconds: 10, still: 9.4,
       draw(p, t) {
         const lock = t >= 6.6, i = Math.min(2, Math.floor(t / 2.2)), s = lock ? t - 6.6 : t % 2.2, y = !lock && i === 0 ? -0.3 : 0.1;
-        const things = lock ? bone(0, y) : [pear(0, y), bone(0, y), block(0, y)][i], fingers = pair(0, 2, 4 * (lock ? 1 : ease(s, 0.1, 1.1) - ease(s, 1.9, 2.2)), things);
+        const things = lock ? [[0, y, 0.8] as const] : [pear(0, y), bone(0, y), block(0, y)][i], fingers = pair(0, 2, 4 * (lock ? 1 : ease(s, 0.1, 1.1) - ease(s, 1.9, 2.2)), things);
         p.mat();
         if (lock) {
           const askew = mix(0.1, 0.32, ease(s, 0.2, 1));

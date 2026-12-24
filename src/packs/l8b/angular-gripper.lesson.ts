@@ -108,10 +108,10 @@ export default defineLesson({
       draw(p, t) {
         const beat = t % 3, moving = (t % 3) * 1.5, y = 0.5, low = -4.3;
         belt(p, y, t * 1.5);
-        const close = during(beat, 0.7, 2.3, 0.6), up = 0.5 * during(beat, 1.5, 2.6, 0.4);
+        const close = during(beat, 0.7, 3, 0.6), up = 0.5 * during(beat, 1.5, 2.6, 0.4);
         p.bleed(() => { for (let i = -2; i < 3; i++) if (i !== 0 || beat < 1.35) bottle(p, (i * 4.5) - 2.0 + moving, y, { fill: 'rose', size: 0.7 }); });
         p.at(0, 3.4 + up, { scale: 0.55 }, () => {
-          if (beat >= 1.35) p.fade(1 - ease(beat, 2.5, 2.9), () => bottle(p, 0, -5.2, { fill: 'rose', size: 1.27 }));
+          if (beat >= 1.35) p.fade(1 - ease(beat, 2, 2.35), () => bottle(p, 0, -5.2, { fill: 'rose', size: 1.27 }));
           swingHand(p, 0, -0.1, 85 * DEG * (1 - close), { fit: 1.27, length: 4.6, mood: 'happy' });
         });
         tick(p, 4.9, 3.8, t - 0.8, 0.5);
