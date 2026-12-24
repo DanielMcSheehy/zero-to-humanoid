@@ -23,8 +23,8 @@ function candle(p: Pen, x: number, foot: number, top: number, burns: boolean, t:
 export default defineLesson({
   symbols: {
     turn: { name: 'turn', unit: '°', times: 1 / DEG },
-    d: { name: 'fingertip moves', color: 'signal', unit: 'mm', times: 1000 },
-    r: { name: 'half its width', unit: 'mm', times: 1000 },
+    d: { name: 'fingertip moves', color: 'signal', unit: 'mm', digits: 1, times: 1000 },
+    r: { name: 'lever length', unit: 'mm', times: 1000 },
   },
   steps: [
     {
@@ -96,7 +96,7 @@ export default defineLesson({
       alt: 'Close view of a yellow trigger on its hinge. A fingertip pulls its end sideways, the lever turns past a green mark, and water sprays out.',
       seconds: 7, still: 3.9,
       formula: 'turn = d / r',
-      twice: 'Twice the {d:way}: twice the turn. On a part half as wide, a small move turns it twice as far.',
+      twice: 'Twice the {d:way}: twice the turn. On a lever half as long, the same move turns it twice as far.',
       numbers: (_, t) => {
         const d = 0.013 * (ease(t, 0.8, 3) - ease(t, 5, 6.4));
         return { d, r: LEVER, turn: d / LEVER };
@@ -113,7 +113,7 @@ export default defineLesson({
         const knuckle: P = [tip[0] + 2.1, Math.min(-1.6, tip[1] - 0.2)];
         p.bar(knuckle, [tip[0] + 0.55, tip[1]], 0.8, { fill: 'mint' });
         p.arc(...hinge, L + 0.2, a, rest, 'signal', { width: 0.2 });
-        p.label(`${num(turn * LEVER * 1000)} mm`, ...on(rest, L + 0.2), 'signal', 'right');
+        p.label(`${num(turn * LEVER * 1000, 1)} mm`, ...on(rest, L + 0.2), 'signal', 'right');
         jet(p, 2.4, 3.1, 3.2, sprays ? (t * 0.8) % 1 : 0);
         p.label(sprays ? 'sprays!' : 'sprays at the line', 1, -3.9, 'goal', 'down');
       },
