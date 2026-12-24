@@ -1,37 +1,15 @@
 import { Vector3 } from 'three';
-import { DEG, bench, clamp, cross, defineLesson, during, mix, motor as motorPart, num, track } from '@lesson';
+import { DEG, bench, cross, defineLesson, during, mix, motor as motorPart, num, track } from '@lesson';
 import type { Numbers, P, Scene } from '@lesson';
+import { BASE_R, HAND_R, handFor, LOWER, motorFor, SIDES, TOP, UPPER } from './l8a-delta-parts.ts';
 import { lay, link, meet, stick } from './l8a-parallel-lesson.ts';
 
-// The robot of the game, in metres.
-const TOP = 0.86, UPPER = 0.26, LOWER = 0.56, BASE_R = 0.12, HAND_R = 0.05, HOME = 0.34;
-/** Back, left and right motor. */
-const SIDES = [90, 210, 330].map((deg) => ({ c: Math.cos(deg * DEG), s: Math.sin(deg * DEG) }));
+const HOME = 0.34; // m, height of the hand at the start of the game
 const MOVING = 0.41; // kg: three arms, six rods and the hand
 const HEAVY = 4; // kg, an arm that carries its motors
 const PUSH = 4, WAY = 0.3; // N, and metres from the belt to a bin
 
-/** Angle of one motor, down from level, for a hand at x, 0, z. */
-function motorFor(i: number, x: number, z: number): number {
-  const { c, s } = SIDES[i], out = x * c + HAND_R - BASE_R, side = -x * s, down = TOP - z;
-  const k = (out * out + side * side + down * down + UPPER * UPPER - LOWER * LOWER) / (2 * UPPER);
-  return Math.atan2(down, out) - Math.acos(k / Math.hypot(out, down));
-}
-const REST = motorFor(0, 0, HOME);
-
-/** Where the hand is for three motor angles: as far from every knee as the rods are long. */
-function handFor(angles: readonly number[]): Vector3 {
-  const [a, b, c] = angles.map((angle, i) => {
-    const r = BASE_R - HAND_R + UPPER * Math.cos(angle);
-    return new Vector3(r * SIDES[i].c, r * SIDES[i].s, TOP - UPPER * Math.sin(angle));
-  });
-  const ex = b.clone().sub(a), d = ex.length();
-  ex.divideScalar(d);
-  const ac = c.clone().sub(a), i = ex.dot(ac), ey = ac.clone().addScaledVector(ex, -i).normalize(), j = ey.dot(ac), ez = ex.clone().cross(ey);
-  const x = d / 2, y = (i * i + j * j - i * d) / (2 * j), z = Math.sqrt(LOWER * LOWER - x * x - y * y);
-  return a.addScaledVector(ex, x).addScaledVector(ey, y).addScaledVector(ez, ez.z > 0 ? -z : z);
-}
-
+const REST = motorFor(0, 0, 0, HOME);
 const deg = (a: number) => `${num(a / DEG)}°`;
 
 /** The robot of the game. `pose` gives the three motor angles; the hand follows from them. */
@@ -49,19 +27,19 @@ function delta(hand: string, pose: (t: number, n: Numbers) => readonly number[],
         <body pos="${BASE_R * c} ${BASE_R * s} ${TOP}"><joint name="motor${i}" axis="${-s} ${c} 0"/>
           <geom type="capsule" size=".015" fromto="0 0 0 ${UPPER * c} ${UPPER * s} 0" material="sky"/>
           <geom type="capsule" size=".008" fromto="${UPPER * c + 0.045 * s} ${UPPER * s - 0.045 * c} 0 ${UPPER * c - 0.045 * s} ${UPPER * s + 0.045 * c} 0" material="graphite"/>
-          <site name="knee${i}" pos="${UPPER * c} ${UPPER * s} 0" group="4"/></body>
+          <site name="elbow${i}" pos="${UPPER * c} ${UPPER * s} 0" group="4"/></body>
         ${stick(`rod${i}0`, LOWER, 0.0055, 'steel')}${stick(`rod${i}1`, LOWER, 0.0055, 'steel')}`).join('')}
       <body name="hand" mocap="true"><geom type="cylinder" size=".045 .007" material="${hand}"/><geom type="cylinder" size=".016 .012" pos="0 0 -.018" material="${hand}"/>
         ${SIDES.map(({ c, s }) => `<geom type="capsule" size=".006" fromto="${HAND_R * c + 0.045 * s} ${HAND_R * s - 0.045 * c} 0 ${HAND_R * c - 0.045 * s} ${HAND_R * s + 0.045 * c} 0" material="graphite"/>`).join('')}</body>
     </worldbody>`),
     start(ctx) {
       const { sim, viz } = ctx, joints = SIDES.map((_, i) => sim.joint(`motor${i}`)), hand = sim.body('hand');
-      const rods = SIDES.map((_, i) => [sim.body(`rod${i}0`), sim.body(`rod${i}1`)]), from = new Vector3(), to = new Vector3();
+      const rods = SIDES.map((_, i) => [sim.body(`rod${i}0`), sim.body(`rod${i}1`)]), from = new Vector3(), to = new Vector3(), place = new Vector3();
       const labels = SIDES.map(() => viz.label('', 'signal')), places = SIDES.map(({ c, s }) => new Vector3(1.6 * BASE_R * c, 1.6 * BASE_R * s, TOP + (s > 0 ? 0.19 : -0.03)));
       viz.face(sim.body('robot'), new Vector3(0, -0.072, 0.1), 0.06);
       const more = extra?.(ctx);
       return (t, n) => {
-        const angles = pose(t, n), at = handFor(angles);
+        const angles = pose(t, n), at = handFor(angles[0], angles[1], angles[2], place);
         hand.place(at);
         SIDES.forEach(({ c, s }, i) => {
           joints[i].pos = angles[i];
@@ -79,14 +57,14 @@ function delta(hand: string, pose: (t: number, n: Numbers) => readonly number[],
     },
   };
 }
-const all = (x: number, z: number) => [0, 1, 2].map((i) => motorFor(i, x, z));
+const all = (x: number, z: number) => [0, 1, 2].map((i) => motorFor(i, x, 0, z));
 
 /** A line through points that does not move. */
 const path = (points: Vector3[]) => ({ viz }: Parameters<Scene['start']>[0]) => {
   for (let i = 1; i < points.length; i++) viz.line('goal', { width: 0.004, shadow: false }).set(points[i - 1], points[i]);
   return () => {};
 };
-const LEAST = -35 * DEG, MOST = 78 * DEG;
+const LEAST = -35 * DEG, MOST = 70 * DEG;
 
 export default defineLesson({
   symbols: {
@@ -137,11 +115,11 @@ export default defineLesson({
       }),
     },
     {
-      say: 'Be the {a_1:left motor}: lift its arm and lower it. The other two hold still, and yet the hand moves sideways and up or down.',
-      alt: 'A yellow knob on the left knee of the robot. When the left arm goes up, the hand is pulled left and up along a green curve. When it goes down, the hand is pushed away to the right.',
-      drag: { a_1: { label: 'Left motor', min: LEAST, max: MOST, value: REST, step: DEG, on: 'knee1' } },
-      rule: 'The hand comes closer to an arm that lifts, and is pushed away by an arm that goes down.',
-      scene: delta('mint', (_, { a_1 }) => [REST, a_1, REST], path(Array.from({ length: 37 }, (_, i) => handFor([REST, mix(LEAST, MOST, i / 36), REST])))),
+      say: 'Be the {a_1:left motor}: pull its elbow up and down. The other two hold still, and yet the hand moves sideways and up or down.',
+      alt: 'A yellow knob on the left elbow of the robot. When the left arm goes up, the hand is pulled left and up along a green curve. When it goes down, the hand is pushed away to the right.',
+      drag: { a_1: { label: 'Left motor', min: LEAST, max: MOST, value: REST, step: DEG, on: 'elbow1' } },
+      rule: 'An elbow that lifts pulls the hand closer. An elbow that goes down pushes it away.',
+      scene: delta('mint', (_, { a_1 }) => [REST, a_1, REST], path(Array.from({ length: 37 }, (_, i) => handFor(REST, mix(LEAST, MOST, i / 36), REST, new Vector3())))),
     },
     {
       say: 'Now move the {goal:hand}, and watch the motors. One straight way, and all three turn, each by its own amount.',
@@ -150,7 +128,7 @@ export default defineLesson({
       scene: delta('player', (_, { x }) => all(x, 0.27), path([new Vector3(-0.27, 0, 0.27), new Vector3(0.27, 0, 0.27)])),
     },
     {
-      say: 'The same {F:push} on a tenth of the {m:weight}: ten times the {a:speed-up}. In the game, see how fast the light hand turns around.',
+      say: 'The same {F:push} on a tenth of the {m:weight}: ten times the {a:speed-up}. In the game you are the motors first, then the hand.',
       alt: 'A slow-motion race with the same push. An arm with motors, 4 kilograms, creeps along. The light delta hand is at the bin after a quarter of a second.',
       seconds: 10, still: 3.6,
       formula: 'a = F / m', twice: 'Half the {m:weight}: twice the {a:speed-up}, with the same motors.',
@@ -188,5 +166,5 @@ export default defineLesson({
     every: 0.2,
     say: ({ a_1, a_2, x }) => `Left {a_1:${deg(a_1)}}, right {a_2:${deg(a_2)}}: hand ${Math.abs(x) < 0.01 ? 'in the middle' : `${num(Math.abs(100 * x))} cm ${x < 0 ? 'left' : 'right'}`}.`,
   },
-  won: ({ way, top, m }) => `Your hand flew ${num(way, 1)} m, at up to ${num(clamp(top, 0, 9), 1)} m/s. It could turn around so fast because only {m:${num(m, 1)} kg} moved. All three motors stayed on the ceiling.`,
+  won: ({ by, top, m }) => `As the three motors you needed ${num(by)} s for three places. As the hand you moved at up to ${num(top, 1)} m/s. The robot can keep up because only {m:${num(m, 1)} kg} moves, and no motor does.`,
 });
