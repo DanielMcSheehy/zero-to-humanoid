@@ -11,7 +11,7 @@ const FISH = [
 ] as const;
 const OLD = -0.175, CLEAN = 0.175, HALF = 0.15, DEEP = 0.105; // m: the tanks
 const WATER = 0.15, SWIM = 0.075; // m: water level, and the height where fish swim
-const HURT = 4.2; // N on one spot
+const HURT = 3.4, POKE = 4.2; // N on one spot: with all fingers around it, and when a single one meets its side
 const HOME = [OLD, 0.37] as const;
 const X = [OLD - 0.09, CLEAN + 0.09] as const, Z = [0.182, 0.38] as const;
 const DOWN = 0.186; // m: hand height with the fingers around a fish
@@ -26,7 +26,7 @@ export default defineChallenge({
   hook: 'Rubber fingers full of air: soft enough to carry a live fish.',
   goal: 'Move three pufferfish to the clean tank. Hurt none.',
   why: 'Soft fingers follow a shape by themselves, so one hand can lift fish, fruit and bread without damage.',
-  simplified: 'Each finger is a chain of joints with rubber springs; water only carries and slows a fish. Over 4.2 N on a spot hurts it.',
+  simplified: 'Each finger is a chain of joints with rubber springs; water only carries and slows a fish. Over 3.4 N on a spot hurts it.',
   hints: [
     'Air makes the fingers curl. Suction bends them outwards.',
     'Lower the open hand around the fish, blow in some air, then lift.',
@@ -124,13 +124,14 @@ export default defineChallenge({
         }
         f.press += (press - f.press) * Math.min(1, 12 * dt);
         if (back === 0) peak = Math.max(peak, f.press);
-        f.sore = f.press > HURT ? f.sore + dt : 0;
+        const beside = Math.abs(body.pos.x - crane.x) > 0.015;
+        f.sore = f.press > (beside ? POKE : HURT) ? f.sore + dt : 0;
         if (back === 0 && (scared || f.sore > 0.2)) {
           back = 0.001;
           sad = 2;
           sfx('thud', 0.6);
           viz.pop(scared ? 'Eek!' : 'Ouch!', body.pos, 'danger');
-          tell(scared ? 'Fingertips on its back scare it. Suck them wide open first.' : Math.abs(body.pos.x - crane.x) > 0.015 ? 'One finger pokes its side. Wait until the fish is right below the hand.' : 'Too much air: the fingers squeeze too hard. Let it go.');
+          tell(scared ? 'Fingertips on its back scare it. Suck them wide open first.' : beside ? 'One finger pokes its side. Wait until the fish is right below the hand.' : 'Too much air: the fish stops the curl, so the rest presses. Use less.');
         } else if (back === 0 && free > 0.25 && body.vel.length() < 0.2 && body.pos.z < 0.2) {
           if (zone.contains(body.pos)) {
             sfx('ding');
