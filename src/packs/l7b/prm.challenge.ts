@@ -25,6 +25,7 @@ const ROUNDS = [{ open: [0, 3], orders: [2, 0] }, { open: [1, 2], orders: [2, 1]
 const ROOM = ROVER_RADIUS + 0.017; // metres: room for the rover, and for cutting a corner a little
 const SHUT = 0.045, SUNK = -0.06; // height of a door's middle
 const POINTS = 80, RATE = 14, RING = 0.15; // points per round, per second, and how far (m) they scatter
+const PASS = { x: 0.03 + ROOM, y: 0.135 - ROOM }; // half the size of the strip in a doorway where the middle of the rover fits
 
 export default defineChallenge({
   hook: 'Scatter points once, and every later trip has its roads ready.',
@@ -63,7 +64,8 @@ export default defineChallenge({
       viz.label('ABC'[i], 'goal').at(v(x, y, 0.1));
     });
     let round = 0, order = -1, at = 0, points = POINTS, credit = 0, arrivals = 0, wasted = 0, linked = 1, ended = false;
-    let walls: Box[] = [];
+    let walls: Box[] = [], kept = 0; // links that outlive the change of the doors
+    const used = [0, 0];
 
     const draw = () => {
       lines.wipe();
@@ -86,6 +88,7 @@ export default defineChallenge({
       const angle = rng.range(0, 2 * Math.PI), far = RING * Math.sqrt(rng.next());
       const x = ring.value.x + far * Math.cos(angle), y = ring.value.y + far * Math.sin(angle);
       points--;
+      used[round]++;
       const inside = Math.abs(x) < HALF.x - ROOM && Math.abs(y) < HALF.y - ROOM;
       if (!inside || !roads.add({ x, y }, walls)) {
         lost.set(wasted++, x, y, 0.1, QUANTITY.danger);
@@ -132,6 +135,7 @@ export default defineChallenge({
               points = POINTS;
               turnDoors();
               roads.recheck(walls);
+              kept = links.length;
               draw();
               face.mood = 'worried';
               sfx('thud');
@@ -151,6 +155,22 @@ export default defineChallenge({
           face.mood = 'worried';
           return fail('No points left, and a station is still cut off. Aim at the open doors.');
         }
+      },
+      live(n) {
+        let inside = 0; // of 200 spots in the ways through the open doors, those in the ring
+        for (const i of ROUNDS[Math.min(round, ROUNDS.length - 1)].open) for (let k = 0; k < 100; k++) {
+          const x = DOORS[i].x + PASS.x * (((k % 10) - 4.5) / 5), y = DOORS[i].y + PASS.y * ((Math.floor(k / 10) - 4.5) / 5);
+          if (Math.hypot(x - ring.value.x, y - ring.value.y) < RING) inside++;
+        }
+        n.n = points;
+        n.d = (4 * PASS.x * PASS.y * inside) / 100;
+        n.A = Math.PI * RING ** 2;
+        n.k = (n.n * n.d) / n.A;
+        n.first = used[0];
+        n.second = used[1];
+        n.links = kept;
+        n.trip = order >= 0 || round === ROUNDS.length ? 1 : 0;
+        if (n.trip) return { note: 'Map is ready' };
       },
       progress: () => (round + (order >= 0 ? (order + 1) / 3 : 0)) / ROUNDS.length,
       frame() {
