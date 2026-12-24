@@ -170,7 +170,11 @@ export default defineChallenge({
         n.x = LENGTH - left(n.w);
         n.twisted = twisted ? 1 : 0;
         n.step = left(n.w) - left(n.w + TURN * r);
+        n.F = kg * G;
+        n.r = DRUM;
+        n.T = n.F * n.r;
         Object.assign(n, won);
+        return { formula: twisted ? 'string' : 'drum' };
       },
       frame() {
         const isDrum = tied === 'drum', r = STRING[tied];
