@@ -21,7 +21,7 @@ const numbers = { a: -0.5, b: 9.8, c: 3, d: 45, e: 2 };
 const FORMULAS = ['c = 2 pi * sqrt(a / b)', 'c = sqrt(b)', 'b = (a / b + 1) * (a - b)^2', '[a, b; c, d] * [a; e]', 'd <= abs(a / b) -> sum(e^2)', 'a >= abs(b) ~ change(d) < c > sin(d)', 'e = exp(-(a / b)^2) + atan2(a, b)', 'c = "largest" a "with" b <= e', 'e = floor(b / a)', 'e = floor(b)'];
 /** Parts that go around others, drawn by the CSS. */
 const AROUND = ['msqrt', 'root', 'round', 'square', 'bars'];
-interface Shown { show(formula: string, symbols: unknown, numbers: unknown): void; layers: Element[][] }
+interface Shown { show(formula: string, symbols: unknown, numbers: unknown, unknown?: string[]): void; layers: Element[][] }
 const SIZES = [{ width: 1280, height: 800 }, { width: 390, height: 844, deviceScaleFactor: 2 }];
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -123,6 +123,14 @@ describe.runIf(chrome)('every part of a formula can be seen', () => {
       return [...document.querySelectorAll('.lesson .formula')].map((e) => e.textContent!.replaceAll('\u00a0', ' '));
     }, symbols, numbers);
     expect(rows).toEqual(['turning speed=largestlengthwith2×gravity≤change', 'ωout=largestawith2b≤Δx', '3 rad/s=largest\u22120.50 mwith2×9.8 m/s²≤2']);
+  });
+
+  it('an unknown symbol is a question mark, and a value can write itself', async () => {
+    const rows = await page.evaluate((s, n) => {
+      const write = (unknown: string[]) => { (window as unknown as Shown).show('c = a * b', { ...s, b: { name: 'gain', text: (v: number) => `\u00d7${v}` } }, n, unknown); return document.querySelector('.lesson .numbers')!.textContent!.replaceAll('\u00a0', ' '); };
+      return [write([]), write(['a', 'c'])];
+    }, symbols, numbers);
+    expect(rows).toEqual(['3 rad/s=\u22120.50 m×\u00d79.8', '?=?×\u00d79.8']);
   });
 
   it('a negative number after a sign has brackets, also as the first factor', async () => {

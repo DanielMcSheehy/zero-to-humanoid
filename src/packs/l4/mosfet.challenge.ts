@@ -73,7 +73,8 @@ export default defineChallenge({
     const amps = hud.gauge({ label: 'Motor current', unit: 'A', min: 0, max: 25, digits: 1, color: 'electric' });
     const sinking = hud.gauge({ label: 'Speed down', unit: 'm/s', min: 0, max: 0.7, digits: 2, color: 'velocity', goal: [0, SOFT] });
     const pin = viz.label('', 'signal'), pinAt = v(-0.55, BACK, CHIP), degrees = viz.label('', 'danger'), caseAt = v(-0.17, BACK, 0.42);
-    let turn = 0, carrying = false, cracked = 0, down = 0, current = 0, warmth: number = AIR, warned = false;
+    let turn = 0, carrying = false, cracked = 0, down = 0, current = 0, across: number = CELL, warmth: number = AIR, warned = false;
+    const top = { I: 0, V: 0, warmest: AIR as number }; // the most current through the open MOSFET, for the line after a win
     /** Puts an egg somewhere and keeps it there. */
     const put = ({ body, rest, hold }: (typeof eggs)[number], x: number, y: number, z: number) => {
       rest.active = hold.active = false;
@@ -90,8 +91,10 @@ export default defineChallenge({
         // The motor takes what it wants, unless the MOSFET is not open enough to let it through.
         const wish = Math.max(0, (CELL - emf) / (OHMS + OPEN_OHMS)), most = GAIN * Math.max(0, gate - THRESHOLD) ** 2;
         current = Math.min(wish, most);
-        const across = wish <= most ? current * OPEN_OHMS : Math.max(0, CELL - emf - current * OHMS);
+        across = wish <= most ? current * OPEN_OHMS : Math.max(0, CELL - emf - current * OHMS);
         warmth += (across * current * 5 - (warmth - AIR) / 6) * dt;
+        if (wish <= most && current > top.I) Object.assign(top, { I: current, V: across });
+        top.warmest = Math.max(top.warmest, warmth);
         motor.ctrl = KT * current - DRAG * fan.vel * Math.abs(fan.vel);
         up.z = LIFT * fan.vel * fan.vel;
         robot.push(up);
@@ -130,6 +133,16 @@ export default defineChallenge({
         }
       },
       progress: () => (turn + (carrying ? 0.5 : 0)) / eggs.length,
+      live(n) {
+        n.G = controls.gate.value ? controls.volts.value : 0;
+        n.I = current;
+        n.V = across;
+        n.P = across * current;
+        n.I_top = top.I;
+        n.V_top = top.V;
+        n.P_top = top.V * top.I;
+        n.warmest = top.warmest;
+      },
       frame() {
         const { pos } = robot;
         zone.pos.z = carrying ? HOME + 0.03 : HOOK - 0.04;

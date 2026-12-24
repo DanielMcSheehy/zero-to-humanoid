@@ -96,6 +96,7 @@ export default defineChallenge({
     const grip = hud.gauge({ label: 'Real grip', unit: 'N', min: 0, max: 26, digits: 2, color: 'force' });
     const times = viz.label('', 'player').at(amp.position, 0.15), out = viz.label('', 'electric'), whisper = viz.label('', 'electric').at(v(0.29, 0, 0.2), -0.13);
     const squeeze = [viz.arrow('force', { scale: 0.006 }), viz.arrow('force', { scale: 0.006 })], arrow = v(0, 0, 0);
+    const used = ITEMS.map(() => 1); // the gain that worked, for the line after the win
     let turn = 0, on = 0, phase: 'wait' | 'down' | 'close' | 'lift' | 'hold' | 'lower' | 'open' = 'wait', clock = 0, felt = 0, command = 0, seen = 0, volts = 0, gain = 1, idle = 0;
     slideX.ctrl = items[0].x;
     sim.joint('x').pos = items[0].x;
@@ -148,7 +149,7 @@ export default defineChallenge({
             sfx('ding');
             viz.pop('Safe!', item.body.pos, 'goal');
             face.mood = 'happy';
-            turn++;
+            used[turn++] = gain;
             next('lower');
           }
         } else if (phase === 'lower') {
@@ -157,6 +158,14 @@ export default defineChallenge({
           on = Math.min(turn, items.length - 1);
           next('wait');
         }
+      },
+      live(n) {
+        n.V_in = felt * SENSOR;
+        n.G = gain;
+        n.U = RAIL;
+        n.V_out = volts;
+        n.want = items[on].want * SENSOR * 1000;
+        [n.G1, n.G2, n.G3] = used;
       },
       progress: () => turn / items.length,
       frame() {

@@ -1,5 +1,6 @@
 import { isTall, parse } from '../lesson/formula.ts';
-import type { Lesson, Numbers } from '../lesson/lesson.ts';
+import type { Session } from '../core/session.ts';
+import type { Lesson } from '../lesson/lesson.ts';
 import { h } from './dom.ts';
 import { FormulaView, sentence } from './formula-view.ts';
 import { icon } from './hud-parts.ts';
@@ -26,6 +27,7 @@ export class Strip {
   private room = 0;
   private widest = 0;
   private said = '';
+  private readonly note = h('b', { class: 'strip-note' });
   private due = 0;
 
   constructor(lesson: Lesson) {
@@ -40,7 +42,7 @@ export class Strip {
       saves.folded = true;
       if (focused) this.toggle.focus();
     } }, icon('fold'));
-    this.el = h('div', { class: 'strip', id: 'strip' }, this.formula, live.say && this.line, close);
+    this.el = h('div', { class: 'strip', id: 'strip' }, this.formula, this.line, close);
     this.toggle = h('button', { type: 'button', class: 'strip-toggle', 'aria-controls': 'strip', onclick: () => (saves.folded = !saves.folded) }, icon('fold'));
     this.fold();
   }
@@ -53,12 +55,12 @@ export class Strip {
   }
   /** Not in the goal card but above the scene, where the view has to make room. */
   get outside(): boolean { return !this.el.hidden && getComputedStyle(this.el).position === 'fixed'; }
-  draw(now: number, numbers: () => Numbers): void {
+  draw(now: number, session: Pick<Session, 'numbers' | 'reading'>): void {
     if (now < this.due || this.el.hidden) return;
     this.due = now + 1000 * (this.lesson.live.every ?? EVERY);
-    const n = numbers(), say = this.lesson.live.say?.(n) ?? '';
+    const n = session.numbers(), { note = '', unknown } = session.reading ?? {}, say = this.lesson.live.say?.(n) ?? '', said = `${note}|${say}`;
     if (this.numbers) {
-      this.numbers.set(n);
+      this.numbers.set(n, unknown);
       const room = this.outside && ROOMY.matches ? (this.tall ? HALF : BAND) : this.outside ? innerWidth * 0.525 - 118 : this.el.clientWidth;
       // The letters only ever get smaller, or they would pulse with the numbers. A new place starts over.
       const same = room === this.room;
@@ -72,8 +74,10 @@ export class Strip {
       // Only ever wider, or the band would twitch with every digit.
       if (this.formula!.offsetWidth > this.widest) this.formula!.style.setProperty('--widest', `${(this.widest = this.formula!.offsetWidth)}px`);
     }
-    if (say === this.said) return;
-    this.said = say;
-    this.line.replaceChildren(...sentence(say, this.lesson.symbols));
+    if (said === this.said) return;
+    this.said = said;
+    this.note.textContent = note;
+    this.line.replaceChildren(...(note ? [this.note, ' '] : []), ...sentence(say, this.lesson.symbols));
+    this.line.hidden = !note && !say;
   }
 }

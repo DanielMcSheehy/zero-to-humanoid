@@ -75,6 +75,7 @@ export default defineChallenge({
     const sparks = [-LEG, LEG].map((x) => new Flow(viz, short(x), BACK - 0.02, 'danger', 0.018)), belt = [-1, 1].map(() => viz.line('signal', { width: 0.003 }));
     const { tl, tr, bl, br } = controls;
     let parked = hold(0.8), pad = 0, current = 0, share = 0, route: keyof typeof flows | null = null, blown = -1, coasting = 0;
+    const time = { right: 0, left: 0, brake: 0 }; // seconds that each way was used, for the line after a win
     const a = v(0, BACK - 0.06, MID), b = v(0, BACK - 0.06, 0.06), bang = v(0, BACK - 0.03, MID);
     return {
       pad: () => pad,
@@ -96,6 +97,7 @@ export default defineChallenge({
         current = route ? (push - KE * slide.vel) / OHMS : 0;
         drive.ctrl = KE * current;
         plot.push(current);
+        if (route && pad < PADS.length && Math.abs(slide.vel) > 0.03) time[route === 'right' || route === 'left' ? route : 'brake'] += dt;
         coasting = !route && Math.abs(slide.vel) > 0.3 ? coasting + dt : 0;
         if (coasting > 0.6) { coasting = -5; tell('All open: nothing drives it and nothing stops it.'); }
       },
@@ -110,6 +112,19 @@ export default defineChallenge({
         share = 0;
         if (pad < PADS.length) tell(pad === 1 ? 'Now the other way.' : 'Last one: the middle.');
         return pad / PADS.length;
+      },
+      live(n) {
+        // An end that hangs on no switch shows what the rolling motor makes itself.
+        const own = KE * slide.vel, end = (top: boolean, low: boolean) => (top === low ? undefined : top ? CELL : 0), l = blown < 0 ? end(tl.value, bl.value) : 0, r = blown < 0 ? end(tr.value, br.value) : 0;
+        n.V_r = r ?? (l === undefined ? 0 : l - own);
+        n.V_l = l ?? n.V_r + own;
+        n.U = n.V_l - n.V_r;
+        n.v = slide.vel;
+        n.short = blown < 0 ? 0 : 1;
+        n.route = route === 'right' || route === 'left' ? 1 : route ? 2 : 0;
+        n.right = time.right;
+        n.left = time.left;
+        n.brakes = time.brake;
       },
       frame() {
         zone.pos.x = PADS[Math.min(pad, PADS.length - 1)];
