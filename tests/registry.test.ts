@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { lessonById, lessons, levels } from '../src/curriculum/index.ts';
-import { allEntries, builtIds, isBuilt, loadChallenge } from '../src/packs/registry.ts';
+import { loadChallenge } from '../src/packs/loaders.ts';
+import { allEntries, builtIds, isBuilt } from '../src/packs/registry.ts';
 
 test('the curriculum has 9 levels and 179 challenges with unique ids', () => {
   expect(levels.map((l) => l.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);

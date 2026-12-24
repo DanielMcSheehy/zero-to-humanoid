@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import type { Plugin } from 'vite';
@@ -16,6 +16,28 @@ function curriculum(): Plugin {
       if (id !== '\0curriculum') return undefined;
       this.addWatchFile(file);
       return `export default ${JSON.stringify(parseCurriculum(readFileSync(file, 'utf8')))}`;
+    },
+  };
+}
+
+/** The names of all challenge and lesson files, without what it takes to load them. */
+function packs(): Plugin {
+  const MODULE = '\0packs', folder = at('./src/packs');
+  return {
+    name: 'packs',
+    resolveId: (id) => (id === 'virtual:packs' ? MODULE : undefined),
+    load(id) {
+      if (id !== MODULE) return undefined;
+      const files = readdirSync(folder, { recursive: true, encoding: 'utf8' }).map((file) => file.replaceAll('\\', '/')).sort();
+      const named = (end: string) => files.filter((file) => file.endsWith(end) && file.split('/').length === 2).map((file) => file.slice(0, -end.length));
+      return `export default ${JSON.stringify({ challenges: named('.challenge.ts'), lessons: named('.lesson.ts') })}`;
+    },
+    configureServer({ watcher, moduleGraph }) {
+      const forget = (file: string) => {
+        const list = /\.(challenge|lesson)\.ts$/.test(file) && moduleGraph.getModuleById(MODULE);
+        if (list) moduleGraph.invalidateModule(list);
+      };
+      watcher.on('add', forget).on('unlink', forget);
     },
   };
 }
@@ -40,7 +62,7 @@ function licenses(): Plugin {
 
 export default defineConfig({
   base: './', // relative URLs: the same build works at a domain root or under any sub-path
-  plugins: [curriculum(), licenses()],
+  plugins: [curriculum(), packs(), licenses()],
   resolve: { alias: { '@kit': at('./src/kit.ts'), '@lesson': at('./src/lesson-kit.ts') } },
   optimizeDeps: { exclude: ['@mujoco/mujoco'] }, // pre-bundling breaks its .wasm lookup
   build: { target: 'es2023', chunkSizeWarningLimit: 900 },

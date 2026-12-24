@@ -14,10 +14,10 @@ export const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI
 /** `value` moves towards `goal`, by at most `step`. */
 export const towards = (value: number, goal: number, step: number) => value + Math.max(-step, Math.min(step, goal - value));
 
-/** A thin rolling disc with tyre, rim and a bar that shows its turning. The hinge has the name of the body. */
+/** A thin rolling disc, not drawn, with tyre, rim and a bar that shows its turning. The hinge has the name of the body. */
 export const wheel = (name: string, pos: string, radius: number, half: number, more = '') => `
   <body name="${name}" pos="${pos}"><joint name="${name}" axis="0 1 0" armature=".00005"/>
-    <geom name="${name}" type="cylinder" size="${radius} .002" euler="90 0 0" mass=".04" friction="1.1 .005 .0001" material="rubber" ${more}/>
+    <geom name="${name}" type="cylinder" size="${radius} .002" euler="90 0 0" mass=".04" friction="1.1 .005 .0001" group="3" ${more}/>
     <geom class="show" type="cylinder" size="${radius * 0.985} ${half}" euler="90 0 0" material="rubber"/>
     <geom class="show" type="box" size="${radius * 0.75} ${half + 0.001} ${radius * 0.16}" material="steel"/>
   </body>`;

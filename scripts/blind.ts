@@ -192,7 +192,7 @@ async function open(): Promise<{ load: Load; close(): Promise<void> }> {
   return { load: (path) => server.ssrLoadModule(path) as Promise<never>, close: () => server.close() };
 }
 async function setUp(load: Load, id: string) {
-  const { loadChallenge } = await load<typeof import('../src/packs/registry.ts')>('/src/packs/registry.ts');
+  const { loadChallenge } = await load<typeof import('../src/packs/loaders.ts')>('/src/packs/loaders.ts');
   const { Monkey } = await load<typeof import('../tests/monkey.ts')>('/tests/monkey.ts'), challenge = await loadChallenge(id);
   return { challenge, strategies: strategiesFor(challenge.controls, Monkey) };
 }

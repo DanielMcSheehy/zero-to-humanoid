@@ -30,6 +30,7 @@ A browser game that teaches robotics by play, from physics up to a full humanoid
 
 - 60 fps on a mid-range laptop with integrated graphics; physics steps at a fixed rate, independent of frame rate.
 - Single-threaded MuJoCo build, so any static host works without special headers.
+- The first script stays near 12 kB (gzip): it knows which challenges there are, not how to load them.
 - Challenges are lazy-loaded; only the open one is in memory. Every WASM object and GPU resource is freed on exit.
 - No allocations in per-step or per-frame hot paths.
 
