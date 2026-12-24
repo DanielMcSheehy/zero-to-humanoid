@@ -9,8 +9,8 @@ const PINS = [-0.042, 0.042] as const;
 const BAG = 12, BAG_AT = { x: 0, y: -0.25, z: 0.1 }; // kg, on the trunk's right side
 /** A ball in front of each foot. */
 const LANES = [{ foot: 'right', y: -SPREAD }, { foot: 'left', y: SPREAD }] as const;
-/** The lane of each kick. Behind the first one, the bag hangs on the robot: it helps the left foot and hinders the right one. */
-const KICKS = [0, 1, 0] as const;
+/** The lane of each kick. Behind the first one, the bag hangs on the right and helps the left foot only. For the last one it hangs on the left. */
+const KICKS = [0, 1, 0, 1] as const;
 const FREE = 60; // N: a foot with less on it can lift without a fall
 /** The big copies of the soles on the mat: middle, and half size of one of the four cells. */
 const PAD = { x: { left: -0.45, right: 0.45 }, y: -0.42, cell: { x: 0.12, y: 0.065 } };
@@ -21,12 +21,12 @@ const MODEL = humanoid({ x: X }).replace('<site name="imu"', `
 
 export default defineChallenge({
   hook: 'Lift a foot that still carries weight, and down you go.',
-  goal: 'Empty a foot, then kick its ball into the pins. Three kicks, two with a bag.',
+  goal: 'Empty a foot, then kick its ball into the pins. Four kicks, three with a bag.',
   why: 'Force sensors in the soles tell a humanoid which foot is free to lift, and how close it is to tipping over an edge.',
   hints: [
     'The pads show what each sole feels. Lift only a foot that feels almost nothing.',
     'Put the weight in the middle of the other foot, not on its outer edge.',
-    'First about 9 cm to the left. With the bag 3 cm to the right, then 16 cm to the left.',
+    'First 9 cm to the left. With the bag: 3 cm to the right, 16 to the left, 16 to the right.',
   ],
   simplified: 'The robot knows its own state exactly, but not the pull of the bag. The kick is a fixed movement.',
   camera: { from: [0, -2.75, 1.55], look: [0, -0.1, 0.42] },
@@ -58,8 +58,9 @@ export default defineChallenge({
     const press = viz.arrow('force', { scale: 0.0008, width: 0.01 }), up = v(0, 0, 0), knot = v(0, 0, 0);
     const plot = hud.plot({ label: 'Force on each foot', unit: 'N', min: 0, max: 450, seconds: 6, lines: [{ label: 'left', color: 'signal' }, { label: 'right', color: 'force' }], goal: [0, FREE] });
     const settled = hold(0.6), from = v(0, 0, 0);
-    let round = 0, t = -1, over = false, lean = 0, loadAtKick = 0, sinceKick = 9, rest = 0, missed = 0, again = 0;
+    let round = 0, t = -1, over = false, lean = 0, loadAtKick = 0, sinceKick = 9, rest = 0, missed = 0, again = 0, bagY: number = BAG_AT.y;
     let ignored: number | undefined; // behind a fall it stands straight until the player moves the slider
+    let parked = 0; // the slider where it stood when the bag changed sides: it takes hold again from the middle on, or on its way out
 
     const ease = (u: number) => u * u * (3 - 2 * u);
     const kicks = KICKS.map(() => ({ load: 0, lean: 0 })); // what the foot felt and how far the robot leaned, for the lesson
@@ -70,6 +71,12 @@ export default defineChallenge({
         ball.place(at, still);
         for (const pin of pins) pin.body.place(pin.at, still);
       }
+    };
+    /** Hangs the bag at `y` on the trunk. The robot does not know its pull. */
+    const hang = (y: number) => {
+      bagY = y;
+      sim.model.body_pos[3 * bag.id + 1] = y;
+      robot.unknown.y = (BAG * y) / robot.carried;
     };
     /** The first kick starts over. Later a fall costs one kick. */
     const lose = (why: string) => {
@@ -89,19 +96,23 @@ export default defineChallenge({
           robot.reset();
           robot.lifted = undefined;
           round = Math.max(1, round - 1);
+          hang(BAG_AT.y);
           setUp();
           over = false;
           lean = 0;
           t = -1;
           ignored = controls.shift.value;
+          parked = 0;
           tell(`Again with the ${now().foot.name} foot. Move the weight anew.`);
         }
         const { foot, ball, at, pins } = now(), playing = round < KICKS.length && !over;
         if (controls.shift.value !== ignored) ignored = undefined;
-        const wanted = ignored === undefined ? controls.shift.value / 100 : 0;
+        if (controls.shift.value <= 0 || controls.shift.value > parked) parked = 0;
+        const wanted = ignored === undefined && parked === 0 ? controls.shift.value / 100 : 0;
         lean += Math.max(-0.12 * dt, Math.min(0.12 * dt, wanted - lean));
         robot.lean.side = lean;
         rest -= dt;
+        if (round >= 3 && !over && bagY < -BAG_AT.y) hang(Math.min(-BAG_AT.y, bagY + 0.3 * dt));
         sinceKick += dt;
         controls.kick.enabled = t < 0 && playing;
         if (controls.kick.value && t < 0 && playing && rest <= 0) {
@@ -145,9 +156,12 @@ export default defineChallenge({
             tell('Now the left foot. But a bag pulls it to the right.');
             sack.visible = true;
             robot.setMass(bag, BAG, half);
-            robot.unknown.y = (BAG * BAG_AT.y) / robot.carried;
+            hang(BAG_AT.y);
           } else if (round === 2) {
             tell('And the right foot again. The bag stays where it is.');
+          } else if (round === 3) {
+            tell('The bag changes sides! Left foot. Move the weight anew.');
+            parked = controls.shift.value; // it stands up straight, or the bag would pull it over
           }
           return;
         }
@@ -215,6 +229,13 @@ export default defineChallenge({
     yield s.wait(0.5);
     yield s.tap('kick');
     yield s.until(() => round() === 3);
+    s.say('The bag hangs on the other side. Now the left foot needs the long lean.');
+    yield s.wait(1.5);
+    yield s.set('shift', -16, 1.5);
+    yield s.until(() => ready() && load('left') < FREE && robot.comVel.length() < 0.02);
+    yield s.wait(0.5);
+    yield s.tap('kick');
+    yield s.until(() => round() === 4);
     yield s.wait(1);
   },
 });
