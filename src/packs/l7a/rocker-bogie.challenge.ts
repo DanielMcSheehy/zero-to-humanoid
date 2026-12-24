@@ -1,16 +1,16 @@
 import { bench, defineChallenge, v } from '@kit';
-import { Dots, SHOW, towards } from './l7a-wheels-parts.ts';
+import { Dots, SHOW, towards, yawOf } from './l7a-wheels-parts.ts';
 
 const R = 0.055, SIDE = 0.13, HIGH = 0.09; // metres: wheel radius, middle to wheel, pivots of the hull above the axles
-const START = -0.62, END = 0.6, SPEED = 0.15; // metres, m/s
-const GAP = 0.08; // metres that a wheel may roll without touching anything
+const START = -0.72, END = 0.6, SPEED = 0.15; // metres, m/s
+const GAP = 0.1; // metres that a wheel may hang on the whole way
 const KEEP = 0.03; // seconds without contact before a wheel counts as hanging
 const FOLDED = 0.6; // radians: a leg that bends this far no longer carries
 const DOT = 0.015, DOTS = 540; // metres between the dots of a track
 
 /** Half-buried rocks: x, side (1 is the far one), height. Left and right never match. */
 const ROCKS = [
-  [-0.4, -1, 0.045], [-0.24, 1, 0.05], [-0.05, -1, 0.055], [0.12, 1, 0.05], [0.3, -1, 0.045],
+  [-0.38, -1, 0.045], [-0.24, 1, 0.05], [-0.05, -1, 0.055], [0.12, 1, 0.05], [0.3, -1, 0.045],
 ] as const;
 
 /**
@@ -65,7 +65,7 @@ export default defineChallenge({
       <body name="view" mocap="true" pos="${START} ${ROVERS[0].y} 0"/>
       ${PINS.map((pin) => `<body name="${pin}" mocap="true" pos="0 0 1"><geom name="pin_${pin}" class="show" type="cylinder" size=".021 .01" euler="90 0 0" material="player"/>
         <geom name="bolt_${pin}" class="show" type="box" size=".015 .0115 .0045" euler="0 45 0" material="graphite"/></body>`).join('')}
-      ${ROVERS.map((rover) => `${ROCKS.map(([x, s, h]) => `<geom type="ellipsoid" size=".075 .07 ${h}" pos="${x} ${rover.y + s * SIDE} 0" material="stone"/>`).join('')}
+      ${ROVERS.map((rover) => `${ROCKS.map(([x, s, h]) => `<geom type="ellipsoid" size=".075 .115 ${h}" pos="${x} ${rover.y + s * SIDE} 0" material="stone"/>`).join('')}
       <body name="${rover.name}" pos="${START} ${rover.y} ${R + HIGH}"><freejoint/>
         <geom class="robot" type="box" size=".13 .085 .03" pos="0 0 .035" mass="${rover.wheels === 4 ? 1.8 : 2.2}" material="shell"/>
         <geom class="show" type="box" size=".17 .1 .004" pos="-.02 0 .069" material="sky"/>
@@ -84,7 +84,7 @@ export default defineChallenge({
       joints: PINS.flatMap((pin) => [-1, 1].map((s) => sim.joint(`${rover.name}_pin_${pin}${s}`))),
       locks: PINS.map((pin) => [-1, 1].map((s) => sim.equality(`${rover.name}_${pin}${s}`))),
       zone: viz.zone('box', v(0.12, 0.2, 0.05), v(END + 0.05, rover.y, 0.05)),
-      wheels: names(rover).map((name) => ({ geom: sim.geom(name), motor: sim.actuator(name), joint: sim.joint(name), hub: `hub_${name}`, at: name.split('_')[1].replace(/-?1$/, ''), air: 0, gap: 0, marked: START, shown: -1 })),
+      wheels: names(rover).map((name) => ({ geom: sim.geom(name), motor: sim.actuator(name), left: name.endsWith('-1') ? -1 : 1, joint: sim.joint(name), hub: `hub_${name}`, at: name.split('_')[1].replace(/-?1$/, ''), air: 0, gap: 0, marked: START, shown: -1 })),
     }));
     const view = sim.body('view'), pins = PINS.map((pin) => sim.body(pin)), loose = [false, false, false];
     const tags = PINS.map(() => viz.label('loose', 'player')), bolts = [-1, -1, -1];
@@ -92,9 +92,9 @@ export default defineChallenge({
     viz.add(firm.mesh);
     viz.add(gaps.mesh);
     const touching = hud.gauge({ label: 'Wheels on the ground', min: 0, max: 6, digits: 0, color: 'signal' });
-    const longest = hud.gauge({ label: 'Longest gap', unit: 'cm', min: 0, max: 100 * GAP, color: 'danger', digits: 0 });
+    const longest = hud.gauge({ label: 'Gaps in one track', unit: 'cm', min: 0, max: 100 * GAP, color: 'danger', digits: 0 });
     const at = v(0, 0, 0), eye = v(START, ROVERS[0].y, 0), level = view.quat.clone().identity();
-    let turn = 0, speed = 0, held: string | null = null, down = 4, gap = 0, dots = 0, stuck = false, fresh = true, folded = false, told = false, rough = 0, bent = 0; // of this drive: longest gap in metres, largest angle of a loose pin
+    let turn = 0, speed = 0, held: string | null = null, down = 4, gap = 0, dots = 0, stuck = false, fresh = true, folded = false, told = false, rough = 0, bent = 0; // of this drive: gaps of the worst wheel in metres, largest angle of a loose pin
     const wipe = () => {
       for (let i = 0; i < DOTS; i++) {
         firm.set(i, 0, 0, 0, 0);
@@ -127,6 +127,7 @@ export default defineChallenge({
           if (i >= 0 && turn < 2) {
             loose[i] = !loose[i];
             for (const lock of rover.locks[i]) lock.active = !loose[i];
+            if (!stuck) again(rover); // one track is drawn with one choice of pins
             told = false;
             sfx('tap');
           }
@@ -141,20 +142,19 @@ export default defineChallenge({
         if (!controls.drive.value) fresh = true;
         const go = controls.drive.value && fresh && turn < 2 && !folded;
         if (stuck && go) again(rover);
-        speed = stuck || folded || turn === 2 ? 0 : towards(speed, go ? SPEED : 0, 0.6 * dt);
+        speed = stuck || folded || turn === 2 ? 0 : towards(speed, go ? SPEED : 0, 1.5 * dt);
         down = 0;
+        // It steers itself: a side that hangs back at a rock would else turn it past the next ones.
+        const steer = Math.max(-0.6, Math.min(0.6, 3 * yawOf(rover.body.quat) + 6 * (rover.body.pos.y - rover.home.y)));
+        const way = Math.abs(rover.body.vel.x) * dt; // also while it rolls on after the button: a wheel hangs there just the same
         for (const w of rover.wheels) {
-          // Without a push the wheels roll freely, but a stuck or folded rover brakes.
-          w.motor.ctrl = speed > 0 || stuck || folded || turn === 2 ? speed / R : w.joint.vel;
+          w.motor.ctrl = (speed * (1 + w.left * steer)) / R; // when the motor stops, its gears hold the wheel
           w.air = sim.contactForce(w.geom) > 0 ? 0 : w.air + dt;
-          if (w.air > KEEP) w.gap += speed * dt;
-          else {
-            w.gap = 0;
-            down++;
-          }
+          if (w.air > KEEP) w.gap += way; // all gaps of a track count: a stiff rover driven in jerks rocks from wheel to wheel
+          else down++;
           gap = Math.max(gap, w.gap);
           const { pos } = w.geom;
-          if (speed > 0 && dots < DOTS && pos.x > w.marked + DOT) {
+          if (dots < DOTS && pos.x > w.marked + DOT) {
             w.marked = pos.x;
             (w.air > KEEP ? gaps : firm).set(dots++, pos.x, pos.y, pos.z - R + 0.004);
           }

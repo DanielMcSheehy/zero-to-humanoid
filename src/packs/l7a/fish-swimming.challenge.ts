@@ -86,15 +86,16 @@ export default defineChallenge({
     const bits = new Dots(BITS, 0xffffff, 0.006), drift = Array.from({ length: BITS }, () => ({ x: rng.range(-VIEW, VIEW), y: rng.range(-1, 1), z: rng.range(0.012, 0.03) }));
     viz.add(bits.mesh);
     const wake = v(0, 0, 0);
-    let beat = 0, phase = 0, turned = 0, swims = 0, river = POOL, most = 0, bent = 0, noise = 0, best = 0, awake = -1, puff = 0, back = 0, quiet = 0, over = false, painted = 0;
-    const passed = REACHES.map(() => ({ fin: 1, bend: 0 })); // the fin at the end of each reach
+    let beat = 0, tense: number = controls.fin.value, phase = 0, turned = 0, swims = 0, river = POOL, most = 0, bent = 0, noise = 0, best = 0, awake = -1, puff = 0, back = 0, quiet = 0, over = false, painted = 0;
+    const passed = REACHES.map(() => ({ way: 0, stiff: 0, bend: 0 })); // sums over the way made in each reach: what really got it through
     const soft = new Color(0xf7c3c0), stiff = new Color(0x8f2f4f), mix = new Color();
     return {
       x: () => fish.pos.x, bent: () => bent,
       step(dt) {
         const { sprint } = controls;
         beat = towards(beat, over && awake < 0 ? 0.8 : sprint.value ? SPRINT : SNEAK, 8 * dt);
-        sim.model.jnt_stiffness[fin.id] = FIN * controls.fin.value ** 2;
+        tense = towards(tense, controls.fin.value, 15 * dt); // tensing takes a moment: a folded fin that turns stiff at once would fly off
+        sim.model.jnt_stiffness[fin.id] = FIN * tense ** 2;
         river = riverAt(fish.pos.x);
         water.current = -river;
         phase += 2 * Math.PI * beat * dt;
@@ -140,10 +141,12 @@ export default defineChallenge({
           sfx('whoosh');
           return fail('Quick beats woke the pike. Beat slowly past it, with a fin that suits slow beats.');
         }
-        best = Math.max(best, fish.pos.x);
-        for (let i = 0; i < REACHES.length; i++) if (fish.pos.x > REACHES[i].from && fish.pos.x < REACHES[i].to) {
-          passed[i].fin = controls.fin.value;
-          passed[i].bend = bent;
+        const gained = Math.max(0, fish.pos.x - best);
+        best += gained;
+        for (let i = 0; i < REACHES.length; i++) if (best > REACHES[i].from && best < REACHES[i].to) {
+          passed[i].way += gained;
+          passed[i].stiff += tense ** 2 * gained;
+          passed[i].bend += bent * gained;
         }
         // Losing against the river: say what the fin does wrong.
         quiet -= dt;
@@ -152,8 +155,9 @@ export default defineChallenge({
           quiet = 5;
           back = 0;
           const degrees = bent * DEG, quick = beat > SNEAK + 1;
-          tell(degrees < (quick ? 34 : 27) ? 'The fin stays straight like a board, so it throws the water sideways. Make it softer.'
-            : river > (HOLLOW + RAPIDS) / 2 && !quick ? 'Slow beats are too weak for the rapids. Sprint.'
+          // No fin takes slow beats through more than the hollows.
+          tell(!quick && river > HOLLOW + 0.04 ? 'Slow beats are too weak for the rapids. Sprint.'
+            : degrees < (quick ? 34 : 27) ? 'The fin stays straight like a board, so it throws the water sideways. Make it softer.'
               : 'The fin folds flat and lets the water slip past. Make it stiffer.');
         }
         if (fish.pos.x > END - 0.12) {
@@ -188,14 +192,15 @@ export default defineChallenge({
         face.mood = awake >= 0 ? 'dizzy' : over ? 'happy' : back > 0.6 || noise > 0 ? 'worried' : 'calm';
       },
       live(n) {
-        n.k = FIN * controls.fin.value ** 2;
+        n.k = FIN * tense ** 2;
         n.b = bent;
         n.T = n.k * n.b;
         n.f = beat;
-        n.sneak = passed[0].bend * DEG;
-        n.soft = passed[0].fin ** 2;
-        n.sprint = passed[1].bend * DEG;
-        n.hard = passed[1].fin ** 2;
+        const [slow, quick] = passed;
+        n.sneak = (slow.bend * DEG) / Math.max(slow.way, 1e-6);
+        n.soft = slow.stiff / Math.max(slow.way, 1e-6);
+        n.sprint = (quick.bend * DEG) / Math.max(quick.way, 1e-6);
+        n.hard = quick.stiff / Math.max(quick.way, 1e-6);
       },
     };
   },
