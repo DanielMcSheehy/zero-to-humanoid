@@ -5,10 +5,11 @@ const { degToRad, radToDeg, clamp } = MathUtils;
 const WHEEL = 0.05, BASE = 0.12, SPEED = 0.42; // m: wheel radius, half the distance between the axles; m/s
 const START = -2.7, END = 2.2, WARM = -0.2; // metres along the road, and where the gyroscope gets warm
 const AWAY = 0.78, PLATE = 0.05, BALLOON = 0.055; // how far ahead the drone flies, half the height of its plate, balloon radius
-const DRIFT = [0.8, 1.6] as const; // degrees per second that the gyroscope is off, cool and warm
-const SHAKE = 8, RHYTHM = 2.2 * 2 * Math.PI; // m/s² and rad/s of a loose motor
-const LISTEN = 0.25; // seconds in which the accelerometer pulls the tilt right
-const LIVES = 3, BURN = 0.16, REFILL = 2.2; // balloons, the seconds a beam needs to pop one, and to blow up the next
+const DRIFT = [[0.6, 1.1], [1, 1.8]] as const; // degrees per second that the gyroscope is off, cool and warm, new after every check
+const SHAKE = 11, RHYTHM = 1.5 * 2 * Math.PI; // m/s² and rad/s of a loose motor
+const SETTLE = [0.15, 0.45] as const; // the shaking dies away quickly or slowly, other at every stop: only the arrow tells when
+const LISTEN = 0.15; // seconds in which the accelerometer pulls the tilt right
+const LIVES = 3, BURN = 0.14, REFILL = 2.2; // balloons, the seconds a beam needs to pop one, and to blow up the next
 
 /** A low hill: flat pieces along a big circle. */
 const hill = (at: number) => Array.from({ length: 12 }, (_, i) => {
@@ -110,6 +111,7 @@ export default defineChallenge({
     const balloons = [-1, 1].map((side) => ({ side, mesh: viz.scene.meshes[sim.geom(`balloon${side}`).id]!, geom: sim.geom(`balloon${side}`) }));
     const dir = new Vector3(), hit = new Vector3(), at = new Vector3(), side = rng.pick([-1, 1]);
     let started = false, warm = false, shaking = 0, off = 0, left = LIVES, popped = 0, refill = 0, stops = 0, correcting = false, done = 0;
+    let settle: number = SETTLE[0], driven = false, pace: number = rng.range(...DRIFT[0]);
     let unchecked = 0, crept = 0, worst = 0; // seconds and degrees since the last good check, for the lesson
 
     return {
@@ -120,13 +122,16 @@ export default defineChallenge({
         started ||= want;
         if (!warm && cart.pos.x > WARM) {
           warm = true;
-          tell('The gyroscope gets warm: now it drifts twice as fast.');
+          pace = rng.range(...DRIFT[1]);
+          tell('The gyroscope gets warm: now it drifts faster.');
         }
         // Both sensors, with noise. The accelerometer cannot tell a shake from gravity.
-        shaking += (+want - shaking) * (dt / 0.12);
+        if (driven && !want) settle = rng.range(SETTLE[0], SETTLE[1]);
+        driven = want;
+        shaking += (+want - shaking) * (dt / (want ? 0.12 : settle));
         felt.set(acc.at(0) + SHAKE * shaking * Math.sin(RHYTHM * sim.time) + rng.gauss(0, 0.4), 0, acc.at(2) + rng.gauss(0, 0.4));
         feltTilt = Math.atan2(-felt.x, felt.z);
-        const drift = started ? degToRad(side * DRIFT[warm ? 1 : 0]) : 0;
+        const drift = started ? degToRad(side * pace) : 0;
         rate = gyro.at(1) + drift + rng.gauss(0, 0.02);
         tilt += rate * dt;
         if (correct) tilt += (feltTilt - tilt) * (dt / LISTEN);
@@ -135,6 +140,7 @@ export default defineChallenge({
         unchecked = (unchecked + (started ? dt : 0)) * kept;
         crept = (crept + Math.abs(radToDeg(drift)) * dt) * kept;
         worst = Math.max(worst, crept);
+        if (correcting && !correct) pace = warm ? rng.range(...DRIFT[1]) : rng.range(...DRIFT[0]);
         correcting = correct;
         gimbal.ctrl = clamp(-tilt, -1.2, 1.2);
         plot.push(radToDeg(feltTilt), radToDeg(tilt), radToDeg(pitch.pos));
@@ -161,16 +167,17 @@ export default defineChallenge({
         at.set(drone.pos.x, 0, drone.pos.z + popped * (PLATE + BALLOON));
         viz.puff(at, undefined, { count: 10, size: 0.03, spread: 0.5 });
         sfx('pop');
-        const why = correct
+        const error = Math.abs(radToDeg(tilt - pitch.pos)); // more than the gyroscope can have added up: the shaking got in
+        const why = error > crept + 1
           ? 'Pop! You corrected while it shook. The accelerometer took the shaking for a tilt.'
-          : `Pop! The gyroscope added up its small error to ${Math.abs(radToDeg(tilt - pitch.pos)).toFixed(0)}°. Nobody corrected it.`;
+          : `Pop! The gyroscope added up its small error to ${error.toFixed(0)}°. Nobody corrected it.`;
         if (left === 0) fail(why);
         else tell(why);
       },
       live(n) {
         n.t = unchecked;
         n.e = crept;
-        n.d = unchecked > 0.01 ? crept / unchecked : DRIFT[warm ? 1 : 0]; // on average since the last check
+        n.d = unchecked > 0.01 ? crept / unchecked : pace; // on average since the last check
         n.shaking = shaking;
         n.worst = worst;
         n.stops = stops;

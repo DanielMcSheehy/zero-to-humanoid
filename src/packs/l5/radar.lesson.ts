@@ -141,5 +141,6 @@ export default defineLesson({
     every: 0.3,
     say: ({ radar }) => (radar ? 'The fastest echo. No beats: it stands still.' : 'The laser gets no beats out of the fog.'),
   },
-  won: ({ best }) => `Radar felt the fastest ball at {v:${num(best, 2)} m/s} through the fog: {f:${num((2 * best) / LAMBDA)} beats} a second. That is why you met the faster ball first, even when it was farther away.`,
+  won: ({ best }) => (best > 0 ? `Radar felt the fastest ball at {v:${num(best, 2)} m/s} through the fog: {f:${num((2 * best) / LAMBDA)} beats} a second. That is why you met the faster ball first, even when it was farther away.`
+    : 'You never switched to radar, so every ball came out of the fog as a surprise. Quick hands and luck! Radar feels each {v:speed} before you see the ball.'),
 });

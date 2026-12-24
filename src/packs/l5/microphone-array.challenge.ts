@@ -1,7 +1,7 @@
 import { bench, defineChallenge, QUANTITY, v } from '@kit';
 
 const BOXES = 8, RING = 0.55, POST = 0.14, HALF = 0.045; // boxes around the robot, metres
-const HITS = 5, TIME = 60, RELOAD = 5; // boxes to hit, seconds, and what a miss costs
+const HITS = 5, TIME = 60, RELOAD = 5; // boxes to hit, seconds, and the wait after a wrong box, which also costs a hit
 /** The microphones in the robot's own frame: it looks along -y, so its left is +x. They stand still, only the cannon turns. */
 const MICS = [
   { name: 'left', x: 0.1, y: 0, color: 'electric' },
@@ -15,7 +15,7 @@ const RAD = Math.PI / 180;
 
 export default defineChallenge({
   hook: 'One of these boxes chirps. The robot has three ears and no eyes.',
-  goal: 'Hear which box chirps, aim there and hit it. Five hits in a minute.',
+  goal: 'Hit the box that chirps, five times in a minute. A wrong box costs a hit.',
   why: 'Robots turn to the person who speaks this way. Even 0.1 ms between two microphones tells the direction.',
   hints: ['The ear nearer to the sound hears it first. That tells the side.', 'The longest delay, about 0.6 ms, comes straight from the side. A shorter one: slanted.', 'In front or behind? The pink rear ear hears a box behind the robot first.'],
   simplified: 'The sound is computed from distance and the speed of sound, without echoes. The plot runs 850 times slower than real.',
@@ -152,15 +152,16 @@ export default defineChallenge({
             viz.puff(boxes[i].pos, undefined, { count: 8 });
             sfx('ding');
             over = ++round === HITS;
-          } else {
+            if (!over) next();
+          } else { // the same box chirps on, until its place is understood
             const side = Math.round(2 * Math.sin((i * Math.PI) / 4)); // above 0: thrown to the right
             misses++;
+            round = Math.max(0, round - 1);
             reload = RELOAD;
             tell(i === (12 - singer) % BOXES ? 'Silent box! In front or behind? Left and right cannot tell. The rear ear can.'
               : side * late > 0.03 ? 'Silent box! It came from the other side: the nearer ear hears it first.'
               : 'Silent box! Look how long the delay is: the longer, the more from the side.');
           }
-          if (!over) next();
         }
         if (flying > 1.2 && !over) {
           if (!hit) tell('Missed: that went between two boxes.');
