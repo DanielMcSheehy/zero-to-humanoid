@@ -198,11 +198,10 @@ export default defineChallenge({
     };
   },
   *solution(s) {
-    const says = { drum: '', thick: 'Light, but far up in little time: thick strings, few turns.', thin: 'Heavy: thin strings, many easy turns.' };
     for (let i = 0; i < 2 * EACH; i++) {
       yield s.until(() => s.run.lifting());
       const { kg, height, torque } = s.run.load(), tie = kg > LIGHT ? 'thin' : 'thick';
-      s.say(says[tie]);
+      s.say(tie === 'thin' ? 'Heavy: thin strings, many easy turns.' : 'Light, but far up in little time: thick strings, few turns.');
       yield s.set('tie', tie, 0.4);
       yield s.set('motor', 100, 0.3);
       yield s.until(() => s.sim.joint('lift').pos > height - 0.012);

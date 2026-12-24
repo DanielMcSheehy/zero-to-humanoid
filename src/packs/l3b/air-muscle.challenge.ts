@@ -161,7 +161,7 @@ export default defineChallenge({
         }
 
         const visiting = phase === 'visit';
-        if (!(visiting || (phase === 'leave' && !soft)) || soft) ball.place(soft ? knockAt.set(FOREARM, 0.4, 0.036) : nest);
+        if (soft || phase === 'aim') ball.place(soft ? knockAt.set(FOREARM, 0.4, 0.036) : nest);
         // The friend waits behind the arm, comes forward when it is its turn, and presses with its own weight.
         aside.pos = soft ? Math.max(0, aside.pos - 1.2 * dt) : Math.min(ASIDE, aside.pos + 1.2 * dt);
         aside.vel = 0;

@@ -7,7 +7,7 @@ const HUB = 1; // points around the middle that are glued to the disc
 const PUSH = 66; // N/m: how hard full voltage spreads the film
 const LIMIT = 6, FILL = 1.9; // kV before a spark, kV per second at full stick
 const REACH = 0.04, EYE = -0.05; // m: size of the target, and its place in front of the film
-const LOOK = 14, DRIFT = 0.018, NEAR = 0.048, FAR = 0.066; // s to look at it, m/s of its drift, m from the centre at least and at most
+const LOOK = 10, DRIFT = 0.018, NEAR = 0.048, FAR = 0.066; // s to look at it, m/s of its drift, m from the centre at least and at most
 
 const id = (i: number, k: number) => k * N + i;
 const glued = (i: number, k: number) => Math.max(Math.abs(i - 4), Math.abs(k - 4)) <= HUB;
@@ -172,7 +172,7 @@ export default defineChallenge({
         from.copy(disc.pos).sub(rest);
         const off = Math.hypot(from.x - ball.x, from.z - ball.z);
         looking = off < REACH;
-        seen = Math.max(0, Math.min(LOOK, seen + (looking ? dt : -0.7 * dt)));
+        seen = Math.max(0, Math.min(LOOK, seen + (looking ? dt : -0.35 * dt)));
         wrong = !looking && charge.value.x * (ball.x - from.x) + charge.value.y * (ball.z - from.z) > 0.01 ? wrong + dt : Math.max(0, wrong - dt);
         if (wrong > 1 && !told) {
           told = true;
