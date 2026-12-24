@@ -95,6 +95,7 @@ export default defineLesson({
     b: { name: 'new branch', color: 'signal', unit: 'cm', times: 100 },
     d: { name: 'way to the dart', color: 'player', unit: 'cm', times: 100 },
     s: { name: 'one step', unit: 'cm', times: 100 },
+    w: { name: 'way free', color: 'danger' },
     P: { name: 'chance', color: 'goal', unit: '%', times: 100 },
     A: { name: 'its land', color: 'goal', unit: 'm²', digits: 2 },
     W: { name: 'whole floor', unit: 'm²', digits: 2 },
@@ -118,11 +119,11 @@ export default defineLesson({
       alt: 'A small tree below a yellow dart that slides along the top. A dashed line leads to the nearest twig, which grows 20 centimetres towards it. Behind a wall the branch turns red.',
       drag: { x: { label: 'Dart', min: -0.52, max: 0.52, value: 0.08, step: 0.02, unit: 'cm', times: 100, at: ({ x }) => [x * M, HEIGHT * M + 1] } },
       numbers({ x }) {
-        const { d } = pull(x);
-        return { d, s: STEP, b: Math.min(d, STEP) };
+        const { d, stopped } = pull(x), w = stopped ? 0 : 1;
+        return { d, s: STEP, w, b: Math.min(d, STEP) * w };
       },
-      formula: 'b = min(d, s)',
-      twice: 'A dart {d:twice as far} away: still the same step.',
+      formula: 'b = min(d, s) * w',
+      twice: 'A dart {d:twice as far} away: still the same step. Free is 1. With a wall in the way it is {w:0}, so nothing grows.',
       draw(p, t, { x, d }) {
         const { from, tip, stopped } = pull(x), k = stopped ? 1 : 0.85 + 0.15 * Math.min(1, t), up = 1;
         p.mat();
@@ -218,6 +219,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'b = min(d, s)', every: 0.5, say: ({ used, lost }) => (used > 0 ? `${num(lost)} of ${num(used)} darts hit a wall.` : 'Every dart pulls the nearest branch.') },
+  live: { formula: 'b = min(d, s) * w', every: 0.5, say: ({ used, lost }) => (used > 0 ? `${num(lost)} of ${num(used)} darts hit a wall.` : 'Every dart pulls the nearest branch.') },
   won: ({ used, lost }) => `${num(used)} darts, ${num(lost)} of them lost to walls. Random ones led the tree around the walls. Those at the goal paid off once the nearest branch had a clear way.`,
 });

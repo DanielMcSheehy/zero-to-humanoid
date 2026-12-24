@@ -20,6 +20,9 @@ const FILM = 2, CALM = 2.9;
 const lift = (gap: number): number => { const x = (gap - FLOAT) / (BEST - FLOAT); return x * Math.exp(1 - x); };
 const X = [-0.17, 0.17] as const, Z = [STAND + 0.005 + PLATE + 0.01, 0.3] as const, HOME = [FROM, 0.25] as const;
 
+/** No disc under the plate: the strip has no lift to show. */
+const NOTHING = { unknown: ['L', 'v'] };
+
 export default defineChallenge({
   hook: 'Blow down on a disc, and it jumps up to you. Really.',
   goal: 'Carry three discs to the green stand. Never touch one.',
@@ -67,7 +70,8 @@ export default defineChallenge({
     const at = v(0, 0, 0), force = v(0, 0, 0), turn = v(0, 0, 0), normal = v(0, 0, 0), wind = v(0, 0, 0), flat = hand.quat.clone().identity();
     // The crane follows the handle softly: a calm drag is a calm ride, a flick is a jerk.
     const place = { x: HOME[0] as number, z: HOME[1] as number, vx: 0, vz: 0 };
-    let now = 0, air = 0, lifts = 0, gap = 0.012, rest = 0, away = 0, sad = 0, puff = 0, flying = false, weak = false;
+    const used = [0, 0, 0]; // % of air that carried each disc
+    let near = false, now = 0, air = 0, lifts = 0, gap = 0.012, rest = 0, away = 0, sad = 0, puff = 0, flying = false, weak = false;
     const next = (): void => {
       discs[now].body.place(at.set(FROM, 0, STAND + discs[now].thick / 2 + 0.001), flat);
       viz.puff(at, undefined, { count: 6 });
@@ -98,6 +102,7 @@ export default defineChallenge({
         sad -= dt;
         lifts = 0;
         gap = 0.012;
+        near = false;
         if ((puff -= dt) < 0 && air > 0.05) {
           // Air leaves the edge of the plate on all sides.
           puff = 0.05;
@@ -111,6 +116,7 @@ export default defineChallenge({
         // Positions are one step old; without this the stiff cushion would swing up by itself.
         const space = hand.pos.z - PLATE - pos.z - thick / 2 + 1.5 * dt * (hand.vel.z - vel.z);
         if (away === 0 && off < 0.045 && space > -0.004 && space < 0.05) {
+          near = true;
           gap = Math.max(0, space);
           const power = PULL * air * air * (1 - (off / 0.045) ** 2);
           lifts = power * lift(gap);
@@ -125,7 +131,10 @@ export default defineChallenge({
           body.twist(turn.multiplyScalar(inertia * Math.min(1, power / 0.1)));
         }
         if (away === 0) {
-          if (pos.z > STAND + 0.03) flying = true;
+          if (pos.z > STAND + 0.03) {
+            flying = true;
+            used[now] = 100 * air;
+          }
           // The plate was close, the air was on, and the disc stayed where it was.
           if (flying || air < 0.05) weak = false;
           else if (off < 0.02 && space < 0.02) weak = true;
@@ -152,6 +161,16 @@ export default defineChallenge({
         zone.fill = now / 3;
       },
       progress: () => now / 3,
+      live(n) {
+        n.r = 1.2;
+        n.A = Math.PI * WIDE * WIDE;
+        n.L = Math.max(0, lifts);
+        n.v = Math.sqrt((2 * n.L) / (n.r * n.A));
+        n.near = near ? 1 : 0;
+        n.W = discs[Math.min(now, 2)].kg * 9.81;
+        [n.a0, n.a1, n.a2] = used;
+        return near ? undefined : NOTHING;
+      },
       frame() {
         gapGauge.set(1000 * gap);
         liftGauge.set(Math.max(0, lifts));

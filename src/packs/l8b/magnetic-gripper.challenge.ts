@@ -3,9 +3,9 @@ import { CLASSES, Crane, crane, craneMotors, Load, planar } from './l8b-stick-pa
 
 /** Three stacks of three sheets. Half sizes in metres, `cover` is the cardboard on the top sheet. */
 const STACKS = [
-  { name: 'thick', w: 0.125, d: 0.12, t: 0.02, kg: 3, cover: 0, text: 'Thick sheets.' },
-  { name: 'thin', w: 0.095, d: 0.09, t: 0.009, kg: 0.73, cover: 0, text: 'Thin sheets: the field now reaches through the first one.' },
-  { name: 'covered', w: 0.095, d: 0.09, t: 0.009, kg: 0.73, cover: 0.012, text: 'Same sheets, but cardboard keeps the magnet 12 mm away.' },
+  { name: 'thick', w: 0.125, d: 0.12, t: 0.012, kg: 1.8, cover: 0, text: 'Thick sheets.' },
+  { name: 'thin', w: 0.095, d: 0.09, t: 0.007, kg: 0.57, cover: 0, text: 'Thin sheets: the field now reaches through the first one.' },
+  { name: 'covered', w: 0.095, d: 0.09, t: 0.007, kg: 0.57, cover: 0.012, text: 'Same sheets, but cardboard keeps the magnet 12 mm away.' },
 ] as const;
 const SHEETS = 3;
 const FULL = 300; // N at 10 A on very thick steel that touches the magnet
@@ -18,7 +18,7 @@ export default defineChallenge({
   goal: 'Bring exactly one steel sheet from each stack to the green bay.',
   why: 'Robots in car plants feed presses this way. Two sheets at once can wreck the press. Aluminium does not stick at all.',
   simplified: 'The pull grows with current squared and fades quickly with distance. Real fields also bend and saturate.',
-  hints: ['Full current also pulls the second sheet through the first.', 'Watch both gauges: first sheet above 1, second sheet below 1.', 'About 6 A for thick sheets, 2.7 A for thin ones, 4.7 A through cardboard.'],
+  hints: ['Full current also pulls the second sheet through the first.', 'Watch both gauges: first sheet above 1, second sheet below 1.', 'About 4 A for thick sheets, 2.3 A for thin ones, 4.4 A through cardboard.'],
   camera: { from: [0, -1.12, 0.52], look: [0, 0, 0.16] },
   mat: { size: [0.88, 0.5] },
   controls: {
@@ -45,10 +45,11 @@ export default defineChallenge({
     const face = viz.face(arm.body, v(0, -0.054, 0.05), 0.036);
     const zone = viz.zone('box', v(0.15, 0.125, 0.045), v(BAY, 0, 0.058));
     const first = hud.gauge({ label: '1st sheet', unit: '× weight', min: 0, max: 4, digits: 1, color: 'force', goal: [1.2, 4] });
-    const second = hud.gauge({ label: '2nd sheet', unit: '× weight', min: 0, max: 4, digits: 1, color: 'force', goal: [0, 1] });
-    const arrows = [0, 1].map(() => viz.arrow('force', { scale: 0.0006 }));
+    const second = hud.gauge({ label: '2nd sheet', unit: '× weight', min: 0, max: 4, digits: 1, color: 'danger', goal: [0, 1] });
+    const arrows = (['force', 'danger'] as const).map((color) => viz.arrow(color, { scale: 0.0006 }));
     const from = v(0, 0, 0), vec = v(0, 0, 0);
-    let turn = 0, still = 0, two = false, met = false;
+    let turn = 0, still = 0, two = false, met = false, amps = 0;
+    const used = STACKS.map(() => 0); // A, while a sheet was up
     const bring = () => {
       still = 0;
       two = met = false;
@@ -66,7 +67,8 @@ export default defineChallenge({
         arm.step(knob.x, knob.z - TOP, dt);
         if (turn === stacks.length) return;
         const { sheets, w, t, kg, cover } = stacks[turn], { x, z } = arm.body.pos;
-        const field = controls.on.value ? (FULL / SPOTS.length) * (controls.current.value / 10) ** 2 : 0;
+        amps = controls.on.value ? controls.current.value : 0;
+        const field = (FULL / SPOTS.length) * (amps / 10) ** 2;
 
         let out = 0, inBay = 0, lifted = 0, moving = false;
         for (const sheet of sheets) {
@@ -86,6 +88,7 @@ export default defineChallenge({
           if (pos.x > HOME + 0.12) out++;
           if (zone.contains(pos) && Math.abs(load.turn) < 0.1 && sheet.pull < 0.5 * kg * 9.81) inBay++;
         }
+        if (lifted === 1 && amps > 0) used[turn] = amps;
         if (lifted > 1 && !two) { two = true; tell('Two sheets at once! The field reaches through the first one.'); sfx('thud', 0.5); }
         if (lifted === 0) two = false;
         // The magnet lay on the stack and went up alone.
@@ -107,6 +110,15 @@ export default defineChallenge({
         }
       },
       progress: () => turn / stacks.length,
+      live(n) {
+        const now = turn < stacks.length ? stacks[turn] : undefined;
+        n.I = now ? amps : 0;
+        n.F_1 = now ? now.sheets[0].pull : 0;
+        n.F_2 = now ? now.sheets[1].pull : 0;
+        n.k = n.I > 0 ? n.F_1 / n.I ** 2 : 0;
+        n.weight = now ? 9.81 * now.kg : 0;
+        [n.thick, n.thin, n.covered] = used;
+      },
       frame() {
         const now = turn < stacks.length ? stacks[turn] : undefined;
         face.mood = !now ? 'happy' : two ? 'worried' : 'calm';
@@ -142,22 +154,22 @@ export default defineChallenge({
       yield s.until(() => s.run.turn() > turn);
     };
     s.say('Full current: the field also holds the second sheet.');
-    yield* grab(0.06);
+    yield* grab(0.036);
     yield s.wait(0.6);
     s.say('Less current: the second sheet lets go, the first one stays.');
     yield s.set('tool', [HOME, 0, 0.09 + TOP], 0.8);
-    yield s.set('current', 6, 0.8);
+    yield s.set('current', 4, 0.8);
     yield s.wait(0.5);
     yield s.set('tool', [HOME, 0, 0.22 + TOP], 0.8);
-    yield* put(0.02);
+    yield* put(0.012);
     s.say('Thin sheets block less of the field, so use much less.');
-    yield s.set('current', 2.7, 0.6);
-    yield* grab(0.027);
-    yield* put(0.009);
+    yield s.set('current', 2.3, 0.6);
+    yield* grab(0.021);
+    yield* put(0.007);
     s.say('Cardboard adds distance. Distance costs a lot of pull.');
-    yield s.set('current', 4.7, 0.6);
-    yield* grab(0.039);
-    yield* put(0.021);
+    yield s.set('current', 4.4, 0.6);
+    yield* grab(0.033);
+    yield* put(0.019);
     yield s.wait(1);
   },
 });

@@ -130,7 +130,7 @@ Everything else uses quiet materials, `material="steel"` in the MJCF: `shell gra
 | `viz.contacts({ scale, bodies? })` | nothing: draws contact forces by itself |
 | `viz.ghost(body)` | `.position`, `.quaternion`: a green copy that shows a target pose |
 | `viz.add(object)` | any three.js object; freed for you, textures too |
-| `hud.plot({ label, unit?, min, max, lines: [{ label, color }], seconds?, goal? })` | `.push(a, b?)` in `step`; `.mark('danger')` draws a vertical line now |
+| `hud.plot({ label, unit?, min, max, lines: [{ label, color }], seconds?, goal?, numbers? })` | `.push(a, b?)` in `step`; `numbers: false` for curves drawn above each other, whose heights mean nothing; `.mark('danger')` draws a vertical line now |
 | `hud.gauge({ label, unit?, min, max, color, digits?, goal? })` | `.set(value)`; `Infinity` shows a dash, for "nothing measured" |
 
 At any moment: `viz.pop('+0.4 J', point, 'goal')`, `viz.puff(point, velocity?, { size?, spread?, count? })` (air stops the cloud after about velocity x 0.14 s; 48 balls at most), `viz.tint('geomName', heat(0.7), glow?)`. Hide a visual with `.visible = false`.

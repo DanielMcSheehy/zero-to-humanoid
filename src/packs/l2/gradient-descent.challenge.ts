@@ -15,7 +15,7 @@ type Field = (typeof FIELDS)[number];
 const HALF = { x: 0.52, y: 0.34 }, BASE = 0.03, DEEP = -0.8; // metres
 const COLS = 73, ROWS = 49;
 const GOAL = 0.032; // m, radius of the green disc
-const HOPS = 10; // hops that the battery lasts for each valley
+const HOPS = 12, STAY = 5; // hops that the battery lasts for each valley, and landings in a row on the disc
 const AIR = 0.38, REST = 0.42; // s in the air for each hop, and on the ground, feeling the slope
 const FOOT = 0.022, G = 9.81;
 
@@ -59,7 +59,7 @@ export default defineChallenge({
   hook: 'This robot is blind, and it never stops hopping. You set its stride.',
   goal: 'Change the step size on the way, until it stays on the green disc.',
   why: 'Robots learn this way: measure the slope of the error, step downhill, repeat. The step size makes or breaks it.',
-  hints: ['On gentle ground the hops get tiny. Turn the step size up, or the battery runs out.', 'Steep ground ahead? Turn it down before the next hop, or it leaps across the valley.', 'It must land on the disc twice. If it jumps from side to side, take half the step size.'],
+  hints: ['On gentle ground the hops get tiny. Turn the step size up, or the battery runs out.', 'Steep ground ahead? Turn it down before the next hop, or it leaps across the valley.', 'Jumps from side to side? Halve the step size. It must land on the disc 5 times in a row.'],
   simplified: 'The robot stays upright by itself, and each hop gets the take-off speed that a formula finds. Flight and landing are simulated.',
   camera: { from: [0, -1.51, 1.35], look: [0, 0, 0.29] },
   mat: { size: [1.25, 0.85] },
@@ -68,7 +68,7 @@ export default defineChallenge({
   },
   mjcf: bench(`<asset>${FIELDS.map((f, i) => `<hfield name="land${i}" ${hills(f)}/>`).join('')}</asset>
     <worldbody>
-      ${FIELDS.map((_, i) => `<body name="land${i}" mocap="true" pos="0 0 ${DEEP}"><geom name="land${i}" type="hfield" hfield="land${i}" material="mint" friction="2.5 .005 .0001" priority="1"/></body>`).join('')}
+      ${FIELDS.map((_, i) => `<body name="land${i}" mocap="true" pos="0 0 ${DEEP}"><geom name="land${i}" type="hfield" hfield="land${i}" material="sky" friction="2.5 .005 .0001" priority="1"/></body>`).join('')}
       <body name="robot">
         <joint name="x" type="slide" axis="1 0 0"/><joint name="y" type="slide" axis="0 1 0"/><joint name="z" type="slide" axis="0 0 1"/>
         <geom name="foot" type="sphere" size="${FOOT}" mass=".3" material="rubber"/>
@@ -97,7 +97,7 @@ export default defineChallenge({
     const begin = () => {
       const { at, turn, far } = field(), away = side * (far + rng.range(-0.015, 0.015));
       start.set(at.x + away * Math.cos(turn), at.y + away * Math.sin(turn), 0);
-      goal.pos.set(at.x, at.y, BASE + 0.008);
+      goal.pos.set(at.x, at.y, BASE + 0.016); // its green floor lies just above the ground, which curves up
       for (const line of path) line.hide();
       state = 'swap';
       clock = hops = stays = goal.fill = 0;
@@ -175,9 +175,9 @@ export default defineChallenge({
             clock = 0;
             const inside = Math.hypot(pos.x - at.x, pos.y - at.y) < GOAL;
             stays = inside ? stays + 1 : 0;
-            goal.fill = stays / 2;
-            if (stays === 1) sfx('tap');
-            if (stays === 2) {
+            goal.fill = stays / STAY;
+            if (stays > 0) sfx('tap');
+            if (stays === STAY) {
               state = 'done';
               viz.pop('Lowest point!', pos, 'goal');
               sfx('ding');

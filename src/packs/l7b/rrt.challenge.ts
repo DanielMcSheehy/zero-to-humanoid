@@ -142,10 +142,11 @@ export default defineChallenge({
       live(n) {
         n.d = far; // the last dart
         n.s = BRANCH;
-        n.b = Math.min(far, BRANCH);
+        n.w = stopped ? 0 : 1;
+        n.b = Math.min(far, BRANCH) * n.w;
         n.used = used;
         n.lost = lost;
-        return used === 0 ? { unknown: ['b', 'd'] } : stopped ? { note: 'Wall!' } : undefined;
+        return used === 0 ? { unknown: ['b', 'd', 'w'] } : stopped ? { note: 'Wall!' } : undefined;
       },
       frame() { left.set(DARTS - used + before); },
     };

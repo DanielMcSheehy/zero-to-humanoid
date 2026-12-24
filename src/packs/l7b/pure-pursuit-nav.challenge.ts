@@ -15,12 +15,12 @@ defineMessage('geometry_msgs/msg/PointStamped', () => ({ header: { stamp: { sec:
 
 const HALF = { x: 1.15, y: 0.6 }; // half the size of the hall
 const SHELVES: Box[] = [-0.17, 0.17].map((y) => ({ x: 0, y, hx: 0.68, hy: 0.035 }));
-const WIDE = 0.085, NARROW = 0.038; // metres that the middle of the rover may be off the line: along the shelves, and around their ends
+const WIDE = 0.085, NARROW = 0.044; // metres that the middle of the rover may be off the line: along the shelves, and around their ends
 /** Half a circle around the end of a shelf, from one aisle to the next. */
 const around = (x: number, y: number, side: number) => Array.from({ length: 7 }, (_, i) => { const a = (i / 6 - 0.5) * Math.PI; return { x: x + side * 0.17 * Math.cos(a), y: y + 0.17 * Math.sin(a) }; });
 const SPOTS = [{ x: -1.03, y: -0.34 }, { x: -0.2, y: -0.34 }, ...around(0.73, -0.17, 1), { x: 0.2, y: 0 }, { x: -0.2, y: 0 }, ...around(-0.73, 0.17, -1), { x: 0.2, y: 0.34 }, { x: 1.03, y: 0.34 }];
 /** Two legs of one line, in metres along it: where the lane is narrow, and the green gate at the end. The rover may drive through a gate at full speed. */
-const LEGS = [{ from: 0, bend: [1.76, 2.44], gate: 3.02, time: 9.2 }, { from: 3.02, bend: [3.75, 4.43], gate: 5.72, time: 9 }];
+const LEGS = [{ from: 0, bend: [1.76, 2.44], gate: 3.02, time: 8.9 }, { from: 3.02, bend: [3.75, 4.43], gate: 5.72, time: 8.7 }];
 const HANDY = 0.3; // metres: after a miss the rover waits until the dot is this close
 const UPRIGHT = v(0, 0, 1);
 const PACE = 1.5, FAST = 0.8, CLOSE = 0.06; // speed per metre to the dot, top speed (m/s), and where it waits (m)

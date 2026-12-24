@@ -174,5 +174,5 @@ export default defineLesson({
     formula: 'c = a / (a + b)',
     say: ({ decided }) => (decided ? 'Of 100 parts, so many would answer just like this one.' : 'The crate alone, before the tester says a word.'),
   },
-  won: ({ beeps, chance, crate }) => `Two beeps from the crate with 1 crack in 50, and you kept the part: only {c:29 %}. ${beeps === 2 ? 'Two' : 'Three'} beeps, but 1 crack in ${crate}: {c:${num(100 * chance)} %}, so you scrapped that one. The crate counts as much as the beeps.`,
+  won: ({ beeps, chance, crate }) => `Two beeps from the crate with 1 crack in 50, and you kept the part: only {c:29 %}. ${beeps === 2 ? `Two beeps from one with 1 in ${crate}` : 'A third beep from such a crate'}: {c:${num(100 * chance)} %}, so you scrapped that one. ${beeps === 2 ? 'The crate counts as much as the beeps.' : 'Every clue counts, on top of the crate.'}`,
 });

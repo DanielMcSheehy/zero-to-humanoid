@@ -5,6 +5,8 @@ import { aim, openArm, sixAxisArm } from '../../kits/arm/index.ts';
 import { pointing, tube } from './l8a-serial-parts.ts';
 
 const TURN = 0.7, AIM = 60; // rad/s of a joint, degrees/s of the stick
+const ROLL = 5.2; // rad that joint 4 may turn to either side
+const SEATED = 0.014; // m from the bottom of a socket that count as plugged in: a finger is not more exact
 const DEEP = 0.055, BALL = 0.012;
 /** Floor of each socket, and the tilt and turn of the probe that fits. */
 const SOCKETS: { name: string; at: Point; tilt: number; turn: number }[] = [
@@ -47,6 +49,10 @@ export default defineChallenge({
     <geom type="box" size=".014 .14 .014" pos=".16 .14 .71" material="shell"/><geom type="box" size=".03 .014 .014" pos=".18 .26 .71" material="shell"/>
   </worldbody>`),
   start({ sim, viz, hud, controls, tell, sfx, hold }) {
+    // Joint 4 may roll almost twice around. With less, it meets its limit on the way to the top socket, and the whole arm swings over.
+    const roll = 2 * sim.joint('arm_j4').id;
+    sim.model.jnt_range[roll] = -ROLL;
+    sim.model.jnt_range[roll + 1] = ROLL;
     const arm = openArm({ sim, viz }, model);
     arm.show.axes(0.07, false); // six numbers would hide the arm on a phone
     const number = viz.label('', 'player');
@@ -102,10 +108,10 @@ export default defineChallenge({
           far = arm.tip.pos.distanceTo(ready);
           angle = (along.copy(Z).applyQuaternion(arm.tip.quat).angleTo(readyWay) * 180) / Math.PI;
           share = matched(far < 0.03 && angle < 12);
-          close = far < 0.07 && angle < 25 && stick.value.x === 0 ? close + dt : 0;
+          close = far < 0.12 && angle < 40 && stick.value.x === 0 ? close + dt : 0;
           if (close > 2.5) {
             close = -6;
-            tell(far < 0.03 ? 'Nearly: the angle must be within 12°. Turn the wrist, joints 4 and 5.' : 'Nearly: bring the tip within 3 cm of the green one. Turn a joint a little.');
+            tell(angle >= 12 ? 'Nearly, but the probe leans another way. Turn joints 4 and 5, and watch "Angle off".' : 'Nearly: bring the tip within 3 cm of the green one. Turn a joint a little.');
           }
           if (share < 1) return;
           share = 0;
@@ -139,7 +145,7 @@ export default defineChallenge({
           near = goals[i];
         }
         angle = (Math.acos(Math.max(-1, Math.min(1, -along.dot(near.open)))) * 180) / Math.PI;
-        share = settled(!near.done && far < 0.008 && angle < 25);
+        share = settled(!near.done && far < SEATED && angle < 25);
         if (share === 1) {
           near.done = true;
           wanted = near.tilt;
@@ -151,12 +157,12 @@ export default defineChallenge({
           viz.tint(`${near.name}_lamp`, QUANTITY.goal, 0.6);
           near.line.hide();
         }
-        // At the mouth but crooked: say why it does not go in.
-        const stuck = far < 0.11 && far > 0.02 && angle > 25 && arm.tip.vel.length() < 0.02;
+        // At the mouth but crooked, or beside the hole with the knob further in: say why it does not go in.
+        const stuck = far < 0.11 && far > SEATED && arm.tip.vel.length() < 0.02 && (angle > 25 || pos.distanceTo(hand.value) > 0.015);
         wrong = stuck ? wrong + dt : 0;
         if (wrong > 1.2) {
           wrong = -6;
-          tell('Right spot, wrong angle. Aim with the stick.');
+          tell(angle > 25 ? 'Right spot, wrong angle. Aim with the stick.' : 'It presses on the rim. Pull back along the green line, then slide straight in.');
         }
         const miss = Math.max(arm.miss, arm.turnMiss * 0.1);
         reach = miss > 0.02 ? reach + dt : 0;
