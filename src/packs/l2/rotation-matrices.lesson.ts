@@ -59,6 +59,7 @@ export default defineLesson({
     },
     {
       say: 'The sheet hangs on its two {player:arrows}. Turn it, and note where both tips land: those are the columns of the {signal:matrix}.',
+      rule: 'How far right the tip of x lands is called the cosine of the turn. How far up is its sine.',
       alt: 'A sheet with the letter R turns with two arrows. A small table next to it shows for each arrow tip how far right and how far up it lands.',
       drag: { turn: { label: 'Turn', min: -180 * DEG, max: 180 * DEG, value: 20 * DEG, step: DEG, at: ({ turn }) => [-2.5 + 2.45 * Math.cos(turn), 2.45 * Math.sin(turn)] } },
       draw(p, t, { turn }) {

@@ -135,7 +135,7 @@ export default defineLesson({
   live: {
     formula: 'F = W / 2 * (1 - s / a)',
     every: 0.2,
-    say: ({ turn }) => (turn === 0 ? 'That foot is the {F:right one}. Free means: almost 0 N.' : `Now it is the {F:${turn === 1 ? 'left' : 'right'} one}. The bag pulls to the right.`),
+    say: ({ turn }) => (turn === 0 ? 'That foot is the {F:right one}. Free means: almost 0 N.' : `Now it is the {F:${turn === 2 ? 'right' : 'left'} one}. The bag pulls to the ${turn === 3 ? 'left' : 'right'}.`),
   },
   won: ({ first, lean, less, more }) => `The right foot felt {F:${num(first)} N} after {s:${num(100 * lean, 1)} cm} of lean. With the bag, {s:${num(100 * less, 1)} cm} freed the left foot, but the right one needed {s:${num(100 * more, 1)} cm}: the pads felt what the bag had moved.`,
 });

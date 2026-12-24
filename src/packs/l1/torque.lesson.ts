@@ -26,7 +26,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'The same robot, the same {F:pull}. Close to the bolt, nothing moves. Further out, the bolt turns.',
+      say: 'The same robot, the same {F:pull}: 60 newtons (N), enough to lift 6 kg. Close to the bolt, nothing moves. Further out, the bolt turns.',
       alt: 'A robot pulls down on a wrench with a rope. Next to the bolt it stays stuck. At the end of the wrench the bolt turns.',
       seconds: 8,
       still: 7,

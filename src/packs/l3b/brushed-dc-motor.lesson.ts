@@ -116,7 +116,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'How strong is the {F:push}? Here every tenth of an ampere of {I:current} lifts one more weight. More volts send more {I:current}.',
+      say: 'How strong is the {F:push}? More volts press more {I:current} through the wire. Every tenth of an ampere lifts one more weight.',
       alt: 'A wire floats in front of a magnet and carries weights. When the current rises from 0.3 to 0.6 ampere, it carries six weights instead of three.',
       seconds: 8,
       still: 7.2,

@@ -20,7 +20,7 @@ export default defineChallenge({
   why: 'One colour camera is cheap and good at telling things apart. To grasp them, a robot must also know the distance.',
   hints: ['Closer to the camera looks bigger. Drag the yellow feet.', 'First photo: small ball near, large ball far, all the same size.', 'Second photo: the smallest ball goes almost up to the lens.'],
   simplified: 'The picture has 108 x 72 pixels and simple light. A real camera has millions of pixels.',
-  camera: { from: [-0.3, -1.75, 1.5], look: [0, 0, 0.18] },
+  camera: { from: [-0.3, -1.85, 1.62], look: [0, 0.03, 0.24] },
   mat: { size: [1.4, 1.5] },
   controls: {
     small: { type: 'handle', label: 'Small ball', at: [0.12, 0.42, 0.02], x: X, y: Y, geoms: ['small_foot', 'small_ball', 'small_post'], knob: false },
