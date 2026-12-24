@@ -125,6 +125,14 @@ describe.runIf(chrome)('every part of a formula can be seen', () => {
     expect(rows).toEqual(['turning speed=largestlengthwith2×gravity≤change', 'ωout=largestawith2b≤Δx', '3 rad/s=largest\u22120.50 mwith2×9.8 m/s²≤2']);
   });
 
+  it('a negative number after a sign has brackets, also as the first factor', async () => {
+    const rows = await page.evaluate((s, n) => ['b - a * e', 'a * b - e', 'c = a * b', 'b + a / e'].map((f) => {
+      (window as unknown as Shown).show(f, s, n);
+      return document.querySelector('.lesson .numbers')!.textContent!.replaceAll('\u00a0', ' ').replaceAll('\u2212', '-');
+    }), symbols, numbers);
+    expect(rows).toEqual(['9.8 m/s²-(-0.50 m)×2', '-0.50 m×9.8 m/s²-2', '3 rad/s=-0.50 m×9.8 m/s²', '9.8 m/s²+-0.50 m2']);
+  });
+
   it('and one that cannot is found', async () => {
     const broken = await page.addStyleTag({ content: '.formula .root { background-image: none !important; }' });
     expect((await unseen('c = sqrt(b)')).join()).toMatch(/root .* of the lesson.*root .* of the strip/);
