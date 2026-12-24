@@ -161,5 +161,5 @@ export default defineLesson({
     formula: 's = n_f - n_r',
     say: ({ pull: T }) => `This {s:slip} pulls with {torque:${num(T, 2)} N·m}.`,
   },
-  won: ({ slip_1, slip_2, n_f }) => `Free, the rotor lagged {s:${num(slip_1, 2)} turns/s} behind. The brake asked for more pull, so it lagged {s:${num(slip_2, 2)}}: with the {n_f:field} at ${num(n_f, 2)} the chairs still flew.`,
+  won: ({ slip_1, slip_2, braked }) => `Free, the rotor lagged {s:${num(slip_1, 2)} turns/s} behind. The brake asked for more pull, so it lagged {s:${num(slip_2, 2)}}: with the {n_f:field} at ${num(braked, 2)} the chairs still flew.`,
 });
