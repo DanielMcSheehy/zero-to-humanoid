@@ -3,10 +3,10 @@ import type { P } from '@lesson';
 import { BODY, backpack, humanoid, pace } from './learn-l9-body.ts';
 
 // Of the game: energy in 1 kg of battery, energy that 1 kg costs on one round, and the heavy crate.
-const JOULES = 370, COST = 32, CRATE = 12;
+const JOULES = 370, COST = 32, CRATE = 17;
 const BARE = BODY.kg + CRATE, ALONE = JOULES / COST; // kg without the battery, and rounds that a battery could carry only itself
 const rounds = (kg: number) => (ALONE * kg) / (BARE + kg);
-const TOO_MUCH = 10; // kg of battery behind the heavy crate that no knee here can carry
+const TOO_MUCH = 9; // kg of battery: more than this, and the heavy crate is too much for the knees
 const FLOOR = -4.1;
 const GRAPH = { x: 2.6, y: 1.25, w: 6.5, h: 6.4, from: [0, 0] as P, to: [24, 4] as P, names: ['battery, kg', 'rounds'] as const, marksX: [5, 10], marksY: [1, 2, 3] };
 
@@ -49,7 +49,7 @@ export default defineLesson({
           p.at(x, floor, { scale: M }, () => humanoid(p, 0, { feet: going ? pace(phase, 0.24) : undefined, pack, crate, charge: 1 - used / (JOULES * pack), hip: BODY.hip - 0.02 * (going ? 0.5 + 0.5 * Math.cos(phase * 2 * Math.PI) : 0), swing: going ? 0.07 * Math.sin(phase * Math.PI) : 0, mood: k ? 'worried' : 'calm' }));
           p.label(`${kg} kg`, x + 0.2, floor + 1.32 * M, 'force', 'up');
           p.box(0.3, y, 7.8, 0.75, { fill: '#e3e7f0', round: 0.12, thick: 0 });
-          if (used > 20) p.box(-3.6 + used * 0.002, y, used * 0.004, 0.75, { fill: 'energy', round: 0.12, thick: 0.04 });
+          if (used > 20) p.box(-3.6 + used * 0.00185, y, used * 0.0037, 0.75, { fill: 'energy', round: 0.12, thick: 0.04 });
           p.text(`${kg} kg`, -4.7, y, { size: 0.5 });
           p.text(`${num(used)} J`, 4.1, y, { size: 0.5, align: 'right' });
         }
@@ -57,7 +57,7 @@ export default defineLesson({
     },
     {
       say: 'Give it more {m:battery}. The {N:rounds} grow, but ever slower: what counts is the share of the whole weight that is battery.',
-      alt: 'A humanoid with a heavy crate and a battery that can be made taller. A curve shows how many rounds it can walk. It rises steeply, then bends. Behind ten kilograms the graph is red.',
+      alt: 'A humanoid with a heavy crate and a battery that can be made taller. A curve shows how many rounds it can walk. It rises steeply, then bends. Behind nine kilograms the graph is red.',
       seconds: 4,
       still: 2,
       drag: { m: { label: 'Battery', min: 1, max: 24, value: 2, step: 0.5, at: ({ m, N }) => onAxes(GRAPH)(m, N) } },
@@ -80,7 +80,7 @@ export default defineLesson({
         p.label('too heavy for the knees', ...graph.at(17, 3.7), 'danger', 'down');
         p.label(`${num(N, 1)} rounds`, ...graph.at(m, N), 'goal', m > 14 ? 'down' : 'up');
         // The whole weight, and the part of it that is battery.
-        const kilo = 0.086, start = -0.6;
+        const kilo = 0.078, start = -0.6;
         p.box(start + (BARE * kilo) / 2, -3, BARE * kilo, 0.7, { fill: 'force', round: 0.1, thick: 0.05 });
         p.box(start + (BARE + m / 2) * kilo, -3, m * kilo, 0.7, { fill: 'electric', round: 0.1, thick: 0.05 });
         p.text(`robot and crate ${BARE} kg`, start + (BARE * kilo) / 2, -3, { size: 0.36, color: 'white' });

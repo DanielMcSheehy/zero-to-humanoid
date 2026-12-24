@@ -5,7 +5,7 @@ import { BodyRobot, Cheer } from './l9-body-robot.ts';
 
 const START = -1.4, GOAL = 1.4;
 /** The low roofs: from x to x, and the height of their underside. */
-const ROOFS = [{ from: -0.95, to: -0.75 }, { from: 0.05, to: 0.56 }] as const;
+const ROOFS = [{ from: -1.06, to: -0.48 }, { from: 0.22, to: 0.82 }] as const;
 const UNDER = 1.165;
 const SPEED = 0.4, DUCK = 0.14; // m/s, metres
 /** Heating by the square of the torque, and how fast the coils give the heat away, 1/s. */
@@ -24,7 +24,7 @@ export default defineChallenge({
   hints: [
     'Bent knees need much torque, and torque means current. Current heats the coils.',
     'Duck only below a roof. Standing tall, the knees cool down.',
-    'The second roof is long: stop in front of it, let the coils turn blue, then go.',
+    'The first roof leaves them hot. Stand tall before the second one until they turn blue.',
   ],
   simplified: 'The coils heat up and cool down in seconds instead of minutes. The robot knows its own position and speed exactly.',
   camera: { from: [START + 0.45, -3.3, 1.35], look: [START + 0.45, 0, 0.72], follow: 'torso' },
@@ -79,7 +79,7 @@ export default defineChallenge({
           cleared++;
           sfx('ding');
           if (cleared === 1) {
-            tell('The next roof is much longer.');
+            tell('The next roof is just as long. Are the coils ready for it?');
             coils.left = coils.entered = hot;
           }
         }
@@ -123,15 +123,15 @@ export default defineChallenge({
   *solution(s) {
     const { robot, warmth } = s.run;
     s.say('Duck just before the roof: the bent knees draw a lot of current.');
-    yield s.hold('walk', () => robot.com.x > -1.3);
-    yield s.all(s.set('duck', true), s.hold('walk', () => robot.com.x > -0.52));
+    yield s.hold('walk', () => robot.com.x > -1.33);
+    yield s.all(s.set('duck', true), s.hold('walk', () => robot.com.x > -0.25));
     yield s.set('duck', false);
     s.say('Stand tall and wait. Almost no torque, so the coils cool.');
     yield s.until(() => warmth() < 0.25, 20);
-    s.say('Now the long one, with cool motors.');
+    s.say('Now the second roof, with cool motors.');
     yield s.set('duck', true);
     yield s.wait(0.3);
-    yield s.hold('walk', () => robot.com.x > 0.8);
+    yield s.hold('walk', () => robot.com.x > 1.05);
     yield s.set('duck', false);
     yield s.hold('walk', () => robot.com.x > GOAL - 0.08);
     yield s.wait(4);

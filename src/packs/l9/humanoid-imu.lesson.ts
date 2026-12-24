@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'In the game, a ball knocks the chip askew. See which way the body leans: the chip is tipped the {signal:other way}. Turn the chip, never the robot.',
+      say: 'In the game, a ball knocks the chip askew under its lid. See which way the body leans: the chip is tipped the {signal:other way}. Turn it back.',
       alt: 'From the front: a ball hits the chest, the chip in the magnifier slips to one side, and the body leans to the other side. Then the chip is turned flat into its frame, and the body stands upright.',
       seconds: 8,
       still: 3.8,
@@ -152,5 +152,5 @@ export default defineLesson({
     every: 0.25,
     say: ({ felt, a }) => `The chip feels {signal:${num(felt, 1)}°}. The body leans {danger:${num(a / DEG, 1)}°}.`,
   },
-  won: ({ first, forward, side }) => `The chip sat {a:${num(Math.abs(first), 1)}°} crooked, so the body leaned that much the other way. After the hit you turned it by {a:${num(Math.hypot(forward - first, side), 1)}°}: flat on the body, its down is the real down.`,
+  won: ({ most, lost }) => `The chip felt upright all the time, while the body leaned by up to {a:${num(most / DEG, 1)}°}. ${lost > 0 ? 'Turned further from the body, it tipped over. Turned' : 'You turned the chip'} the same way as the body leaned, and ${lost > 0 ? 'the chip' : 'it'} came flat again.`,
 });

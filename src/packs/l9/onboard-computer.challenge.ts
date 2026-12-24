@@ -3,13 +3,13 @@ import { RobotFace, humanoid } from '../../kits/legged/index.ts';
 import { clamp } from '../../kits/legged/robot.ts';
 import { BodyRobot, Cheer } from './l9-body-robot.ts';
 
-const START = -1.75, GOAL = 1.75, SPEED = 0.32; // metres, m/s
+const START = -1.95, GOAL = 1.95, SPEED = 0.32; // metres, m/s
 /** Share of the computer that each job takes, in percent. */
 const BALANCE = 30, JOB = 50;
 /** Seconds that a job needs to load its network, and between two balance results when the computer is overloaded. */
 const LOAD = 0.5, LATE = 0.075;
 /** What lies in the way, in this order: boxes on the floor, and lanes that a cart crosses. */
-const BOXES = [-0.9, 1.2] as const, LANES = [-0.05, 0.5] as const;
+const BOXES = [-1.1, 1.4] as const, LANES = [-0.25, 0.3] as const;
 const BOX = { x: 0.06, y: 0.09, z: 0.05 }, SIDE = -0.32; // half sizes, and how far the robot steps aside
 const SIGHT = 0.95; // metres that the networks see
 const TRAVEL = 0.62, ROLL = 0.65, NEAR = 0.5; // a cart rolls from one side to the other, m/s, when the robot is this near
@@ -25,7 +25,7 @@ export default defineChallenge({
   ],
   simplified: 'The computer load is a small model, and seeing is computed, not filmed. The robot knows its own state exactly.',
   camera: { from: [START + 0.5, -2.9, 1.6], look: [START + 0.5, 0, 0.62], follow: 'torso' },
-  mat: { size: [4.1, 1.6], grid: 0.25 },
+  mat: { size: [4.5, 1.6], grid: 0.25 },
   controls: {
     boxes: { type: 'toggle', label: 'See boxes', key: 'Digit1' },
     carts: { type: 'toggle', label: 'Track carts', key: 'Digit2' },
@@ -163,12 +163,12 @@ export default defineChallenge({
     const { robot } = s.run, past = (x: number) => () => robot.com.x > x;
     s.say('First a box. Run only the job that looks for boxes.');
     yield s.set('boxes', true);
-    yield s.until(past(-0.75));
+    yield s.until(past(-0.95));
     s.say('Now carts. Boxes off first: both together are too much.');
     yield s.set('boxes', false);
     yield s.set('carts', true);
-    yield s.until(past(0.32), 20);
-    s.say('The box comes right behind the lane. Switch as soon as it steps over.');
+    yield s.until(past(0.15), 20);
+    s.say('Both lanes are done, and another box comes. Switch in time.');
     yield s.set('carts', false);
     yield s.set('boxes', true);
     yield s.until(past(GOAL - 0.15));

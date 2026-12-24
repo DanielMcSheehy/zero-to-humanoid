@@ -3,7 +3,7 @@ import type { Paint, Pen } from '@lesson';
 import { BODY, HALF, facing } from './learn-l9-body.ts';
 
 // Of the game: the weight on both soles without and with the bag, N, and half the width of a sole, metres.
-const WEIGHT = 352, BAG = 9 * 9.81, SOLE = 0.045;
+const WEIGHT = 352, BAG = 12 * 9.81, SOLE = 0.045;
 /** What the foot that will lift still carries, with the pressure point `s` metres towards the other one. */
 const left = (s: number, weight = WEIGHT) => clamp((weight / 2) * (1 - s / HALF), 0, weight);
 
@@ -120,7 +120,7 @@ export default defineLesson({
       seconds: 8,
       still: 3.2,
       draw(p, t) {
-        const bag = ease(t, 0.9, 1.6), pull = (0.25 * BAG) / (WEIGHT + BAG), weight = WEIGHT + BAG * bag, lean = HALF * ease(t, 4, 5), s = pull * bag + lean, over = ease(t, 5, 6.6) ** 2;
+        const bag = ease(t, 0.9, 1.6), pull = 0.048, weight = WEIGHT + BAG * bag, lean = HALF * ease(t, 4, 5), s = pull * bag + lean, over = ease(t, 5, 6.6) ** 2;
         const M = 5.6, floor = -4.5, force = left(Math.min(HALF, s), weight);
         p.floor(floor);
         shifted(p, -4.1, floor, M, { s: lean, bag, tip: -0.5 * over, about: HALF + SOLE, mood: over > 0.2 ? 'dizzy' : lean > 0.05 ? 'worried' : 'calm' });
@@ -128,16 +128,14 @@ export default defineLesson({
         p.label(`${num(force)} N`, MID - HALF * LARGE, F_Y + 2.1, 'force', 'up');
         p.label(`${num(weight - force)} N`, MID + HALF * LARGE, F_Y + 2.1, 'force', 'up');
         p.label(t < 0.9 ? 'the same on both' : t < 4.2 ? 'the bag moved it' : over > 0.02 ? 'past the edge' : 'leaning as before', MID + Math.min(s, HALF) * LARGE, F_Y - 0.9, t < 4.2 ? 'signal' : 'danger', 'down');
-        if (bag > 0.9 && over < 0.02) p.label('bag 9 kg', -4.1 + (lean + 0.3) * M, floor + (BODY.hip + 0.42) * M, 'force', 'up');
+        if (bag > 0.9 && over < 0.02) p.label('bag 12 kg', -4.1 + (lean + 0.3) * M, floor + (BODY.hip + 0.42) * M, 'force', 'up');
       },
     },
   ],
   live: {
     formula: 'F = W / 2 * (1 - s / a)',
     every: 0.2,
-    say: ({ turn }) => (turn === 0 ? 'That foot is the {F:right one}. Free means: almost 0 N.' : 'Now it is the {F:left one}. The bag pulls to the right.'),
+    say: ({ turn }) => (turn === 0 ? 'That foot is the {F:right one}. Free means: almost 0 N.' : `Now it is the {F:${turn === 1 ? 'left' : 'right'} one}. The bag pulls to the right.`),
   },
-  won: ({ first, second, lean, less }) => `The right foot felt only {F:${num(first)} N} when it left the floor, the left one {F:${num(second)} N}. ${less < lean
-    ? `The bag had already moved the pressure point: {s:${num(100 * less, 1)} cm} of lean did what took {s:${num(100 * lean, 1)} cm} before.`
-    : 'All the rest stood on the other sole, inside its edges.'}`,
+  won: ({ first, lean, less, more }) => `The right foot felt {F:${num(first)} N} after {s:${num(100 * lean, 1)} cm} of lean. With the bag, {s:${num(100 * less, 1)} cm} freed the left foot, but the right one needed {s:${num(100 * more, 1)} cm}: the pads felt what the bag had moved.`,
 });
