@@ -3,7 +3,7 @@ import type { P, Pen } from '@lesson';
 import { finger, palm, wrap } from './l8b-finger-pictures.ts';
 import type { Finger, Round } from './l8b-finger-pictures.ts';
 
-const CRUSH = 8; // N on one spot, the pear of the game
+const CRUSH = 7; // N on one spot, the pear of the game
 
 /** A pear around x, y: what the fingers feel, and how it looks. */
 const pear = (x: number, y: number): Round[] => [[x, y, 1.3], [x + 0.2, y + 1.15, 0.8]];
@@ -45,15 +45,15 @@ export default defineLesson({
       seconds: 9, still: 7.4,
       draw(p, t) {
         const hard = t >= 4.5, s = t % 4.5, floor = -3.8, close = 0.8 * (ease(s, 0.5, 1.2) - ease(s, 4.1, 4.5)), lift = 1.3 * ease(s, 1.4, 2.3), drop = hard ? 0 : lift * ease(s, 2.3, 2.7), y = floor + 1.3 + lift - drop, top = 1 + lift;
-        // Closed far enough for the pear, also where it has slipped away.
-        const fingers = pair(0, top, close * 0.72, hard || s < 2.3 ? pear(0, y) : [[0, top - 2.3, 1.2]], false);
+        // They stay as far apart as the pear made them, also when it has slipped away.
+        const lost = !hard && s > 2.3, held = pair(0, top, close * 0.72, pear(0, floor + 1.3 + lift), false), fingers = lost ? held.map(({ points }): Finger => ({ points, spots: [] })) : held;
         p.floor(floor);
         drawPear(p, 0, y, hard ? ease(s, 1.7, 2.6) : 0);
         fingers.forEach((f) => finger(p, f));
         palm(p, 0, top, 3, s > 2.2 ? 'worried' : 'calm');
         if (count(fingers) > 0) pushes(p, fingers, hard ? 0.8 + 0.9 * ease(s, 1.3, 2.4) : 0.8);
         cross(p, 4.4, 2.6, s - 2.7, 0.6);
-        p.label(hard ? 'hard: crushed' : 'gentle: dropped', -3.9, 3.2, 'danger', 'up');
+        p.label(s < 2.3 ? (hard ? 'squeeze hard' : 'squeeze gently') : hard ? 'crushed' : 'dropped', -3.9, 3.2, 'danger', 'up');
       },
     },
     {
@@ -114,18 +114,18 @@ export default defineLesson({
         const h = closed ? each * u * ease(s, 1.2, 1.9) : 0;
         p.box(4.2, -3 + h / 2, 1.2, Math.max(0.1, h), { fill: 'force', round: 0.06 });
         p.line([[3.2, -3 + CRUSH * u], [5.2, -3 + CRUSH * u]], 'danger', { width: 0.1, dash: true });
-        p.label('pear crushes: 8 N', 4.2, -3 + CRUSH * u, 'danger', free ? 'up' : 'down');
+        p.label(`pear crushes: ${CRUSH} N`, 4.2, -3 + CRUSH * u, 'danger', free ? 'up' : 'down');
         if (h > 0.3) p.label(`${num(each)} N each`, 4.2, -3 + h, 'force', 'up');
         p.label(`${n} spots`, x, -3.9, 'signal', 'down');
       },
     },
     {
-      say: 'Right for odd shapes nobody measured. Wrong when a thing must sit exactly. In the game: watch how many parts touch, and the hardest spot.',
+      say: 'Right for odd shapes nobody measured. Wrong when a thing must sit exactly. In the game, finger parts turn red when they press too hard.',
       alt: 'The same hand wraps a pear, a bone and a rock, each in its own way. Then a key held by it hangs askew next to its lock.',
       seconds: 10, still: 9.4,
       draw(p, t) {
         const lock = t >= 6.6, i = Math.min(2, Math.floor(t / 2.2)), s = lock ? t - 6.6 : t % 2.2, y = !lock && i === 0 ? -0.3 : 0.1;
-        const things = lock ? bone(0, y) : [pear(0, y), bone(0, y), block(0, y)][i], fingers = pair(0, 2, 4 * (lock ? 1 : ease(s, 0.1, 1.1) - ease(s, 1.9, 2.2)), things);
+        const things = lock ? [[0, y, 0.8] as const] : [pear(0, y), bone(0, y), block(0, y)][i], fingers = pair(0, 2, 4 * (lock ? 1 : ease(s, 0.1, 1.1) - ease(s, 1.9, 2.2)), things);
         p.mat();
         if (lock) {
           const askew = mix(0.1, 0.32, ease(s, 0.2, 1));
@@ -150,7 +150,7 @@ export default defineLesson({
   live: {
     formula: 'p = S / n',
     every: 0.25,
-    say: ({ free, crush }) => (free ? `One spot may take {force:${num(crush)} N} before it breaks.` : '{danger:Locked joints} touch at few spots.'),
+    say: ({ free, crush, weight }) => (free ? `Weighs {force:${num(weight, 1)} N}, one spot may take {force:${num(crush)} N}.` : '{danger:Locked joints} touch at few spots.'),
   },
-  won: ({ n0, n1, n2, hard0 }) => `Free joints found every shape by themselves: {n:${num(n0)}, ${num(n1)} and ${num(n2)} spots} shared the press. So the pear felt at most {p:${num(hard0, 1)} N} on one spot, and it breaks at 8 N.`,
+  won: ({ n0, n1, n2, hard0 }) => `Free joints found every shape by themselves: {n:${num(n0)}, ${num(n1)} and ${num(n2)} spots} shared the press. So the pear felt at most {p:${num(hard0, 1)} N} on one spot, and it breaks at ${CRUSH} N.`,
 });

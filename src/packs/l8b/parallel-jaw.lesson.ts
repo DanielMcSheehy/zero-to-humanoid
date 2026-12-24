@@ -69,7 +69,7 @@ export default defineLesson({
       draw(p, t) {
         const second = t >= 4.6, s = second ? t - 4.6 : t, floor = -3.7, close = ease(s, 0.9, 1.5) - ease(s, second ? 5 : 4.2, second ? 5.4 : 4.5), foot = floor + 1.55;
         const tilt = -LEAN * (second ? ease(s, 0.1, 0.8) : 0), lift = second ? 1.5 * ease(s, 1.8, 2.8) : 1.5 * ease(s, 1.9, 2.8);
-        const twist = second ? 0 : LEAN * ease(s, 1.2, 2.2), drop = second ? 0 : lift * ease(s, 2.5, 2.9), y = foot + lift - drop;
+        const twist = second ? 0 : LEAN * ease(s, 1.2, 2.2), drop = second ? 0 : lift * ease(s, 2.5, 2.9), y = foot + lift - drop + 0.56 * (twist / LEAN); // turned, it stands on a corner
         // Upright pads meet the corners first; flat ones meet the whole face.
         const wide = second ? 0.95 * Math.cos(LEAN) : 0.95 + 0.42 * ALONG * (1 - twist / LEAN), open = mix(2, wide, close);
         p.floor(floor);

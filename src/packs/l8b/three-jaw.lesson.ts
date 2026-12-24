@@ -74,7 +74,7 @@ export default defineLesson({
         for (const side of [-1, 1]) p.arrow(side * (open + 2.4), 0, -side * 1.4, 0, 'force', { width: 0.3 });
         if (t > 3) p.measure([0, 0], [0, y], '9 mm off', 'danger', { side: 'right' });
         cross(p, 4.9, 3.7, t - 3.4, 0.6);
-        p.label('left to right: centred', -2.6, -3.9, 'goal', 'down');
+        if (t > 3 && t < 5.4) p.label('left to right: centred', -2.6, -3.9, 'goal', 'down');
       },
     },
     {
@@ -124,7 +124,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Right for anything round, and for six-sided nuts. Wrong for square bars. In the game: watch where the wheel moves as the jaws close.',
+      say: 'Right for round things and six-sided nuts, wrong for square bars. In the game you place the jaws: where could the wheel slip out?',
       alt: 'Three jaws close on a round wheel and on a six-sided nut, and hold both in the middle. On a square bar the third jaw finds only an edge, and it sits off the middle.',
       seconds: 9, still: 8.4,
       draw(p, t) {
@@ -147,6 +147,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'F = m * e * w^2', every: 0.2, say: ({ jaws }) => (jaws > 2 ? 'Three jaws push from all around.' : 'Two jaws push from left and right only.') },
-  won: ({ worst, m, w }) => `Three jaws pushed every wheel to the middle, at most ${num(worst * 1000, 1)} mm off. So nothing pulled at {w:${num(w)} rad/s}. With 9 mm {e:off centre} it would have been {F:${num(m * OFF * w * w, 1)} N}, round and round.`,
+  live: { formula: 'F = m * e * w^2', every: 0.2, say: ({ gap }) => `Widest gap between two jaws: {signal:${num(gap / DEG)}°}.` },
+  won: ({ worst, gap, m, w }) => `No gap reached half a circle, at the end ${num(gap / DEG)}°. So the jaws pushed every wheel to within ${num(Math.max(worst * 1000, 0.1), 1)} mm of the middle. 9 mm {e:off}, it would have pulled with {F:${num(m * OFF * w * w, 1)} N}.`,
 });
