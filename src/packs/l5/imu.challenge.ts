@@ -5,9 +5,9 @@ const { degToRad, radToDeg, clamp } = MathUtils;
 const WHEEL = 0.05, BASE = 0.12, SPEED = 0.42; // m: wheel radius, half the distance between the axles; m/s
 const START = -2.7, END = 2.2, WARM = -0.2; // metres along the road, and where the gyroscope gets warm
 const AWAY = 0.78, PLATE = 0.05, BALLOON = 0.055; // how far ahead the drone flies, half the height of its plate, balloon radius
-const DRIFT = [[0.6, 1.1], [1, 1.8]] as const; // degrees per second that the gyroscope is off, cool and warm, new after every check
+const DRIFT = [[0.6, 1], [0.9, 1.5]] as const; // degrees per second that the gyroscope is off, cool and warm, new after every check
 const SHAKE = 11, RHYTHM = 1.5 * 2 * Math.PI; // m/s² and rad/s of a loose motor
-const SETTLE = [0.15, 0.45] as const; // the shaking dies away quickly or slowly, other at every stop: only the arrow tells when
+const RUN_ON = [0, 1.3] as const; // seconds that the loose motor goes on shaking after a stop, other every time: only the arrow tells when it is over
 const LISTEN = 0.15; // seconds in which the accelerometer pulls the tilt right
 const LIVES = 3, BURN = 0.14, REFILL = 2.2; // balloons, the seconds a beam needs to pop one, and to blow up the next
 
@@ -111,7 +111,7 @@ export default defineChallenge({
     const balloons = [-1, 1].map((side) => ({ side, mesh: viz.scene.meshes[sim.geom(`balloon${side}`).id]!, geom: sim.geom(`balloon${side}`) }));
     const dir = new Vector3(), hit = new Vector3(), at = new Vector3(), side = rng.pick([-1, 1]);
     let started = false, warm = false, shaking = 0, off = 0, left = LIVES, popped = 0, refill = 0, stops = 0, correcting = false, done = 0;
-    let settle: number = SETTLE[0], driven = false, pace: number = rng.range(...DRIFT[0]);
+    let runOn = 0, driven = false, pace: number = rng.range(...DRIFT[0]);
     let unchecked = 0, crept = 0, worst = 0; // seconds and degrees since the last good check, for the lesson
 
     return {
@@ -126,9 +126,9 @@ export default defineChallenge({
           tell('The gyroscope gets warm: now it drifts faster.');
         }
         // Both sensors, with noise. The accelerometer cannot tell a shake from gravity.
-        if (driven && !want) settle = rng.range(SETTLE[0], SETTLE[1]);
+        if (driven && !want) runOn = rng.range(...RUN_ON);
         driven = want;
-        shaking += (+want - shaking) * (dt / (want ? 0.12 : settle));
+        shaking += (+(want || (runOn -= dt) > 0) - shaking) * (dt / 0.12);
         felt.set(acc.at(0) + SHAKE * shaking * Math.sin(RHYTHM * sim.time) + rng.gauss(0, 0.4), 0, acc.at(2) + rng.gauss(0, 0.4));
         feltTilt = Math.atan2(-felt.x, felt.z);
         const drift = started ? degToRad(side * pace) : 0;

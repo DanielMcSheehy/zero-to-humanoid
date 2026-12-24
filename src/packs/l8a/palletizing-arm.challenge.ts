@@ -103,6 +103,7 @@ export default defineChallenge({
     const settled = hold(0.4), standing = hold(0.6);
     let held = -1, stacked = 0, first = 0, y = 0, final = 0, wasOn = controls.grip.value, fell = false;
     let swung = 0, most = 0; // degrees that the forearm turned and the hand tipped with a box
+    const lying = hold(1);
 
     /** Degrees between the up of a body and the real up; positive when it leans to the right. */
     const lean = (body: typeof hand) => {
@@ -168,6 +169,15 @@ export default defineChallenge({
           fell = true;
           sfx('thud');
           fail(controls.rods.value ? 'A box fell. Lift it over the stack, then lower it.' : 'The box fell: a locked wrist tips with the arm. Use the levelling rods.');
+          return;
+        }
+        // A box that leans on something can never stand on the stack. Without rods the lost box itself says enough.
+        let tipped = false;
+        for (let i = 0; i < 3; i++) if (i !== held && Math.abs(lean(boxes[i])) > 15) tipped = true;
+        if (lying(tipped && controls.rods.value) === 1) {
+          fell = true;
+          sfx('thud');
+          fail('A box tipped over. Lower it straight onto the stack before you let go.');
           return;
         }
         if (stacked < 3 && settled(placed(stacked)) === 1) {

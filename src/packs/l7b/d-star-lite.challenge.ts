@@ -62,7 +62,9 @@ export default defineChallenge({
 
     // From scratch is Dijkstra from the robot to the goal, which is what Nav2 does by default.
     let search: AStar | DStarLite = new AStar(map, START, GOAL, 0), planner = 'scratch', thinking = true, credit = 0, looked = 0;
-    let full = 0, repaired = 0, plans = 0; // for the lesson: cells of the first plan, and cells and new plans on the way
+    let repaired = 0, plans = 0; // for the lesson: cells and new plans on the way
+    const count = new AStar(map, START, GOAL, 0); // and what counting everything once costs, whichever planner is on
+    while (!count.done) count.step();
     let running = false, ended = false, time: number = TIME, stood = 0, passed = 0, landed = false, still = 0, blocked = 0;
     const target = v(PARK.x, PARK.y, 0), box = { x: PARK.x, y: PARK.y, ...CRATE };
     joints[0].pos = servos[0].ctrl = PARK.x;
@@ -105,7 +107,6 @@ export default defineChallenge({
           continue;
         }
         thinking = false;
-        full ||= looked;
         if (running) plans++;
         const cells = search instanceof DStarLite ? search.path() : cellsOf(search);
         if (cells.length < 2) return; // at the goal, or shut in until the crate moves
@@ -204,7 +205,7 @@ export default defineChallenge({
         n.stood = stood;
         n.cells = repaired;
         n.plans = plans;
-        n.full = full;
+        n.full = count.looked;
       },
       frame() {
         clock.set(time);

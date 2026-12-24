@@ -103,7 +103,10 @@ export default defineLesson({
       say: 'When should the motor push? Drag the moment along the bounce, and see how high the {A:next hop} goes.',
       alt: 'A curve shows one hop, a landing and the next hop. With the knob in the landing the push counts and the next hop is high. With the knob in the air the push is lost and the next hop is low.',
       drag: { when: { label: 'Moment of push', min: 0.1, max: 1.1, value: 0.25, step: 0.01, unit: 's', digits: 2, at: ({ when }) => curveAt(when, 0) } },
-      numbers: ({ when }) => ({ E: LOW, W: GOOD(when) ? PUSHED : 0, A: LOW + (GOOD(when) ? PUSHED : 0) }),
+      numbers: ({ when }) => { // whole joules, so that the sum on the card is right as well
+        const E = Math.round(LOW), W = GOOD(when) ? Math.round(PUSHED) : 0;
+        return { E, W, A: E + W };
+      },
       formula: 'A = E + W',
       seconds: 5,
       still: 4.4,

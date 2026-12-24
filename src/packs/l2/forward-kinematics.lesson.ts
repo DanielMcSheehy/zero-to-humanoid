@@ -1,16 +1,20 @@
 import { DEG, arm, cross, defineLesson, ease, head, limb, mix, num, tick } from '@lesson';
 import type { P, Pen } from '@lesson';
 
-const LINKS = [0.3, 0.26, 0.13] as const; // metres: upper arm and forearm as in the game, and a hand
+const ARM = [0.3, 0.34] as const; // metres: the two links of the game, the second one as far as the tip of the hand
+const THREE = [0.3, 0.26, 0.13] as const; // an arm with one joint more
+
+/** A cactus as it is painted on the curtain of the game. */
+const spiky = ([x, y]: P): P[] => Array.from({ length: 16 }, (_, i) => { const r = i % 2 ? 0.24 : 0.42, a = (i * Math.PI) / 8; return [x + r * Math.cos(a), y + r * Math.sin(a)]; });
 
 /** The joints and the tip of an arm. Each angle counts from the link before it. `u` units are one metre. */
-function joints(base: P, u: number, angles: readonly number[]): [number, number][] {
+function joints(base: P, u: number, angles: readonly number[], links: readonly number[] = ARM): [number, number][] {
   const points: [number, number][] = [[base[0], base[1]]];
   let sum = 0;
   angles.forEach((angle, i) => {
     sum += angle;
     const [x, y] = points[i];
-    points.push([x + u * LINKS[i] * Math.cos(sum), y + u * LINKS[i] * Math.sin(sum)]);
+    points.push([x + u * links[i] * Math.cos(sum), y + u * links[i] * Math.sin(sum)]);
   });
   return points;
 }
@@ -65,7 +69,7 @@ export default defineLesson({
       alt: 'An arm bends joint by joint. At every joint a dashed line runs straight on, and an arc shows the bend from it. A dial adds up the bends and shows where the link points.',
       seconds: 9, still: 7.6,
       draw(p, t) {
-        const a = 75 * DEG * ease(t, 0.5, 2), b = -110 * DEG * ease(t, 2.8, 4.3), c = 35 * DEG * ease(t, 5.1, 6.4), base: P = [-4.2, -2.4], q = joints(base, 10.5, [a, b, c]);
+        const a = 75 * DEG * ease(t, 0.5, 2), b = -110 * DEG * ease(t, 2.8, 4.3), c = 35 * DEG * ease(t, 5.1, 6.4), base: P = [-4.2, -2.4], q = joints(base, 10.5, [a, b, c], THREE);
         const dial: P = [3.6, 2.4], stage = t < 2.6 ? 0 : t < 4.9 ? 1 : 2, sum = [a, a + b, a + b + c][stage];
         p.floor(-4);
         post(p, base[0], base[1] - 0.2, -4);
@@ -83,11 +87,11 @@ export default defineLesson({
     {
       say: 'Light from above: each link throws a shadow. Laid end to end, they show how far out the hand is. Turn the {a:shoulder}!',
       alt: 'An arm of two links above a ruler. Each link throws a shadow on the ruler, and the shadows together reach to the point below the hand.',
-      drag: { a: { label: 'Shoulder', min: 20 * DEG, max: 130 * DEG, value: 118 * DEG, step: DEG, at: ({ a }) => [-1.7 + 3.6 * Math.cos(a), -0.9 + 3.6 * Math.sin(a)] } },
-      numbers: ({ a }) => ({ a, b: -70 * DEG, L_1: 0.3, L_2: 0.26, x: 0.3 * Math.cos(a) + 0.26 * Math.cos(a - 70 * DEG) }),
+      drag: { a: { label: 'Shoulder', min: 20 * DEG, max: 130 * DEG, value: 118 * DEG, step: DEG, at: ({ a }) => [-1.7 + 3.15 * Math.cos(a), -0.9 + 3.15 * Math.sin(a)] } },
+      numbers: ({ a }) => ({ a, b: -70 * DEG, L_1: 0.3, L_2: 0.34, x: 0.3 * Math.cos(a) + 0.34 * Math.cos(a - 70 * DEG) }),
       formula: 'x = L_1 * cos(a) + L_2 * cos(a + b)', twice: 'An arm with links {L_1:twice} as long reaches twice as far with the same angles.',
       draw(p, t, { a, b, x }) {
-        const base: P = [-1.7, -0.9], u = 12, q = joints(base, u, [a, b]), y = -2.95;
+        const base: P = [-1.7, -0.9], u = 10.5, q = joints(base, u, [a, b]), y = -2.95;
         p.floor(-2.6);
         for (const [i, color] of [[0, 'player'], [1, 'signal']] as const) {
           const from = q[i], to = q[i + 1];
@@ -110,11 +114,11 @@ export default defineLesson({
       alt: 'An arm with its shoulder at 80 degrees and its elbow bent by minus 50. A red forearm that starts at minus 50 degrees from the floor ends far away from the real hand.',
       seconds: 8, still: 6.6,
       draw(p, t) {
-        const base: P = [-3.6, -2.6], u = 13.5, a = 80 * DEG, b = -50 * DEG, q = joints(base, u, [a, b]), fall = ease(t, 0.8, 2.4), good = ease(t, 4, 5.6);
+        const base: P = [-3.6, -2.6], u = 11.5, a = 80 * DEG, b = -50 * DEG, q = joints(base, u, [a, b]), fall = ease(t, 0.8, 2.4), good = ease(t, 4, 5.6);
         p.floor(-4.2);
         post(p, base[0], base[1] - 0.2, -4.2);
         arm(p, good > 0 ? joints(base, u, [a, b * good]) : [q[0], q[1]], { width: 0.5 });
-        const angle = b * fall, long = u * 0.26, end: P = [q[1][0] + long * Math.cos(angle), q[1][1] + long * Math.sin(angle)];
+        const angle = b * fall, long = u * ARM[1], end: P = [q[1][0] + long * Math.cos(angle), q[1][1] + long * Math.sin(angle)];
         p.fade(1 - 0.45 * good, () => {
           p.line([q[1], [q[1][0] + 4.4, q[1][1]]], 'danger', { width: 0.07, dash: true });
           p.bar(q[1], end, 0.36, { fill: 'danger' });
@@ -131,8 +135,8 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots do this sum a thousand times a second. So they need not see the hand. In the game it goes behind a curtain. Your joints still know.',
-      alt: 'An arm bends, then a curtain comes down in front of its hand. A dot on the curtain shows where the hand is, and it follows when the elbow unfolds.',
+      say: 'Robots do this sum a thousand times a second, so they need not see the hand. In the game it picks apples behind a curtain.',
+      alt: 'An arm bends, then a curtain comes down in front of its hand. An apple and two cacti are painted on it. The elbow unfolds until the hidden hand is at the apple.',
       seconds: 10, still: 6.2,
       draw(p, t) {
         const back = 1 - ease(t, 9.2, 10), a1 = 90 - 25 * ease(t, 0.5, 1.7) * back, b1 = -130 + (35 * ease(t, 1.8, 2.9) + 40 * ease(t, 6.4, 8)) * back, a = a1 * DEG, b = b1 * DEG;
@@ -145,9 +149,16 @@ export default defineLesson({
         bend(p, q[1], a, b, 0.95);
         if (down > 0.02) p.box(1.6, (top + low) / 2, 5, top - low, { fill: 'sky' });
         p.bar([-1.1, top], [4.3, top], 0.22, { fill: 'wood' });
-        if (t > 5.2 && t < 9.2) {
-          p.disc(...q[2], 0.24, { fill: 'goal' });
-          p.label('the hand is here', q[2][0], q[2][1] - 0.35, 'goal', 'down');
+        const apple = joints(base, u, [65 * DEG, -55 * DEG])[2];
+        p.fade(ease(t, 4.6, 5) * back, () => {
+          p.disc(...apple, 0.34, { fill: 'goal', thick: 0 });
+          for (const at of [[3.1, 2.7], [2.6, -1.3]] as const) p.shape(spiky(at), { fill: 'danger', thick: 0 });
+        });
+        if (t > 5.4 && t < 9.2) {
+          p.line([q[1], q[2]], 'white', { width: 0.1, dash: true });
+          p.disc(...q[2], 0.2, { fill: 'rose', thick: 0.05 });
+          p.label('the hand is here', q[2][0], q[2][1] - 0.4, 'signal', 'down');
+          tick(p, apple[0] - 0.2, apple[1] + 1, t - 8, 0.45);
         }
         p.label(`shoulder ${num(a1)}°`, base[0], base[1] - 0.4, 'player', 'left');
         p.label(`elbow ${num(b1)}°`, q[1][0], q[1][1] + 0.35, 'signal', 'up');

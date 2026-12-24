@@ -155,7 +155,8 @@ export default defineLesson({
         const graph = axes(p, GRAPH);
         graph.under(height, 'signal', 0.12);
         graph.line(HILLS, 'signal');
-        const degrees = turned(pose.yaw - MOVED.yaw) / DEG;
+        // Counted on from the first turn: past 180 the ball stays at that end, and does not jump to the other one.
+        const degrees = clamp(a + turned(pose.yaw - MOVED.yaw - a * DEG) / DEG, -180, 180);
         p.disc(...graph.at(degrees, height(degrees) + 1.2), 0.25, { fill: done ? (good ? 'goal' : 'danger') : 'player' });
         if (done) p.label(good ? `it fits: ${num(100 * end.gap, 1)} cm` : `stuck: ${num(100 * end.gap, 1)} cm`, 3.6, 3.7, good ? 'goal' : 'danger', 'down');
       },

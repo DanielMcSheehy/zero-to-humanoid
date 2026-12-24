@@ -47,14 +47,29 @@ export default defineChallenge({
   },
   start({ sim, controls, viz, hud, tell, sfx }) {
     const flat = controls.fingers.value === 'flat', crane = new Hoist(sim, HOME, 0.4), motor = sim.actuator('grip');
-    const caps = CAPS.map((cap) => ({ ...cap, body: sim.body(cap.name), weld: sim.equality(cap.name), spring: sim.joint(`root_${cap.name}`), worst: 0, bruise: 0, done: false, away: 0 }));
+    // Lean of each part of the fin rays, for the lesson: how far do the tips bend back?
+    const fins = flat ? [] : ([['left', 1], ['right', -1]] as const).map(([side, away]) => ({ away, parts: [1, 2, 3, 4, 5].map((k) => sim.joint(`fin_${side}_${k}`)) }));
+    const caps = CAPS.map((cap) => ({ ...cap, body: sim.body(cap.name), weld: sim.equality(cap.name), spring: sim.joint(`root_${cap.name}`), peak: 0, worst: 0, bruise: 0, done: false, away: 0 }));
     const face = viz.face(sim.body('hand'), v(0, -0.032, 0.026), 0.032);
     const spot = hud.gauge({ label: 'Hardest spot', unit: 'N', min: 0, max: 12, color: 'force', digits: 1, goal: [0, BRUISE] });
     const spread = hud.gauge({ label: 'Spots touching', min: 0, max: SPOTS, color: 'signal' });
     const pull = hud.gauge({ label: 'Pull on the roots', unit: 'N', min: 0, max: 8, color: 'force', digits: 1 });
     viz.contacts({ scale: 0.006, bodies: caps.map((c) => c.body), max: 14 });
     const zone = viz.zone('box', v(LONG - 0.006, 0.064, 0.055), v(BASKET, 0, 0.06)), at = v(0, 0, 0), jaws = [sim.body('jaw_left'), sim.body('jaw_right')];
-    let falling = 0, lastZ = HOME[1] as number, gripped = -1, count = 0, worst = 0, spots = 0, tug = 0, sad = 0;
+    let hardest = 0, bend = 0, falling = 0, lastZ = HOME[1] as number, gripped = -1, count = 0, worst = 0, spots = 0, tug = 0, sad = 0;
+    const bentBack = (): number => {
+      let back = 0;
+      for (let i = 0; i < fins.length; i++) {
+        const { away, parts } = fins[i];
+        let lean = 0, furthest = 0;
+        for (let k = 0; k < parts.length; k++) {
+          lean += away * parts[k].pos;
+          furthest = Math.max(furthest, lean);
+        }
+        back = Math.max(back, furthest - lean);
+      }
+      return back;
+    };
     return {
       count: () => count,
       worst: () => worst,
@@ -84,6 +99,8 @@ export default defineChallenge({
           if (held && crane.z < Z[0] + 0.04) gripped = cap.weld.active && cap.away === 0 ? i : -1;
           cap.worst += (most - cap.worst) * Math.min(1, 15 * dt);
           worst = Math.max(worst, cap.worst);
+          if (crane.x < BASKET - LONG - 0.06) cap.peak = Math.max(cap.peak, cap.worst);
+          if (held && !cap.weld.active) bend = Math.max(bend, bentBack());
           if (cap.weld.active) {
             const force = ROOT * cap.spring.pos;
             tug = Math.max(tug, force);
@@ -107,11 +124,12 @@ export default defineChallenge({
             cap.weld.active = true;
             viz.tint(cap.name, 0xf5f6fa);
             viz.puff(at, undefined, { count: 6 });
-            cap.away = cap.worst = cap.bruise = 0;
+            cap.away = cap.worst = cap.peak = cap.bruise = 0;
           }
           if (!cap.done && cap.away === 0 && !held && zone.contains(body.pos) && body.vel.length() < 0.05) {
             cap.done = true;
             count++;
+            hardest = Math.max(hardest, cap.peak);
             sfx('ding');
             viz.pop(`${count} of 3`, zone.pos, 'goal');
           }
@@ -124,6 +142,13 @@ export default defineChallenge({
         zone.fill = count / 3;
       },
       progress: () => count / 3,
+      live(n) {
+        n.fins = flat ? 0 : 1;
+        n.n = spots;
+        n.b = bentBack();
+        n.most = hardest;
+        n.bend = bend;
+      },
       frame() {
         spot.set(worst);
         spread.set(spots);

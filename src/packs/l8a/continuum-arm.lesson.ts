@@ -151,6 +151,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'h = a + b', say: ({ h }) => (Math.abs(h) < 12 * DEG ? 'The {h:tip} points level.' : Math.abs(h) > 90 * DEG ? `The {h:tip} points ${h < 0 ? 'down' : 'up'} and back.` : `The {h:tip} points ${h < 0 ? 'down' : 'up'}.`) },
-  won: ({ a, b, h }) => `{a:${num(a / DEG)}°} and {b:${num(b / DEG)}°} add up to {h:${num(h / DEG)}°}: the bends cancelled, so the tip slid in level. Before, one long bend back hooked it around the post. No elbow stuck out.`,
+  live: { formula: 'h = a + b', say: ({ h }) => (Math.abs(h) < 15 * DEG ? 'The {h:tip} points level.' : Math.abs(h) > 90 * DEG ? `The {h:tip} points ${h < 0 ? 'down' : 'up'} and back.` : `The {h:tip} points ${h < 0 ? 'down' : 'up'}.`) },
+  won: ({ a, b, h, hook }) => `{a:${num(a / DEG)}°} and {b:${num(b / DEG)}°} add up to {h:${num(h / DEG)}°}: the bends cancelled, so the tip looked level into the pocket. Behind the post they left it pointing {h:${num(Math.abs(hook) / DEG)}° ${hook < 0 ? 'down' : 'up'}}.`,
 });

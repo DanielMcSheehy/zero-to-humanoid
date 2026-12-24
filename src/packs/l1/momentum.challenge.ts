@@ -66,7 +66,7 @@ export default defineChallenge({
     const cartBlocks = blocks('cart', 8), ramBlocks = blocks('ram', 4);
     const rounds = rng.next() < 0.5 ? [SLOW, FAST, STRONG] : [SLOW, STRONG, FAST];
     const tries = rounds.map((kind) => rng.int(kind.length)); // which of each kind is next, so that a miss brings another one
-    let round = 0, t = 0, runaway = rounds[0][tries[0]], puff = 0, met = 0; // met: your speed at the bump
+    let round = 0, missed = false, t = 0, runaway = rounds[0][tries[0]], puff = 0, met = 0; // met: your speed at the bump
     let phase: 'ready' | 'rolling' | 'coupled' = 'ready', motor = false;
 
     const ready = () => {
@@ -128,12 +128,17 @@ export default defineChallenge({
         if (stopped) {
           viz.pop('Stopped!', bump, 'goal');
           sfx('ding');
+          missed = false;
           if (++round < ROUNDS) ready();
           return;
         }
-        const slower = drift > 0;
-        tell(kg > own ? `${slower ? 'Too little' : 'Too much'} momentum. It has more mass than you: be faster than it${slower ? '' : ', but not that much'}.`
-          : `${slower ? 'Too little' : 'Too much'} momentum. It has less mass than you: be slower than it${slower ? ', but not that slow' : ''}.`);
+        // A lone miss is free. Two in a row cost a round, so guessing leads nowhere.
+        const slower = drift > 0, back = missed && round > 0;
+        missed = !missed;
+        if (back) round--;
+        tell(`${slower ? 'Too little' : 'Too much'} momentum. ${back ? 'Second miss in a row: one more to stop.'
+          : kg > own ? `It has more mass than you: be faster than it${slower ? '' : ', but not that much'}.`
+            : `It has less mass than you: be slower than it${slower ? ', but not that slow' : ''}.`}`);
         ready();
       },
       progress: () => round / ROUNDS,

@@ -5,13 +5,16 @@ import { boxGeoms } from './l7b-plan-map.ts';
 import { CLAW, CLAW_WELD } from './l7b-localize-claw.ts';
 import { Cloud, RangeTable } from './l7b-localize-particles.ts';
 import { COLS, look, open, PARTS, plan, ROOM, roomAt, ROWS, roomX, roomY, WAYS } from './l7b-localize-rooms.ts';
-import { Base, lidarRover, roverParts, truePose, turned, WALL_HEIGHT } from './l7b-localize-rover.ts';
+import { Base, compose, lidarRover, mapFrame, roverParts, seenFrom, truePose, turned, WALL_HEIGHT } from './l7b-localize-rover.ts';
 import type { Fan, Pose } from './l7b-localize-rover.ts';
 
 const FAN: Fan = { rays: 36, view: 360, reach: 0.22, noise: 0.004 }; // no further than the walls of one room
 const HALF_X = (COLS * ROOM) / 2, HALF_Y = (ROWS * ROOM) / 2;
-/** Rooms that look the same, and how many rooms the battery lasts. Every round has another way that tells them apart. */
-const ROUNDS = [{ rooms: [2, 4, 14, 16], legs: 1 }, { rooms: [0, 7, 9], legs: 2 }, { rooms: [8, 10, 23], legs: 2 }] as const;
+/**
+ * Rooms that look the same, those of them that the rover hides in, and how many rooms the battery lasts. Every round has
+ * another way that tells them apart. It never hides in 0 or 23: there any way at all would do.
+ */
+const ROUNDS = [{ rooms: [2, 4, 14, 16], hides: [2, 4, 14, 16], legs: 1 }, { rooms: [0, 7, 9], hides: [7, 9], legs: 2 }, { rooms: [8, 10, 23], hides: [8, 10], legs: 2 }] as const;
 const MOST = 3000, ALIVE = 0.02; // guesses; share of them that makes a place count
 const FLOOR = 0.028, TOP = 0.066, HIGH = 0.45, OUT = 0.19; // heights: rover, magnet above it, crane at rest, rover above the roof
 const ROOF = WALL_HEIGHT + 0.006, MAP = ROOF + 0.004;
@@ -43,9 +46,9 @@ export default defineChallenge({
     table ??= new RangeTable(PARTS, HALF_X + 0.02, HALF_Y + 0.02, FAN.reach);
     const cloud = new Cloud(MOST, table, rng, COLS * ROWS, roomAt), { groups } = cloud, last: Pose = { ...odom };
     // The first attempt has a fixed order; later ones shuffle the rounds and always hide the rover somewhere else.
-    const rounds = ROUNDS.map((r) => ({ ...r, key: rng.next() })).sort((a, b) => a.key - b.key).map(({ rooms, legs }) => ({ rooms, legs, at: rooms[Math.floor(rng.next() * rooms.length)] }));
+    const rounds = ROUNDS.map((r) => ({ ...r, key: rng.next() })).sort((a, b) => a.key - b.key).map(({ rooms, hides, legs }) => ({ rooms, legs, at: hides[Math.floor(rng.next() * hides.length)] }));
 
-    const amcl = ros.node('/amcl'), said = amcl.publisher('/amcl_pose', 'geometry_msgs/msg/PoseWithCovarianceStamped');
+    const { node: amcl, send } = mapFrame(ros, '/amcl'), frame: Pose = { x: 0, y: 0, yaw: 0 }, origin: Pose = { x: 0, y: 0, yaw: 0 }, said = amcl.publisher('/amcl_pose', 'geometry_msgs/msg/PoseWithCovarianceStamped');
     said.msg.header.frame_id = 'map';
     serveMap(ros, PARTS, { x: HALF_X, y: HALF_Y });
     // Every guess moves with the wheels. The real AMCL weighs them, too, only once per 25 cm of way.
@@ -70,7 +73,7 @@ export default defineChallenge({
 
     const at = v(0, 0, 0), size = v(1, 1, 1), up = v(0, 0, 1), quat = new Quaternion(), here: Pose = { x: 0, y: 0, yaw: 0 }, target = { x: 0, y: 0, yaw: 0 };
     let phase: 'hide' | 'match' | 'choose' | 'drive' | 'lift' | 'done' = 'hide', t = 0, round = 0, battery = 0, room = 0, places: number[] = [], ready = true, stale = true, sorted = false, quiet = 0;
-    let alike = 0, ways = 0; // the most rooms that fitted a first look, and rooms driven, for the lesson
+    let alike = 0, ways = 0, told = 0; // the most rooms that fitted a first look, rooms driven, and drives that ruled a guess out, for the lesson
     const enter = (next: typeof phase) => { phase = next; t = 0; };
     const alive = () => { places = []; for (let i = 0; i < groups.length; i++) if (groups[i].share > ALIVE) places.push(i); };
     const hide = () => {
@@ -144,12 +147,14 @@ export default defineChallenge({
               cloud.weigh(base);
               alive();
               if (first) alike = Math.max(alike, places.length);
+              else if (places.length < before) told++;
               compare();
               sfx('pop');
               const pose = said.msg.pose.pose, best = groups[places[0]];
               pose.position.x = best.x;
               pose.position.y = best.y;
               said.publish();
+              send(compose(best, seenFrom(base.odom, origin, frame), frame)); // what the map learns: where the odometry frame lies
               if (!first && places.length === before && battery > 0) tell('Every guess expected just this view, so none died. Look for a way where they differ.');
             }
             if (t < 1.3) break;
@@ -239,6 +244,7 @@ export default defineChallenge({
         n.p = 1 / n.k;
         n.fit = alike;
         n.ways = ways;
+        n.told = told;
       },
     };
   },

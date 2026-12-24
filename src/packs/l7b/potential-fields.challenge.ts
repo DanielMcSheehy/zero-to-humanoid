@@ -16,7 +16,8 @@ const RIM: Box[] = [
   { x: HALF.x + 0.015, y: 0, hx: 0.015, hy: HALF.y }, { x: -HALF.x - 0.015, y: 0, hx: 0.015, hy: HALF.y },
 ];
 const START = { x: -0.95, y: 0.4 };
-const GOALS = [{ x: 0, y: 0 }, { x: 0.92, y: 0 }];
+// The first goal is near the shelf: a post set there beforehand, for the second one, pushes the rover away from it.
+const GOALS = [{ x: 0.15, y: 0 }, { x: 0.92, y: 0 }];
 const BODY = 0.05, FEEL = 0.25; // metres: half the rover's width, and how far from it a wall is felt
 const EXTRA = 1.8, WIDE = 0.4; // push of the yellow post, and how far (m) it is felt
 const COLS = 22, ROWS = 12, GAP = 0.1; // the drawn field

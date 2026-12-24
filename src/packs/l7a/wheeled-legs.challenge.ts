@@ -8,8 +8,8 @@ const STAND = 0.24; // hips above the ground
 const CLEAR = 0.125; // a lifted wheel hangs this far above its last ground
 const SHIFT = 0.09; // the body leans away from the lifted pair
 const STEP = 0.1; // height of the platform: twice the radius of a wheel
-const EDGE = 0.1; // x where it begins
-const GOAL = 0.66; // x of the middle of the robot at the end
+const EDGE = [0.04, 0.2] as const; // x between which it begins: another place in every try
+const GOAL = 0.56; // m from its edge to the middle of the robot at the end
 const START = -0.82;
 const END = 1.19; // x where the platform ends
 const LIFT_COST = 18, METRE_COST = 3; // % of the battery
@@ -40,7 +40,7 @@ const pair = ({ name, x }: (typeof PAIRS)[number]) => {
 /** Wheels do the driving. Legs only help where a wheel cannot roll. */
 export default defineChallenge({
   hook: 'Wheels are cheap, legs go anywhere. This robot has both.',
-  goal: 'Reach the green place on the platform before the battery is empty.',
+  goal: 'Stop in the green place on the platform before the battery is empty.',
   why: 'Robots with wheeled legs roll wherever they can, because rolling needs far less energy than stepping.',
   hints: ['Small bumps are no trouble for a wheel. A step higher than its hub is.', 'At the platform: lift the front pair, drive until it is above, then choose None.', 'Then the same for the middle pair, and for the rear pair. Three lifts are enough.'],
   simplified: 'Each lift takes a fixed share of the battery, and rails keep the robot driving straight ahead.',
@@ -50,11 +50,13 @@ export default defineChallenge({
     drive: { type: 'slider', label: 'Drive', min: -1, max: 1, value: 0, spring: true, keys: ['ArrowLeft', 'ArrowRight'] },
     lift: { type: 'choice', label: 'Legs up', options: { none: 'None', front: 'Front', middle: 'Middle', rear: 'Rear' }, value: 'none' },
   },
-  mjcf: bench(`
+  mjcf: (_, rng) => {
+    const edge = rng.range(...EDGE);
+    return bench(`
     <default><default class="bot"><geom contype="0" conaffinity="0"/></default></default>
     <worldbody>
-      ${[-0.42, -0.3, -0.18].map((x) => `<geom type="cylinder" size=".03 .3" pos="${x} 0 -.016" euler="90 0 0" material="stone"/>`).join('')}
-      <geom name="platform" type="box" size="${(END - EDGE) / 2} .34 ${STEP / 2}" pos="${(END + EDGE) / 2} 0 ${STEP / 2}" material="stone"/>
+      ${[-0.5, -0.42, -0.34].map((x) => `<geom type="cylinder" size=".03 .3" pos="${x} 0 -.02" euler="90 0 0" material="stone"/>`).join('')}
+      <geom name="platform" type="box" size="${(END - edge) / 2} .34 ${STEP / 2}" pos="${(END + edge) / 2} 0 ${STEP / 2}" material="stone"/>
       <body name="robot" pos="${START} 0 ${STAND}" childclass="bot">
         <joint name="x" type="slide" axis="1 0 0"/>
         <joint name="z" type="slide" axis="0 0 1"/>
@@ -70,15 +72,16 @@ export default defineChallenge({
       <position name="${name}_hip" joint="${name}_hip" kp="500" dampratio="1" forcerange="-60 60"/>
       <position name="${name}_knee" joint="${name}_knee" kp="500" dampratio="1" forcerange="-60 60"/>
       <velocity name="${name}_wheel" joint="${name}_wheel" kv="1.5" forcerange="-3 3"/>`).join('')}
-    </actuator>`),
+    </actuator>`);
+  },
   start({ sim, controls, viz, hud, fail, tell, sfx, hold }) {
-    const robot = sim.body('robot'), { drive, lift } = controls;
+    const robot = sim.body('robot'), { drive, lift } = controls, platform = sim.geom('platform'), edge = platform.pos.x - sim.model.geom_size[3 * platform.id], end = edge + GOAL;
     const legs = PAIRS.map((p) => ({
       ...p, wheel: sim.body(p.name), hip: sim.actuator(`${p.name}_hip`), knee: sim.actuator(`${p.name}_knee`), motor: sim.actuator(`${p.name}_wheel`),
       hipJoint: sim.joint(`${p.name}_hip`), kneeJoint: sim.joint(`${p.name}_knee`), ground: 0, up: 0,
     }));
     const face = viz.face(sim.body('head'), v(0, -0.052, 0), 0.056);
-    const zone = viz.zone('box', v(0.3, 0.2, 0.015), v(GOAL, 0, STEP + 0.015));
+    const zone = viz.zone('box', v(0.3, 0.2, 0.015), v(end, 0, STEP + 0.015));
     const loads = PAIRS.map(() => viz.arrow('force', { scale: 0.0035 }));
     const gauge = hud.gauge({ label: 'Battery', unit: '%', min: 0, max: 100, color: 'electric' });
     const push = hud.plot({ label: 'Weight on each pair', unit: 'N', min: 0, max: 80, lines: [{ label: 'Front', color: 'force' }, { label: 'Middle', color: 'signal' }, { label: 'Rear', color: 'velocity' }], seconds: 5 });
@@ -97,7 +100,7 @@ export default defineChallenge({
     for (const l of legs) reach(l, true);
 
     return {
-      robot,
+      robot, edge, end,
       x: (i: number) => legs[i].wheel.pos.x,
       settled: () => legs.every((l) => (l.name === lifted ? l.up === CLEAR : l.up === 0 && sim.touching(l.wheel))) && Math.abs(robot.vel.z) < 0.02,
       battery: () => battery,
@@ -171,14 +174,14 @@ export default defineChallenge({
           fail(x > 0 ? 'It rolled past the green place and off the platform.' : 'It rolled off the mat.');
           return;
         }
-        done = arrived(lifted === 'none' && Math.abs(x - GOAL) < 0.14 && legs.every((l) => l.ground > STEP - 0.02 && l.up === 0));
+        done = arrived(lifted === 'none' && Math.abs(pace) < 0.04 && Math.abs(x - end) < 0.14 && legs.every((l) => l.ground > STEP - 0.02 && l.up === 0));
         zone.fill = done;
         if (done >= 1) {
           sfx('ding');
           viz.pop('Up!', robot.pos, 'goal');
         }
       },
-      progress: () => (done >= 1 ? 1 : Math.max(0, Math.min(0.9, (0.9 * (best - START)) / (GOAL - START)))),
+      progress: () => (done >= 1 ? 1 : Math.max(0, Math.min(0.9, (0.9 * (best - START)) / (end - START)))),
       live(n) {
         n.s = rolled;
         n.n = lifts;
@@ -198,22 +201,22 @@ export default defineChallenge({
     };
   },
   *solution(s) {
-    const { run } = s;
+    const { run } = s, { edge, end } = run;
     s.say('Small bumps: just roll. It costs almost nothing.');
     yield s.set('drive', 1, 0.4);
-    yield s.until(() => run.x(0) > EDGE - R - 0.03);
+    yield s.until(() => run.x(0) > edge - R - 0.03);
     yield s.set('drive', 0, 0.1);
     const texts = ['Too high to roll: lift the front pair over the edge.', 'The middle pair. The other two carry the robot.', 'And the rear pair.'];
     for (const [i, name] of (['front', 'middle', 'rear'] as const).entries()) {
       s.say(texts[i]);
       yield s.set('drive', 0.6, 0.2);
-      yield s.until(() => run.x(i) > EDGE - R - 0.02);
+      yield s.until(() => run.x(i) > edge - R - 0.02);
       yield s.set('drive', 0, 0.1);
       yield s.set('lift', name);
       yield s.wait(0.2);
       yield s.until(() => run.settled());
       yield s.set('drive', 0.6, 0.2);
-      yield s.until(() => run.x(i) > EDGE + 0.07);
+      yield s.until(() => run.x(i) > edge + 0.07);
       yield s.set('drive', 0, 0.1);
       yield s.set('lift', 'none');
       yield s.wait(0.2);
@@ -221,7 +224,7 @@ export default defineChallenge({
     }
     s.say('On top, it rolls again.');
     yield s.set('drive', 0.8, 0.2);
-    yield s.until(() => run.robot.pos.x > GOAL - 0.06);
+    yield s.until(() => run.robot.pos.x > end - 0.06);
     yield s.set('drive', 0, 0.2);
     yield s.wait(2);
   },

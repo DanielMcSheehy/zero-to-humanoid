@@ -100,7 +100,7 @@ export class AStar {
 }
 
 /** The cells from the start of a finished search to its goal. */
-export function cellsOf({ via, goal }: AStar): number[] {
+export function cellsOf({ via, goal }: Pick<AStar, 'via' | 'goal'>): number[] {
   const cells: number[] = [];
   for (let i = goal; i >= 0; i = via[i]) cells.unshift(i);
   return cells;

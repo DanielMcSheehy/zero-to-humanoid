@@ -180,6 +180,7 @@ export class PadMover implements Mover {
         this.want.x += x;
         this.want.y += y;
         this.hands.start(this);
+        this.move(1 / 60); // a key that is up again before the next frame must count as well
       },
       up: () => {
         this.want.x -= x;

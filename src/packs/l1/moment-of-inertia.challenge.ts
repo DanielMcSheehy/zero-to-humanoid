@@ -72,7 +72,7 @@ export default defineChallenge({
     const arrived = [0, 0];
     const goals = [0.12, 0, 0]; // m, where the three weights belong now
     const kg = [1, 4, 0]; // their masses; 0 is not there
-    let round = 0, state: 'ready' | 'swing' | 'back' = 'ready', t = 0, answer = 0, dealt = true, said = 0;
+    let round = 0, missed = false, state: 'ready' | 'swing' | 'back' = 'ready', t = 0, answer = 0, dealt = true, said = 0;
 
     /** The next case of this round. The place where the weight sits now never fits it, and if possible the last answer was another one. */
     const deal = () => {
@@ -159,6 +159,7 @@ export default defineChallenge({
             viz.puff(at.set(0, 0, ARM), undefined, { count: 14, spread: 0.6 });
             faces[0].mood = faces[1].mood = 'happy';
             round++;
+            missed = false;
             dealt = false;
             state = 'back';
             t = 0;
@@ -167,7 +168,11 @@ export default defineChallenge({
             faces[0].mood = faces[1].mood = 'worried';
             state = 'back';
             t = 0;
-            tell(`${early ? 'Too early: your arm has less inertia.' : 'Too late: your arm has more inertia.'} ${ROUNDS[round].why}`);
+            // A lone miss is free. Two in a row cost a round, so guessing leads nowhere.
+            const back = missed && round > 0;
+            tell(`${early ? 'Too early: your arm has less inertia.' : 'Too late: your arm has more inertia.'} ${back ? 'Second miss in a row: one high five is gone.' : ROUNDS[round].why}`);
+            missed = !missed;
+            if (back) round--;
             dealt = false;
           }
           return;

@@ -15,7 +15,7 @@ const PARTS = [
   { speed: 0.35, gate: 0.14, open: 0.3, neck: 0.026, wide: 0.035, spots: [{ x: -0.55, y: -0.5 }, { x: -0.1, y: -0.5 }, ...bend(0.5, 0.5, -Math.PI / 2)] },
   { speed: 0.8, gate: 0.26, open: 0.36, neck: 0.022, wide: 0.06, spots: [{ x: 0.45, y: 0.37 }, { x: -0.1, y: 0.37 }, ...bend(-0.6, 0.37, Math.PI / 2)] },
 ];
-const COUNT = 4, RUN_UP = 0.3; // two laps, and metres of the last part that it drives again after a miss
+const COUNT = 4, RUN_UP = 0.3; // two laps, and metres of the last part that it drives again before a lap
 
 export default defineChallenge({
   hook: 'Pointing the right way is not enough: you can drive beside the line.',
@@ -31,7 +31,7 @@ export default defineChallenge({
   mat: { size: [2.4, 1.4] },
   controls: {
     heading: { type: 'toggle', label: 'Fix heading', key: 'KeyF' },
-    distance: { type: 'slider', label: 'Fix distance', min: 0, max: 6, step: 0.1, value: 0, keys: ['KeyA', 'KeyD'] },
+    distance: { type: 'slider', label: 'Fix distance', min: 0, max: 8, step: 0.1, value: 0, keys: ['KeyA', 'KeyD'] },
     drive: { type: 'tap', label: 'Drive', key: 'Space' },
   },
   mjcf: bench(`<worldbody>${carBody({ x: -0.75, y: -0.37 })}</worldbody><actuator>${carMotors}</actuator>`),
@@ -62,13 +62,15 @@ export default defineChallenge({
     });
     const zone = goalMark(viz.zone('disc', v(0.075, 0.075, 0.03), v(0, 0, 0.03)), 0.075);
     let done = 0, part = PARTS[0], line = lines[0], ahead = false, going = false, won = false, lost = 0, off = 0, error = 0, swings = 0, side = 0;
-    const used = [0, 0]; // for the lesson: the distance correction at the end of each jump
+    const used = [0, 0]; // for the lesson: the mean distance correction in each jump
+    let jumped = 0; // seconds of this jump
     /** Follow part `i` from now on. `ahead` is true on the run-up, which is the end of the part before. */
     const follow = (i: number, near: number) => {
       part = PARTS[(i + 2) % 2];
       line = lines[(i + 2) % 2];
       line.near = near;
-      swings = side = 0;
+      jumped = 0;
+      swings = side = off = 0; // measured from the old line: not a swing across the new one
       sendPlan(line);
       const { x, y } = lines[done % 2].points[lines[done % 2].end];
       zone.pos.set(x, y, 0.03);
@@ -123,6 +125,7 @@ export default defineChallenge({
           if (lost > 0) return;
           lost = 0;
           going = false;
+          done -= done % 2; // the whole lap again: one lucky correction at a time would get around as well
           runUp();
           face.mood = 'calm';
           return;
@@ -138,7 +141,10 @@ export default defineChallenge({
           ahead = false;
           return follow(done, 0);
         }
-        if (line.along < part.open) used[done % 2] = controls.distance.value;
+        if (line.along < part.open) {
+          jumped += dt;
+          used[done % 2] += (controls.distance.value - used[done % 2]) * (dt / jumped);
+        }
         if (Math.abs(off) > lane(part, line.along)) return lose();
         if (line.near < line.end - 3) return;
         sfx('ding');

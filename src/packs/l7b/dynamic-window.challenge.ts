@@ -11,19 +11,25 @@ const RIM: Box[] = [
   { x: 0, y: HALL.far + 0.015, hx: 1.13, hy: 0.015 }, { x: 0, y: HALL.near - 0.015, hx: 1.13, hy: 0.015 },
   { x: HALL.right + 0.015, y: 0.22, hx: 0.015, hy: 0.42 }, { x: HALL.left - 0.015, y: 0.22, hx: 0.015, hy: 0.42 },
 ];
-const PILLARS: Box[] = [{ x: -0.55, y: 0.3, hx: 0.05, hy: 0.05 }, { x: 0, y: 0.14, hx: 0.05, hy: 0.05 }, { x: -0.1, y: 0.44, hx: 0.05, hy: 0.05 }, { x: 0.52, y: 0.3, hx: 0.05, hy: 0.05 }];
-/** Two people. They wait at the walls first. On the second trip the shortest way brushes past one of them. */
-const PEOPLE = [{ x: 0.07, wait: 0.57, stand: 0.41 }, { x: 0.13, wait: -0.13, stand: 0.19 }];
+const DOOR = { x: -0.58, y: 0.24, half: 0.088, thick: 0.06 }; // metres: a doorway with little room on both sides
+const WALL: Box[] = [[HALL.near, DOOR.y - DOOR.half], [DOOR.y + DOOR.half, HALL.far]].map(([low, high]) => ({ x: DOOR.x, y: (low + high) / 2, hx: DOOR.thick, hy: (high - low) / 2 }));
+/**
+ * Two people. For each trip: where they stand at its start, and where once the rover is through the door. On the way back they
+ * are in the way from the start, on the others they step out in front of it. The side with more room changes every time.
+ */
+const PEOPLE = [{ x: 0.44, wait: [0.57, 0.14, -0.13], stand: [0.47, 0.14, -0.03] }, { x: 0.55, wait: [0.57, -0.03, -0.13], stand: [0.28, -0.03, 0.16] }];
+const CROWD = (PEOPLE[0].x + PEOPLE[1].x) / 2;
 const REACH = 0.5; // metres of each curve that are checked for room
-const NEAR = 0.12; // metres: this close is there
-const WIDE = 0.045, POLITE = 0.078; // metres: half a person, and how much room they want
-const START = { x: -0.95, y: 0.22 };
-const TRIPS = [{ to: { x: 0.95, y: 0.22 }, time: 4.5 }, { to: { x: -0.95, y: 0.22 }, time: 10 }];
+const NEAR = 0.15; // metres: this close is there
+const SHY = 0.35; // metres before the doorway where Room makes the rover turn away
+const WIDE = 0.045, POLITE = 0.068; // metres: half a person, and how much room they want
+const START = { x: -0.9, y: 0.22 };
+const TRIPS = [{ to: { x: 0.9, y: 0.22 }, time: 8 }, { to: { x: -0.9, y: 0.22 }, time: 8 }, { to: { x: 0.9, y: 0.22 }, time: 8 }];
 
 // The corners of the mixing board, for how much each wish counts.
 const GOAL: Spot = { x: 0, y: -0.29 }, SPEED: Spot = { x: 0.26, y: -0.63 }, ROOM: Spot = { x: -0.26, y: -0.63 };
 const BODY = 0.07, ROVER = 0.05; // metres: the rover as a circle when it plans, and its real half width
-const FAST = 0.6, TURN = 3.5, GAIN = 1.2, SPIN_UP = 14; // m/s, rad/s, and how quickly they can change
+const FAST = 0.45, TURN = 3.5, GAIN = 1.2, SPIN_UP = 14; // m/s, rad/s, and how quickly they can change
 const SOON = 0.12, AHEAD = 1.1; // seconds: the window of speeds, and how far each one is tried ahead
 const SPEEDS = 6, TURNS = 13, TRIES = SPEEDS * TURNS, PIECES = 6, FACING = 2, AMPLE = 0.2; // tries, pieces of an arc, the piece where the heading is judged, metres that are plenty of room
 
@@ -46,21 +52,21 @@ class Marks {
 
 export default defineChallenge({
   hook: 'Many times a second it tries dozens of moves, and drives the best one.',
-  goal: 'Mix what "best" means: cross in time, then return without crowding people.',
+  goal: 'Cross three times. Shift what counts on the way: a doorway, then people.',
   why: 'Nav2 can drive a robot like this. Finding good weights is a real part of a robot engineer\'s job.',
   hints: [
     'Red moves hit something soon, so they are out. Your mix picks one of the others.',
-    'In a corner only one wish counts: fast without a goal, or careful and going nowhere.',
-    'First between Goal and Speed. With people: between Speed and Room, with a little Goal.',
+    'A doorway needs little Room, people need much. Shift early, or let it wait and shift.',
+    'Doorway: halfway from Goal to Speed. People: between Speed and Room, with a little Goal.',
   ],
   simplified: 'It knows where every box is now; a real robot sees them with its lidar. The ROS 2 graph is a small copy in your browser.',
-  camera: { from: [0, -1.1, 2], look: [0, 0.02, 0] },
+  camera: { from: [0, -1.1, 2], look: [0, -0.04, 0] },
   mat: { size: [2.4, 1.4] },
   controls: {
     mix: { type: 'handle', label: 'What counts', at: [0, -0.32, 0.02], x: [-0.26, 0.26], y: [-0.63, -0.29] },
-    go: { type: 'hold', label: 'Hold to drive', key: 'Space' },
+    go: { type: 'tap', label: 'Drive / wait', key: 'Space' },
   },
-  mjcf: bench(`<worldbody><body name="walls">${boxGeoms(PILLARS, 0.1)}${boxGeoms(RIM, 0.04, 'wood')}</body>${roverBody(START, 0)}
+  mjcf: bench(`<worldbody><body name="walls">${boxGeoms(WALL, 0.1)}${boxGeoms(RIM, 0.04, 'wood')}</body>${roverBody(START, 0)}
     ${PEOPLE.map(({ x }, i) => `<body name="person${i}" pos="${x} 0 0"><joint name="person${i}" type="slide" axis="0 1 0" damping="1"/>
       <geom type="cylinder" size="${WIDE} .045" pos="0 0 .05" mass="1" material="rose"/><geom type="sphere" size=".034" pos="0 0 .125" mass=".1" material="card"/>
       <body name="head${i}" pos="0 0 .125"/></body>`).join('')}
@@ -69,9 +75,9 @@ export default defineChallenge({
   start({ sim, controls, viz, hud, ros, tell, sfx }) {
     const base = new Base({ sim, ros, gain: GAIN, spinUp: SPIN_UP }), { rover } = base, walls = sim.body('walls'), { mix, go } = controls;
     const people = PEOPLE.map((_, i) => ({ body: sim.body(`person${i}`), joint: sim.joint(`person${i}`), motor: sim.actuator(`person${i}`) }));
-    PEOPLE.forEach(({ wait }, i) => { people[i].joint.pos = people[i].motor.ctrl = wait; });
-    const boxes = PEOPLE.map(({ x, wait }) => ({ x, y: wait, hx: WIDE, hy: WIDE })), all: Box[] = [...PILLARS, ...RIM, ...boxes];
-    serveMap(ros, PILLARS, { x: 1.1, y: 0.7 });
+    PEOPLE.forEach(({ wait }, i) => { people[i].joint.pos = people[i].motor.ctrl = wait[0]; });
+    const boxes = PEOPLE.map(({ x, wait }) => ({ x, y: wait[0], hx: WIDE, hy: WIDE })), all: Box[] = [...WALL, ...RIM, ...boxes];
+    serveMap(ros, WALL, { x: 1.1, y: 0.7 });
     const face = viz.face(sim.body('rover_head'), v(0, -0.012, 0.004), 0.027), faces = people.map((_, i) => viz.face(sim.body(`head${i}`), v(0, -0.032, 0), 0.03));
     const rings = people.map(() => viz.add(new Mesh(new RingGeometry(WIDE + POLITE - 0.004, WIDE + POLITE + 0.004, 48), new MeshBasicMaterial({ color: QUANTITY.danger }))));
     const clock = hud.gauge({ label: 'Time left', unit: 's', min: 0, max: TRIPS[1].time, color: 'signal', digits: 1 });
@@ -90,11 +96,12 @@ export default defineChallenge({
     /** How much each wish counts, 0 to 1 and 1 together: the place of the knob in the triangle. */
     const share = { goal: 0, speed: 0, room: 0 };
     const weigh = () => {
-      const { x, y } = mix.value, goal = Math.max(0, Math.min(1, (y - ROOM.y) / (GOAL.y - ROOM.y)));
-      const speed = Math.max(0, Math.min(1 - goal, (x - ROOM.x) / (SPEED.x - ROOM.x) - goal / 2));
-      Object.assign(share, { goal, speed, room: 1 - goal - speed });
+      const { x, y } = mix.value;
+      share.goal = Math.max(0, Math.min(1, (y - ROOM.y) / (GOAL.y - ROOM.y)));
+      share.speed = Math.max(0, Math.min(1 - share.goal, (x - ROOM.x) / (SPEED.x - ROOM.x) - share.goal / 2));
+      share.room = 1 - share.goal - share.speed;
     };
-    let trip = 0, going = false, armed = true, won = false, lost = 0, time: number = TRIPS[0].time;
+    let trip = 0, going = false, rolling = false, beyond = false, won = false, lost = 0, time: number = TRIPS[0].time;
     let startX = START.x, startY = START.y, startTurn = 0;
 
     // --- /controller_server: the dynamic window approach ---
@@ -113,9 +120,9 @@ export default defineChallenge({
       return least - BODY;
     };
     const from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, best = { speed: 0, turn: 0, score: -Infinity };
-    // For the lesson: the marks of the best try, how much each wish counted on each trip, and the least room to a person on the way back.
-    const last = { goal: 0, speed: 0, room: 0 }, used = TRIPS.map(() => ({ ...share }));
-    let stopped = false, nearest = Infinity;
+    // For the lesson: the marks of the best try, and for each trip how much Room counted in the doorway and beside people, and the least room to a person.
+    const last = { goal: 0, speed: 0, room: 0 }, inDoor = [0, 0, 0], beside = [0, 0, 0], nearest = [0, 0, 0];
+    let stopped = false, was = START.x, waited = 0, shied = 0; // where the rover was a step ago, seconds spent waiting, the most that Room counted just before the doorway
     /** Drives one pair of speeds ahead in thought. Draws it when asked, and returns the least room on the way. */
     const tryOut = (speed: number, turn: number, bars?: Bars, first = 0) => {
       const { x, y } = rover.pos, piece = AHEAD / PIECES;
@@ -157,8 +164,7 @@ export default defineChallenge({
       chosen.wipe();
       best.speed = best.turn = 0;
       best.score = -Infinity;
-      if (going && lost === 0 && go.value) {
-        weigh();
+      if (going && lost === 0 && rolling) {
         // The window: only the speeds that the motors can reach very soon.
         const slowest = Math.max(0, base.speed - GAIN * SOON), fastest = Math.min(FAST, base.speed + GAIN * SOON);
         const right = Math.max(-TURN, base.spin - SPIN_UP * SOON), left = Math.min(TURN, base.spin + SPIN_UP * SOON);
@@ -181,7 +187,6 @@ export default defineChallenge({
           Object.assign(best, { speed: speedOf[i], turn: turnOf[i], score });
           Object.assign(last, { goal: marks[0].of(i), speed: marks[1].of(i), room: marks[2].of(i) });
         }
-        Object.assign(used[Math.min(trip, TRIPS.length - 1)], share);
         stopped = best.score === -Infinity;
         if (best.score > -Infinity) tryOut(best.speed, best.turn, chosen);
       }
@@ -199,31 +204,42 @@ export default defineChallenge({
 
     const lose = (reason: string) => {
       lost = 1.5;
+      rolling = false;
       face.mood = 'dizzy';
       sfx('fail');
       tell(reason);
     };
+    /** Why time ran out. */
+    const late = () => {
+      const through = (rover.pos.x > DOOR.x) === (trip % 2 === 0);
+      if (waited > 3) return 'Out of time: the clock runs on while it waits.';
+      if (!through && shied > 0.4) return 'Out of time: with so much Room it shied away from the doorway. Take some off before it.';
+      if (share.goal < 0.1) return 'Out of time: the goal counts too little, so it wanders.';
+      if (share.room > 0.45 && share.speed > 0.1) return 'Out of time: Room counts so much that it keeps turning away.';
+      return 'Out of time: Speed counts too little, so it is in no hurry.';
+    };
     const back = v(0, 0, 0), upright = v(0, 0, 1);
     return {
       trip: () => trip,
-      ready: () => !going,
+      ready: () => !going && go.enabled,
       lost: () => lost > 0,
       step(dt) {
         base.step(dt);
         people.forEach(({ body, motor }, i) => {
-          const { wait, stand } = PEOPLE[i];
-          motor.ctrl += Math.max(-0.4 * dt, Math.min(0.4 * dt, (trip === 0 ? wait : stand) - motor.ctrl));
+          const { wait, stand } = PEOPLE[i], to = (beyond ? stand : wait)[Math.min(trip, TRIPS.length - 1)];
+          motor.ctrl += Math.max(-0.5 * dt, Math.min(0.5 * dt, to - motor.ctrl));
           boxes[i].y = body.pos.y;
         });
-        mix.enabled = !going && !won; // the mix is set before each drive
-        go.enabled = !won && lost === 0 && (going || trip === 0 || people.every(({ body }, i) => Math.abs(body.pos.y - PEOPLE[i].stand) < 0.01));
+        go.enabled = !won && lost === 0 && (going || people.every(({ body }, i) => Math.abs(body.pos.y - PEOPLE[i].wait[Math.min(trip, TRIPS.length - 1)]) < 0.01));
         if (won) return;
-        if (!go.value) armed = true;
-        if (go.value && go.enabled && armed && !going) {
-          going = true;
-          armed = false; // let go before the next trip
+        if (go.value && go.enabled && going) rolling = !rolling;
+        if (go.value && go.enabled && !going) {
+          going = rolling = true;
+          beyond = false;
           time = TRIPS[trip].time;
-          nearest = Infinity;
+          nearest[trip] = Infinity;
+          waited = shied = 0;
+          was = rover.pos.x;
           face.mood = 'calm';
           sfx('whoosh', 0.5);
         }
@@ -233,6 +249,7 @@ export default defineChallenge({
           if (lost > 0) return;
           lost = 0;
           going = false;
+          beyond = false;
           for (const person of faces) person.mood = 'calm';
           time = TRIPS[trip].time;
           rover.place(back.set(startX, startY, 0.028), rover.quat.setFromAxisAngle(upright, startTurn));
@@ -240,15 +257,23 @@ export default defineChallenge({
           return;
         }
         time = Math.max(0, time - dt);
+        weigh();
+        const { x: now } = rover.pos, ahead = (DOOR.x - now) * (trip % 2 ? -1 : 1);
+        if (now > DOOR.x + 0.1) beyond = true;
+        if (!rolling) waited += dt;
+        if (ahead > 0 && ahead < SHY) shied = Math.max(shied, share.room);
+        if ((was - DOOR.x) * (now - DOOR.x) <= 0) inDoor[trip] = share.room;
+        if ((was - CROWD) * (now - CROWD) <= 0) beside[trip] = share.room;
+        was = now;
         for (let i = 0; i < people.length; i++) {
           const { x, y } = people[i].body.pos, far = Math.hypot(rover.pos.x - x, rover.pos.y - y) - WIDE - ROVER;
-          if (trip > 0) nearest = Math.min(nearest, far);
-          if (far > (trip === 0 ? 0 : POLITE)) continue;
+          nearest[trip] = Math.min(nearest[trip], far);
+          if (far > POLITE) continue;
           faces[i].mood = 'worried';
-          return lose('Too close! It took the short way past a person. Give Room more weight.');
+          return lose('Too close! It took the short way past a person. It needs more Room, and sooner.');
         }
-        if (sim.touching(rover, walls)) return lose('It touched a wall. Give Room more weight.');
-        if (time === 0) return lose(share.goal < 0.15 ? 'Out of time: the goal hardly counts, so it wanders.' : share.speed < 0.2 ? 'Out of time: Speed hardly counts, so it is in no hurry.' : 'Out of time: Room counts so much that it shuns the gaps.');
+        if (sim.touching(rover, walls)) return lose('It cut a corner and touched the wall.');
+        if (time === 0) return lose(late());
         const { to: goal } = TRIPS[trip];
         if (Math.hypot(rover.pos.x - goal.x, rover.pos.y - goal.y) > NEAR) return;
         if (share.goal < 0.07) return lose('It only came by here: the goal does not count, so it would never stop. Add some Goal.');
@@ -261,24 +286,27 @@ export default defineChallenge({
         }
         lost = 0.9; // a moment to brake, then it stands ready on the spot for the way back
         zone.pos.set(TRIPS[trip].to.x, TRIPS[trip].to.y, 0.03);
-        [startX, startY, startTurn] = [goal.x, goal.y, Math.PI];
-        tell('Now back, with more time. But people are in the way: stay out of their red rings.');
+        [startX, startY, startTurn] = [goal.x, goal.y, trip % 2 ? Math.PI : 0];
+        beyond = false;
+        tell(trip === 1 ? 'Now back. This time the people come first, then the doorway.' : 'Once more: the doorway first, and they step out again.');
       },
       progress: () => trip / TRIPS.length,
       live(n) {
         if (!won) weigh();
         Object.assign(n, { a: share.goal, b: share.speed, c: share.room, G: last.goal, V: last.speed, R: last.room });
         n.S = n.a * n.G + n.b * n.V + n.c * n.R;
-        n.stopped = +stopped;
-        n.speedThere = used[0].speed;
-        n.roomBack = used[1].room;
-        n.nearest = nearest < Infinity ? nearest : 0;
-        if (!going) return { note: 'Your mix', unknown: ['S', 'G', 'V', 'R'] };
+        n.door = (inDoor[0] + inDoor[1] + inDoor[2]) / 3;
+        n.people = (beside[0] + beside[1] + beside[2]) / 3;
+        n.nearest = Math.min(nearest[0], nearest[1], nearest[2]);
+        n.stopped = +(rolling && stopped);
+        if (going && rolling) return;
+        n.S = 0;
+        return { note: 'Your mix', unknown: ['S', 'G', 'V', 'R'] };
       },
       frame() {
         clock.set(time);
         rings.forEach((ring, i) => {
-          ring.visible = trip > 0;
+          ring.visible = trip === 1 || beyond;
           ring.position.set(people[i].body.pos.x, people[i].body.pos.y, 0.004);
         });
         speeds.set(base.speed);
@@ -287,18 +315,27 @@ export default defineChallenge({
   },
 
   *solution(s) {
-    const { run, controls } = s;
+    const { run } = s, rover = s.sim.body('rover');
     /** The place on the board for these shares; the rest is Room. */
     const at = (goal: number, speed: number) => [ROOM.x + (SPEED.x - ROOM.x) * (speed + goal / 2), ROOM.y + (GOAL.y - ROOM.y) * goal, 0.02] as const;
-    s.say('Only the goal counts: it points there, and is in no hurry.');
-    yield s.hold('go', () => run.lost());
-    yield s.until(() => run.ready() && controls.mix.enabled);
-    s.say('Speed counts too now. Red moves are always out.');
-    yield s.set('mix', at(0.45, 0.45), 0.8);
-    yield s.hold('go', () => run.trip() === 1);
-    yield s.until(() => controls.go.enabled && controls.mix.enabled);
-    s.say('This mix brushes past people. Keep more room from everything.');
-    yield s.set('mix', at(0.14, 0.3), 0.8);
-    yield s.hold('go', () => run.trip() === 2);
+    const doorway = at(0.45, 0.42), people = at(0.16, 0.3);
+    s.say('A doorway: Goal and Speed count, Room only a little.');
+    yield s.set('mix', doorway, 0.6);
+    yield s.tap('go');
+    yield s.until(() => rover.pos.x > DOOR.x + 0.12);
+    s.say('Through. People step out, so now Room counts most.');
+    yield s.set('mix', people, 0.5);
+    yield s.until(() => run.trip() === 1 && run.ready());
+    s.say('They are in the way at once. Keep the Room.');
+    yield s.tap('go');
+    yield s.until(() => rover.pos.x < PEOPLE[0].x - 0.12);
+    s.say('Past them. With so much Room it would shun the doorway.');
+    yield s.set('mix', doorway, 0.4);
+    yield s.until(() => run.trip() === 2 && run.ready());
+    yield s.tap('go');
+    yield s.until(() => rover.pos.x > DOOR.x + 0.12);
+    s.say('And Room again.');
+    yield s.set('mix', people, 0.5);
+    yield s.until(() => run.trip() === 3);
   },
 });

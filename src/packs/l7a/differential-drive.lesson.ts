@@ -151,7 +151,11 @@ export default defineLesson({
     formula: 'w = (v_r - v_l) / b',
     say: ({ away, straight }) => (straight ? 'No difference: it drives straight on.' : Math.abs(away) < 0.005 ? 'It turns on the spot.' : `It circles a point ${num(Math.abs(away) * 100)} cm to its ${away > 0 ? 'left' : 'right'}.`),
   },
-  won: ({ left, right, b }) => `Left wheel ${num(left, 2)} m, right wheel ${num(right, 2)} m. That difference, over {b:${num(b, 2)} m} between them, turned you ${num(Math.abs(right - left) / b / DEG)}° to the ${right > left ? 'left' : 'right'}.`,
+  won: ({ left, right, b }) => {
+    const turned = (right - left) / b / DEG, ways = `Left wheel ${num(left, 2)} m, right wheel ${num(right, 2)} m.`;
+    return Math.abs(turned) < 20 ? `${ways} Almost the same, so you point nearly the way you started: your turns to the left and to the right cancelled.`
+      : `${ways} That difference, over {b:${num(b, 2)} m} between them, turned you ${num(Math.abs(turned))}° to the ${turned > 0 ? 'left' : 'right'} in all.`;
+  },
 });
 /** The third picture: where the wheels are, one metre, and one metre per second. */
 const LX = 0.9, RX = 4.1, AXLE = -1.6, SIZE = (RX - LX) / GAP, TALL = 9;

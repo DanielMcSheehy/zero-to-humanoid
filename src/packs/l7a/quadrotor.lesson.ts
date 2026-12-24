@@ -1,7 +1,7 @@
 import { axes, chance, clamp, cross, DEG, defineLesson, during, ease, face, flag, num, TAU, tick, track } from '@lesson';
 import type { P, Pen } from '@lesson';
 
-const G = 9.81, KG = 1, PARCEL = 0.08, DRAG = 3.2; // m/s², kg, N per m/s, as in the game
+const G = 9.81, KG = 1, PARCEL = 0.06, DRAG = 3.2; // m/s², kg, N per m/s, as in the game
 const W = KG * G;
 
 interface Look { tilt?: number; left?: number; right?: number; mood?: 'happy' | 'calm' | 'worried' | 'dizzy'; parcel?: boolean; t?: number; air?: boolean }
@@ -156,7 +156,7 @@ export default defineLesson({
       seconds: 9,
       still: 7.4,
       draw(p, t) {
-        const heavy = t > 2, weight = (s: number) => (s > 2 ? (KG + PARCEL) * G : W), lift = (s: number) => W + 1.5 * ease(s, 4.4, 5) - 0.7 * ease(s, 7.8, 8.4);
+        const heavy = t > 2, weight = (s: number) => (s > 2 ? (KG + PARCEL) * G : W), lift = (s: number) => W + 1.3 * ease(s, 4.4, 5) - 0.7 * ease(s, 7.8, 8.4);
         // Up and down by the lift that is left over, slowed by the air.
         let y = 0.1, v = 0;
         for (let s = 0; s < t; s += 0.05) {
