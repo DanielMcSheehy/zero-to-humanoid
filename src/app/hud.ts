@@ -127,7 +127,7 @@ class GaugeView {
     this.digits = digits ?? digitsOf(min, max);
     this.zero = share(0);
     this.el = h('div', { class: 'gauge', style: `--c: ${colorOf(color)}` },
-      h('span', { class: 'gauge-name' }, label), h('span', { class: 'gauge-value' }, h('b', {}, this.value.node), unit && ` ${unit}`),
+      h('span', { class: 'gauge-name' }, label), h('span', { class: 'gauge-value' }, h('b', { style: `display: inline-block; min-width: ${Math.max(fixed(min, this.digits).length, fixed(max, this.digits).length) - 1}ch` }, this.value.node), unit && ` ${unit}`),
       h('div', { class: 'gauge-bar' }, this.fill, goal && h('i', { class: 'gauge-goal', style: `left: ${share(goal[0]) * 100}%; width: ${(share(goal[1]) - share(goal[0])) * 100}%` })),
       goal && h('span', { class: 'sr-only' }, `Goal: ${goal[0]} to ${goal[1]}`));
   }

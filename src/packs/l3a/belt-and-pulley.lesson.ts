@@ -172,7 +172,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Belts move printer heads and far robot joints. In the game, look at both: the {F:pull} a fan needs, and how well its belt grips.',
+      say: 'Belts move printer heads and far robot joints. In the game, the fan needs more {F:pull} and less again: watch for slip and heat.',
       alt: 'A printer head is clamped to a belt between two wheels. The belt carries it left and right while it prints a small robot, layer by layer.',
       seconds: 8,
       still: 6,
@@ -199,7 +199,7 @@ export default defineLesson({
 
   live: {
     formula: 'F = mu * T',
-    say: ({ need }) => `This fan needs {F:${num(need)} N} of pull.`,
+    say: ({ need }) => `Right now the fan needs {F:${num(need)} N} of pull.`,
   },
-  won: ({ need, held, mu }) => `The last fan needed {F:${num(need)} N} of pull. With a grip of ${mu}, your ${num(held)} N of {T:tension} could give ${num(mu * held, 1)} N: enough not to slip, and not so tight that the bearings rub.`,
+  won: ({ most }) => `With its blades wide open the fan needed {F:${num(most)} N} of pull: only a belt with ${num(most / GRIP)} N of {T:tension} grips that hard. When they closed, a loose belt was enough, and the bearings could cool.`,
 });

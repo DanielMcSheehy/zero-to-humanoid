@@ -33,6 +33,7 @@ const MAT_THICKNESS = 0.014;
 const MIN_ASPECT = 1.45, MIN_ASPECT_TALL = 1;
 const SLOW_MS = 21, WATCH_MS = 1000, LEAST_RATIO = 0.6;
 
+const EASE_MS = 95; // how far the view is behind when a panel appears or grows
 const FOLLOW_S = 0.45; // how far behind the view follows a body: long enough to smooth out the sway of a walk
 
 /** Owns the only WebGL context of the app. Screens borrow the canvas with `show` and give it back with `clear`. */
@@ -261,8 +262,10 @@ export class Stage {
 
   render(): void {
     if (!this.view || this.preparing === this.view) return;
-    this.watchSpeed();
-    this.easeInsets();
+    const now = performance.now(), ms = now - this.lastFrame; // very long for the first frame of a view
+    this.lastFrame = now;
+    this.watchSpeed(ms);
+    this.easeInsets(ms);
     this.orbit.update();
     this.renderer.render(this.scene, this.camera);
     this.keepPrograms();
@@ -330,12 +333,13 @@ export class Stage {
     camera.setViewOffset(width, height, (right - left) / 2, (bottom - top) / 2, width, height);
   }
 
-  private easeInsets(): void {
+  /** By time, not by frame: on a slow phone the machine would stay under the panels for seconds. */
+  private easeInsets(ms: number): void {
     if (this.still) return;
     const { insets, shown } = this;
     const dt = Math.abs(insets.top - shown.top) + Math.abs(insets.right - shown.right) + Math.abs(insets.bottom - shown.bottom) + Math.abs(insets.left - shown.left);
     if (dt === 0) return;
-    const k = dt < 1 || this.lastFrame === 0 || reducedMotion() ? 1 : 0.16;
+    const k = dt < 1 || reducedMotion() ? 1 : 1 - Math.exp(-ms / EASE_MS);
     shown.top += (insets.top - shown.top) * k;
     shown.right += (insets.right - shown.right) * k;
     shown.bottom += (insets.bottom - shown.bottom) * k;
@@ -347,9 +351,8 @@ export class Stage {
    * Every second: fewer pixels when frames come late. If that does not help, the browser itself holds the rate
    * back (a phone saving power), so the pixels come back and stay.
    */
-  private watchSpeed(): void {
-    const { speed } = this, now = performance.now(), ms = now - this.lastFrame;
-    this.lastFrame = now;
+  private watchSpeed(ms: number): void {
+    const { speed } = this;
     if (speed.settled || ms > 400) return;
     speed.ms += ms;
     speed.frames++;

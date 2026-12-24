@@ -1,13 +1,14 @@
 import { MathUtils } from 'three';
 import { bench, defineChallenge, v } from '@kit';
+import type { Rng } from '../../core/rng.ts';
 
 const { degToRad, radToDeg, clamp, euclideanModulo } = MathUtils;
 const REACH = 0.32, TOP = 0.1; // m: from the shaft to the drill, height of the table
 const DISC = 0.15, EYE = 0.235; // m: radius of the slotted disc, and its height
-const DIGS = [75, 210, 320] as const; // degrees
-const GAP = 0.016, BIT = 0.01; // m: half the width of a hole, radius of the drill. So 1 degree off still fits.
+const GAP = 0.02, BIT = 0.01; // m: half the width of a hole, radius of the drill. So 1.8 degrees off still fits.
+const SLOTS = 90, STEP = 360 / (4 * SLOTS); // two light beams, a quarter slot apart, see 4 edges per slot: 1 degree each
+const GEMS = 3, DARK = 0.7; // s that the encoder sleeps when the power blinks
 const START = -125; // degrees
-const SLOTS = { coarse: 8, fine: 90 } as const;
 const FAST = 2; // rad/s
 
 const at = (deg: number, r: number) => [r * Math.cos(degToRad(deg)), r * Math.sin(degToRad(deg))] as const;
@@ -16,39 +17,48 @@ const block = (deg: number, half: number, side = 0) => {
   const [x, y] = at(deg, REACH), [sx, sy] = at(deg + 90, side);
   return `<geom type="box" size=".06 ${half} .05" pos="${x + sx} ${y + sy} .05" euler="0 0 ${deg}" friction=".1" priority="1" group="3"/>`;
 };
-/** A ring with a hole at every dig. The holes are real; a drawn lid hides them. */
-const ring = DIGS.map((dig, i) => {
-  const next = i + 1 < DIGS.length ? DIGS[i + 1] : DIGS[0] + 360;
-  let xml = block(dig, 0.02, GAP + 0.02) + block(dig, 0.02, -GAP - 0.02);
-  for (let a = dig + 8; a <= next - 8; a += 4) xml += block(a, 0.015);
-  return xml + block(next - 8, 0.015);
+/** A ring with a hole at every angle. The holes are real; a drawn lid hides them. */
+const ring = (holes: readonly number[]) => holes.map((hole, i) => {
+  const next = i + 1 < holes.length ? holes[i + 1] : holes[0] + 360;
+  let xml = block(hole, 0.02, GAP + 0.02) + block(hole, 0.02, -GAP - 0.02);
+  for (let a = hole + 10; a <= next - 10; a += 4) xml += block(a, 0.015);
+  return xml + block(next - 10, 0.015);
 }).join('');
-
-const slots = (n: number) => Array.from({ length: n }, (_, i) => {
-  const deg = (360 * i) / n, [x, y] = at(deg, DISC - 0.022);
-  return `<geom class="ghost" type="box" size=".012 ${(Math.PI * (DISC - 0.022)) / n / 2} .0035" pos="${x} ${y} ${EYE}" euler="0 0 ${deg}" material="graphite"/>`;
+/** Where the gems lie, in degrees, in turn. Never where the eye can guess them, and a good way from one to the next. */
+function places(rng: Rng): number[] {
+  const found: number[] = [];
+  while (found.length < GEMS) {
+    const a = rng.int(300) + 30, near = (b: number) => Math.abs(euclideanModulo(a - b + 180, 360) - 180);
+    if (a % 45 > 5 && a % 45 < 40 && found.every((b) => near(b) > 20) && (found.length === 0 || near(found[found.length - 1]) > 70)) found.push(a);
+  }
+  return found;
+}
+const slots = Array.from({ length: SLOTS }, (_, i) => {
+  const deg = (360 * i) / SLOTS, [x, y] = at(deg, DISC - 0.022);
+  return `<geom class="ghost" type="box" size=".012 ${(Math.PI * (DISC - 0.022)) / SLOTS / 2} .0035" pos="${x} ${y} ${EYE}" euler="0 0 ${deg}" material="graphite"/>`;
 }).join('');
 
 export default defineChallenge({
   hook: 'Three gems under a blank table. Only the joint knows where it is.',
-  goal: 'Turn the arm to each angle and drill. The encoder tells you the angle.',
+  goal: 'Turn the arm to each angle and drill. But is the reading still true?',
   why: 'Every robot arm finds its hand this way: it reads the angle of each joint and works out the rest.',
   hints: [
-    'The encoder counts from where it woke up. Turn the green index mark past the eye: zero.',
-    'With 8 slots, one step is 11 degrees: too rough for a small hole. Take 90 slots.',
-    'Go fast, then push the slider only a little. After a power cut, find zero again.',
+    'The encoder only counts. When it wakes up it says 0, wherever the arm stands.',
+    'When the power blinks, it wakes up again. Everything it says after that is off.',
+    'Turn the green index mark past the eye. From there on the reading is true.',
   ],
   camera: { from: [0, -1.05, 1.05], look: [0, 0.03, 0.07] },
   mat: { size: [1.25, 1.1] },
   controls: {
-    disc: { type: 'choice', label: 'Encoder disc', options: { coarse: '8 slots', fine: '90 slots' }, value: 'coarse', rebuild: true },
     turn: { type: 'slider', label: 'Turn', min: -100, max: 100, value: 0, unit: '%', spring: true, keys: ['ArrowLeft', 'ArrowRight'] },
     drill: { type: 'tap', label: 'Drill', key: 'Space' },
   },
-  mjcf: ({ disc }) => bench(`
+  mjcf: (_controls, rng) => {
+    const angles = places(rng);
+    return bench(`
     <default><default class="ghost"><geom contype="0" conaffinity="0"/></default></default>
     <worldbody>
-      ${ring}
+      ${ring([...angles].sort((a, b) => a - b))}
       <geom class="ghost" type="cylinder" size=".385 .0495" pos="0 0 .0495" material="wood"/>
       <geom class="ghost" type="cylinder" size=".39 .0015" pos="0 0 ${TOP}" material="mint"/>
       <geom class="ghost" type="cylinder" size=".05 .05" pos="0 0 .15" material="iron"/>
@@ -58,7 +68,7 @@ export default defineChallenge({
         <geom class="ghost" type="box" size=".08 .05 .06" material="shell"/>
         <geom class="ghost" type="cylinder" size=".03 .04" pos="0 0 -.09" material="graphite"/>
       </body>
-      ${DIGS.map((_, i) => `<body name="gem${i}" mocap="true" pos="0 0 -.3">
+      ${angles.map((a, i) => `<body name="gem${i}" mocap="true" pos="${at(a, REACH).join(' ')} -.3">
         <geom class="ghost" type="cylinder" size=".02 .001" pos="0 0 -.034" material="graphite"/>
         <geom class="ghost" type="ellipsoid" size=".022 .022 .028" material="goal"/>
       </body>`).join('')}
@@ -67,7 +77,7 @@ export default defineChallenge({
         <geom class="ghost" type="box" size=".16 .022 .012" pos=".17 0 .19" mass=".3" material="shell"/>
         <geom class="ghost" type="cylinder" size=".03 .03" pos="0 0 .22" mass=".1" material="steel"/>
         <geom class="ghost" type="cylinder" size="${DISC} .002" pos="0 0 ${EYE}" mass=".05" material="glass"/>
-        ${slots(SLOTS[disc.value])}
+        ${slots}
         <geom class="ghost" type="box" size=".006 .011 .005" pos="0 ${-DISC - 0.004} ${EYE}" material="goal"/>
         <geom class="ghost" type="cylinder" size=".026 .03" pos="${REACH} 0 .2" mass=".1" material="player"/>
         <body name="bit" pos="${REACH} 0 .14" gravcomp="1">
@@ -79,18 +89,20 @@ export default defineChallenge({
     <actuator>
       <velocity name="motor" joint="arm" kv="3" forcerange="-6 6"/>
       <position name="bit" joint="bit" kp="300" dampratio="1" forcerange="-8 8"/>
-    </actuator>`),
+    </actuator>`);
+  },
 
-  start({ sim, controls, viz, hud, ros, tell, sfx }) {
+  start({ sim, controls, viz, hud, ros, rng, tell, sfx }) {
     const arm = sim.joint('arm'), motor = sim.actuator('motor'), bit = sim.joint('bit'), press = sim.actuator('bit');
-    const gems = DIGS.map((_, i) => sim.body(`gem${i}`));
+    const gems = Array.from({ length: GEMS }, (_, i) => {
+      const body = sim.body(`gem${i}`), deg = Math.round(euclideanModulo(radToDeg(Math.atan2(body.pos.y, body.pos.x)), 360));
+      return { body, deg };
+    });
     arm.pos = degToRad(START);
-
-    // Two light beams, a quarter slot apart, see 4 edges per slot. Their order tells the direction.
-    const steps = 4 * SLOTS[controls.disc.value], step = 360 / steps;
-    const edge = () => Math.round(radToDeg(arm.pos) / step);
-    let zero = edge(), turnOfIndex = Math.floor(arm.pos / (2 * Math.PI)), homed = false;
-    const reading = () => euclideanModulo((edge() - zero) * step, 360);
+    const edge = () => Math.round(radToDeg(arm.pos) / STEP);
+    // The count is right only when it began at the index mark. The game does not say so: that is for the player to notice.
+    let zero = edge(), turnOfIndex = Math.floor(arm.pos / (2 * Math.PI)), homed = false, dark = 0, blinks = 0;
+    const reading = () => (dark > 0 ? 0 : euclideanModulo((edge() - zero) * STEP, 360));
 
     const node = ros.node('/joint_state_broadcaster');
     const states = node.publisher('/joint_states', 'sensor_msgs/msg/JointState');
@@ -102,108 +114,129 @@ export default defineChallenge({
     });
 
     const face = viz.face(sim.body('robot'), v(0, -0.052, 0), 0.06);
-    const angle = viz.label('', 'signal'), order = viz.label('', 'goal'), mark = viz.label('index mark', 'goal');
+    const angle = viz.label('', 'signal'), wanted = viz.label('', 'goal'), mark = viz.label('index mark', 'goal');
     const beams = hud.plot({ label: 'Light through the slots', min: 0, max: 2.5, seconds: 3, lines: [{ label: 'A', color: 'electric' }, { label: 'B', color: 'signal' }] });
-    const gauge = hud.gauge({ label: 'Encoder', unit: '°', min: 0, max: 360, digits: step < 2 ? 0 : 1, color: 'signal' });
+    const gauge = hud.gauge({ label: 'Encoder', unit: '\u00b0', min: 0, max: 360, color: 'signal' });
     const overHub = v(0, 0.02, 0.33), nextTo = v(0.46, 0.3, 0.1), index = v(0, -0.21, 0.27), place = v(0, 0, 0);
-    let turn = 0, digging = 0, lowest = 0, sad = 0, dark = false;
+    let turn = 0, digging = 0, lowest = 0, sad = 0, from = 0, blinkAfter = Infinity;
+    /** Somewhere on the way to the next gem the power blinks, once. */
+    const next = () => {
+      const way = Math.abs(euclideanModulo(gems[turn].deg - radToDeg(arm.pos) + 180, 360) - 180);
+      from = arm.pos;
+      blinkAfter = degToRad(way * rng.range(0.3, 0.7));
+    };
 
     const missed = () => {
       sad = 1.5;
       sfx('thud');
-      if (!homed) return tell('The count started wherever the arm woke up. First pass the index mark.');
-      if (step > 2) return tell(`This disc feels only every ${step} degrees. The hole is much smaller.`);
-      return tell(Math.abs(reading() - DIGS[turn]) < 0.6 ? 'Hit the edge. Try once more.' : `Solid wood. The gem is at ${DIGS[turn]} degrees.`);
+      if (!homed) return tell('Solid wood. This count did not begin at the index mark, so it is off.');
+      tell(Math.abs(reading() - gems[turn].deg) < 4 ? 'Hit the edge. Try once more.' : `Solid wood. The gem is at ${gems[turn].deg} degrees.`);
     };
 
     return {
-      reading, homed: () => homed, found: () => turn, busy: () => digging > 0,
+      reading, homed: () => homed && dark === 0, found: () => turn, busy: () => digging > 0, wanted: () => gems[turn].deg,
       step(dt) {
         sad = Math.max(0, sad - dt);
         const x = digging > 0 ? 0 : controls.turn.value / 100;
         const want = Math.sign(x) * x * x * FAST;
         motor.ctrl += clamp(want - motor.ctrl, -8 * dt, 8 * dt);
-        controls.drill.enabled = digging === 0 && turn < DIGS.length && Math.abs(arm.vel) < 0.03;
+        controls.drill.enabled = digging === 0 && turn < GEMS && Math.abs(arm.vel) < 0.03;
+
+        if (Math.abs(arm.pos - from) > blinkAfter) {
+          blinkAfter = Infinity;
+          dark = DARK;
+          homed = false;
+          blinks++;
+          viz.pop('The power blinks!', index, 'danger');
+          sfx('tap');
+        }
+        if (dark > 0 && (dark = Math.max(0, dark - dt)) === 0) zero = edge();
 
         // The index mark passes the eye once per turn. It sets the count to zero.
         const now = Math.floor(arm.pos / (2 * Math.PI));
         if (now !== turnOfIndex) {
-          zero = Math.max(now, turnOfIndex) * steps;
-          turnOfIndex = now;
-          if (!homed) {
+          if (dark === 0) {
+            zero = (Math.max(now, turnOfIndex) * 360) / STEP;
             homed = true;
-            dark = false;
             viz.pop('Zero found', index, 'goal');
             sfx('ding');
           }
+          turnOfIndex = now;
         }
-        const phase = euclideanModulo(radToDeg(arm.pos) / step, 4);
-        beams.push(phase < 2 ? 2.3 : 1.4, phase >= 1 && phase < 3 ? 1 : 0.1);
+        const phase = euclideanModulo(radToDeg(arm.pos) / STEP, 4);
+        beams.push(dark > 0 ? 1.4 : phase < 2 ? 2.3 : 1.4, dark === 0 && phase >= 1 && phase < 3 ? 1 : 0.1);
 
-        if (controls.drill.value && digging === 0 && turn < DIGS.length) { digging = 1.3; lowest = 0; sfx('whoosh', 0.5); }
-        if (digging > 0) {
-          digging = Math.max(0, digging - dt);
-          press.ctrl = digging > 0.6 ? -0.088 : 0;
-          lowest = Math.min(lowest, bit.pos);
-          if (digging > 0) return;
-          if (lowest > -0.07) return missed();
-          const [px, py] = at(DIGS[turn], REACH);
-          place.x = px; place.y = py; place.z = TOP + 0.036;
-          gems[turn].place(place);
-          viz.pop(`${DIGS[turn]}°`, place, 'goal');
-          sfx('ding');
-          if (++turn !== 2) return;
-          homed = false;
-          dark = true;
-          zero = edge();
-          tell('Power cut! The encoder forgot its count. Find the index mark again.');
+        if (controls.drill.value && digging === 0 && turn < GEMS) {
+          digging = 1.3;
+          lowest = 0;
+          sfx('whoosh', 0.5);
         }
+        if (digging === 0) return;
+        digging = Math.max(0, digging - dt);
+        press.ctrl = digging > 0.6 ? -0.088 : 0;
+        lowest = Math.min(lowest, bit.pos);
+        if (digging > 0) return;
+        const { body, deg } = gems[turn], off = euclideanModulo(radToDeg(arm.pos) - deg + 180, 360) - 180;
+        if (lowest > -0.07 || Math.abs(off) > 5) return missed(); // the hole of another gem does not count
+        const [px, py] = at(deg, REACH);
+        body.place(place.set(px, py, TOP + 0.036));
+        viz.pop(`${deg}\u00b0`, place, 'goal');
+        sfx('ding');
+        if (++turn < GEMS) next();
       },
-      progress: () => turn / DIGS.length,
+      progress: () => turn / GEMS,
+      live(n) {
+        n.s = STEP;
+        n.a = reading();
+        n.n = Math.round(n.a / STEP);
+        n.last = gems[GEMS - 1].deg;
+        n.blinks = blinks;
+      },
       frame() {
-        const deg = reading();
-        gauge.set(deg);
-        angle.text = homed ? `${deg.toFixed(step < 2 ? 0 : 1)}°` : `${deg.toFixed(step < 2 ? 0 : 1)}° from where?`;
-        angle.color = homed ? 'signal' : 'danger';
+        gauge.set(reading());
+        angle.text = dark > 0 ? '\u2013\u2013' : `${reading().toFixed(0)}\u00b0`;
         angle.at(overHub);
-        mark.visible = !homed;
         mark.pos.set((DISC + 0.03) * Math.sin(arm.pos), -(DISC + 0.03) * Math.cos(arm.pos), EYE + 0.02);
-        order.text = turn < DIGS.length ? `Gem ${turn + 1} at ${DIGS[turn]}°` : 'All found';
-        order.at(nextTo);
-        const phase = euclideanModulo(radToDeg(arm.pos) / step, 4);
-        viz.tint('eye', dark || phase >= 2 ? 0x343b52 : 0x00a896, dark || phase >= 2 ? 0 : 0.6);
-        face.mood = turn === DIGS.length ? 'happy' : sad > 0 ? 'worried' : homed ? 'calm' : 'dizzy';
+        wanted.text = turn < GEMS ? `Gem ${turn + 1} at ${gems[turn].deg}\u00b0` : 'All found';
+        wanted.at(nextTo);
+        const phase = euclideanModulo(radToDeg(arm.pos) / STEP, 4), off = dark > 0 || phase >= 2;
+        viz.tint('eye', off ? 0x343b52 : 0x00a896, off ? 0 : 0.6);
+        face.mood = turn === GEMS ? 'happy' : dark > 0 ? 'dizzy' : sad > 0 ? 'worried' : 'calm';
       },
     };
   },
 
   *solution(s) {
-    /** Fast while far away, slow when near: always the short way round. */
-    const off = (deg: number) => euclideanModulo(deg - s.run.reading() + 180, 360) - 180;
-    s.say('8 slots and no zero: the first try is a guess.');
-    yield s.wait(0.5);
-    yield s.tap('drill');
-    yield s.wait(1.6);
-    s.say('More slots: finer steps.');
-    yield s.set('disc', 'fine');
-    yield s.wait(0.6);
-    for (const [i, deg] of DIGS.entries()) {
-      if (!s.run.homed()) {
-        s.say(i === 0 ? 'Turn until the index mark passes the eye. That is zero.' : 'The count is lost. Back to the index mark.');
-        yield s.set('turn', 75, 0.4);
-        yield s.until(() => s.run.homed());
+    const { run } = s, arm = s.sim.joint('arm');
+    /** Degrees from one angle to another, the short way round. */
+    const off = (to: number, now: number) => euclideanModulo(to - now + 180, 360) - 180;
+    const left = () => off(run.wanted(), run.reading());
+    for (let i = 0; i < GEMS; i++) {
+      while (run.found() === i) {
+        if (!run.homed()) {
+          s.say(i === 0 ? 'It says 0 because it just woke up. Only the index mark is the true zero.' : 'The count began again at 0, right here. Back to the index mark!');
+          yield s.set('turn', 0);
+          yield s.wait(0.8);
+          yield s.set('turn', 75 * (Math.sign(off(0, radToDeg(arm.pos))) || 1), 0.3);
+          yield s.until(() => run.homed());
+        }
+        s.say(`From the index mark the reading is true. On to ${run.wanted()} degrees.`);
+        if (Math.abs(left()) > 25) {
+          yield s.set('turn', 85 * Math.sign(left()), 0.3);
+          yield s.until(() => !run.homed() || Math.abs(left()) < 20);
+        }
+        yield s.set('turn', 0);
+        yield s.wait(0.2);
+        if (!run.homed()) continue;
+        yield s.set('turn', 28 * Math.sign(left()), 0.1);
+        yield s.until(() => !run.homed() || Math.abs(left()) < 0.5);
+        yield s.set('turn', 0);
+        yield s.wait(0.3);
+        if (!run.homed()) continue;
+        yield s.tap('drill');
+        yield s.until(() => !run.busy(), 4);
+        yield s.wait(0.4);
       }
-      s.say(`Now count to ${deg} degrees.`);
-      const way = Math.sign(off(deg)) || 1;
-      yield s.set('turn', 85 * way, 0.4);
-      yield s.until(() => off(deg) * way < 14);
-      yield s.set('turn', 22 * way, 0.2);
-      yield s.until(() => Math.abs(off(deg)) < 0.5);
-      yield s.set('turn', 0);
-      yield s.wait(0.4);
-      yield s.tap('drill');
-      yield s.until(() => s.run.found() > i, 4);
-      yield s.wait(0.4);
     }
   },
 });

@@ -101,6 +101,7 @@ export default defineChallenge({
     const face = viz.face(hand, v(0, -0.062, 0.37), 0.06);
     const from = v(0, 0, 0), down = v(0, 0, 0), axis = v(0, 0, 0), sparks = v(0, 0, 0.4);
     let turn = 0, push = 0, twist = 0, peak = 0, still = 0, slip = 0, slipTold = -9, sad = 0, waiting = 0, lift = false, idle = 0;
+    const pushed = SCREWS.map(() => 0); // newtons on each screw at its strongest twist, for the lesson
 
     const spoil = (why: string) => {
       tell(why);
@@ -138,7 +139,10 @@ export default defineChallenge({
         // Once the head sits on the plate, every bit of turning presses it harder, and friction grows.
         const seated = Math.max(0, -now.joint.pos - SEAT);
         sim.model.dof_frictionloss[now.dof] = RUN + RISE * seated;
-        if (sim.touching(bit, now.head)) peak = Math.max(peak, twist);
+        if (sim.touching(bit, now.head) && twist > peak) {
+          peak = twist;
+          pushed[turn] = push;
+        }
 
         const slipping = controls.turn.value && Math.abs(spindle.vel) > 2 && Math.abs(now.joint.vel) < 0.4 * Math.abs(spindle.vel) && push > 0.5;
         slip = slipping ? slip + dt : 0;
@@ -162,6 +166,13 @@ export default defineChallenge({
         if (++turn < SCREWS.length) tell('Tight. Set the hand back to 0 mm for the next one.');
       },
       progress: () => turn / SCREWS.length,
+      live(n) {
+        n.c = GRIP;
+        n.F = push;
+        n.T_max = GRIP * push;
+        [n.low, n.high] = SCREWS[turn]?.tight ?? [0, 0];
+        [, n.steel, n.glass] = pushed;
+      },
       frame() {
         pushes.set(push);
         down.z = push;

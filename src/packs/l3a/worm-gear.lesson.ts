@@ -150,7 +150,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Lifts and strong robot arms {goal:hold} a load like this, with no power at all. In the game, look at the ramp before you choose a thread.',
+      say: 'Lifts and strong robot arms {goal:hold} a load like this, with no power at all. In the game, watch the power and the ramp.',
       alt: 'A robot arm lifts a crate with a worm gear at its shoulder. Then the robot falls asleep, its motor is off, and the arm stays up.',
       seconds: 9,
       still: 6.5,
@@ -183,7 +183,7 @@ export default defineLesson({
 
   live: {
     formula: 'n_wheel = n_motor / N',
-    say: ({ power, off, angle, slip }) => (power ? 'Power on: the screw turns the wheel.' : off ? `Power off: can {force:he} turn a ${num(angle)}° thread?` : `This thread slips from {danger:${num(slip)}°}.`),
+    say: ({ power, angle, slip }) => `${power ? 'Power on.' : 'Power off.'} ${num(angle)}° thread, slips from {danger:${num(slip)}°}.`,
   },
-  won: ({ angle, slip, n_motor, N }) => `Your last thread was ${num(angle)}°, flatter than its slip angle of ${num(slip)}°, so it held the giant without power. It took ${num(n_motor)} {n_motor:motor turns}, ${num(N)} for each one of the wheel.`,
+  won: ({ held, left }) => `${held > 0 ? `The power failed, and ${num(held)} times the flat thread held the giant all alone` : 'You won before the power could hurt you'}. Steep threads won the rope quickly, with ${num(left)} s to spare.`,
 });

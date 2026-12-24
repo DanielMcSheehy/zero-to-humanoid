@@ -118,7 +118,7 @@ export default defineLesson({
       alt: 'The same lift three times, with a graph of the current. A 0.5 ampere fuse blows on the way up. With an 8 ampere fuse the motor burns at the beam. With 2 amperes the fuse blows only when the box is stuck.',
       seconds: 11.4,
       still: 10.9,
-      rule: 'Size the fuse above the current of normal work, and well below the current when something is stuck.',
+      rule: 'Size the fuse with room above the current of normal work, and well below the current when something is stuck.',
       draw(p, t) {
         const turn = Math.min(2, Math.floor(t / 3.8)), F = [0.5, 8, 2][turn], s = t - turn * 3.8 - 0.3, now = attempt(F, s), blown = s > now.pop, floor = -4.3, burned = now.motor >= 1, saved = blown && now.lift >= 1;
         p.floor(floor);
@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A robot has a fuse right behind its battery. In the game, compare two currents: when the motor lifts, and when it is stuck.',
+      say: 'A robot has a fuse right behind its battery. In the game, feel two currents: when the motor lifts, and when it is stuck.',
       alt: 'A robot with a battery and a fuse in the wire to its arm. Something heavy falls on the arm, the current jumps and the fuse blows. A new fuse slides in, and the robot waves again.',
       seconds: 8,
       still: 3.6,
@@ -163,7 +163,7 @@ export default defineLesson({
 
   live: {
     formula: 'h = (I / F)^2',
-    say: ({ melt }) => (melt >= 1 ? 'The wire has melted.' : `The wire needs time: warmed up to {h:${num(melt * 100)} %}.`),
+    say: ({ left, work, jam }) => (!left ? 'All motors are saved.' : !work ? 'Lift a little: how warm does the wire get?' : `Lifting takes {I:${num(work, 1)} A}${jam ? `, stuck {I:${num(jam, 1)} A}` : ''}.`),
   },
-  won: ({ small, big, work1, jam1, work2, jam2 }) => `{F:${num(small, 1)} A} lies between {I:${num(work1, 1)} A} for lifting and ${num(jam1, 1)} A when stuck. {F:${num(big, 1)} A} lies between {I:${num(work2, 1)} A} and ${num(jam2, 1)} A. So both fuses held the lift and blew at the beam.`,
+  won: ({ work, jam, size }) => `Your last fuse, {F:${num(size, 1)} A}, carried {I:${num(work, 1)} A} on the way up. Stuck, {I:${num(jam, 1)} A} made {h:${num((jam / work) ** 2)} times} the heat, and it melted before the motor could burn.`,
 });
