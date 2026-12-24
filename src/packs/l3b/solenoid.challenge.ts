@@ -69,6 +69,7 @@ export default defineChallenge({
     const under = v(GATE, 0, 0.636), from = v(GATE + 0.05, -0.05, 0), up = v(0, 0, 0), full = hold(0.7);
     let turn = 0, served = 0, inside = 0, loose = 0, wasOn = false;
     let passed = 0, before = -1; // balls past the rod: now, and when this pulse began (-1: no pulse)
+    let pulses = 0, pulse = 0, longest = 0; // seconds; to tell after a win
     return {
       turn: () => turn,
       inside: () => inside,
@@ -77,6 +78,11 @@ export default defineChallenge({
         const on = controls.power.value, gap = REST - rod.pos;
         up.z = on ? 14 * (0.037 / (gap + 0.012)) ** 2 : 0;
         rod.push(up.z);
+        if (on && !wasOn) {
+          pulses++;
+          pulse = 0;
+        }
+        if (on) longest = Math.max(longest, (pulse += dt));
         if (on !== wasOn) sfx('tap', on ? 1 : 0.5);
         if (on && !wasOn) before = passed;
         else if (!on && before >= 0 && rod.pos < 0.01) {
@@ -114,6 +120,14 @@ export default defineChallenge({
           turn++;
         }
         return turn / ORDERS.length;
+      },
+      live(n) {
+        n.g = REST + 0.012 - rod.pos;
+        n.C = 14 * 0.037 ** 2;
+        n.F = n.C / n.g ** 2; // what the coil gives here, once it is on
+        n.on = wasOn ? 1 : 0;
+        n.pulses = pulses;
+        n.longest = longest;
       },
       frame() {
         from.z = seat.pos.z;
