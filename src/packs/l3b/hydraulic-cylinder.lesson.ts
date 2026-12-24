@@ -19,7 +19,7 @@ const tile = (x: number, y: number, i: number, k: number): P[] => [[0, 0], [1, 0
 export default defineLesson({
   symbols: {
     F: { name: 'force', color: 'force', unit: 'N' },
-    p: { name: 'pressure', color: 'force', unit: 'bar', times: 1e-5 },
+    p: { name: 'pressure', color: 'pressure', unit: 'bar', times: 1e-5 },
     A: { name: 'piston area', color: 'signal', unit: 'cm²', times: 1e4, digits: 1 },
   },
   steps: [
@@ -92,6 +92,7 @@ export default defineLesson({
         car(p, x, deck + 0.12 + shake, lifts ? 'happy' : 'worried');
         p.arrow(x + 2.9, y + 0.1, 0, F / 4600, 'force', { width: 0.4 });
         p.label(`${num(F)} N`, x + 2.9, y + F / 4600, 'force', 'up');
+        p.label('80 bar', x, y + 0.5, 'pressure', 'down');
         p.label(lifts ? 'up it goes' : 'needs 10000 N', x, 3.9, lifts ? 'goal' : 'danger', 'up');
         const r = Math.sqrt(A / CM2 / Math.PI) * 0.72, cx = 3.7, cy = 1.1;
         p.disc(cx, cy, r + 0.12, { fill: 'steel' });
@@ -151,7 +152,7 @@ export default defineLesson({
         weight(p, hand[0], hand[1] - 2.1, 1.7, 1.2, '40 kg');
         p.arrow(base[0] + 0.55, base[1] - 0.1, (on[0] - base[0]) * share * 0.9, (on[1] - base[1]) * share * 0.9, 'force', { width: 0.3 });
         dial(p, 3.6, 3, 1.35, share, 0.8);
-        p.label('oil pressure', 2.1, 3, 'force', 'left');
+        p.label('oil pressure', 2.1, 3, 'pressure', 'left');
         if (share > 0.7) sweat(p, -4.4, -1.6, t);
       },
     },

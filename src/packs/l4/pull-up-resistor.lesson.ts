@@ -170,7 +170,7 @@ export default defineLesson({
   ],
 
   live: { formula: 'I = U / R', say: ({ left, right }) => `Left pin: ${held(left)}. Right pin: ${held(right)}.` },
-  won: ({ peak }) => `Open, the resistors held both pins at 3.3 V. Pressed, only {I:${num(peak * 1000, 2)} mA} came through each, so the switch won and the robot felt real walls only.`,
+  won: ({ peak }) => `Open, each resistor held its pin at the rail that its switch does not touch. Pressed, only {I:${num(peak * 1000, 2)} mA} came through, so the switch won.`,
 });
 
 /** 0 nothing, 1 up, 2 down, 3 both. */

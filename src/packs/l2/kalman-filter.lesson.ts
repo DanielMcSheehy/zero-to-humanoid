@@ -136,7 +136,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Who is noisy right now gets less trust. A Kalman filter works that out by itself. In the game, the filter is you!',
+      say: 'A narrow hill is sure of itself, a wide one only guesses. So the {x:best guess} stays near the narrow hill. In the game, the filter is you!',
       alt: 'Two hills show where the wheels and the GPS believe the robot is. In a storm the GPS hill gets wide, on ice the wheel hill does. The green best guess always moves to the narrow hill, and is sharper than both.',
       seconds: 9,
       still: 2,

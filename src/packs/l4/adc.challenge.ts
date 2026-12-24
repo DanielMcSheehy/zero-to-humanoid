@@ -7,13 +7,15 @@ const WEIGHTS = [
   { value: 2, r: 0.025, half: 0.02, x: 0.054 },
   { value: 1, r: 0.02, half: 0.016, x: 0.104 },
 ] as const;
-const NEEDED = 3; // readings in a row
+const NEEDED = 3; // numbers
+const STEPS = 16, ASK = 4; // steps of the ladder, comparisons for one number: 2^4 = 16
 const UNIT = 0.1; // kg of the smallest weight
-const VOLTS = 3.3 / 16; // volts of the smallest weight
+const VOLTS = 3.3 / STEPS; // volts of the smallest weight
 const BALANCE = -0.2, TOP = 0.44, ARM = 0.27, HANG = 0.2; // x and height of the pivot, beam, pans
-const SHELF = -0.27, LIFT = 0.42; // y of the shelf, x of the robot's mast
-const STEP = 0.028, LOW = 0.1; // m per number on the mast, height of number 0
-const FLY = 0.4, LOOK = 0.8; // s to carry a weight, s to watch the beam before the player decides
+const SHELF = -0.27, LADDER = 0.34; // y of the shelf, x of the ladder
+const STEP = 0.028, LOW = 0.1; // m for one step of the ladder, height of its foot
+const FLY = 0.35, LOOK = 0.8; // s to carry a weight, s that the beam is free
+const POSSIBLE = 0x7fcfc4, OUT = 0x8b93a6;
 
 const pan = (name: string, x: number) => `
   <body name="${name}" pos="${x} 0 0"><joint name="${name}" axis="0 1 0" damping=".002"/>
@@ -28,19 +30,19 @@ const pan = (name: string, x: number) => `
 
 export default defineChallenge({
   hook: 'A chip cannot read a voltage. It can only compare two.',
-  goal: `Weigh the voltage with 8, 4, 2 and 1. Read ${NEEDED} in a row right.`,
+  goal: `Find the hidden voltage in ${ASK} comparisons, ${NEEDED} times.`,
   why: 'Every analog sensor on a robot goes through an ADC. Four bits give 16 steps, and the 12 bits of a common chip give 4,096.',
   hints: [
-    'If the side with the weights sinks, the last weight was too much.',
-    'Too heavy: take it back. Still too light: keep it. Then the next weight comes.',
-    'The kept weights add up to the number. It may be up to one step too low.',
+    'Every answer rules out one whole side of the ladder.',
+    'Compare near an end, and most steps may stay possible. Then four answers are not enough.',
+    'Leave as many steps above the line as below it. So the first comparison is with 8.',
   ],
   simplified: 'A chip compares voltages, not weights. Here the voltage pushes on the pan with 1 N for every 0.2 V.',
   camera: { from: [0, -1.85, 0.85], look: [-0.02, 0, 0.28] },
   mat: { size: [1.45, 0.95] },
   controls: {
-    back: { type: 'tap', label: 'Take it back', key: 'ArrowLeft' },
-    keep: { type: 'tap', label: 'Keep it', key: 'ArrowRight' },
+    weights: { type: 'slider', label: 'Compare with', min: 1, max: STEPS - 1, value: 1, step: 1, keys: ['ArrowLeft', 'ArrowRight'] },
+    compare: { type: 'tap', label: 'Compare', key: 'Space' },
   },
   mjcf: bench(`
     <default><geom friction="1" solref=".006 1"/><default class="ghost"><geom contype="0" conaffinity="0"/></default></default>
@@ -57,15 +59,14 @@ export default defineChallenge({
       ${WEIGHTS.map(({ value, r, half, x }) => `<body name="w${value}" pos="${BALANCE + x * 1.2} ${SHELF} ${0.026 + half}"><freejoint/>
         <geom type="cylinder" size="${r} ${half}" mass="${UNIT * value}" material="iron"/></body>`).join('')}
       <geom type="box" size=".17 .05 .001" pos="${BALANCE} ${SHELF} .025" material="wood"/>
-      <geom class="ghost" type="box" size=".012 .012 ${LOW / 2 + 8 * STEP}" pos="${LIFT} .06 ${LOW / 2 + 8 * STEP}" material="steel"/>
-      ${Array.from({ length: 16 }, (_, i) => `<geom class="ghost" type="box" size="${i % 4 ? 0.02 : 0.034} .003 .0018" pos="${LIFT} .046 ${LOW + i * STEP}" material="graphite"/>`).join('')}
-      <body name="robot" pos="${LIFT} 0 ${LOW}">
-        <joint name="lift" type="slide" axis="0 0 1" range="0 ${16 * STEP}" limited="true" damping="2"/>
-        <geom class="ghost" type="box" size=".05 .035 .04" pos="0 0 -.04" mass=".3" material="sky"/>
-        <geom class="ghost" type="box" size=".075 .008 .008" pos=".115 0 -.008" mass=".05" material="steel"/>
-        <geom class="ghost" type="cylinder" size=".045 .004" pos=".2 0 -.004" mass=".05" material="mint"/>
+      <geom class="ghost" type="box" size=".05 .05 ${LOW / 2 - 0.004}" pos="${LADDER} .03 ${LOW / 2 - 0.004}" material="graphite"/>
+      ${Array.from({ length: STEPS }, (_, i) => `<geom name="step${i}" class="ghost" type="box" size=".045 .02 ${STEP / 2 - 0.0025}" pos="${LADDER} .03 ${LOW + (i + 0.5) * STEP}" material="steel"/>`).join('')}
+      <body name="robot" pos="${LADDER + 0.12} 0 ${LOW}">
+        <joint name="lift" type="slide" axis="0 0 1" range="0 ${STEPS * STEP}" limited="true" damping="2"/>
+        <geom class="ghost" type="box" size=".045 .035 .04" pos="0 0 0" mass=".3" material="sky"/>
+        <geom class="ghost" type="box" size=".095 .004 .0035" pos="-.12 -.006 0" mass=".05" material="player"/>
       </body>
-      <body name="fruit" mocap="true" pos="${LIFT + 0.2} 0 .3">
+      <body name="fruit" mocap="true" pos="0 -6 0">
         <geom class="ghost" type="sphere" size=".026" pos="0 0 .026" material="rose"/>
         <geom class="ghost" type="capsule" size=".003" fromto="0 0 .05 .008 0 .066" material="wood"/>
       </body>
@@ -73,124 +74,154 @@ export default defineChallenge({
     <equality>
       <joint joint1="left" joint2="beam" polycoef="0 -1 0 0 0" solref=".004 1"/>
       <joint joint1="right" joint2="beam" polycoef="0 -1 0 0 0" solref=".004 1"/>
+      <joint name="clamp" joint1="beam" polycoef="0 0 0 0 0" solref=".01 1"/>
     </equality>
     <actuator><position name="lift" joint="lift" kp="300" dampratio="1"/></actuator>`),
 
   start({ sim, controls, viz, hud, rng, tell, sfx }) {
-    const beam = sim.joint('beam'), left = sim.body('left'), right = sim.body('right'), lift = sim.actuator('lift');
-    const robot = sim.body('robot'), fruit = sim.body('fruit'), face = viz.face(robot, v(0, -0.037, -0.036), 0.036);
+    const beam = sim.joint('beam'), clamp = sim.equality('clamp'), left = sim.body('left'), right = sim.body('right'), lift = sim.actuator('lift');
+    const robot = sim.body('robot'), fruit = sim.body('fruit'), face = viz.face(robot, v(0, -0.037, 0), 0.036);
     const weights = WEIGHTS.map((w) => {
       const body = sim.body(`w${w.value}`);
-      return { ...w, body, home: body.pos.clone(), label: viz.label(String(w.value), 'signal') };
+      return { ...w, body, home: body.pos.clone(), on: 0, label: viz.label(String(w.value), 'signal') }; // `on`: 0 on the shelf, 1 on the pan
     });
-    const volts = viz.arrow('electric', { scale: 0.0115, width: 0.012 }), voltLabel = viz.label('', 'electric');
-    const sum = viz.label('', 'signal'), numberLabel = viz.label('', 'signal');
-    const number = hud.gauge({ label: 'Number so far', min: 0, max: 15, digits: 0, color: 'signal' });
-    const push = v(0, 0, 0), at = new Vector3(), from = new Vector3(), to = new Vector3(), place = v(LIFT + 0.2, 0, 0.3), sumAt = v(BALANCE, 0, TOP + 0.12);
-    // A mix of numbers: each round needs both answers.
-    const values = [rng.pick([10, 9]), rng.pick([5, 6]), rng.pick([11, 13])];
-    let good = 0, round = 0, turn = 0, phase: 'bring' | 'look' | 'return' | 'lift' = 'bring', clock = 0, read = 0, level = values[0] + 0.5, shown = 0, goal = 0;
+    const volts = viz.arrow('electric', { scale: 0.09, width: 0.012 }), voltLabel = viz.label('? V', 'electric');
+    const sum = viz.label('', 'signal'), above = viz.label('', 'signal'), below = viz.label('', 'signal');
+    const asked = hud.gauge({ label: 'Comparisons used', min: 0, max: ASK, digits: 0, color: 'signal' });
+    const push = v(0, 0, 0), down = v(0, 0, -1), at = new Vector3(), pan = new Vector3(), place = v(0, -6, 0), hidden = v(0, -6, 0), sumAt = v(BALANCE, 0, TOP + 0.1);
+    const left16 = [STEPS, 0, 0, 0, 0]; // `left16`: how many steps were still possible after each answer
+    let value = 0, bigger = 0, sure = 0, // steps that can stay at worst, and how many the next comparisons can sort out
+      good = 0, from = 0, to = STEPS, used = 0, phase: 'choose' | 'settle' | 'look' | 'done' = 'choose', clock = 0, cut = 1, heavier = false;
     const next = (p: typeof phase) => { phase = p; clock = 0; };
-    const carry = () => {
-      const k = Math.min(1, clock / FLY), s = k * k * (3 - 2 * k);
-      at.lerpVectors(from, to, s);
-      at.z += 0.14 * Math.sin(Math.PI * s);
-      weights[turn].body.place(at);
-      return k === 1;
+    const fresh = () => {
+      value = (value + 3 + rng.int(STEPS - 5)) % STEPS; // never close to the last one
+      from = used = 0;
+      to = STEPS;
+      left16.fill(0);
+      left16[0] = STEPS;
+      place.copy(hidden);
+      fruit.place(place);
+      next('choose');
     };
+    fresh();
     return {
       good: () => good,
-      /** 1 while the weights are the heavier side, and undefined while the beam still moves. */
-      heavier: () => (phase === 'look' && clock > LOOK ? beam.pos > 0 : undefined),
+      ready: () => phase === 'choose' && clock > 0.2,
+      /** The steps that are still possible: from `low`, and below `high`. */
+      low: () => from,
+      high: () => to,
       step(dt) {
         clock += dt;
-        shown += Math.max(-20 * dt, Math.min(20 * dt, level - shown));
-        push.z = -shown * UNIT * 9.81;
+        push.z = -(value + 0.5) * UNIT * 9.81;
         left.push(push);
-        place.z = LOW + shown * STEP;
-        fruit.place(place);
-        lift.ctrl += Math.max(-0.5 * dt, Math.min(0.5 * dt, goal - lift.ctrl));
-        const ready = phase === 'look' && clock > LOOK;
-        controls.keep.enabled = controls.back.enabled = ready;
+        const choosing = phase === 'choose' && good < NEEDED;
+        controls.weights.enabled = choosing;
+        controls.compare.enabled = choosing && clock > 0.2;
+        if (choosing) cut = controls.weights.value;
+        let settled = true;
+        for (const w of weights) {
+          const target = (cut & w.value) > 0 ? 1 : 0;
+          if (w.on === target) continue;
+          if (w.on === 0) sfx('tap', 0.3);
+          w.on = Math.min(1, Math.max(0, w.on + Math.sign(target - w.on) * dt / FLY));
+          const s = w.on * w.on * (3 - 2 * w.on);
+          pan.copy(right.pos);
+          pan.x += w.x;
+          pan.z += -HANG + 0.009 + w.half;
+          at.lerpVectors(w.home, pan, s);
+          at.z += 0.14 * Math.sin(Math.PI * s);
+          w.body.place(at);
+          settled &&= w.on === target;
+        }
+        lift.ctrl += Math.max(-1.2 * dt, Math.min(1.2 * dt, cut * STEP - lift.ctrl));
+        clamp.active = phase !== 'look';
         if (good === NEEDED) return;
-        if (phase === 'bring') {
-          const w = weights[turn];
-          if (clock <= dt) from.copy(w.body.pos);
-          to.copy(right.pos);
-          to.x += w.x;
-          to.z += -HANG + 0.009 + w.half;
-          if (carry()) { read += w.value; sfx('tap'); next('look'); }
-        } else if (ready && (controls.keep.value || controls.back.value)) {
-          if (controls.back.value) {
-            read -= weights[turn].value;
-            from.copy(weights[turn].body.pos);
-            to.copy(weights[turn].home);
-            sfx('whoosh', 0.4);
-            next('return');
-          } else {
-            sfx('tap');
-            next(++turn === 4 ? 'lift' : 'bring');
+        if (choosing && clock > 0.2 && controls.compare.value) {
+          bigger = Math.max(to - Math.max(from, cut), Math.min(to, cut) - from);
+          sure = 2 ** (ASK - used - 1);
+          next('settle');
+        }
+        else if (phase === 'settle' && settled && clock > 0.15) next('look');
+        else if (phase === 'look' && clock > LOOK) {
+          heavier = beam.pos > 0;
+          if (heavier) to = Math.max(from + 1, Math.min(to, cut));
+          else from = Math.min(to - 1, Math.max(from, cut));
+          left16[++used] = to - from;
+          sfx('pop', 0.6);
+          // An ADC must find every voltage. Luck with this one does not count.
+          const found = to - from === 1 && bigger <= sure;
+          if (!found && bigger <= sure) next('choose');
+          else {
+            next('done');
+            if (found) {
+              good++;
+              place.set(LADDER, 0, LOW + (value + 0.5) * STEP - 0.026);
+              fruit.place(place);
+              sfx('ding');
+              viz.pop(`Only ${value} is left!`, sumAt, 'goal');
+              face.mood = 'happy';
+            } else {
+              sfx('thud');
+              viz.pop('Not found', sumAt, 'danger');
+              tell(sure > 1 ? `Up to ${bigger} steps could stay, and ${ASK - used} more ${ASK - used === 1 ? 'comparison sorts' : 'comparisons sort'} out only ${sure}. An ADC must find any voltage.` : `Up to ${bigger} steps could stay after the last comparison. An ADC must find any voltage.`);
+              face.mood = 'dizzy';
+            }
           }
-        } else if (phase === 'return' && carry()) next(++turn === 4 ? 'lift' : 'bring');
-        else if (phase === 'lift') {
-          goal = read * STEP;
-          if (clock < 1.8) return;
-          const off = read - Math.floor(level);
-          if (off === 0) {
-            good++;
-            sfx('ding');
-            viz.pop(`${read} is right!`, place, 'goal');
-            face.mood = 'happy';
-          } else {
-            good = 0;
-            sfx('thud');
-            viz.pop(off > 0 ? 'Too high' : 'Too low', robot.pos, 'danger');
-            tell(off > 0 ? `You read ${read}: a weight stayed that was too much.` : `You read ${read}: a weight was taken back that still fitted.`);
-            face.mood = 'dizzy';
-          }
-          if (good === NEEDED) return;
-          for (const w of weights) w.body.place(w.home);
-          level = values[++round % 3] + 0.5;
-          turn = read = goal = 0;
-          next('bring');
+        } else if (phase === 'done' && clock > 1.8) {
+          face.mood = 'calm';
+          fresh();
         }
       },
       live(n) {
-        n.N = read;
+        n.N = cut;
         n.s = VOLTS;
-        n.V = read * VOLTS;
-        n.next = turn < 3 ? WEIGHTS[turn + 1].value : 0;
+        n.V = cut * VOLTS;
+        n.open = to - from;
+        n.asks = ASK - used;
+        [, n.a, n.b, n.c, n.d] = left16;
+        n.value = value;
       },
-      progress: () => (good + (good < NEEDED ? 0.9 * turn / 4 : 0)) / NEEDED,
+      progress: () => (good + (good < NEEDED ? 0.9 * used / ASK : 0)) / NEEDED,
       frame() {
         at.copy(left.pos);
-        at.z += -HANG + 0.006 + shown * 0.0115;
-        push.z = -shown;
-        volts.set(at, push);
-        voltLabel.number(shown * VOLTS, 'V', 2).at(at, 0.045);
-        number.set(read);
+        at.z += -HANG + 0.13;
+        const found = phase === 'done' && face.mood === 'happy';
+        volts.set(at, down);
+        if (found) voltLabel.number((value + 0.5) * VOLTS, 'V', 2);
+        else voltLabel.text = '? V';
+        voltLabel.at(at, 0.045);
+        asked.set(used);
         let text = '';
         for (const w of weights) {
           w.label.at(w.body.pos, w.half + 0.03);
-          w.label.visible = w.body.pos.z > 0.15; // on a phone, four more labels on the shelf land on the wrong weights
+          w.label.visible = w.on > 0.5; // on a phone, four more labels on the shelf land on the wrong weights
           if (w.label.visible) text += (text && ' + ') + w.value;
         }
-        const tilt = beam.pos;
-        sum.text = phase === 'look' && clock > LOOK ? (tilt > 0 ? 'Too heavy' : 'Not heavy enough') : text || 'Weighing';
+        const seen = phase === 'look' && clock > 0.5;
+        sum.text = seen ? (beam.pos > 0 ? `Less than ${cut}` : `${cut} or more`) : text;
         sum.at(sumAt);
-        numberLabel.number(Math.max(0, lift.ctrl / STEP)).at(robot.pos, 0.06);
+        for (let i = 0; i < STEPS; i++) viz.tint(`step${i}`, i < from || i >= to ? OUT : found ? 0x1fae63 : POSSIBLE, 0);
+        const over = Math.max(0, to - Math.max(from, cut)), under = Math.max(0, Math.min(to, cut) - from);
+        above.visible = below.visible = phase === 'choose';
+        above.text = `${over} above`;
+        below.text = `${under} below`;
+        at.set(LADDER + 0.21, 0, LOW + cut * STEP);
+        above.at(at, 0.085);
+        below.at(at, -0.085);
       },
     };
   },
 
   *solution(s) {
-    const captions = ['Biggest weight first. Too heavy? Take it back.', 'Each weight halves what is left to find.', 'Four answers find one of 16 steps.'];
+    const captions = ['The first question in the middle: 8. One answer rules out half.', 'Again the middle of what is left.', '16, 8, 4, 2, 1: four answers find one of 16 steps.'];
     while (s.run.good() < NEEDED) {
       s.say(captions[s.run.good()]);
-      yield s.until(() => s.run.heavier() !== undefined);
-      yield s.wait(0.15);
-      yield s.tap(s.run.heavier() ? 'back' : 'keep');
-      yield s.wait(0.1);
+      yield s.until(() => s.run.ready() || s.run.good() === NEEDED);
+      if (s.run.good() === NEEDED) return;
+      yield s.set('weights', (s.run.low() + s.run.high()) / 2, 0.4);
+      yield s.wait(0.2);
+      yield s.tap('compare');
+      yield s.until(() => !s.run.ready());
     }
   },
 });

@@ -129,17 +129,17 @@ export default defineLesson({
     },
     {
       say: 'Every {n:row} adds bumps, and the pile gets {s:wider}. But slowly: a bump to the left often undoes one to the right.',
-      alt: 'A board with three rows of pegs, then six, then twelve. The pile below has a width of 5.2, then 7.3, then 10.4 centimetres.',
+      alt: 'A board with three rows of pegs, then six, then twelve. The pile below has a width of 6.1, then 8.6, then 12.1 centimetres.',
       seconds: 9,
       still: 7.8,
       formula: 's = d * sqrt(n)',
       twice: 'Twice the {n:rows}: only 1.4 times the {s:width}. Four times the rows give twice the width.',
       numbers: (_, t) => {
         const n = t < 2.6 ? 3 : t < 5.4 ? 6 : 12;
-        return { d: 0.03, n, s: 0.03 * Math.sqrt(n) };
+        return { d: 0.035, n, s: 0.035 * Math.sqrt(n) }; // one bump as in the game
       },
       draw(p, t, { n, s }) {
-        const cell = 0.5, row = 0.33, base = -3.4, low = -0.55, since = t - (n === 3 ? 0 : n === 6 ? 2.6 : 5.4), grow = ease(since, 0.4, 1.3), wide = (s / 0.03) * cell;
+        const cell = 0.5, row = 0.33, base = -3.4, low = -0.55, since = t - (n === 3 ? 0 : n === 6 ? 2.6 : 5.4), grow = ease(since, 0.4, 1.3), wide = (s / 0.035) * cell;
         p.floor(base);
         for (let r = 0; r < 12; r++) {
           // Rows that are not used yet are only marks on the board.

@@ -145,7 +145,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A hand has 15 joints, but they bend together: two directions tell most of what it does. In the game, watch what is still lost.',
+      say: 'A hand has 15 joints, but they bend together: one new number tells most of it. The game needs two. Watch what is still lost.',
       alt: 'A robot hand closes and opens around a ball. Fifteen bars, one for every joint, rise and fall together. Below them a single green bar does the same.',
       seconds: 6,
       still: 3,

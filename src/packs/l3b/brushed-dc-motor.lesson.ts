@@ -168,5 +168,5 @@ export default defineLesson({
     formula: 'F = k * I',
     say: ({ reach, ring }) => (ring ? 'The ring flips the {I:current} for you.' : `The {F:push} sits ${num(100 * reach)} cm beside the shaft.`),
   },
-  won: ({ volts, I, F, flips }) => `${num(volts, 1)} V sent {I:${num(I, 2)} A} through each coil: {F:${num(F, 1)} N} on every wire, enough to hold the crate. Before that, you flipped the current ${num(flips)} times by hand.`,
+  won: ({ one, volts, I, F, flips }) => `One crate hung still at ${num(one, 1)} V, two at ${num(volts, 1)} V: {I:${num(I, 2)} A}, so {F:${num(F, 1)} N} on every wire. Before the ring, your ${num(flips)} flips did its work.`,
 });

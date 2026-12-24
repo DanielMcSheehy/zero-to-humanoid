@@ -3,9 +3,9 @@ import type { MainModule } from '../src/core/mujoco.ts';
 import type { Session } from '../src/core/session.ts';
 import { parse, symbolsIn, wrongIn } from '../src/lesson/formula.ts';
 import type { Lesson, Numbers, Step } from '../src/lesson/lesson.ts';
-import { numbersOf, reachable, secondsOf, words } from '../src/lesson/lesson.ts';
+import { numbersOf, reachable, secondsOf, shareOf, valueAt, words } from '../src/lesson/lesson.ts';
 import { Pen } from '../src/lesson/pen.ts';
-import type { Ink } from '../src/lesson/pen.ts';
+import type { Ink, Paint } from '../src/lesson/pen.ts';
 import { ScenePicture, framed } from '../src/lesson/scene.ts';
 import { QUANTITY, css } from '../src/viz/palette.ts';
 
@@ -24,10 +24,10 @@ const wide = (text: string) => [...text].reduce((sum, c) => sum + (/[iljI.,:;'!|
 class Probe {
   strokeStyle = '';
   fillStyle = '';
-  lineWidth = 1;
+  private wide = 1;
+  private seen = 1;
   lineCap = 'round';
   lineJoin = 'round';
-  globalAlpha = 1;
   font = '';
   textAlign = 'left';
   textBaseline = 'middle';
@@ -44,6 +44,15 @@ class Probe {
     this.pen = pen;
     this.width = width;
     this.height = height;
+  }
+  // A canvas ignores a width or an alpha of NaN and draws on with the last one.
+  get lineWidth(): number { return this.wide; }
+  set lineWidth(v: number) { this.wide = this.sane(v, 'a line width'); }
+  get globalAlpha(): number { return this.seen; }
+  set globalAlpha(v: number) { this.seen = this.sane(v, 'an alpha'); }
+  private sane(v: number, what: string): number {
+    if (!Number.isFinite(v)) this.problems.add(`draws with ${what} of ${v}`);
+    return v;
   }
   private point(...xy: number[]): void { this.path.push(...xy); }
   private inspect(what: string, points: number[]): void {
@@ -65,7 +74,10 @@ class Probe {
   arc(x: number, y: number, r: number): void { this.point(x - r, y - r, x + r, y + r); }
   arcTo(x1: number, y1: number, x2: number, y2: number): void { this.point(x1, y1, x2, y2); }
   fill(): void { this.inspect('filled', this.path); }
-  stroke(): void { this.inspect('drawn', this.path); }
+  stroke(): void {
+    if (this.path.length === 0) this.problems.add('draws a line without points: is an angle NaN?');
+    this.inspect('drawn', this.path);
+  }
   fillRect(x: number, y: number, w: number, h: number): void { this.inspect('filled', [x, y, x + w, y + h]); }
   save(): void {}
   clip(): void { this.clips++; }
@@ -83,10 +95,17 @@ class Probe {
   createRadialGradient(): { addColorStop(): void } { return { addColorStop() {} }; }
 }
 
-/** What the player may have dragged: nothing yet, and both ends of every way. */
-function drags(step: Step): Numbers[] {
-  const all: Numbers[] = [{}];
-  for (const [key, d] of Object.entries(step.drag ?? {})) for (const value of [d.min, (d.min + d.max) / 2, d.max]) all.push({ [key]: reachable(d, value) });
+/**
+ * What the player may have dragged: nothing yet, and ten steps along every way. With two knobs, also both at once.
+ * The start and the ends are looked at in every moment, the others in three.
+ */
+function drags(step: Step): { dragged: Numbers; few: boolean }[] {
+  const all: { dragged: Numbers; few: boolean }[] = [{ dragged: {}, few: false }], ways = Object.entries(step.drag ?? {});
+  for (const [key, d] of ways) for (let i = 0; i <= 10; i++) all.push({ dragged: { [key]: reachable(d, valueAt(d, i / 10)) }, few: i % 5 !== 0 });
+  if (ways.length === 2) {
+    const [[a, da], [b, db]] = ways, stops = [0, 0.2, 0.5, 0.8, 1];
+    for (const i of stops) for (const k of stops) all.push({ dragged: { [a]: reachable(da, valueAt(da, i)), [b]: reachable(db, valueAt(db, k)) }, few: true });
+  }
   return all;
 }
 
@@ -119,14 +138,16 @@ export function checkLesson(lesson: Lesson, mj: MainModule): string[] {
     for (const [key, d] of Object.entries(step.drag ?? {})) {
       text(`${where}: label of ${key}`, d.label, LIMITS.label);
       if (!(d.min < d.max && d.value >= d.min && d.value <= d.max)) wrong.push(`${where}: "${key}" needs min < max and a start value between them`);
+      if (d.log && !(d.min > 0)) wrong.push(`${where}: "${key}" has \`log\`, so its min must be above 0`);
+      else if (d.log && Math.abs(shareOf(d, reachable(d, d.value)) - shareOf(d, d.value)) > 1e-9) wrong.push(`${where}: "${key}" has \`log\`, so its start value needs two significant digits`);
       if (step.draw && !d.at) wrong.push(`${where}: "${key}" has no \`at\`, so there is no yellow knob in the picture`);
       if (step.scene && !d.on) wrong.push(`${where}: "${key}" has no \`on\`, so there is no yellow knob in the picture. Fix: name a site of the MJCF that moves with it`);
     }
 
-    const used = new Set<string>(), found = new Set<string>(), pictures = new Set<string>(), touched = new Set<string>();
+    const used = new Set<Paint>(), found = new Set<string>(), pictures = new Set<string>(), touched = new Set<string>();
     const scene = step.scene && new ScenePicture(mj, step.scene);
     try {
-      for (const dragged of drags(step)) for (let k = 0; k < TIMES; k++) {
+      for (const { dragged, few } of drags(step)) for (let k = 0; k < TIMES; k += few ? 5 : 1) {
         const t = (k / (TIMES - 0.01)) * seconds, n = numbersOf(step, t, dragged), when = `${where} at ${t.toFixed(1)} s${Object.entries(dragged).map(([key, value]) => ` with ${key} = ${+value.toFixed(3)}`).join('')}`;
         for (const [key, value] of Object.entries(n)) if (!Number.isFinite(value)) found.add(`${when}: the number "${key}" is ${value}`);
         const sum = node && wrongIn(node, n);
@@ -135,6 +156,7 @@ export function checkLesson(lesson: Lesson, mj: MainModule): string[] {
           if (scene) {
             scene.show(t, n);
             for (const label of scene.viz.labels) if (label.visible && label.text) {
+              if (/NaN|undefined|Infinity/.test(label.text)) found.add(`${when}: writes "${label.text}"`);
               const [x, y] = framed(step.scene!.camera, width / height, label.pos);
               if (!(Math.abs(x) < 1 && Math.abs(y) < 1)) found.add(`${when}, ${size}: the label "${label.text}" is outside the view. Fix: move the camera`);
             }
@@ -209,9 +231,11 @@ export class LiveCheck {
   }
   look(session: Session): void {
     if (this.problems.size > 2) return;
-    const n = session.numbers(), when = `at ${session.sim.time.toFixed(2)} s`;
-    for (const [key, value] of Object.entries(n)) if (!Number.isFinite(value)) this.problems.add(`${when}: live number "${key}" is ${value}`);
-    const sum = this.node && wrongIn(this.node, n);
+    const n = session.numbers(), { note = '', unknown = [] } = session.reading ?? {}, when = `at ${session.sim.time.toFixed(2)} s`;
+    if (note.length > 12) this.problems.add(`${when}: the note "${note}" has more than 12 characters`);
+    for (const key of unknown) if (!(key in this.lesson.symbols)) this.problems.add(`${when}: "${key}" is unknown, but it is no symbol`);
+    for (const [key, value] of Object.entries(n)) if (!Number.isFinite(value) && !unknown.includes(key)) this.problems.add(`${when}: live number "${key}" is ${value}`);
+    const sum = this.node && !unknown.some((key) => symbolsIn(this.node!).has(key)) && wrongIn(this.node, n);
     if (sum) this.problems.add(`${when}: the strip ${this.lesson.live.formula} does not add up: ${sum}. Fix: \`live(n)\` in the challenge must set every symbol, from the same moment`);
     this.text(`${when}: the strip`, this.lesson.live.say?.(n), LIMITS['live.say']);
   }
