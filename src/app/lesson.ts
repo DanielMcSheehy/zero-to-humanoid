@@ -2,9 +2,10 @@ import './lesson.css';
 import { Vector3 } from 'three';
 import { loadMujoco } from '../core/mujoco.ts';
 import { parse } from '../lesson/formula.ts';
-import type { Drag, Lesson, Numbers, Step } from '../lesson/lesson.ts';
+import type { Lesson, Numbers, Step } from '../lesson/lesson.ts';
 import { numbersOf, reachable, secondsOf, shareOf, shownAs, sliderOf, stillOf, valueAt } from '../lesson/lesson.ts';
 import { Pen } from '../lesson/pen.ts';
+import { drawStep } from '../lesson/picture.ts';
 import { ScenePicture } from '../lesson/scene.ts';
 import { css } from '../viz/palette.ts';
 import { h, reducedMotion } from './dom.ts';
@@ -269,20 +270,8 @@ class Viewer implements Mounted {
     ctx.clearRect(0, 0, w, height);
     pen.glide = this.playing || this.held ? pen.glide ?? [] : undefined;
     pen.begin(ctx, w, height, this.host.color);
-    step.draw(pen, this.t, n);
-    for (const [key, drag] of Object.entries(step.drag ?? {})) if (drag.at) this.knob(key, drag, n);
-    pen.end();
+    drawStep(pen, step, this.t, n, { held: this.held, ask: !this.touched && this.playing });
   }
-  /** Yellow is whatever the player can move. It asks to be touched until it has been. */
-  private knob(key: string, drag: Drag, n: Numbers): void {
-    const { pen } = this, [x, y] = drag.at!(n), r = Math.max(0.36, 15 / pen.unit);
-    if (!this.touched && this.playing) for (const k of [0, 0.5]) pen.spot(x, y, r * 2.2, (this.t * 0.7 + k) % 1);
-    pen.disc(x, y, r * (this.held === key ? 1.15 : 1), { fill: 'player' });
-    const share = shareOf(drag, n[key]), up = share <= 0.98 ? 1 : -1, [ax, ay] = drag.at!(numbersOf(this.step, this.t, { ...n, [key]: valueAt(drag, share + 0.02 * up) }));
-    const turn = Math.atan2((ay - y) * up, (ax - x) * up);
-    for (const way of [0, Math.PI]) pen.at(x, y, { turn: turn + way }, () => pen.line([[r * 0.3, r * 0.34], [r * 0.62, 0], [r * 0.3, -r * 0.34]], '#5a3c00', { width: 0.09 }));
-  }
-
   /** Labels and knobs over the 3D picture. */
   private overlay(): void {
     const { picture, stage, labels, knobs } = this.scene!;

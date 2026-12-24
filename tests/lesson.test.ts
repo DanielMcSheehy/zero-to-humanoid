@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compute, parse, wrongIn } from '../src/lesson/formula.ts';
 import type { Lesson } from '../src/lesson/lesson.ts';
 import { defineLesson, numbersOf, reachable, shareOf, shownAs, sliderOf, valueAt, words } from '../src/lesson/lesson.ts';
+import { checkFrames } from './lesson-frames.ts';
 import { checkLesson } from './lesson-proof.ts';
 import { Pen } from '../src/lesson/pen.ts';
 import type { Ink } from '../src/lesson/pen.ts';
@@ -145,4 +146,35 @@ describe('the proof of a lesson', async () => {
     ['an unknown colour', { say: 'A sentence with an {q:unknown} colour.' }, /no symbol/],
     ['more labels than fit', { draw: (p, t) => { for (let i = 0; i < 40; i++) p.label(`label number ${i}`, t / 5, 0); } }, /overlap/],
   ])('refuses %s', (_, change, message) => expect(spoilt(change)).toMatch(message));
+});
+
+describe('every moment of a lesson', async () => {
+  const mj = await loadMujoco();
+  const drag = { r: { label: 'Distance', min: 0, max: 1, step: 0.01, value: 0.2, at: ({ r }) => [r, 0] } } satisfies Lesson['steps'][number]['drag'];
+  const two = { ...drag, q: { ...drag.r, label: 'Force' } };
+  const check = (step: Partial<Lesson['steps'][number]>) => checkFrames({ symbols, steps: [{ say: '', alt: '', seconds: 2, ...step }], live: {}, won: () => '' }, mj).join('\n');
+  const posed = (z: (t: number, r: number) => number): Lesson['steps'][number]['scene'] => ({
+    camera: { from: [0, -1, 1], look: [0, 0, 0] },
+    mjcf: '<mujoco><worldbody><body name="part"><joint name="up" type="slide"/><geom size=".1"/><site name="top"/></body></worldbody></mujoco>',
+    start: ({ sim, viz }) => {
+      const part = sim.body('part'), line = viz.line('force');
+      return (t, { r = 0 }) => line.set(part.pos, { x: 0, y: 0, z: z(t, r) });
+    },
+  });
+
+  it('accepts what can be drawn', () => {
+    expect(check({ drag: two, draw: (p, t, { r }) => { p.mat(); p.bar([0, 0], [r, t], 0.2); p.label('ok', r, t); } })).toBe('');
+    expect(check({ scene: posed((t) => 1 + t) })).toBe('');
+  });
+  it.each<[string, Partial<Lesson['steps'][number]>, RegExp]>([
+    ['a bar that starts with a negative length', { draw: (p, t) => { const w = t - 1; if (w > 0.05) p.box(0, 0, w - 0.06, 1); } }, /^step 1 at 1\.05\d s, desk: draws a box .* negative/],
+    ['a throw in one moment', { draw: (_, t) => { if (t > 1 && t < 1.01) throw new Error('lost'); } }, /^step 1 at 1\.008 s, phone: lost \(pictures: 1\)$/],
+    ['a part that is lost at one stop of the knob', { drag, draw: (p, _, { r }) => p.disc(0, 0, 1 / (Math.round(100 * r) - 37)) }, /r = 0\.37, (desk|phone): p\.disc gets Infinity/],
+    ['a knob without a place at its end', { drag: { r: { ...drag.r, at: ({ r }) => [Math.sqrt(0.995 - r), 0] } }, draw: (p) => p.mat() }, /r = 1, (desk|phone): p\.\w+ gets NaN/],
+    ['two knobs in one corner', { drag: two, draw: (p, _, { r, q }) => p.disc(0, 0, 1.99 - r - q) }, /r = 1, q = 1, desk: draws a disc of negative size/],
+    ['an arc without end', { draw: (p, t) => p.arc(0, 0, 1, 0, 1 / t) }, /at 0\.000 s, desk: p\.arc gets Infinity/],
+    ['a colour of NaN', { draw: (p, t) => p.disc(0, 0, 1, { fill: `#${(t < 1 ? 0xffffff : NaN).toString(16)}` }) }, /at 1\.000 s, desk: draws with the colour "#NaN"/],
+    ['a number that nobody can read', { numbers: (_, t) => ({ F: 1 / t }), draw: (p) => p.mat() }, /at 0\.000 s, desk: the number "F" is Infinity/],
+    ['a 3D part without a place', { scene: posed((t) => 1 + Math.sqrt(1.99 - t)) }, /^step 1 at 1\.992 s, desk: a part of the machine is at NaN/],
+  ])('refuses %s', (_, change, message) => expect(check(change)).toMatch(message));
 });
