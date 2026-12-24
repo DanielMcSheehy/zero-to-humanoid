@@ -28,12 +28,12 @@ const click = (t: number, every: number) => {
 };
 
 /** A run of the motor: how far the coils and the magnet are after each hundredth of a second. */
-function run(steps: number, inertia: number, speed: (sent: number) => number): { count: number; real: number }[] {
+function run(steps: number, inertia: number, speed: number): { count: number; real: number }[] {
   const all: { count: number; real: number }[] = [];
   let sent = 0, angle = 0, spin = 0;
   for (let i = 0; i < 6000; i++) {
     if (i % 10 === 0) all.push({ count: Math.floor(sent), real: angle / EIGHTH });
-    const rate = sent < steps ? speed(sent) : 0;
+    const rate = sent < steps ? speed : 0;
     sent = Math.min(steps, sent + rate * 0.001);
     // The pull of the lit coil, as in the game. Fast steps leave the current less time to rise.
     spin += (((0.4 / (1 + (rate / 60) ** 2)) * Math.sin(Math.floor(sent) * EIGHTH - angle) - 0.0125 * spin) / inertia) * 0.001;
@@ -42,10 +42,9 @@ function run(steps: number, inertia: number, speed: (sent: number) => number): {
   return all;
 }
 const FAR = 24, SLOW = 5; // steps to the cup, and how much slower the picture runs
-const LIGHT = 0.0012, HEAVY = 0.0022; // kg·m², the trolley alone, and with a block
-const RUSHED = run(FAR, LIGHT, () => 28), SUDDEN = run(FAR, HEAVY, () => 26);
-const GENTLE = run(FAR, HEAVY, (n) => Math.min(26, Math.sqrt(64 + 84 * Math.min(n, FAR - n))));
-const during = (all: typeof SUDDEN, t: number) => all[Math.round(clamp((t / SLOW) * 100, 0, all.length - 1))];
+const LIGHT = 0.0012, HEAVY = 0.0061; // kg·m², the trolley alone, and with the block of the game
+const RUSHED = run(FAR, LIGHT, 28), FAST = run(FAR, HEAVY, 22), STEADY = run(FAR, HEAVY, 12);
+const during = (all: typeof RUSHED, t: number, slow = SLOW) => all[Math.round(clamp((t / slow) * 100, 0, all.length - 1))];
 
 function belt(p: Pen, x0: number, x1: number, y: number): void {
   for (const dy of [-0.3, 0.3]) p.line([[x0, y + dy], [x1, y + dy]], 'graphite', { width: 0.1 });
@@ -116,20 +115,20 @@ export default defineLesson({
       },
     },
     {
-      say: 'A heavy load gets going slowly. So speed up {goal:gently}, and slow down before the end. Then every step counts.',
-      alt: 'Two trolleys with heavy blocks. The upper one starts at full speed and stays short of its mark. The lower one speeds up gently and stops at the mark.',
+      say: 'A heavy load is slow to follow. Give it {goal:fewer steps a second}, and the magnet makes every one of them.',
+      alt: 'Two trolleys with heavy blocks. The upper one gets 22 steps a second and stays short of its mark. The lower one gets 12 and stops at the mark.',
       seconds: 9,
       still: 8.6,
       draw(p, t) {
         const at = (n: number) => -3.3 + 0.3 * n;
         p.mat();
-        for (const [all, y, color, name] of [[SUDDEN, 2.7, 'danger', 'full speed at once'], [GENTLE, -2.1, 'goal', 'gentle start']] as const) {
-          const { count, real } = during(all, t), end = t > 7.2, right = Math.abs(all[all.length - 1].real - FAR) < 0.6;
+        for (const [all, y, color, name] of [[FAST, 2.7, 'danger', '22 steps a second'], [STEADY, -2.1, 'goal', '12 steps a second']] as const) {
+          const { count, real } = during(all, t, 3.5), end = t > 7.6, right = Math.abs(all[all.length - 1].real - FAR) < 0.6;
           p.line([[at(FAR), y - 1.5], [at(FAR), y + 1.6]], 'white', { width: 0.1, dash: true });
           belt(p, -4.7, 5.3, y - 0.2);
           stepper(p, -4.6, y - 0.2, 1.15, count, real);
           trolley(p, at(real), y - 0.2, end ? (right ? 'happy' : 'dizzy') : 'calm', true);
-          if (end) (right ? tick : cross)(p, at(FAR) + 0.2, y + 1.55, t - 7.2, 0.5);
+          if (end) (right ? tick : cross)(p, at(FAR) + 0.2, y + 1.55, t - 7.6, 0.5);
           p.label(name, -2.6, y - 1.5, color, 'down');
         }
       },
@@ -166,5 +165,5 @@ export default defineLesson({
     formula: 'x = N * s',
     say: ({ lost }) => (lost > 0 ? `{danger:${num(lost)} steps missed.} The count does not know.` : 'No sensor: the motor trusts its {N:count}.'),
   },
-  won: ({ first, heavy, ramp }) => `${num(first)} steps a second carried the light trolley. With the block you ran up to ${num(heavy)}${ramp ? ' and sped up gently' : ''}, so the magnet kept up and the {N:count} stayed true.`,
+  won: ({ first, heavy }) => `Light, the trolley took ${num(first)} steps a second. With the block you slowed down to ${num(heavy)}, so the magnet kept up, and the {N:count} was true without any sensor.`,
 });

@@ -4,12 +4,12 @@ import { battery, Flow, wire } from './l4-drive-circuit.ts';
 const CELL = 12, OHMS = 0.5, OPEN_OHMS = 0.01; // volts, motor winding, MOSFET fully open
 const THRESHOLD = 1.4, GAIN = 8; // gate volts where it starts to open, amps per volt squared
 const KT = 0.15, DRAG = 0.81 / 3600, LIFT = 18.8 / 3600; // N m per amp, N m and N per (rad/s)^2
-const HOT = 150, AIR = 25; // degrees C
+const HOT = 150, AIR = 25, WARMS = 8, SWAP = 2.5; // degrees C, degrees per joule, seconds to fit a new MOSFET
 const X = 0.42, BACK = 0.06; // x of the pole, y of the circuit
 const HOME = 0.1, TOP = 0.67, REACH = 0.655; // height of the robot at rest, how far it can rise, and where it takes the egg
-const TRAY = 0.2, HOOK = 0.842, SOFT = 0.3; // x of the tray next to the robot, height of the hook, m/s that an egg survives
-const EGGS = [{ r: 0.028, tall: 0.036, kg: 0.1 }, { r: 0.036, tall: 0.046, kg: 0.45 }] as const;
-const NEXT = [X + 0.32, 0.2] as const, NEST = [X + 0.14, X + 0.26] as const, NEST_Y = -0.2; // where the second egg waits, and where they end
+const TRAY = 0.2, HOOK = 0.842, SOFT = 0.27; // x of the tray next to the robot, height of the hook, m/s that an egg survives
+const EGGS = [{ r: 0.028, tall: 0.036, kg: 0.08 }, { r: 0.036, tall: 0.046, kg: 0.66 }, { r: 0.031, tall: 0.04, kg: 0.25 }] as const;
+const waits = (i: number) => [X + 0.18 + 0.1 * i, 0.2] as const, nest = (i: number) => [X + 0.04 + 0.11 * i, -0.2] as const; // where the eggs wait, and where they end
 // An N-channel MOSFET sits behind the motor, on the minus side: there 3.3 V is enough to open it.
 const POWER = [[-0.55, 0.24], [-0.55, 0.1], [0.2, 0.1], [0.2, 0.42], [-0.55, 0.42], [-0.55, 0.24]] as const;
 const CHIP = 0.64;
@@ -17,7 +17,7 @@ const GATE = [[-0.45, CHIP], [-0.17, CHIP], [-0.17, 0.52]] as const;
 
 export default defineChallenge({
   hook: 'A chip pin gives 3.3 V and almost no current. The fan wants 5 A.',
-  goal: 'Fly up for each egg and land it softly. Do not cook the MOSFET.',
+  goal: 'Fly up for 3 eggs and land each one softly. Do not cook the MOSFET.',
   why: 'Robots switch motors with MOSFETs thousands of times a second: fully on or fully off stays cool, halfway burns.',
   hints: ['A half-open MOSFET carries current and voltage at once. That makes heat.', 'Set the pin to 3.3 V: fully open, it stays cool even at 5 A.', 'On the way down, tap quickly to sink slowly. The big egg needs longer taps.'],
   simplified: 'Circuit, heat and air push are a small model. The little door is a picture: a real gate opens with an electric field.',
@@ -45,8 +45,8 @@ export default defineChallenge({
       <geom type="capsule" size=".007" fromto="${X} .07 .95 ${X + TRAY} 0 .95" material="steel"/>
       <geom type="capsule" size=".005" fromto="${X + TRAY} 0 .95 ${X + TRAY} 0 ${HOOK + 0.012}" material="steel"/>
       <geom type="cylinder" size=".016 .006" pos="${X + TRAY} 0 ${HOOK + 0.006}" material="rubber"/>
-      <geom type="box" size=".12 .055 .006" pos="${(NEST[0] + NEST[1]) / 2} ${NEST_Y} .006" material="wood"/>
-      ${EGGS.map(({ r, tall, kg }, i) => `<body name="egg${i}" pos="${i ? `${NEXT[0]} ${NEXT[1]} ${tall}` : `${X + TRAY} 0 ${HOOK - tall}`}"><freejoint/>
+      <geom type="box" size=".17 .055 .006" pos="${X + 0.15} -.2 .006" material="wood"/>
+      ${EGGS.map(({ r, tall, kg }, i) => `<body name="egg${i}" pos="${i ? `${waits(i).join(' ')} ${tall}` : `${X + TRAY} 0 ${HOOK - tall}`}"><freejoint/>
         <geom type="ellipsoid" size="${r} ${r} ${tall}" mass="${kg}" material="card"/></body>`).join('')}
       <body name="robot" pos="${X} 0 ${HOME}">
         <joint name="rise" type="slide" axis="0 0 1" range="0 ${TOP}" damping="20"/>
@@ -63,17 +63,16 @@ export default defineChallenge({
     </worldbody>
     <equality>${EGGS.map((_, i) => `<weld name="rest${i}" body1="world" body2="egg${i}"/><weld name="hold${i}" body1="robot" body2="egg${i}" active="false"/>`).join('')}</equality>
     <actuator><motor name="fan" joint="fan"/><position name="door" joint="door" kp="60" dampratio="1"/></actuator>`),
-  start({ sim, controls, viz, hud, tell, fail, sfx }) {
+  start({ sim, controls, viz, hud, tell, sfx }) {
     const robot = sim.body('robot'), rise = sim.joint('rise'), fan = sim.joint('fan'), motor = sim.actuator('fan'), door = sim.actuator('door');
     const face = viz.face(robot, v(0, -0.052, 0), 0.05), zone = viz.zone('box', v(0.05, 0.05, 0.06), v(X + TRAY, 0, 0));
     const eggs = EGGS.map(({ tall }, i) => ({ tall, body: sim.body(`egg${i}`), rest: sim.equality(`rest${i}`), hold: sim.equality(`hold${i}`) })), spot = v(0, 0, 0);
     const lift = viz.arrow('force', { scale: 0.012, unit: 'N' }), power = new Flow(viz, POWER, BACK - 0.012), up = v(0, 0, 0), from = v(0, 0, 0);
     const cables = [0.22, 0.3].map((z) => ({ line: viz.line('electric', { width: 0.004 }), plug: v(0.2, BACK, z) })), end = v(0, 0, 0);
-    const heatPlot = hud.plot({ label: 'MOSFET', unit: '°C', min: 0, max: 160, seconds: 10, lines: [{ label: 'Heat', color: 'danger' }], goal: [0, 100] });
-    const amps = hud.gauge({ label: 'Motor current', unit: 'A', min: 0, max: 25, digits: 1, color: 'electric' });
+    const heating = hud.gauge({ label: 'MOSFET', unit: '°C', min: 0, max: 160, color: 'danger', goal: [0, 100] });
     const sinking = hud.gauge({ label: 'Speed down', unit: 'm/s', min: 0, max: 0.7, digits: 2, color: 'velocity', goal: [0, SOFT] });
     const pin = viz.label('', 'signal'), pinAt = v(-0.55, BACK, CHIP), degrees = viz.label('', 'danger'), caseAt = v(-0.17, BACK, 0.42);
-    let turn = 0, carrying = false, cracked = 0, down = 0, current = 0, across: number = CELL, warmth: number = AIR, warned = false;
+    let turn = 0, carrying = false, cracked = 0, down = 0, current = 0, across: number = CELL, warmth: number = AIR, warned = false, swap = 0;
     const top = { I: 0, V: 0, warmest: AIR as number }; // the most current through the open MOSFET, for the line after a win
     /** Puts an egg somewhere and keeps it there. */
     const put = ({ body, rest, hold }: (typeof eggs)[number], x: number, y: number, z: number) => {
@@ -87,26 +86,35 @@ export default defineChallenge({
       carrying: () => carrying,
       turn: () => turn,
       step(dt) {
-        const gate = controls.gate.value ? controls.volts.value : 0, emf = KT * fan.vel;
+        swap = Math.max(0, swap - dt);
+        const gate = controls.gate.value && swap === 0 ? controls.volts.value : 0, emf = KT * fan.vel;
         // The motor takes what it wants, unless the MOSFET is not open enough to let it through.
         const wish = Math.max(0, (CELL - emf) / (OHMS + OPEN_OHMS)), most = GAIN * Math.max(0, gate - THRESHOLD) ** 2;
         current = Math.min(wish, most);
         across = wish <= most ? current * OPEN_OHMS : Math.max(0, CELL - emf - current * OHMS);
-        warmth += (across * current * 5 - (warmth - AIR) / 6) * dt;
+        warmth += (across * current * WARMS - (warmth - AIR) / 6) * dt;
         if (wish <= most && current > top.I) Object.assign(top, { I: current, V: across });
         top.warmest = Math.max(top.warmest, warmth);
         motor.ctrl = KT * current - DRAG * fan.vel * Math.abs(fan.vel);
         up.z = LIFT * fan.vel * fan.vel;
         robot.push(up);
         door.ctrl = 0.055 * Math.min(1, most / 20);
-        heatPlot.push(warmth);
         down = Math.max(0, -rise.vel);
         cracked = Math.max(0, cracked - dt);
         if (turn === eggs.length) return;
         if (warmth > 90 && !warned) { warned = true; tell('Half open: the MOSFET itself is turning power into heat!'); }
-        if (warmth < 60) warned = false;
-        if (warmth > HOT) return fail('The MOSFET burned out. Half open, it works like a heater.');
+        if (warmth < 60) warned = false, swap = 0;
         const egg = eggs[turn], { pos } = robot;
+        if (warmth > HOT) {
+          // A burnt MOSFET costs a few seconds, and the egg that was on the way.
+          swap = SWAP;
+          warmth = AIR;
+          viz.puff(caseAt, undefined, { count: 24, spread: 0.6 });
+          sfx('pop');
+          tell('Burnt! Half open, it works like a heater. Here is a new one.');
+          if (carrying) put(egg, X + TRAY, 0, HOOK - egg.tall);
+          carrying = false;
+        }
         if (!carrying) {
           if (rise.pos < REACH) return;
           carrying = true;
@@ -114,7 +122,7 @@ export default defineChallenge({
           egg.body.place(spot.set(X + TRAY, 0, pos.z - 0.01 + egg.tall));
           egg.hold.active = true;
           sfx('pop');
-          tell(turn === 0 ? 'Got it. Now down, but softly.' : 'This one is heavy: it wants to fall faster.');
+          tell(['Got it. Now down, but softly.', 'This one is heavy: it wants to fall faster.', 'Another weight, another rhythm.'][turn]);
         } else if (rise.pos < 0.006) {
           carrying = false;
           if (down > SOFT) {
@@ -128,13 +136,13 @@ export default defineChallenge({
           }
           viz.pop('Safe!', egg.body.pos, 'goal');
           sfx('ding');
-          put(egg, NEST[turn], NEST_Y, 0.012 + egg.tall);
+          put(egg, ...nest(turn), 0.012 + egg.tall);
           if (++turn < eggs.length) put(eggs[turn], X + TRAY, 0, HOOK - eggs[turn].tall);
         }
       },
       progress: () => (turn + (carrying ? 0.5 : 0)) / eggs.length,
       live(n) {
-        n.G = controls.gate.value ? controls.volts.value : 0;
+        n.G = controls.gate.value && swap === 0 ? controls.volts.value : 0;
         n.I = current;
         n.V = across;
         n.P = across * current;
@@ -153,13 +161,13 @@ export default defineChallenge({
         end.x = pos.x - 0.07; end.y = 0.02; end.z = pos.z - 0.02;
         for (const { line, plug } of cables) { line.set(plug, end); end.z += 0.04; }
         power.run(current * 0.09, sim.time);
-        amps.set(current);
+        heating.set(warmth);
         pin.text = controls.gate.value ? `Pin ${controls.volts.value.toFixed(1)} V, almost 0 A` : 'Pin 0 V';
         pin.at(pinAt, 0.12);
         degrees.number(warmth, '°C').at(caseAt, -0.15);
         viz.tint('tab', heat((warmth - AIR) / (HOT - AIR)), warmth > 80 ? 0.5 : 0);
         viz.tint('chip', controls.gate.value ? 0x1fae63 : 0x8d93a3, controls.gate.value ? 0.6 : 0);
-        face.mood = cracked > 0 ? 'dizzy' : warmth > 90 ? 'worried' : carrying || turn === eggs.length ? 'happy' : 'calm';
+        face.mood = cracked > 0 || swap > 0 ? 'dizzy' : warmth > 90 ? 'worried' : carrying || turn === eggs.length ? 'happy' : 'calm';
       },
     };
   },
@@ -169,7 +177,7 @@ export default defineChallenge({
     yield s.hold('gate', 0.8);
     yield s.set('volts', 3.3, 0.8);
     for (let i = 0; i < EGGS.length; i++) {
-      s.say(i === 0 ? 'Fully on is cool, even with 5 A.' : 'The big egg pulls harder: longer pulses.');
+      s.say(i === 0 ? 'Fully on is cool, even with 5 A.' : i === 1 ? 'The big egg pulls harder: longer pulses.' : 'A lighter one again: shorter pulses.');
       yield s.hold('gate', carrying);
       if (i === 0) s.say('Fully off is cool too. Quick pulses in between make it sink slowly.');
       yield s.until(() => height() < 0.3);
