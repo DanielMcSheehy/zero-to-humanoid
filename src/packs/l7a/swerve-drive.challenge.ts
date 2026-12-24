@@ -6,7 +6,7 @@ const R = 0.026, ARM = 0.062, SPEED = 0.3, DEG = Math.PI / 180;
 const STAR = v(0.05, 0.05, 0), START = v(-0.68, 0.12, R);
 const SPOTS = [[-0.42, -0.36], [0.2, -0.42], [0.66, -0.06], [0.38, 0.42]] as const;
 const VIEW = 20 * DEG; // half the angle that the camera sees
-const FILM = 40, LOST = 1.2; // seconds
+const FILM = 60, LOST = 1.8; // seconds: enough for one mouse that walks between stick and slider
 const MODULES = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, y], i) => ({ name: `m${i}`, x: x * ARM, y: y * ARM }));
 
 export default defineChallenge({
