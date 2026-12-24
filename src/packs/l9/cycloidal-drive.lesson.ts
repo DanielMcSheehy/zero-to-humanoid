@@ -94,7 +94,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Raise the {T:shock}. The single tooth breaks at {T:96 N·m}. In the disc half of the lobes push at once, so each one takes little.',
+      say: 'Raise the {T:shock}. The single tooth breaks at 96 N·m. On the disc a whole {T:half} of the pins holds against it, so each one takes little.',
       alt: 'Left plain gears, right the disc with its pins. The player raises the shock. The one tooth turns red and breaks, while six pins share the load and stay cool.',
       seconds: 4,
       still: 2,
@@ -103,10 +103,11 @@ export default defineLesson({
       formula: 'F ~ T / (z * r)',
       twice: 'Twice as many {z:teeth that share}: half the {F:push} on each of them.',
       draw(p, t, { T, F }) {
-        const one = T / RADIUS / BREAKS, cam = 40 * DEG, throb = 1 + 0.06 * Math.sin((t / 4) * 2 * TAU);
+        const one = T / RADIUS / BREAKS, cam = 40 * DEG + 0.8 * Math.sin((t / 4) * TAU), throb = 1 + 0.06 * Math.sin((t / 4) * 2 * TAU);
         p.mat();
         plainKnee(p, -3.3, 0.9, 2.2, one, 0.35 + 0.65 * ease(t, 0, 1.2));
         cycloid(p, 3.3, 0.9, 1.95, { cam, pin: (i) => (pinShare(i, cam) > 0.01 ? heat(pinShare(i, cam) * one) : 'steel'), mark: false });
+        p.arc(3.3, 0.9, 1.95 * 1.13, cam + 0.12, cam + Math.PI - 0.12, 'torque', { width: 0.14 });
         // The same scale for both: 2.3 units break a tooth. Every push points at the place around which the disc turns.
         const push = 2.3 * throb, [px, py] = polar(1.95 * OFF * PINS, cam, 3.3, 0.9);
         if (one < 1) p.arrow(-3.45 - push * one, 1.67, push * one, 0, 'force', { width: 0.26 });
@@ -123,7 +124,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So it sits in hips and knees of humanoids. A second disc cancels the shaking of the first. In the game, watch the {force:blow} on the teeth.',
+      say: 'Good for hips and knees of humanoids. A second disc cancels the shaking. In the game a pin is cracked: watch which {T:half} takes the {force:blow}.',
       alt: 'A robot hops on one leg. A window at its knee shows two discs on opposite sides of the cam. At each landing six pins glow a little, and nothing breaks.',
       seconds: 6,
       still: 1.9,
@@ -138,14 +139,15 @@ export default defineLesson({
         p.disc(...knee, 0.42, { fill: 'white' });
         p.disc(...knee, 0.3, { fill: 'brass', thick: 0 });
         cycloid(p, ...eye, 2.4, { cam, mark: false, twin: true, pin: (i) => (share(i) > 0.01 ? heat(1.4 * share(i)) : 'steel') });
+        p.arc(...eye, 2.4 * 1.13, cam + Math.PI + 0.12, cam + TAU - 0.12, 'torque', { width: 0.16 });
         p.arrow(ankle[0] - 1.1, -4, 0, 2.4 * blow, 'force', { width: 0.36 });
-        p.label(blow > 0.15 ? 'half of the pins share it' : 'two discs, opposite', eye[0], 3.3, blow > 0.15 ? 'goal' : 'signal', 'up');
+        p.label(blow > 0.15 ? 'one half takes it' : 'two discs, opposite', eye[0], 3.3, blow > 0.15 ? 'goal' : 'signal', 'up');
       },
     },
   ],
   live: {
     formula: 'F ~ T / (z * r)',
-    say: ({ z }) => (z > 1 ? 'Six of twelve pins share each blow.' : 'One tooth takes each blow alone.'),
+    say: ({ z }) => (z > 1 ? 'The {T:violet half} of the pins takes the blow.' : 'One tooth takes each blow alone.'),
   },
   won: ({ hardest }) => `Your hardest landing was {T:${num(hardest)} N·m}. ${hardest > 96 ? 'Six lobes shared it. A single plain tooth breaks at 96 N·m.' : 'A single plain tooth breaks at 96 N·m, six lobes together at 400.'}`,
 });

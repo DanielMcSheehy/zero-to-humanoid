@@ -131,7 +131,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Too few {n:gears}, and the leg is too weak to jump. Knees and hips of running humanoids take a small ratio. In the game, find yours.',
+      say: 'Too few {n:gears}, and the leg cannot jump. Running humanoids take a small ratio in hip and knee. In the game, each load wants its own.',
       alt: 'Two robots jump for a bell. The left one with 3 to 1 hardly leaves the floor. The right one with a small but larger ratio rings the bell and lands softly.',
       seconds: 6,
       still: 1.6,

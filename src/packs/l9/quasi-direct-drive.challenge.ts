@@ -21,8 +21,8 @@ export default defineChallenge({
   why: 'Running robots use big flat motors with small gears: strong enough to jump, light enough to give way at every step.',
   hints: [
     'With a high ratio the motor cannot spin fast enough to jump. And the knee cannot give way.',
-    'Each load needs just enough force to jump. More gears than that only make the landing hard.',
-    'About 7 with no backpack. Then more gears for more weight: about 14 for the heaviest.',
+    'Each load needs just enough force to jump. More gears only make the landing hard.',
+    'About 6 with no backpack. Then more gears for more weight: 13 for the heaviest.',
   ],
   simplified: 'The motor is drawn. The physics has its torque, its top speed, gear friction and a rotor that feels heavier with more gears.',
   camera: { from: [0.03, -1.85, 0.8], look: [0.03, 0, 0.5] },
@@ -94,7 +94,7 @@ export default defineChallenge({
     const hardest = hud.gauge({ label: 'Landing', unit: '% of glass', min: 0, max: 100, digits: 0, color: 'danger' });
     const zone = viz.zone('disc', v(0.09, 0, 0.012), v(0, 0, 0)), push = viz.arrow('force', { scale: 0.0002 }), gears = viz.label('', 'signal'), weight = viz.label('', 'signal');
     const place = v(0, 0, 0), up = v(0, 0, 0), spot = v(0, 0, 0);
-    let turn = 0, load = PACKS[0], phase: 'stand' | 'push' | 'air' | 'land' | 'broken' = 'stand', t = 0, force = 0, peak = 0, rang = false, released = true, best = 0, happy = 0, short = 0, spun = 0;
+    let turn = 0, load = PACKS[0], phase: 'stand' | 'push' | 'air' | 'land' | 'broken' = 'stand', t = 0, force = 0, peak = 0, rang = false, released = true, best = 0, happy = 0, short = 0, spun = 0, tried = 0;
 
     const go = (next: typeof phase) => {
       phase = next;
@@ -133,6 +133,7 @@ export default defineChallenge({
         if (on && jump.value && released) {
           released = false;
           best = peak = short = spun = 0;
+          tried = n;
           rang = false;
           sfx('whoosh', 0.3);
           go('push');
@@ -202,8 +203,9 @@ export default defineChallenge({
         n.n = ratio.value;
         n.m_1 = ROTOR / (LINK * Math.sin(CROUCH * DEG)) ** 2;
         n.m = n.m_1 * n.n ** 2;
-        n.short = short;
-        n.landing = (100 * peak) / load.glass;
+        // What the last jump showed counts for its own ratio only.
+        n.short = tried === n.n ? short : 0;
+        n.landing = tried === n.n ? (100 * peak) / load.glass : 0;
         n.kg = load.kg;
       },
       frame() {
