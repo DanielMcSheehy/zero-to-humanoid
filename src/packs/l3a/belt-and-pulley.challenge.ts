@@ -5,25 +5,28 @@ import { gear, paintOf } from './l3a-gears-parts.ts';
 const SMALL = 0.04, BIG = 0.12, IDLER = 0.025; // pulley radii
 const MOTOR = { x: -0.36, z: 0.3 }, WHEEL = { x: 0.3, z: 0.34 }, SLIDE = -0.06; // x of the tightener
 const LOOSE = 0.42, TIGHT = 0.31; // its height
-const RATIO = BIG / SMALL, FREE = 36; // rad/s, the motor at full speed
-const FAST = 8, BAND = 0.6; // rad/s, the wheel's goal
-const RPM = 30 / Math.PI;
+const RATIO = BIG / SMALL;
+const FAST = 8, BAND = 0.6; // rad/s, the speed that every fan needs
 const GRIP = 0.5, RUB = 0.008; // N of pull per N of tension, N·m of bearing drag per N of tension
-const HOT = 22; // J of rubbing that burn the belt
-/** The fan needs this torque per rad/s, first bare, then with big blades and weights. */
-const FANS = [{ drag: 0.1, inertia: 0.05 }, { drag: 0.24, inertia: 0.22 }] as const;
+const TENSE = [5, 60] as const; // N, the least and the most tension
+const STRENGTH = 1.1; // N·m, the motor
+/** Pull in N that the fan needs, by how wide its blades are open. They open and close every few seconds. */
+const OPEN = [[5, 7], [10, 11], [17, 18]] as const;
+const BLOW = 12, COOL = 3.5; // seconds in the green band to win, and of rest after overheating
+const SPIN_UP = 0.3; // seconds that a fan takes to follow
+/** Tension that bearings bear for ever. More heats them, the more the faster. */
+const EASY = 28;
 const BLOCKS = 96, WIDTH = 0.045, FRONT = -0.06;
 
 export default defineChallenge({
   hook: 'The motor is here, the fan is over there. Only a belt between them.',
-  goal: 'Keep the fan in the green speed band for 3 s, then again with heavy blades.',
+  goal: 'Pull or loosen the belt while it runs. Keep the fan in the green for 12 s.',
   why: 'Belts carry motion quietly to a far joint or a printer head, but only if they are tight enough and not too tight.',
-  hints: ['The motor races but the fan crawls? The belt slips. Drag the tightener down.', 'Too tight, and the bearings eat the torque of the motor.', 'Tension near 25 N, then near 38 N, with the motor at about 67 %.'],
+  hints: ['Smoke at the small wheel? The belt slips and gets hot. Pull the tightener down.', 'Nothing slips? Then loosen it a little: a tight belt squeezes the bearings hot.', 'Blades wide open need a tight belt. When they close, let the bearings cool.'],
   simplified: 'The belt is drawn. In the physics it is a friction clutch: it slips when the pull exceeds what the tension can grip.',
   camera: { from: [0.02, -1.45, 0.64], look: [0.02, 0, 0.33] },
   mat: { size: [1.15, 0.6] },
   controls: {
-    speed: { type: 'slider', label: 'Motor speed', min: 0, max: 100, value: 0, step: 1, unit: '%', keys: ['ArrowLeft', 'ArrowRight'] },
     tight: { type: 'handle', label: 'Tightener', at: [SLIDE, FRONT - 0.045, LOOSE], z: [TIGHT, LOOSE], geoms: ['idler', 'arm'], knob: false },
   },
   mjcf: bench(`
@@ -49,13 +52,13 @@ export default defineChallenge({
         </body>
       </body>
       <body name="fan" pos="${WHEEL.x} ${FRONT} ${WHEEL.z}">
-        <joint name="fan" axis="0 1 0" armature="${FANS[0].inertia}"/>
+        <joint name="fan" axis="0 1 0" armature=".05"/>
         <geom type="cylinder" size=".045 .012" pos="0 .1 0" euler="90 0 0" mass=".1" material="graphite"/>
         ${[0, 90, 180, 270].map((a) => `
         <body euler="0 ${a} 0">
-          <geom name="blade_${a}" type="box" size=".034 .003 .055" pos="0 .1 .1" euler="0 0 20" mass=".01" material="sky"/>
-          <geom name="heavy_${a}" type="box" size=".05 .004 .075" pos="0 .1 .125" euler="0 0 20" mass=".01" material="mint"/>
-          <geom name="weight_${a}" type="cylinder" size=".022 .012" pos="0 .1 .185" euler="90 0 0" mass=".01" material="iron"/>
+          <geom name="blade0_${a}" type="box" size=".026 .003 .055" pos="0 .1 .1" euler="0 0 20" mass=".01" material="sky"/>
+          <geom name="blade1_${a}" type="box" size=".04 .003 .068" pos="0 .1 .115" euler="0 0 35" mass=".01" material="sky"/>
+          <geom name="blade2_${a}" type="box" size=".054 .004 .08" pos="0 .1 .13" euler="0 0 50" mass=".01" material="mint"/>
         </body>`).join('')}
       </body>
       <body name="slider" mocap="true" pos="${SLIDE} ${FRONT} ${LOOSE}">
@@ -65,29 +68,29 @@ export default defineChallenge({
     </worldbody>
     <tendon><fixed name="belt"><joint joint="fan" coef="${RATIO}"/><joint joint="motor" coef="-1"/><joint joint="slip" coef="-1"/></fixed></tendon>
     <equality><tendon tendon1="belt" polycoef="0 0 0 0 0" solref=".004 1" solimp=".99 .999 .001"/></equality>
-    <actuator><velocity name="motor" joint="motor" kv="1" forcerange="-1 1"/></actuator>`),
-  start({ sim, controls, viz, hud, fail, tell, sfx, hold }) {
+    <actuator><velocity name="motor" joint="motor" kv="1" forcerange="${-STRENGTH} ${STRENGTH}"/></actuator>`),
+  start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const motor = sim.joint('motor'), turn = sim.joint('fan'), slip = sim.joint('slip'), drive = sim.actuator('motor');
-    const fan = sim.body('fan'), idler = sim.body('slider'), dof = sim.model.jnt_dofadr;
+    const idler = sim.body('slider'), dof = sim.model.jnt_dofadr;
     const pulley = viz.add(gear(16, SMALL, 0.05, 'steel', 3)), rim = viz.add(gear(48, BIG, 0.05, 'brass', 5));
     pulley.position.set(MOTOR.x, FRONT, MOTOR.z);
     rim.position.set(WHEEL.x, FRONT, WHEEL.z);
     const face = viz.face(sim.body('robot'), v(MOTOR.x, -0.013, 0.16), 0.06);
-    const pull = viz.arrow('force', { scale: 0.009, unit: 'N' }), status = viz.label('', 'danger'), pace = viz.label('', 'velocity');
-    const gauge = hud.gauge({ label: 'Tension', unit: 'N', min: 0, max: 80, digits: 0, color: 'force' });
-    const plot = hud.plot({ label: 'Fan speed', unit: 'rpm', min: 0, max: 120, seconds: 10, lines: [{ label: 'Motor ÷ 3', color: 'signal' }, { label: 'Fan', color: 'velocity' }], goal: [(FAST - BAND) * RPM, (FAST + BAND) * RPM] });
+    const pull = viz.arrow('force', { scale: 0.009, unit: 'N' }), status = viz.label('', 'danger'), wants = viz.label('', 'force'), hotShaft = viz.label('', 'danger');
+    const beltHeat = hud.gauge({ label: 'Belt heat', unit: '%', min: 0, max: 100, digits: 0, color: 'danger' }), shaftHeat = hud.gauge({ label: 'Bearing heat', unit: '%', min: 0, max: 100, digits: 0, color: 'danger' });
     const ring = viz.zone('disc', v(0.235, 0, 0.015), v(WHEEL.x, 0.09, WHEEL.z));
     ring.object.rotation.x = Math.PI / 2;
-    const steady = hold(3), air = v(MOTOR.x + 0.02, FRONT, MOTOR.z + SMALL + 0.01), at = v(0, 0, 0), where = new Vector3(), drag = new Vector3();
+    const air = v(MOTOR.x + 0.02, FRONT, MOTOR.z + SMALL + 0.01), at = v(0, 0, 0), where = new Vector3(), drag = new Vector3();
     const beltPaint = paintOf('shell'), chain = viz.add(new InstancedMesh(new BoxGeometry(1, WIDTH, 0.007), beltPaint, BLOCKS));
     chain.castShadow = true;
     chain.frustumCulled = false;
     const tone = new Color();
-    for (let i = 0; i < BLOCKS; i++) chain.setColorAt(i, tone.setHex(i % 12 < 2 ? 0xa8c8e8 : 0x23283a));
+    for (let i = 0; i < BLOCKS; i++) chain.setColorAt(i, tone.setHex(i % 12 < 3 ? 0xa8c8e8 : 0x23283a));
     // The belt runs clockwise: over the wheel, back below, around the motor, under the tightener.
     const cx = [MOTOR.x, SLIDE, WHEEL.x], cz = [MOTOR.z, LOOSE, WHEEL.z], r = [SMALL, -IDLER, BIG];
     const heading = [0, 0, 0], line = [0, 0, 0], arc = [0, 0, 0], m = new Matrix4();
-    let round = 0, meter = 0, tension = 0, slipping = 0, energy = 0, puffIn = 0, told = 0, travel = 0, held = 0;
+    let good = 0, open = 0, need: number = OPEN[0][0], wish = need, stay = 5, tension: number = TENSE[0], slipping = 0, hotBelt = 0, hotShafts = 0, cooling = 0, puffIn = 0, travel = 0, most = 0, out = 0, now = 0;
+    const done = () => good >= BLOW;
 
     function drawBelt(): void {
       cz[1] = idler.pos.z;
@@ -122,105 +125,106 @@ export default defineChallenge({
       chain.instanceMatrix.needsUpdate = true;
     }
     return {
-      round: () => round,
+      need: () => wish,
       step(dt) {
-        const { pos } = idler, { model } = sim, fanNow = FANS[Math.min(round, 1)];
+        now += dt;
+        const { pos } = idler, { model } = sim, speed = turn.vel;
+        // The blades open wide, and close again at least half.
+        if (!done() && (stay -= dt) <= 0) {
+          open = open === 2 ? rng.int(2) : 2;
+          wish = rng.range(OPEN[open][0], OPEN[open][1]);
+          stay = open === 2 ? rng.range(3.2, 3.8) : rng.range(4.5, 5.5);
+          sfx('tap', 0.5);
+        }
+        need += Math.max(-6 * dt, Math.min(6 * dt, wish - need));
         where.copy(pos);
-        where.z += Math.max(-0.15 * dt, Math.min(0.15 * dt, controls.tight.value.z - pos.z));
+        where.z += Math.max(-0.3 * dt, Math.min(0.3 * dt, controls.tight.value.z - pos.z));
         idler.place(where);
-        tension = 5 + (75 * (LOOSE - pos.z)) / (LOOSE - TIGHT);
+        tension = TENSE[0] + ((TENSE[1] - TENSE[0]) * (LOOSE - pos.z)) / (LOOSE - TIGHT);
+        const load = (need * BIG) / FAST, rub = 0.01 + RUB * tension; // N·m per rad/s of the fan, N·m in the bearings
+        model.dof_armature[dof[turn.id]] = SPIN_UP * load;
         model.dof_frictionloss[dof[slip.id]] = GRIP * tension * SMALL;
-        model.dof_frictionloss[dof[motor.id]] = 0.01 + RUB * tension;
-        const inertia = dof[turn.id], speed = turn.vel;
-        model.dof_armature[inertia] += Math.max(-0.2 * dt, Math.min(0.2 * dt, fanNow.inertia - model.dof_armature[inertia]));
-        fan.twist(drag.set(0, -fanNow.drag * speed, 0));
-        drive.ctrl = (controls.speed.value / 100) * FREE;
+        model.dof_frictionloss[dof[motor.id]] = rub;
+        turn.push(-load * speed);
+        // The motor asks for a little more speed, because it gives way under load.
+        drive.ctrl = cooling > 0 ? 0 : FAST * RATIO + Math.min(GRIP * tension, need) * SMALL + rub;
         const rubbing = Math.abs(slip.vel) * SMALL;
-        slipping = rubbing > 0.04 ? Math.min(1, slipping + 6 * dt) : Math.max(0, slipping - 6 * dt);
-        energy = Math.max(0, energy + (GRIP * tension * rubbing - 0.08 * energy - 0.3) * dt);
+        slipping = rubbing > 0.02 ? Math.min(1, slipping + 6 * dt) : Math.max(0, slipping - 6 * dt);
         travel += speed * BIG * dt;
-        plot.push((motor.vel / RATIO) * RPM, speed * RPM);
-        if (energy >= HOT && round < 2) fail('The belt burned through. Tighten it before you ask for more.');
-        if ((told -= dt) < 0 && round < 2) {
-          if (slipping === 1 && rubbing > 0.15) {
-            tell('The belt slips: the motor turns, the fan cannot follow.');
-            told = 9;
-          } else if (controls.speed.value > 60 && slipping === 0 && motor.vel < 0.95 * drive.ctrl && tension > 50 && speed < FAST - BAND && Math.abs(sim.data.qacc[inertia]) < 0.4) {
-            tell('Too tight: the squeezed bearings hold the motor back.');
-            told = 9;
-          }
+        if (done()) return;
+        // Slipping heats the belt, squeezing heats the bearings. Both cool by themselves.
+        const running = cooling <= 0 && now > 1.5;
+        hotBelt = Math.max(0, hotBelt + ((running && slipping > 0.5 ? 0.3 : 0) - 0.12 * hotBelt) * dt);
+        hotShafts += ((cooling > 0 ? 0 : 0.1 * (tension / EASY) ** 2) - 0.1 * hotShafts) * dt;
+        if (cooling > 0) cooling -= dt;
+        else if (hotBelt >= 1 || hotShafts >= 1) {
+          tell(hotBelt >= 1 ? 'The belt smokes from slipping. The motor stops until it is cool.' : 'The bearings are too hot from the tight belt. The motor stops until they are cool.');
+          sfx('thud', 0.5);
+          cooling = COOL;
+          hotBelt = Math.min(hotBelt, 0.6);
+          hotShafts = Math.min(hotShafts, 0.8);
         }
-        if (slipping === 1 && (puffIn -= dt) < 0) {
+        if (slipping === 1 && running && (puffIn -= dt) < 0) {
           puffIn = 0.12;
-          viz.puff(air, undefined, { size: 0.012 + 0.02 * Math.min(1, energy / HOT) });
+          viz.puff(air, undefined, { size: 0.012 + 0.02 * hotBelt });
         }
-        if (round === 2) return;
-        meter = steady(Math.abs(speed - FAST) < BAND && slipping < 1);
-        if (meter < 1) return;
-        held = tension;
-        round++;
-        meter = 0;
-        steady(false);
+const green = Math.abs(speed - FAST) < BAND && slipping === 0 && cooling <= 0;
+        out = green || now < 1.5 ? 0 : out + dt;
+        if (green) good += dt;
+        else if (out > 0.8) good = Math.max(0, good - 1.5 * dt); // a short slip costs nothing
+        most = Math.max(most, need);
+        if (!done()) return;
         at.x = WHEEL.x;
         at.z = 0.62;
-        viz.pop(round === 1 ? 'Good. Now the heavy one!' : 'Fresh air!', at, 'goal');
+        viz.pop('Fresh air!', at, 'goal');
         sfx('ding');
-        if (round === 2) return;
-        // Blades are changed with the belt off, so the first tension cannot also win the second round.
-        controls.tight.value.z = LOOSE;
-        tell('Heavy blades on. Tighten the belt again.');
-        told = 5;
       },
-      progress: () => (round + 0.99 * meter) / 2,
+      progress: () => Math.min(1, good / BLOW),
       live(m) {
         m.T = tension;
         m.mu = GRIP;
         m.F = GRIP * tension;
-        m.need = (FANS[Math.min(round, 1)].drag * FAST) / BIG;
-        m.held = held;
+        m.need = need;
+        m.most = most;
       },
       frame() {
         pulley.rotation.y = motor.pos;
         rim.rotation.y = turn.pos;
         drawBelt();
-        for (const a of [0, 90, 180, 270]) {
-          viz.scene.meshes[sim.geom(`blade_${a}`).id]!.visible = round === 0;
-          viz.scene.meshes[sim.geom(`heavy_${a}`).id]!.visible = viz.scene.meshes[sim.geom(`weight_${a}`).id]!.visible = round > 0;
-        }
-        beltPaint.emissive.setHex(heatColor(0.4 + energy / HOT));
-        beltPaint.emissiveIntensity = Math.min(1, energy / HOT);
-        // The pull that the belt carries to the fan, at the top of the wheel's lower side.
-        const carried = Math.min(GRIP * tension, Math.abs(FANS[Math.min(round, 1)].drag * turn.vel) / BIG);
+        for (const a of [0, 90, 180, 270]) for (let i = 0; i < 3; i++) viz.scene.meshes[sim.geom(`blade${i}_${a}`).id]!.visible = i === open;
+        beltPaint.emissive.setHex(heatColor(0.4 + hotBelt));
+        beltPaint.emissiveIntensity = Math.min(1, hotBelt);
+        // The pull that the belt carries to the fan, at the lower side of the wheel.
         at.x = WHEEL.x - 0.05;
         at.z = WHEEL.z - BIG - 0.03;
-        pull.set(at, drag.set(-carried, 0, 0));
+        pull.set(at, drag.set(-Math.min(GRIP * tension, (need * Math.abs(turn.vel)) / FAST), 0, 0));
         at.x = WHEEL.x;
         at.z = WHEEL.z + 0.27;
-        pace.number(turn.vel * RPM, 'rpm').at(at);
-        status.visible = slipping === 1;
-        status.text = 'Slipping!';
+        wants.number(need, 'N needed').at(at);
         at.x = MOTOR.x;
         at.z = MOTOR.z + 0.12;
         status.at(at);
-        gauge.set(tension);
-        ring.fill = meter;
-        ring.visible = round < 2 && meter > 0;
-        face.mood = round === 2 ? 'happy' : energy > 0.4 * HOT ? 'dizzy' : slipping === 1 ? 'worried' : 'calm';
+        status.visible = cooling > 0 || (slipping === 1 && now > 1.5);
+        status.text = cooling > 0 ? 'Cooling down' : 'Slipping!';
+        at.x = WHEEL.x;
+        at.z = 0.16;
+        hotShaft.at(at);
+        hotShaft.text = 'Bearings hot!';
+        hotShaft.visible = hotShafts > 0.75;
+        beltHeat.set(100 * hotBelt);
+        shaftHeat.set(100 * Math.min(1, hotShafts));
+        ring.fill = good / BLOW;
+        face.mood = done() ? 'happy' : cooling > 0 ? 'dizzy' : (slipping === 1 && now > 1.5) || hotShafts > 0.75 ? 'worried' : 'calm';
       },
     };
   },
   *solution(s) {
-    s.say('A loose belt slips: the motor races, the fan crawls.');
-    yield s.set('speed', 50, 0.8);
-    yield s.wait(1);
-    yield s.set('speed', 15, 0.3);
-    s.say('Tighten it, and the belt grips.');
-    const height = (tension: number) => LOOSE - ((tension - 5) / 75) * (LOOSE - TIGHT);
-    yield s.set('tight', [SLIDE, 0, height(25)], 1);
-    yield s.set('speed', 67, 2);
-    yield s.until(() => s.run.round() === 1);
-    s.say('Heavy blades need more tension. Not too much: bearings rub.');
-    yield s.set('tight', [SLIDE, 0, height(38)], 1);
-    yield s.until(() => s.run.round() === 2, 25);
+    s.say('The blades open: more pull. Tighten the belt before it slips.');
+    while (s.run.progress() < 1) {
+      const { run } = s, tension = (1.12 * run.need()) / GRIP;
+      if (run.progress() > 0.4) s.say('They close: loosen it, and the bearings cool.');
+      yield s.set('tight', [SLIDE, 0, LOOSE - ((LOOSE - TIGHT) * (tension - TENSE[0])) / (TENSE[1] - TENSE[0])], 0.3);
+      yield s.wait(0.1);
+    }
   },
 });

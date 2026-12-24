@@ -158,7 +158,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Engines open their valves with cams: no computer, never late. In the game, watch which side comes to the top next.',
+      say: 'Engines open their valves with cams: no computer, never late. In the game, watch the edge below the robot.',
       alt: 'Two cams push the two valves of an engine open, one after the other. Blue air flows in through one valve, red gas leaves through the other.',
       seconds: 8,
       still: 1,
@@ -181,9 +181,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'h = r - r_0', say: ({ spin }) => `This cam turns {velocity:${spin > 0 ? 'counter-clockwise' : 'clockwise'}}.` },
-  won: ({ r_0, first, second }) => {
-    const round = Math.round(100 * r_0);
-    return `The last {r_0:round part} was ${round} cm. The side that came first reached ${first} cm, the other one ${second} cm: ${first - round} and ${second - round} cm of {h:lift}, as the gates asked.`;
-  },
+  live: { formula: 'h = r - r_0', say: ({ held }) => (held ? 'You lead: the edge takes the shape of your way.' : 'The edge leads: it repeats what it was shown.') },
+  won: () => 'The {r:edge} kept every height you showed it, each at its own angle. When one gate moved, only that part of the edge had to change.',
 });

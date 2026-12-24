@@ -14,6 +14,7 @@ const RADIUS = 0.065, HEAD = 0.085; // the robot's radius, the height of the las
 const BEAMS = 240, TURNS = 2; // laser shots per turn, turns per second
 const DOTS = 3 * BEAMS; // the picture keeps the last three turns
 const RANGE = 3, SPEED = 0.4;
+const LIGHT = 299792458; // metres per second
 
 export default defineChallenge({
   hook: 'Lights out! The walls are there, but only the laser can find them.',
@@ -52,10 +53,15 @@ export default defineChallenge({
     </actuator>
     <sensor><rangefinder name="range" site="beam"/></sensor>`),
 
-  start({ sim, controls, viz, hud, ros, sfx, tell, fail, hold }) {
+  start({ sim, controls, viz, hud, ros, rng, sfx, tell, fail, hold }) {
     const robot = sim.body('robot'), shell = sim.geom('robot'), floor = sim.geom('floor'), spin = sim.joint('spin'), range = sim.sensor('range');
     const drives = [sim.actuator('x'), sim.actuator('y')], cart = sim.actuator('cart'), cartBody = sim.body('cart');
     sim.actuator('spin').ctrl = spin.vel = TURNS * 2 * Math.PI;
+
+    // The cart starts somewhere else on its way in every try, so nobody passes it by heart.
+    const early = rng.range(0, 2 * Math.PI), cartAt = (time: number) => CART.reach * Math.sin(CART.pace * time + early);
+    sim.joint('cart').pos = cart.ctrl = cartAt(0);
+    sim.joint('cart').vel = CART.reach * CART.pace * Math.cos(early);
 
     const driver = ros.node('/lidar');
     const scan = driver.publisher('/scan', 'sensor_msgs/msg/LaserScan', QOS.sensor);
@@ -87,14 +93,14 @@ export default defineChallenge({
     });
 
     const parked = hold(0.6);
-    let shot = 0, angle = 0, visited = 0, held = 0, closest = RANGE, shown = RANGE, crashed = false;
+    let shot = 0, angle = 0, visited = 0, held = 0, closest = RANGE, shown = RANGE, record = RANGE, crashed = false;
     return {
       bay: () => visited,
       step() {
         const { x, y } = controls.drive.value, over = crashed || visited === BAYS.length;
         drives[0].ctrl = over ? 0 : x * SPEED;
         drives[1].ctrl = over ? 0 : y * SPEED;
-        cart.ctrl = CART.reach * Math.sin(CART.pace * sim.time);
+        cart.ctrl = cartAt(sim.time);
 
         // One shot every time the head has turned by one step.
         const now = Math.floor((angle / (2 * Math.PI)) * BEAMS);
@@ -110,6 +116,7 @@ export default defineChallenge({
           if (i === 0) {
             scan.publish();
             shown = closest;
+            record = Math.min(record, shown);
             closest = RANGE;
           }
         }
@@ -138,6 +145,14 @@ export default defineChallenge({
         }
       },
       progress: () => (visited + held) / BAYS.length,
+      live(n) {
+        n.c = LIGHT;
+        n.d = Math.min(shown, RANGE - RADIUS) + RADIUS; // from the laser, not from the hull
+        n.t = (2 * n.d) / LIGHT;
+        n.shots = shot;
+        n.close = record + RADIUS;
+        n.quick = (2 * n.close) / LIGHT;
+      },
       frame() {
         const done = visited === BAYS.length; // after a crash it stays dark: the next try must find the walls too
         bay.fill = held;

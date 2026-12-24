@@ -125,7 +125,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So robots keep heavy motors close to the body. In the game, work out the partner’s {I:inertia} before you swing.',
+      say: 'So robots keep heavy motors close in. In the game, every kilogram has its square on the mat. Compare before you swing.',
       alt: 'Two robot legs swing with the same twist. The one with its motor at the hip swings far and fast. The one with its motor at the foot hardly moves.',
       seconds: 5,
       still: 0.65,

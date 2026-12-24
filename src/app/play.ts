@@ -426,7 +426,7 @@ class Game implements Mounted {
     const { session } = this;
     this.panel.sync();
     this.readouts.draw(now);
-    this.strip?.draw(now, this.numbers);
+    this.strip?.draw(now, session);
     const progress = Math.round(session.progress * 200) / 200;
     if (progress !== this.progress) {
       this.progress = progress;
@@ -465,7 +465,6 @@ class Game implements Mounted {
     this.tell(helped ? 'The solution got stuck. Starting again.' : 'That was too much for the physics. Starting again.');
   }
 
-  private readonly numbers = () => this.session.numbers();
 
   // Actions
 

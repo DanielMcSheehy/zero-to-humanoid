@@ -1,14 +1,15 @@
 import './lesson.css';
+import { Vector3 } from 'three';
 import { loadMujoco } from '../core/mujoco.ts';
 import { parse } from '../lesson/formula.ts';
 import type { Drag, Lesson, Numbers, Step } from '../lesson/lesson.ts';
-import { numbersOf, reachable, secondsOf, shownAs, stillOf } from '../lesson/lesson.ts';
+import { numbersOf, reachable, secondsOf, shareOf, shownAs, stillOf, valueAt } from '../lesson/lesson.ts';
 import { Pen } from '../lesson/pen.ts';
 import { ScenePicture } from '../lesson/scene.ts';
 import { css } from '../viz/palette.ts';
 import { h, reducedMotion } from './dom.ts';
 import type { Mounted } from './dom.ts';
-import { FormulaView, sentence, show, unitOf } from './formula-view.ts';
+import { FormulaView, full, sentence } from './formula-view.ts';
 import { Labels } from './hud.ts';
 import { Text, icon } from './hud-parts.ts';
 import { saves } from './saves.ts';
@@ -30,6 +31,10 @@ export interface LessonHost {
 export function openLesson(lesson: Lesson, host: LessonHost): Mounted {
   return new Viewer(lesson, host);
 }
+
+/** A knob on a point of the 3D picture. The page draws it, so that it is never hidden behind a part or too small for a finger. */
+interface SceneKnob { key: string; on: string; el: HTMLElement; /** The value that its arrows were turned for. */ aimed: number }
+interface Stop { value: number; x: number; y: number }
 
 class Viewer implements Mounted {
   private readonly lesson: Lesson;
@@ -59,7 +64,7 @@ class Viewer implements Mounted {
   private playing = true;
   private raf = 0;
   private last = 0;
-  private scene: { picture: ScenePicture; stage: Stage; labels: Labels } | undefined;
+  private scene: { picture: ScenePicture; stage: Stage; labels: Labels; knobs: SceneKnob[]; drawn: boolean } | undefined;
   private borrowed = false;
   private closed = false;
 
@@ -103,7 +108,7 @@ class Viewer implements Mounted {
         this.t = t;
         this.dragged = dragged;
         this.draw();
-      }, ready: () => this.step.scene === undefined || this.scene !== undefined, steps: lesson.steps.map((s) => ({ seconds: secondsOf(s), still: stillOf(s), drag: s.drag })) } });
+      }, ready: () => this.step.scene === undefined || this.scene?.drawn === true, steps: lesson.steps.map((s) => ({ seconds: secondsOf(s), still: stillOf(s), drag: s.drag })) } });
     }
   }
 
@@ -156,6 +161,7 @@ class Viewer implements Mounted {
     this.canvas.setAttribute('aria-label', step.alt);
     this.text.replaceChildren(h('p', {}, ...sentence(step.say, symbols)), h('p', { class: 'sr-only' }, `Picture: ${step.alt}`));
     this.fill(step);
+    this.picture.classList.remove('touched');
     this.picture.classList.toggle('touch', step.drag !== undefined && step.scene === undefined);
     this.play(!reducedMotion());
     if (step.scene) void this.openScene(step);
@@ -179,8 +185,10 @@ class Viewer implements Mounted {
     if (step.rule) parts.push(h('p', { class: 'lesson-rule' }, ...sentence(step.rule, symbols)));
     if (step.twice) parts.push(h('p', { class: 'lesson-twice' }, ...sentence(step.twice, symbols)));
     for (const [key, drag] of Object.entries(step.drag ?? {})) {
-      const value = new Text(), input = h('input', { type: 'range', min: drag.min, max: drag.max, step: drag.step ?? (drag.max - drag.min) / 100, value: drag.value });
-      input.addEventListener('input', () => this.drag(key, Number(input.value)));
+      const { min, max, log } = drag, value = new Text();
+      // With `log`, the slider holds the share of its way. Each step is at least 10 % more, which always changes two digits.
+      const input = h('input', { type: 'range', ...(log ? { min: 0, max: 1, step: 1 / Math.floor(Math.min(100, Math.log(max / min) / Math.log(1.1)) || 1) } : { min, max, step: drag.step ?? (max - min) / 100 }), value: log ? shareOf(drag, drag.value) : drag.value });
+      input.addEventListener('input', () => this.drag(key, log ? valueAt(drag, Number(input.value)) : Number(input.value)));
       this.sliders.push({ key, input, value });
       parts.push(h('label', { class: 'lesson-drag' }, h('span', {}, drag.label), h('b', {}, value.node), input));
     }
@@ -198,6 +206,7 @@ class Viewer implements Mounted {
   private drag(key: string, value: number): void {
     this.dragged[key] = reachable(this.step.drag![key], value);
     this.touched = true;
+    this.picture.classList.add('touched');
     this.draw();
   }
 
@@ -226,7 +235,10 @@ class Viewer implements Mounted {
     const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     if (!this.playing) {
-      if (this.scene) this.scene.stage.render(); // the player may turn the view
+      if (this.scene) { // the player may turn the view
+        this.scene.stage.render();
+        this.overlay();
+      }
       return;
     }
     this.t = (this.t + dt) % secondsOf(this.step);
@@ -234,19 +246,20 @@ class Viewer implements Mounted {
   };
   private draw(): void {
     const { step, pen, ctx, scene } = this, n = numbersOf(step, this.t, this.dragged);
-    for (const f of this.formulas) f.set(n);
+    for (const f of this.formulas) if (f.set(n)) f.fit(this.extra.clientWidth - 28, true);
     for (const { key, input, value } of this.sliders) {
-      const drag = step.drag![key], { min, max } = drag, look = shownAs(key, drag, this.lesson.symbols);
-      if (document.activeElement !== input || Number(input.value) !== n[key]) input.value = String(n[key]);
-      input.style.setProperty('--k', String((n[key] - min) / (max - min)));
-      const text = show(n[key], look) + unitOf(look);
+      const drag = step.drag![key], share = shareOf(drag, n[key]), at = drag.log ? share : n[key];
+      if (document.activeElement !== input || Number(input.value) !== at) input.value = String(at);
+      input.style.setProperty('--k', String(share));
+      const text = full(n[key], shownAs(key, drag, this.lesson.symbols));
       value.set(text);
       input.setAttribute('aria-valuetext', text);
     }
     if (scene) {
       scene.picture.show(this.t, n);
       scene.stage.render();
-      scene.labels.sync(scene.picture.viz.labels, scene.stage);
+      for (const knob of scene.knobs) if (knob.aimed !== n[knob.key]) this.aim(knob, n);
+      this.overlay();
     }
     if (!step.draw) return;
     const { clientWidth: w, clientHeight: height } = this.picture;
@@ -263,9 +276,57 @@ class Viewer implements Mounted {
     const { pen } = this, [x, y] = drag.at!(n), r = Math.max(0.36, 15 / pen.unit);
     if (!this.touched && this.playing) for (const k of [0, 0.5]) pen.spot(x, y, r * 2.2, (this.t * 0.7 + k) % 1);
     pen.disc(x, y, r * (this.held === key ? 1.15 : 1), { fill: 'player' });
-    const step = (drag.max - drag.min) * 0.02, up = n[key] + step <= drag.max ? 1 : -1, [ax, ay] = drag.at!(numbersOf(this.step, this.t, { ...n, [key]: n[key] + step * up }));
+    const share = shareOf(drag, n[key]), up = share <= 0.98 ? 1 : -1, [ax, ay] = drag.at!(numbersOf(this.step, this.t, { ...n, [key]: valueAt(drag, share + 0.02 * up) }));
     const turn = Math.atan2((ay - y) * up, (ax - x) * up);
     for (const way of [0, Math.PI]) pen.at(x, y, { turn: turn + way }, () => pen.line([[r * 0.3, r * 0.34], [r * 0.62, 0], [r * 0.3, -r * 0.34]], '#5a3c00', { width: 0.09 }));
+  }
+
+  /** Labels and knobs over the 3D picture. */
+  private overlay(): void {
+    const { picture, stage, labels, knobs } = this.scene!;
+    labels.sync(picture.viz.labels, stage);
+    for (const { on, el } of knobs) {
+      const { x, y, z } = stage.project(picture.spot(on), this.point);
+      el.hidden = z > 1;
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    }
+  }
+  private readonly point = new Vector3();
+  /** Where a knob is on the screen for some values of its drag. The picture stands at the last one afterwards. */
+  private stops({ key, on }: SceneKnob, values: number[]): Stop[] {
+    const { picture, stage } = this.scene!;
+    return values.map((value) => {
+      picture.show(this.t, numbersOf(this.step, this.t, { ...this.dragged, [key]: value }));
+      const { x, y } = stage.project(picture.spot(on), this.point);
+      return { value, x, y };
+    });
+  }
+  /** Turns the arrows of a knob along its way. */
+  private aim(knob: SceneKnob, n: Numbers): void {
+    const drag = this.step.drag![knob.key], value = n[knob.key], share = shareOf(drag, value), [a, b] = this.stops(knob, [Math.max(0, share - 0.02), Math.min(1, share + 0.02)].map((k) => valueAt(drag, k)));
+    knob.el.style.setProperty('--turn', `${Math.atan2(b.y - a.y, b.x - a.x).toFixed(3)}rad`);
+    knob.aimed = value;
+    this.scene!.picture.show(this.t, n);
+  }
+  private sceneKnob(key: string, on: string): SceneKnob {
+    const el = h('div', { class: 'lesson-knob', 'aria-hidden': 'true' }, h('i'), h('b', {}, '‹\u2009›')), knob = { key, on, el, aimed: NaN };
+    let way: Stop[] = [], slipX = 0, slipY = 0, box = el.getBoundingClientRect();
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !this.scene) return;
+      const drag = this.step.drag![key], now = numbersOf(this.step, this.t, this.dragged)[key];
+      box = this.picture.getBoundingClientRect();
+      // Its whole way as seen from here; while it is held, the view cannot turn.
+      way = this.stops(knob, Array.from({ length: 65 }, (_, i) => valueAt(drag, i / 64)));
+      const [at] = this.stops(knob, [now]);
+      slipX = at.x - (e.clientX - box.left);
+      slipY = at.y - (e.clientY - box.top);
+      el.setPointerCapture(e.pointerId);
+      el.classList.add('held');
+      this.drag(key, now);
+    });
+    el.addEventListener('pointermove', (e) => { if (el.classList.contains('held')) this.drag(key, nearest(way, e.clientX - box.left + slipX, e.clientY - box.top + slipY)); });
+    for (const end of ['pointerup', 'pointercancel']) el.addEventListener(end, () => el.classList.remove('held'));
+    return knob;
   }
 
   private async openScene(step: Step): Promise<void> {
@@ -276,15 +337,18 @@ class Viewer implements Mounted {
       if (this.closed || this.step !== step || !stage) return;
       this.borrowed = true;
       const picture = new ScenePicture(mj, step.scene!), labels = new Labels(), { camera, mat } = step.scene!;
-      this.scene = { picture, stage, labels };
+      const knobs = Object.entries(step.drag ?? {}).flatMap(([key, { on }]) => (on === undefined ? [] : [this.sceneKnob(key, on)]));
+      this.scene = { picture, stage, labels, knobs, drawn: false };
       picture.show(this.t, numbersOf(step, this.t, this.dragged));
       stage.show(this.picture, { root: picture.viz.root, camera, mat, levelColor: this.host.color, background: null });
       stage.canvas.setAttribute('role', 'img');
       stage.canvas.setAttribute('aria-label', step.alt);
       stage.measure(picture.viz.root, []);
-      this.picture.append(labels.el);
+      this.picture.append(labels.el, ...knobs.map((k) => k.el));
       await stage.prepare();
-      if (!this.closed) this.draw();
+      if (this.closed || this.scene?.picture !== picture) return;
+      this.draw();
+      this.scene.drawn = true; // before `prepare` is done, the stage draws nothing
     } catch (error) {
       console.warn(error);
       wait.textContent = 'This picture could not be drawn here.';
@@ -296,10 +360,11 @@ class Viewer implements Mounted {
   private dropScene(): void {
     this.picture.querySelectorAll('.lesson-wait').forEach((x) => x.remove());
     if (!this.scene) return;
-    const { stage, picture, labels } = this.scene;
+    const { stage, picture, labels, knobs } = this.scene;
     this.scene = undefined;
     stage.clear();
     labels.el.remove();
+    for (const { el } of knobs) el.remove();
     picture.dispose();
   }
 
@@ -312,8 +377,8 @@ class Viewer implements Mounted {
     if (code === 'ArrowRight' && !onSlider) this.at < this.lesson.steps.length - 1 && !e.repeat && this.go(this.at + 1);
     else if (code === 'ArrowLeft' && !onSlider) !e.repeat && this.go(this.at - 1);
     else if ((code === 'ArrowUp' || code === 'ArrowDown') && !onSlider && nudge) {
-      const { min, max, step } = this.step.drag![nudge];
-      this.drag(nudge, numbersOf(this.step, this.t, this.dragged)[nudge] + (code === 'ArrowUp' ? 1 : -1) * Math.max(step ?? 0, (max - min) / 25));
+      const drag = this.step.drag![nudge], { min, max, step, log } = drag, way = log ? Math.log(1.1) / Math.log(max / min) : (step ?? 0) / (max - min);
+      this.drag(nudge, valueAt(drag, shareOf(drag, numbersOf(this.step, this.t, this.dragged)[nudge]) + (code === 'ArrowUp' ? 1 : -1) * Math.max(way, 1 / 25)));
     } else if (code === 'KeyP' && !e.repeat) this.play(!this.playing);
     else if ((code === 'Enter' || code === 'Space') && e.repeat) { /* a held key must not run through the lesson */ }
     else if ((code === 'Enter' || code === 'Space') && !(e.target as Element).matches?.('button, input')) this.forward();
@@ -359,23 +424,34 @@ class Viewer implements Mounted {
   private slip = { x: 0, y: 0 };
   /** Moves a knob along its way to the place nearest to the pointer. Any place in the picture will do to start. */
   private pull(key: string, e: PointerEvent, first = false): void {
-    const { min, max, at } = this.step.drag![key], box = this.canvas.getBoundingClientRect(), [px, py] = this.pen.point(e.clientX - box.left, e.clientY - box.top);
+    const drag = this.step.drag![key], { at } = drag, box = this.canvas.getBoundingClientRect(), [px, py] = this.pen.point(e.clientX - box.left, e.clientY - box.top);
     if (first) {
       const [x, y] = at!(numbersOf(this.step, this.t, this.dragged)), near = Math.hypot(x - px, y - py) * this.pen.unit < REACH;
       this.slip = near ? { x: x - px, y: y - py } : { x: 0, y: 0 };
       if (near) return this.drag(key, numbersOf(this.step, this.t, this.dragged)[key]);
     }
     const x = px + this.slip.x, y = py + this.slip.y;
-    let best = min, off = Infinity, span = (max - min) / 48;
+    let best = 0, off = Infinity, span = 1 / 48; // shares of its way
     for (let i = 0; i <= 48; i++) {
-      const d = this.distance(key, min + i * span, x, y);
-      if (d < off) [best, off] = [min + i * span, d];
+      const d = this.distance(key, valueAt(drag, i * span), x, y);
+      if (d < off) [best, off] = [i * span, d];
     }
-    for (; span > (max - min) / 2000; span /= 2) for (const value of [best - span, best + span]) {
-      if (value < min || value > max) continue;
-      const d = this.distance(key, value, x, y);
-      if (d < off) [best, off] = [value, d];
+    for (; span > 1 / 2000; span /= 2) for (const share of [best - span, best + span]) {
+      if (share < 0 || share > 1) continue;
+      const d = this.distance(key, valueAt(drag, share), x, y);
+      if (d < off) [best, off] = [share, d];
     }
-    this.drag(key, best);
+    this.drag(key, valueAt(drag, best));
   }
+}
+
+/** The value whose place on the way is nearest to a point, also between two stops. */
+function nearest(way: Stop[], x: number, y: number): number {
+  let best = way[0].value, off = Infinity;
+  for (let i = 1; i < way.length; i++) {
+    const a = way[i - 1], b = way[i], dx = b.x - a.x, dy = b.y - a.y, long = dx * dx + dy * dy;
+    const k = long > 0 ? Math.min(1, Math.max(0, ((x - a.x) * dx + (y - a.y) * dy) / long)) : 0, d = Math.hypot(a.x + dx * k - x, a.y + dy * k - y);
+    if (d < off) [best, off] = [a.value + (b.value - a.value) * k, d];
+  }
+  return best;
 }

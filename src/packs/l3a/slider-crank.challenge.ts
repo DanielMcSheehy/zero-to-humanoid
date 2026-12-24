@@ -67,6 +67,12 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Piston height', unit: 'cm', min: -12, max: 12, seconds: 5, lines: [{ label: 'Piston', color: 'signal' }] });
     const force = v(0, 0, 0), twist = v(0, 0, 0), centre = v(0, -0.06, AXLE), tip = v(0, 0, 0), at = v(0, 0, 0), jet = v(0, 0, -1.5);
     const held = hold(KEEP), middle = AXLE + L;
+    const shots = [0, 0], arms = [0, 0]; // for each round: how many, and the sum of their arms in metres
+    /** From the axle to the line of the rod, level with the axle: right is positive. The push has this lever. */
+    const arm = () => {
+      const { x, z } = rodBody.pos;
+      return x + (x * (z - AXLE)) / (piston.pos.z - z);
+    };
     let left = 0, wait = 0, round = 0, braked = false, kept = 0, said = -9;
 
     return {
@@ -80,6 +86,10 @@ export default defineChallenge({
         if (controls.fire.value && wait <= 0) {
           left = BURN;
           wait = PAUSE;
+          if (round < 2) {
+            shots[round]++;
+            arms[round] += arm();
+          }
           sfx('thud', 0.7);
           viz.puff(crown.pos, jet, { count: 8, size: 0.02, spread: 0.4 });
           at.copy(piston.pos).setX(0.2);
@@ -111,6 +121,15 @@ export default defineChallenge({
         wantAt.x = -0.4;
       },
       progress: () => round === 2 ? 1 : (round + 0.95 * kept) / 2,
+      live(n) {
+        n.F = PUSH;
+        n.x = arm();
+        n.T = n.F * n.x;
+        n.right = shots[0];
+        n.left = shots[1];
+        n.rightArm = shots[0] && arms[0] / shots[0];
+        n.leftArm = shots[1] && arms[1] / shots[1];
+      },
       frame() {
         const way = round === 0 ? 1 : -1, speed = crank.vel * RPM * way;
         gauge.set(speed);
@@ -119,9 +138,8 @@ export default defineChallenge({
         // The arrow ends on the piston, in front of the cylinder.
         tip.copy(crown.pos).setY(-0.075).z -= force.z * 0.004;
         push.set(tip, force);
-        // Torque on the crank: the push along the rod, times the arm of the rod around the axle.
-        const a = rodBody.pos, lean = -a.x / (piston.pos.z - a.z);
-        twist.y = -force.z * (a.x - lean * (a.z - AXLE));
+        // Torque on the crank: the push, times the arm of the rod around the axle.
+        twist.y = -force.z * arm();
         turning.set(centre, twist);
         twist.y = crank.vel;
         spin.set(centre, twist);
