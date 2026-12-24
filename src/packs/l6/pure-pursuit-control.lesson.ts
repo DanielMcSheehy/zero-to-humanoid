@@ -94,7 +94,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Wheels held at one angle drive an arc. Of all arcs, only one goes through the {L:dot}. Take it, look again, take the next.',
+      say: 'Wheels that turn steadily drive an arc. Of all arcs, only one goes through the {L:dot}. Take it, look again, take the next.',
       alt: 'A fan of arcs in front of a rover, from sharp left to sharp right. A bright one sweeps through them and stops where it meets the yellow dot. The rover drives along it.',
       seconds: 9,
       still: 5,
