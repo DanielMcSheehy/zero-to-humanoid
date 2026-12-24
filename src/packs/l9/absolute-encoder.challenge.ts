@@ -192,6 +192,11 @@ export default defineChallenge({
         }
       },
       progress: () => turn / ROUNDS.length,
+      live(n) {
+        n.N = rings.value;
+        n.s = 360 / 2 ** rings.value;
+        n.exact = round().exact;
+      },
       frame() {
         const { disc: radius } = round(), n = rings.value, sleeping = phase === 'sleep', deg = arm.pos / DEG;
         uniforms.rings.value = n;

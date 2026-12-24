@@ -201,6 +201,11 @@ export default defineChallenge({
         hold = ring && phase === 'stand' ? Math.min(1, t / 1.6) : 0;
       },
       progress: () => phase === 'done' ? 1 : ring ? 0.75 + 0.2 * hold : cut >= 0 ? 0.6 : (0.55 * chain.length) / N,
+      live(n) {
+        n.a = cut < 0 ? chain.length : cut;
+        n.b = ring ? N - cut : 0;
+        n.n = n.a + n.b;
+      },
       frame() {
         locate();
         let alive = 0;

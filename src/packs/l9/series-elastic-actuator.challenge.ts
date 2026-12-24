@@ -8,6 +8,7 @@ const TOP = Z - DROP - HAND; // the back when it is half breathed in: then the a
 const BAND = 9; // N, more or less
 const OUCH = 110; // N
 const BREATH = 3.2; // seconds
+const STIFF = 250; // N·m/rad, the hardest spring
 /** Wanted force in newtons, and how far the back goes up and down with each breath, in metres. */
 const ROUNDS = [{ want: 30, breath: 0.018 }, { want: 48, breath: 0.042 }] as const;
 
@@ -25,7 +26,7 @@ export default defineChallenge({
   mat: { size: [1.4, 0.8] },
   controls: {
     motor: { type: 'slider', label: 'Motor angle', min: -20, max: 75, value: -20, step: 1, unit: '°', keys: ['ArrowUp', 'ArrowDown'] },
-    spring: { type: 'slider', label: 'Spring', min: 10, max: 250, value: 250, step: 5, unit: 'N·m/rad', keys: ['ArrowLeft', 'ArrowRight'] },
+    spring: { type: 'slider', label: 'Spring', min: 10, max: STIFF, value: STIFF, step: 5, unit: 'N·m/rad', keys: ['ArrowLeft', 'ArrowRight'] },
   },
   mjcf: bench(`
     <default><default class="ghost"><geom contype="0" conaffinity="0"/></default></default>
@@ -134,6 +135,16 @@ export default defineChallenge({
         if (still > BREATH + 0.5 && share === 0 && motor.value > -20) { advise(); still = -2; low = 999; high = 0; }
       },
       progress: () => (turn + share) / ROUNDS.length,
+      live(n) {
+        n.k = spring.value;
+        n.a = Math.max(0, -twist.pos);
+        n.L = L;
+        n.F = (n.k * n.a) / L;
+        n.turned = motor.value;
+        // How far one deep breath moves the push: with this spring, and with the hardest one.
+        n.swing = (2 * ROUNDS[1].breath * n.k) / L ** 2;
+        n.stiff = (2 * ROUNDS[1].breath * STIFF) / L ** 2;
+      },
       frame() {
         const k = spring.value;
         coil.set(X, -0.045, Z, rotor.pos, rotor.pos + twist.pos, 0.0025 + 0.0085 * Math.sqrt(k / 250));

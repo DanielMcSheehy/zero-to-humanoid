@@ -40,7 +40,9 @@ export default defineChallenge({
     const says = viz.label('', 'electric'), above = v(0, 0, 0);
     /** The brakes hold the joints, and the drivers send test pulses, until the player walks. */
     let brakes = true, released = true;
-    let turn = 0, burn = 0, stop = 0, over = false, clock = 0, shaky = 0, hot = false, happy = 0;
+    let turn = 0, burn = 0, stop = 0, over = false, clock = 0, shaky = 0, hot = false, happy = 0, asked = 0;
+    /** The correction that brought it to each pad. */
+    const used = [0, 0];
 
     return {
       turn: () => turn,
@@ -59,7 +61,7 @@ export default defineChallenge({
         robot.step();
 
         const { R, L, E } = MOTORS[Math.min(turn, 1)], k = gain.value, pulse = clock % 0.9 < 0.45 ? 0.5 : 0;
-        let swing = 0, asked = 0;
+        let swing = 0;
         for (let i = 0; i < drivers.length; i++) {
           const d = drivers[i], full = d.motor.fullLimit, want = brakes ? pulse : d.out.ctrl / full, before = d.now;
           // The voltage is one step old: measuring and computing take time.
@@ -90,6 +92,7 @@ export default defineChallenge({
         sfx('ding');
         happy = 1.5;
         stop = 0;
+        used[turn] = gain.value;
         if (++turn < PADS.length) {
           brakes = true;
           released = false;
@@ -99,6 +102,16 @@ export default defineChallenge({
         }
       },
       progress: () => (turn + 0.9 * Math.min(1, stop)) / PADS.length,
+      live(n) {
+        // Whole percent, so that the sum on the screen adds up.
+        n.K = gain.value;
+        n.w = Math.round(100 * asked) / 100;
+        n.I = Math.round(100 * knee.now) / 100;
+        n.U = n.K * (n.w - n.I);
+        n.heat = burn;
+        n.first = used[0];
+        n.second = used[1];
+      },
       frame() {
         warm.set(100 * burn);
         for (let i = 0; i < pads.length; i++) pads[i].visible = i === turn;
