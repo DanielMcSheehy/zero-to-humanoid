@@ -69,6 +69,7 @@ export default defineChallenge({
     const light = viz.label('Light', 'signal').at(v(-0.62, -0.1, 0.02)), heavy = viz.label('Heavy', 'signal').at(v(0.62, -0.1, 0.02));
     const seat = v(0, 0, 0);
     let turn = 0, state: 'load' | 'ride' | 'send' = 'load', side = 0, amps = 0, reading = 0, shown = 0, wait = 0, warmth = 0, timer = 0, slow = 0, told = '';
+    const sent = { light: 0, heavy: 0 }; // the measured amps of the last crate of each kind, for the line after a win
     light.visible = heavy.visible = true;
     return {
       turn: () => turn,
@@ -116,6 +117,7 @@ export default defineChallenge({
           }
           if (!controls.left.value && !controls.right.value) return;
           side = controls.right.value ? 1 : -1;
+          sent[side > 0 ? 'heavy' : 'light'] = shown / 1000 / ohms;
           state = 'send';
           wait = 0;
           sfx('whoosh');
@@ -134,6 +136,17 @@ export default defineChallenge({
         }
       },
       progress: () => turn / N,
+      live(n) {
+        n.V = shown / 1000;
+        n.R = SHUNTS[controls.shunt.value];
+        n.I = n.V / n.R;
+        n.hangs = state === 'ride' && lift.pos > 0.01 ? 1 : 0;
+        n.still = Math.abs(lift.vel) < 0.01 ? 1 : 0;
+        n.full = shown > 1000 * MOST - 20 ? 1 : 0;
+        n.wild = controls.shunt.value === 'tiny' ? 1 : 0;
+        n.light = sent.light;
+        n.heavy = sent.heavy;
+      },
       frame() {
         flow.run(amps * 0.06, sim.time);
         meter.number(shown, 'mV').at(over, 0.09);

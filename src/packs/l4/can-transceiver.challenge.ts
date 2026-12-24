@@ -87,7 +87,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'What the motor gets', unit: 'V', min: -2, max: 3, seconds: 5, lines: [{ label: 'One wire', color: 'electric' }, { label: 'Gap', color: 'signal' }] });
     const noisy = viz.label('Noise', 'danger').at(v(0.08, 0.2, 0.13), 0.1), to = viz.label('', 'goal');
     const last = (LEAD + slots.length * BIT) + REPLY;
-    let done = 0, clock = 0, noise = 0, value = 0;
+    let done = 0, clock = 0, noise = 0, value = 0, worst = 0, high = 0, low = 0; // volts on the two wires at the motor, and the most that noise moved them
     noisy.visible = false;
     const now = () => Math.floor((clock - LEAD) / BIT);
     return {
@@ -108,8 +108,11 @@ export default defineChallenge({
           beads[i].l.push(force);
         }
         const motor = motors[Math.min(done, motors.length - 1)];
-        const high = motor.h.pos / VOLT, gap = (motor.h.pos - motor.l.pos) / VOLT;
+        high = motor.h.pos / VOLT;
+        low = motor.l.pos / VOLT;
+        const gap = high - low;
         value = two ? gap / 2 : high;
+        if (two && noise > 0.5) worst = Math.max(worst, Math.abs(high + low) / 2);
         plot.push(high, gap);
         if (done === MESSAGES.length) return;
         const bits = MESSAGES[done];
@@ -144,6 +147,14 @@ export default defineChallenge({
         clock = 0;
         marks.fill(0);
         sent.fill(0);
+      },
+      live(n) {
+        const two = controls.wires.value === 'two';
+        n.d = high - low;
+        n.n = two ? (high + low) / 2 : low; // what moves both wires alike
+        n.H = 2.5 + high - n.n; // a real bus rests at 2.5 V
+        n.L = 2.5 + low - n.n;
+        n.worst = worst;
       },
       progress: () => done / MESSAGES.length,
       frame() {

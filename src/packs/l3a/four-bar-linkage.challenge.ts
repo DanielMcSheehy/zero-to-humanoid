@@ -1,29 +1,34 @@
-import { bench, defineChallenge } from '@kit';
+import { InstancedMesh, Matrix4, MeshStandardMaterial, SphereGeometry } from 'three';
+import { bench, defineChallenge, QUANTITY } from '@kit';
 import { elbow, GHOST, minus, pin, rod, v, ZERO } from './l3a-linkages-rods.ts';
+import type { P2 } from './l3a-linkages-rods.ts';
 
-const HIP = { x: -0.2, z: 0.55 }; // the motor
+const HIP = { x: -0.2, z: 0.62 }; // the motor
 const CRANK = 0.1, ROD = 0.25; // metres; the coupler goes on for another ROD, down to the foot
-const START = { x: 0.11, z: 0.66 }; // the pin that the player moves
-const TURN = 2 * Math.PI, SPEED = 5; // rad/s
-const RING = 0.036;
-/** Points of the foot's curve with the pin 0.20 m right of the motor: level with it, then 0.11 m higher. No pin fits both. */
-const STEPS = [
-  { text: 'A flat step!', rings: [[-0.139, 0.149], [0, 0.06], [0.139, 0.149]] },
-  { text: 'A high step!', rings: [[0.022, 0.205], [0.197, 0.219], [0.377, 0.387]] },
-] as const;
+const TURN = 2 * Math.PI, SPEED = 5, DEG = Math.PI / 180; // rad/s
+const REACH = { x: [0.13, 0.35], z: [-0.16, 0.16] } as const; // where the pin can go, seen from the motor
+const DOTS = 72, SAME = 0.026; // m between the pin and the place that draws the green path
+const PATHS = 5, START = { x: HIP.x + 0.24, z: HIP.z + 0.1 };
+
+/** Where the foot is for an angle of the crank and a place of the pin: three rods of the same length make a right angle at the pin. */
+function footOf(turn: number, at: P2, out: { x: number; z: number }): void {
+  const dx = at.x - HIP.x - CRANK * Math.cos(turn), dz = at.z - HIP.z - CRANK * Math.sin(turn), d2 = dx * dx + dz * dz, k = Math.sqrt((4 * ROD * ROD) / d2 - 1);
+  out.x = at.x + dz * k;
+  out.z = at.z - dx * k;
+}
 
 const A = { x: HIP.x + CRANK, z: HIP.z }, B = elbow(A, START, ROD, ROD), AB = minus(B, A);
 const FOOT = { x: 2 * AB.x, z: 2 * AB.z };
 
 export default defineChallenge({
   hook: 'One motor turns. One pin decides how the robot steps.',
-  goal: 'Move the yellow pin until the foot hits all three rings on every turn.',
+  goal: 'Drag the yellow pin until the foot walks along the green path. Match five.',
   why: 'Knees, grippers and walking toys use four bars: the lengths set the path, so one motor is enough.',
-  hints: ['Drag the pin slowly and watch the blue curve change.', 'Pin level with the motor: a flat step. Pin higher: the right side kicks up.', 'First 20 cm right of the motor, same height. Then straight up by 11 cm.'],
-  camera: { from: [0, -1.75, 0.75], look: [0, 0, 0.38] },
-  mat: { size: [1.3, 0.9] },
+  hints: ['Drag the pin slowly and watch the blue path. It gets another shape, and it tips.', 'Pin close to the motor: long and flat. Pin far away: short and tall.', 'The path tips the same way as the line from the motor to the pin.'],
+  camera: { from: [0, -1.75, 0.78], look: [0, 0, 0.42] },
+  mat: { size: [1, 0.7] },
   controls: {
-    pin: { type: 'handle', label: 'Pin', at: [START.x, -0.075, START.z], x: [-0.07, 0.14], z: [0.43, 0.68], geoms: ['pin'] },
+    pin: { type: 'handle', label: 'Pin', at: [START.x, -0.075, START.z], x: [HIP.x + REACH.x[0], HIP.x + REACH.x[1]], z: [HIP.z + REACH.z[0], HIP.z + REACH.z[1]], geoms: ['pin'] },
   },
   mjcf: bench(`${GHOST}
     <worldbody>
@@ -32,8 +37,8 @@ export default defineChallenge({
         <geom type="box" size=".085 .055 .055" pos="0 0 .18" material="sky"/>
         <geom type="cylinder" size=".045 .03" pos="0 -.08 0" euler="90 0 0" material="graphite"/>
       </body>
-      <geom type="box" size=".2 .012 .15" pos="${HIP.x + 0.235} .1 ${HIP.z}" material="glass"/>
-      <geom type="box" size=".025 .02 .24" pos="${HIP.x} .15 .23" material="iron"/>
+      <geom type="box" size=".145 .012 .185" pos="${HIP.x + 0.24} .1 ${HIP.z}" material="glass"/>
+      <geom type="box" size=".025 .02 .28" pos="${HIP.x} .15 .28" material="iron"/>
       <geom type="box" size=".16 .1 .012" pos="${HIP.x} .17 .012" material="iron"/>
       <body name="crank" pos="${HIP.x} 0 ${HIP.z}">
         <joint name="crank" axis="0 -1 0" damping=".02" armature=".01"/>
@@ -59,73 +64,83 @@ export default defineChallenge({
     <equality><connect site1="mid" site2="tip" solref=".004 1"/></equality>
     <actuator>
       <velocity name="motor" joint="crank" kv="5" forcerange="-12 12"/>
-      <position name="pin_x" joint="pin_x" kp="8000" dampratio="1"/>
-      <position name="pin_z" joint="pin_z" kp="8000" dampratio="1"/>
+      <position name="pin_x" joint="pin_x" kp="30000" dampratio="1"/>
+      <position name="pin_z" joint="pin_z" kp="30000" dampratio="1"/>
     </actuator>`),
 
-  start({ sim, controls, viz, hud, tell, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const crank = sim.joint('crank'), foot = sim.site('foot'), crankPin = sim.body('coupler'), pin = sim.body('pin');
     const servoX = sim.actuator('pin_x'), servoZ = sim.actuator('pin_z');
     const face = viz.face(sim.body('robot'), v(0, -0.058, 0.18), 0.055);
-    const trail = viz.trail('velocity', { beads: 62, every: 0.02, size: 0.007 });
-    const rings = STEPS[0].rings.map(([x, z]) => viz.zone('ball', v(RING, 0, 0), v(x, 0, z)));
-    const base = viz.line('signal'), hip = v(HIP.x, -0.09, HIP.z), knob = v(0, -0.09, 0);
-    const distance = hud.gauge({ label: 'Motor to pin', unit: 'cm', min: 0, max: 40, color: 'signal', digits: 1 });
-    const last = [-99, -99, -99]; // the crank angle at which the foot was last in each ring
+    const strip = (color: number, size: number) => {
+      const mesh = new InstancedMesh(new SphereGeometry(size, 8, 6), new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.3 }), DOTS);
+      mesh.frustumCulled = false;
+      return viz.add(mesh);
+    };
+    const wanted = strip(QUANTITY.goal, 0.0085), own = strip(QUANTITY.velocity, 0.0055), m = new Matrix4();
+    const base = viz.line('signal'), hip = v(HIP.x, -0.09, HIP.z), knob = v(START.x, -0.09, START.z);
+    const distance = hud.gauge({ label: 'Motor to pin', unit: 'cm', min: 0, max: 40, color: 'signal' });
+    const gaps = [0, 0, 0, 0, 0], tips = [0, 0, 0, 0, 0], want = { x: 0, z: 0 }, spot = { x: 0, z: 0 }; // where the pin was for each path; where the next one needs it
+    let matched = 0, since = 0, near = false;
     sim.actuator('motor').ctrl = SPEED;
-    const gaps = [0, 0], tips = [0, 0]; // from the motor to the pin when each step was right: metres, and radians above level
-    let round = 0, since = 0;
+
+    /** Lays the whole path of the foot for a place of the pin. */
+    const lay = (mesh: InstancedMesh, at: P2, y: number) => {
+      for (let i = 0; i < DOTS; i++) {
+        footOf((i * TURN) / DOTS, at, spot);
+        mesh.setMatrixAt(i, m.makeTranslation(spot.x, y, spot.z));
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    };
+    /** Another path, for a pin that stands clearly somewhere else. */
+    const deal = () => {
+      do {
+        const gap = rng.range(0.16, 0.34), tip = rng.range(-26, 26) * DEG;
+        want.x = HIP.x + gap * Math.cos(tip);
+        want.z = HIP.z + gap * Math.sin(tip);
+      } while (Math.hypot(want.x - knob.x, want.z - knob.z) < 0.11);
+      lay(wanted, want, 0.045);
+    };
+    deal();
 
     return {
-      round: () => round,
+      want: () => want,
+      matched: () => matched,
       step(dt) {
         const { x, z } = controls.pin.value, reach = 0.4 * dt;
         servoX.ctrl += Math.max(-reach, Math.min(reach, x - START.x - servoX.ctrl));
         servoZ.ctrl += Math.max(-reach, Math.min(reach, z - START.z - servoZ.ctrl));
-        trail.add(foot.pos, dt);
-        if (round === STEPS.length) return;
-        const angle = crank.pos;
-        let all = true;
-        for (let i = 0; i < rings.length; i++) {
-          if (rings[i].contains(foot.pos)) {
-            if (angle - last[i] > 1) sfx('tap', 0.5);
-            last[i] = angle;
-          }
-          if (angle - last[i] > TURN + 0.3) all = false;
-        }
-        if (!all) since = angle;
-        if (angle - since < TURN) return; // every ring, and then all of them once more
-        viz.pop(STEPS[round].text, rings[1].pos, 'goal');
+        knob.x = START.x + servoX.ctrl;
+        knob.z = START.z + servoZ.ctrl;
+        if (matched === PATHS) return;
+        near = Math.hypot(pin.pos.x - want.x, pin.pos.z - want.z) < SAME;
+        if (!near) since = crank.pos;
+        if (crank.pos - since < TURN) return; // the foot goes round once on the green path
+        gaps[matched] = hip.distanceTo(knob);
+        tips[matched] = Math.atan2(knob.z - hip.z, knob.x - hip.x);
+        matched++;
         sfx('ding');
-        gaps[round] = hip.distanceTo(knob);
-        tips[round] = Math.atan2(knob.z - hip.z, knob.x - hip.x);
-        round++;
-        since = angle;
-        last.fill(-99);
-        if (round === STEPS.length) return;
-        STEPS[round].rings.forEach(([x, z], i) => { rings[i].pos.x = x; rings[i].pos.z = z; });
-        tell('Same motor, same rods. Now find the pin for a high step.');
+        viz.pop('Same path!', foot.pos, 'goal');
+        since = crank.pos;
+        if (matched === PATHS) return;
+        deal();
+        if (matched === 1) tell('Same motor, same rods. Now the foot needs another path.');
       },
-      progress: () => round === STEPS.length ? 1 : (round + 0.95 * Math.max(0, Math.min(1, (crank.pos - since) / TURN))) / STEPS.length,
+      progress: () => matched === PATHS ? 1 : (matched + 0.95 * Math.max(0, Math.min(1, (crank.pos - since) / TURN))) / PATHS,
       live(n) {
         n.a = crankPin.pos.distanceTo(pin.pos);
         n.b = foot.pos.distanceTo(pin.pos);
         n.c = 2 * ROD;
         n.gap = hip.distanceTo(knob);
-        n.gap1 = gaps[0];
-        n.gap2 = gaps[1];
-        n.tip = tips[1] - tips[0];
+        n.tip = Math.atan2(knob.z - hip.z, knob.x - hip.x);
+        n.short = Math.min(...gaps);
+        n.long = Math.max(...gaps);
+        n.low = Math.min(...tips);
+        n.high = Math.max(...tips);
       },
       frame() {
-        let hits = 0;
-        for (let i = 0; i < rings.length; i++) {
-          const hit = round === STEPS.length || crank.pos - last[i] < TURN + 0.3;
-          rings[i].fill = hit ? 1 : 0;
-          if (hit) hits++;
-        }
-        face.mood = hits === 3 ? 'happy' : hits === 0 ? 'worried' : 'calm';
-        knob.x = START.x + servoX.ctrl;
-        knob.z = START.z + servoZ.ctrl;
+        lay(own, knob, 0.03);
+        face.mood = near || matched === PATHS ? 'happy' : 'calm';
         base.set(hip, knob);
         distance.set(100 * hip.distanceTo(knob));
       },
@@ -133,14 +148,14 @@ export default defineChallenge({
   },
 
   *solution(s) {
-    s.say('The foot traces a curve, but it misses the rings.');
-    yield s.wait(2.5);
-    s.say('Move one pin, and the whole curve changes shape.');
-    yield s.set('pin', [0, 0, 0.55], 2);
-    yield s.until(() => s.run.round() === 1);
-    s.say('Pin straight up: the same motor now kicks the foot up.');
-    yield s.wait(1);
-    yield s.set('pin', [0, 0, 0.66], 2);
-    yield s.until(() => s.run.round() === 2);
+    const why = ['Pin further away: a short, tall path. Closer: long and flat.', 'Pin up: the path tips up on the right.', 'First the shape, then the tip.', 'Shape from the distance, tip from the direction.', 'One pin is enough for all of them.'];
+    yield s.wait(1.5);
+    for (let i = 0; i < PATHS; i++) {
+      s.say(why[i]);
+      const { x, z } = s.run.want();
+      yield s.set('pin', [x, 0, z], 1.8);
+      yield s.until(() => s.run.matched() === i + 1);
+      yield s.wait(0.6);
+    }
   },
 });

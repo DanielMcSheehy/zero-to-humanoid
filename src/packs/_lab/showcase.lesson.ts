@@ -81,9 +81,9 @@ export default defineLesson({
       },
     },
     {
-      say: 'A 3D picture uses the MJCF and the arrows of a challenge. Drag to look around, move the slider to turn the arm.',
+      say: 'A 3D picture uses the MJCF and the arrows of a challenge. Drag the knob to turn the arm, and beside it to look around.',
       alt: 'An arm on the game mat, with a blue arrow for the speed of its tip.',
-      drag: { a: { label: 'Joint angle', min: 0, max: 1.5, value: 0.6, step: 0.01 } },
+      drag: { a: { label: 'Joint angle', min: 0, max: 1.5, value: 0.6, step: 0.01, on: 'tip' } },
       numbers: ({ a }) => ({ a, L: 0.5, h: 0.5 * Math.sin(a), w: 2, v: 1 }),
       formula: 'h = L * sin(a)',
       twice: 'Twice the {L:length}: twice the {h:height}.',
