@@ -87,7 +87,8 @@ export default defineChallenge({
     const deal = (not = -1) => {
       const left = FIELDS.map((_, i) => i).filter((i) => i !== not && (done.length >= FIELDS.length || !done.includes(i)));
       now = rng.pick(left);
-      const { at, turn } = field(), far = rng.range(0.33, 0.41) * (rng.next() < 0.5 ? -1 : 1);
+      // Near or far: no single length of hop fits both.
+      const { at, turn } = field(), far = (rng.next() < 0.5 ? rng.range(0.15, 0.19) : rng.range(0.35, 0.41)) * (rng.next() < 0.5 ? -1 : 1);
       start.set(at.x + far * Math.cos(turn), at.y + far * Math.sin(turn), 0);
       goal.pos.set(at.x, at.y, BASE + 0.008);
       for (const line of path) line.hide();
