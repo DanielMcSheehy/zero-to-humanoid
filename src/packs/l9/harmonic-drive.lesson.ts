@@ -97,7 +97,7 @@ export default defineLesson({
       say: 'Turn the plug once around. The arm hangs on the cup: it creeps {a:18°} the other way, 20 times slower and much stronger.',
       alt: 'The cup carries a forearm with a lamp. The player turns the plug by its yellow knob. After a whole round the arm has risen by 18 degrees and lights up a balloon.',
       seconds: 3,
-      drag: { m: { label: 'Motor angle', min: 0, max: 360, value: 60, step: 5, at: ({ m }) => polar(15 * 0.138, -m * DEG, -2.6, -0.4) } },
+      drag: { m: { label: 'Motor angle', min: 30, max: 360, value: 60, step: 5, at: ({ m }) => polar(15 * 0.138, -m * DEG, -2.6, -0.4) } },
       numbers: ({ m }) => ({ a: ((RING - CUP) / CUP) * m, N_ring: RING, N_cup: CUP }),
       formula: 'a = (N_ring - N_cup) / N_cup * m',
       twice: 'Twice as many teeth, still two apart: half the {a:way} for each round, but twice as strong.',
