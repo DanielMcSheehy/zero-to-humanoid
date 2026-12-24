@@ -70,6 +70,7 @@ export default defineChallenge({
 
     const at = v(0, 0, 0), size = v(1, 1, 1), up = v(0, 0, 1), quat = new Quaternion(), here: Pose = { x: 0, y: 0, yaw: 0 }, target = { x: 0, y: 0, yaw: 0 };
     let phase: 'hide' | 'match' | 'choose' | 'drive' | 'lift' | 'done' = 'hide', t = 0, round = 0, battery = 0, room = 0, places: number[] = [], ready = true, stale = true, sorted = false, quiet = 0;
+    let alike = 0, ways = 0; // the most rooms that fitted a first look, and rooms driven, for the lesson
     const enter = (next: typeof phase) => { phase = next; t = 0; };
     const alive = () => { places = []; for (let i = 0; i < groups.length; i++) if (groups[i].share > ALIVE) places.push(i); };
     const hide = () => {
@@ -142,6 +143,7 @@ export default defineChallenge({
               for (const i of places) if (look(i) !== look(room)) viz.puff(at.set(roomX(i), roomY(i), MAP), undefined, { count: 5 });
               cloud.weigh(base);
               alive();
+              if (first) alike = Math.max(alike, places.length);
               compare();
               sfx('pop');
               const pose = said.msg.pose.pose, best = groups[places[0]];
@@ -172,6 +174,7 @@ export default defineChallenge({
             }
             ready = false;
             battery--;
+            ways++;
             room += WAYS[way].by;
             Object.assign(target, { x: roomX(room), y: roomY(room), yaw: Math.atan2(WAYS[way].y, WAYS[way].x) });
             dots.count = 0;
@@ -232,11 +235,10 @@ export default defineChallenge({
         left.set(battery);
       },
       live(n) {
-        n.fit = places.length;
-        n.legs = battery;
-        n.guesses = cloud.count;
-        n.chance = 1 / Math.max(1, places.length);
-        n.round = Math.min(round, rounds.length - 1) + 1;
+        n.k = Math.max(1, places.length);
+        n.p = 1 / n.k;
+        n.fit = alike;
+        n.ways = ways;
       },
     };
   },
