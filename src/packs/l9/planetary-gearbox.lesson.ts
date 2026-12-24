@@ -104,7 +104,7 @@ export default defineLesson({
       seconds: 7,
       still: 2.4,
       draw(p, t) {
-        const up = ease(t, 0.8, 3) - ease(t, 4.2, 6.4), ankle: P = [-3.5, -3.75], hip: P = [-3.7, mix(-2.1, -0.75, up)], eye: P = [2.6, 0.1], leg = -95 * DEG * up;
+        const up = ease(t, 0.8, 3) - ease(t, 4.2, 6.4), ankle: P = [-3.5, -3.75], hip: P = [-3.7, mix(-2.1, -0.75, up)], eye: P = [2.6, 0.1], leg = 95 * DEG * up;
         p.floor(-4.2);
         const knee = walker(p, hip, ankle, { mood: up > 0.95 ? 'happy' : 'calm', pack: true });
         for (const side of [-1, 1]) p.line([knee, polar(2.9, 180 * DEG + side * -62 * DEG, ...eye)], 'white', { width: 0.07 });
@@ -114,7 +114,7 @@ export default defineLesson({
         const meet = polar(9 * 0.094, leg, ...eye), rest = during(t, 3.1, 4.3);
         p.fade(rest, () => {
           p.spot(...meet, 0.55, (t * 0.8) % 1, 'danger');
-          p.label('small gap', meet[0], meet[1] - 0.3, 'danger', 'down');
+          p.label('small gap', eye[0], 3.2, 'danger', 'up');
         });
         p.fade(during(t, 0.8, 3.2) + during(t, 4.2, 6.4), () => p.label('sun: fast', eye[0], 3.2, 'velocity', 'up'));
         p.label('leg: slow and strong', eye[0], -3, 'torque', 'down');

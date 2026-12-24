@@ -129,13 +129,15 @@ export default defineLesson({
       still: 1.9,
       draw(p, t) {
         const k = (t % 3) / 3, air = k < 0.55 ? 4 * (k / 0.55) * (1 - k / 0.55) : 0, squat = k < 0.55 ? 0 : Math.sin(((k - 0.55) / 0.45) * Math.PI), blow = k < 0.55 ? 0 : Math.exp(-(k - 0.55) * 9) * Math.min(1, (k - 0.55) * 40);
-        const ankle: P = [-3.5, -3.75 + 1.5 * air], hip: P = [-3.7, ankle[1] + 2.9 - 0.9 * squat], eye: P = [2.6, 0.2], cam = -4 * squat + 30 * DEG;
+        const ankle: P = [-3.5, -3.75 + 1.5 * air], hip: P = [-3.7, ankle[1] + 2.9 - 0.9 * squat], eye: P = [2.6, 0.2], cam = 4 * squat + 30 * DEG;
+        // The blow bends the knee, clockwise here, so the pins on the other side than in the step before hold against it.
+        const share = (i: number) => blow * pinShare(i, cam + Math.PI);
         p.floor(-4.2);
         const knee = walker(p, hip, ankle, { mood: 'happy' });
         for (const side of [-1, 1]) p.line([knee, polar(2.9, 180 * DEG + side * -62 * DEG, ...eye)], 'white', { width: 0.07 });
         p.disc(...knee, 0.42, { fill: 'white' });
         p.disc(...knee, 0.3, { fill: 'brass', thick: 0 });
-        cycloid(p, ...eye, 2.4, { cam, mark: false, twin: true, pin: (i) => (blow * pinShare(i, cam) > 0.01 ? heat(1.4 * blow * pinShare(i, cam)) : 'steel') });
+        cycloid(p, ...eye, 2.4, { cam, mark: false, twin: true, pin: (i) => (share(i) > 0.01 ? heat(1.4 * share(i)) : 'steel') });
         p.arrow(ankle[0] - 1.1, -4, 0, 2.4 * blow, 'force', { width: 0.36 });
         p.label(blow > 0.15 ? 'half of the pins share it' : 'two discs, opposite', eye[0], 3.3, blow > 0.15 ? 'goal' : 'signal', 'up');
       },
