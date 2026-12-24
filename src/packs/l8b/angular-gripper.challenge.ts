@@ -49,7 +49,7 @@ export default defineChallenge({
     const crane = new Hoist(sim, WORK, 0.5), motor = sim.actuator('grip'), table = sim.actuator('table'), turn = sim.joint('table');
     const pads = [sim.geom('pad_left'), sim.geom('pad_right')], disc = sim.geom('table');
     const swing = controls.jaws.value === 'swing', upright = new Quaternion(), seat = v(0, 0, 0);
-    const bottles = Array.from({ length: SLOTS }, (_, i) => ({ body: sim.body(`b${i}`), slot: i, bad: BAD.includes(i), gone: false, away: 0 }));
+    const bottles = Array.from({ length: SLOTS }, (_, i) => ({ body: sim.body(`b${i}`), dof: sim.model.body_dofadr[sim.body(`b${i}`).id], slot: i, bad: BAD.includes(i), gone: false, away: 0 }));
     const face = viz.face(sim.body('hand'), v(0, -0.032, 0.026), 0.032);
     const free = hud.gauge({ label: 'Room under the fingers', unit: 'mm', min: 0, max: 120, color: 'signal', goal: [100, 120] });
     const force = hud.gauge({ label: 'Grip', unit: 'N', min: 0, max: 16, color: 'force' });
@@ -153,7 +153,15 @@ export default defineChallenge({
           if (!off) { b.away = 0; continue; }
           b.away += dt;
           if (told <= 0 && quiet <= 0 && held < 0 && (t < 0 || t > 1.5)) { told = 5; tell(swing ? 'The closing fingers hit it. Time the snap.' : 'The open fingers stand in the road.'); sfx('thud', 0.5); }
-          if (b.away > 1 && Math.sin(slot) > 0.7) { b.body.place(seat.set(RING * Math.cos(slot), RING * Math.sin(slot), TOP + BOTTLE.half), upright); b.away = 0; }
+          if (b.away > 1 && Math.sin(slot) > 0.7) {
+            b.body.place(seat.set(RING * Math.cos(slot), RING * Math.sin(slot), TOP + BOTTLE.half), upright);
+            // It must turn with the table at once: standing still, it would slide off the fast one, every time.
+            const { qvel } = sim.data;
+            qvel[b.dof] = -turn.vel * seat.y;
+            qvel[b.dof + 1] = turn.vel * seat.x;
+            qvel[b.dof + 5] = turn.vel;
+            b.away = 0;
+          }
         }
         told -= dt;
         shown -= dt;
