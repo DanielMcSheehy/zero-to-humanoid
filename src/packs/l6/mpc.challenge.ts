@@ -7,8 +7,8 @@ const PAD = 0.75, HOVER = 0.35; // the two places it flies between, and how high
 const HALF = 0.2, GAP = 0.3; // half the wall's thickness, half its gap: a short tunnel
 const MASS = 0.5, ARM = 0.075, INERTIA = 0.0012, G = 9.81;
 /** The gap: height of its middle, how far it moves up and down, and how long that takes. */
-const STILL = { gap: 1, move: 0, seconds: 1 }, MOVES = { gap: 0.65, move: 0.3, seconds: 2.6 };
-const NEED = 6; // flights through the wall; a crash or an empty battery costs one
+const STILL = { gap: 1, move: 0, seconds: 1 }, MOVES = { gap: 0.65, move: 0.3, seconds: 2.4 };
+const NEED = 6, COST = 2; // flights through the wall, and how many of them a crash or an empty battery takes back
 const BATTERY = 6; // seconds for one flight
 const REST = 1.5; // seconds to look at the next wall
 const TOP = 1.55; // height of the posts
@@ -85,6 +85,14 @@ export default defineChallenge({
     let done = 0, clock = 0, age = 0, wait = 0, ax = 0, az = 0, drawn = false, inside = 0, drift = 0;
     let kind: typeof STILL = STILL, more = 0, side = -1, rest = 1, crashed = 0, flying = 0;
     let phase: 'rest' | 'fly' | 'crash' = 'rest';
+    /** Down it goes, for this reason. */
+    const crash = (why: string) => {
+      const lost = Math.min(done, COST);
+      tell(`${why}${lost === 0 ? '' : lost === 1 ? ' One flight back.' : ' Two flights back.'}`);
+      done -= lost;
+      phase = 'crash';
+      crashed = 0.7;
+    };
 
     const think = () => {
       const p = drone.pos, look = ahead.value as number;
@@ -162,19 +170,13 @@ export default defineChallenge({
         if (phase === 'rest') return;
         flying += dt;
         if (flying > BATTERY) {
-          tell((ahead.value as number) < 1.2 ? 'Battery empty: it saw no way through in so short a look.' : 'Battery empty: it thought too long.');
           sfx('thud', 0.6);
-          done = Math.max(0, done - 1);
-          phase = 'crash';
-          crashed = 0.7;
+          crash((ahead.value as number) < 1.2 ? 'Battery empty: it saw no way through in so short a look.' : 'Battery empty: it thought too long.');
         } else if (sim.touching(drone, low) || sim.touching(drone, high)) {
           sfx('thud');
           viz.pop('Crash!', drone.pos, 'danger');
-          tell(thinking(ahead.value as number) < 0.15 ? 'It looked too short a way ahead, and saw the wall too late.'
+          crash(thinking(ahead.value as number) < 0.15 ? 'It looked too short a way ahead, and saw the wall too late.'
             : kind === MOVES ? 'While it was still thinking, the gap moved on.' : 'It flew on by an old plan, because the next one took so long.');
-          done = Math.max(0, done - 1);
-          phase = 'crash';
-          crashed = 0.7;
         } else if (inside >= 1) {
           viz.pop('Through!', drone.pos, 'goal');
           sfx('ding');
