@@ -22,6 +22,7 @@ const POSTS = [{ x: -0.1, y: 0.42 }, { x: 0.12, y: 0.22 }] as const; // stand st
 const R = 0.036, BACK = 0.78, FOG = 0.02, KEEPER = -0.36, LINE = -0.47; // y of the start, the fog's edge, the robot, the goal line
 const RADAR = v(0, -0.5, 0.2), REACH = 0.42, PAUSE = 1.1;
 const LASERS = 21, PUFFS = 90;
+const WAVE = 0.0039; // m: 77 GHz, as in cars
 
 export default defineChallenge({
   hook: 'Balls shoot out of thick fog. Seen by eye, they come too late.',
@@ -106,7 +107,7 @@ export default defineChallenge({
     const laser = Array.from({ length: LASERS }, () => 0);
     player.timer(0.1, () => { for (let i = 0; i < LASERS; i++) laser[i] = FOG + rng.range(0, 0.05); });
 
-    let wave = 0, clock = -PAUSE, saved = 0, lost = false;
+    let wave = 0, clock = -PAUSE, saved = 0, lost = false, fastest = 0, best = 0;
     viz.label('Fog', 'signal').at(v(-0.52, BACK, 0.25));
 
     return {
@@ -153,9 +154,16 @@ export default defineChallenge({
         }
       },
       progress: () => saved / balls.length,
+      live(n) {
+        n.v = fastest;
+        n.w = WAVE;
+        n.f = (2 * fastest) / WAVE; // hertz: how far the echo of the fastest thing is shifted
+        n.radar = Number(controls.sensor.value === 'radar');
+        n.best = best;
+      },
       frame() {
         const byRadar = controls.sensor.value === 'radar', returns = seen.latest?.returns;
-        let fastest = 0;
+        fastest = 0;
         for (let i = 0; i < pool.length; i++) {
           tags[i].visible = false;
           const one = byRadar && returns && i < returns.length ? returns[i] : null;
@@ -175,6 +183,7 @@ export default defineChallenge({
             tags[i].number(-one.doppler_velocity, 'm/s', 1).at(at).pos.x += Math.sign(at.x) * 0.16;
           } else arrows[i].hide();
         }
+        best = Math.max(best, fastest);
         speed.set(fastest);
         for (let i = 0; i < LASERS; i++) dust.set(i, -0.5 + i / (LASERS - 1), laser[i], 0.07, byRadar ? 0 : 1, QUANTITY.danger);
         for (let i = 0; i < PUFFS; i++) {

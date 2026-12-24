@@ -146,6 +146,11 @@ export default defineChallenge({
         }
       },
       progress: () => round / SINGERS.length,
+      live(n) {
+        n.t = Math.abs(late) / 1000;
+        n.c = SOUND;
+        n.s = SOUND * n.t;
+      },
       frame() {
         lag.set(late);
         label.at(robot.pos, 0.27);
