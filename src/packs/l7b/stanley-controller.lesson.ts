@@ -92,7 +92,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'It asks two things. Which way does the road {h:point}? And how {e:far} away is it? Pointing right is not enough: you can drive beside the road.',
+      say: 'It asks two things. Which way does the road {h:point}? How {e:far} away is it? Pointing the right way is not enough: you can drive beside it.',
       alt: 'A car from above beside a line. A dark wedge shows the angle between car and line, a red line the distance. When the car points exactly along the line, the wedge is gone but the red gap stays.',
       seconds: 9,
       still: 7,
@@ -111,7 +111,7 @@ export default defineLesson({
         for (const end of [y, top]) p.line([[x - 0.25, end], [x + 0.25, end]], 'danger', { width: 0.12 });
         carAbove(p, x, y, -h, 2.1, 0, { mood: t > 5 ? 'worried' : 'calm' });
         p.label('gap 0.13 m', x + 0.2, 0.3, 'danger', 'right');
-        if (t > 4.7) p.label('points right, still beside it', 0, -3.6, 'signal', 'down');
+        if (t > 4.7) p.label('the right way, still beside it', 0, -3.6, 'signal', 'down');
       },
     },
     {
@@ -195,5 +195,7 @@ export default defineLesson({
     every: 0.3,
     say: ({ d, fixed }) => (fixed === 0 ? 'Fix heading is off, so it counts as {h:0°}.' : Math.abs(d) > LOCK ? 'The wheels turn 34° at most.' : 'Minus is to the right.'),
   },
-  won: ({ slow, fast }) => `Slow, with little room, you went for the line with a correction of {k:${num(slow, 1)}}. Fast, with only {k:${num(fast, 1)}}: the wheels need time to turn, and at speed a strong pull swings.`,
+  won: ({ slow, fast }) => (slow > fast
+    ? `Slow, with little room, you went for the line with a correction of {k:${num(slow, 1)}}. Fast, with only {k:${num(fast, 1)}}: the wheels need time to turn, and at speed a strong pull swings.`
+    : `You stayed in the lane with {k:${num(slow, 1)}} slow and {k:${num(fast, 1)}} fast. There was little to spare: slow the car can take a strong pull, at speed it swings.`),
 });
