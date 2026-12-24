@@ -189,7 +189,7 @@ export default defineLesson({
     },
     {
       say: 'Lifted high, the legs are nearly {danger:used up}, and a tilt gets stuck. A little lower it works. In the game, watch the six bars.',
-      alt: 'The platform rises until all six bars are almost full. Its tilt stops early, and bars turn red. Then it comes down a little, and tilts all the way.',
+      alt: 'The platform rises and moves to the right. Its tilt stops early, and one of the six bars turns red. Then it comes down, and tilts much further.',
       seconds: 10, still: 4.4,
       scene: platform({
         deck: 'mint', bars: true,
