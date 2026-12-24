@@ -129,7 +129,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'An arm that touches something feels it: the {I:current} jumps. In the game, let the crate hang still first: speeding up takes current too.',
+      say: 'An arm that touches something feels it: the {I:current} jumps. In the game, not every shunt shows every load. Watch the {V:reading}!',
       alt: 'A robot arm swings down until it touches a robot. In the graph below, the current jumps at the moment of contact and the arm backs off.',
       seconds: 7,
       still: 3.4,
@@ -154,7 +154,7 @@ export default defineLesson({
   live: {
     formula: 'I = V / R',
     every: 0.4,
-    say: ({ hangs, still, full, wild }) => (!hangs ? 'Nothing hangs on the motor yet.' : full ? 'The chip reads 150 mV at most: this is not the truth.' : wild ? 'The numbers jump: more hiss than signal.' : still ? 'It hangs still: the {I:current} only carries the weight.' : 'It moves: speeding up takes {I:current} too.'),
+    say: ({ hangs, still, full, wild }) => (!hangs ? 'Nothing hangs on the motor yet.' : !still ? 'It moves: speeding up takes {I:current} too.' : full ? 'Stuck at 150 mV: the chip can read no more.' : wild ? 'Mostly hiss. Is that the load, or the shunt?' : 'It hangs still: the {I:current} only carries the weight.'),
   },
-  won: ({ light, heavy, R }) => `Your light crates took about {I:${num(light, 1)} A}, the heavy ones {I:${num(heavy, 1)} A}. Across {R:${num(R * 1000)} mΩ} that is {V:${num(light * R * 1000)} mV} or {V:${num(heavy * R * 1000)} mV}: the shunt weighed them for you.`,
+  won: ({ I_small, R_small, I_big, R_big }) => `A heavy small crate took only {I:${num(I_small, 1)} A}, a heavy big one {I:${num(I_big, 1)} A}. You read them on {R:${num(R_small * 1000)} mΩ} and {R:${num(R_big * 1000)} mΩ}: little current needs more ohms to show.`,
 });
