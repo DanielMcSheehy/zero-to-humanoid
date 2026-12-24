@@ -3,7 +3,7 @@ import { BalanceView, RobotFace, humanoid } from '../../kits/legged/index.ts';
 import { BigMotor } from './l9-body-motor.ts';
 import { BodyRobot, Cheer } from './l9-body-robot.ts';
 
-const START = -1.4, GOAL = 1.4;
+const START = -1.5, GOAL = 1.4;
 /** The low roofs: from x to x, and the height of their underside. */
 const ROOFS = [{ from: -1.06, to: -0.48 }, { from: 0.22, to: 0.82 }] as const;
 const UNDER = 1.165;
@@ -123,7 +123,7 @@ export default defineChallenge({
   *solution(s) {
     const { robot, warmth } = s.run;
     s.say('Duck just before the roof: the bent knees draw a lot of current.');
-    yield s.hold('walk', () => robot.com.x > -1.33);
+    yield s.hold('walk', () => robot.com.x > -1.4);
     yield s.all(s.set('duck', true), s.hold('walk', () => robot.com.x > -0.25));
     yield s.set('duck', false);
     s.say('Stand tall and wait. Almost no torque, so the coils cool.');

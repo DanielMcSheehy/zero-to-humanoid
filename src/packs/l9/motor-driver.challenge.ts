@@ -21,7 +21,7 @@ export default defineChallenge({
   hints: [
     'Compare the two lines. If the current comes late and weak, the driver must correct harder.',
     'If the current jumps up and down and the driver glows, it corrects too hard.',
-    'About 16 for the first motors, 2 for the quick ones, 8 for the third. The last ones are quick again.',
+    'About 16 for the first motors, 2 for the second, 8 for the third, 2 for the last.',
   ],
   simplified: 'Motor and driver are a small circuit model for each leg joint, slower than real ones. MuJoCo gets the torque.',
   camera: { from: [START + 1.15, -2.4, 1.05], look: [START + 0.22, 0, 0.62], follow: 'pelvis' },
