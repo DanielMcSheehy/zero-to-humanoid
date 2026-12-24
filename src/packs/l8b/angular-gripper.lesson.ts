@@ -3,8 +3,8 @@ import type { P, Pen } from '@lesson';
 import { bottle, slideHand, swingHand } from './l8b-finger-pictures.ts';
 
 // The hand of the game, in metres: bottles it fits, hinge to pad, and the time its fingers take.
-const FIT = 0.038, LENGTH = 0.084, CLOSES = 0.2;
-const SLOW = 0.11, FAST = 0.34; // m/s, the bottles at the start and at the end of the game
+const FIT = 0.038, LENGTH = 0.084, CLOSES = 0.5;
+const SLOW = 0.08, FAST = 0.38; // m/s, the slowest and the fastest bottles of the game
 
 /** The belt, or the rim of the turning table, with its top at `y`. */
 function belt(p: Pen, y: number, moved: number): void {
@@ -79,7 +79,7 @@ export default defineLesson({
     },
     {
       say: 'Swinging down takes {t:time}, and the bottle rolls on. So start early: by just the {d:way} it moves while the fingers close.',
-      alt: 'Fingers start to swing while the bottle is still to the left, and close just as it arrives. On a belt three times as fast they must start three times as early.',
+      alt: 'Fingers start to swing while the bottle is still to the left, and close just as it arrives. On a belt almost five times as fast they must start much earlier.',
       seconds: 9, still: 7.6,
       formula: 'd = v * t',
       twice: 'Twice the {v:speed}: start twice as early.',
@@ -88,15 +88,15 @@ export default defineLesson({
         return { v, t: CLOSES, d: v * CLOSES };
       },
       draw(p, t, { v, d }) {
-        // Slowed down twelve times: the closing takes 2.4 s here.
-        const s = t % 4.5, u = 65, y = -2.6, close = ease(s, 1, 3.4), left = Math.min(1, (s - 1) / 2.4), x = -d * u * (1 - left), start: P = [-d * u, y];
-        belt(p, y, (s * v * u) / 12);
+        // Slowed down five times: the closing takes 2.4 s here.
+        const s = t % 4.5, u = 26, y = -2.6, close = ease(s, 1, 3.4), left = Math.min(1, (s - 1) / 2.4), x = -d * u * (1 - left), start: P = [-d * u, y];
+        belt(p, y, (s * v * u) / 4.8);
         p.fade(0.35, () => bottle(p, start[0], y, { fill: 'rose' }));
         if (x > -6.4) p.bleed(() => bottle(p, x, y, { fill: 'rose' }));
         swingHand(p, 0, 2.1, 88 * DEG * (1 - (s < 1 ? 0 : close)), { mood: s > 3.4 ? 'happy' : 'calm' });
         p.measure([start[0], y - 0.95], [0, y - 0.95], `${num(d * 100)} cm`, 'signal', { side: 'down' });
-        p.arrow(-5.6, 3.3, 0.4 + v * 7, 0, 'velocity', { width: 0.3 });
-        p.label(t < 4.5 ? 'slow' : '3 times as fast', -4.4, 3.5, 'velocity', 'up');
+        p.arrow(-5.6, 3.3, 0.4 + v * 6, 0, 'velocity', { width: 0.3 });
+        p.label(t < 4.5 ? 'slow' : 'almost 5 times as fast', -4.4, 3.5, 'velocity', 'up');
         if (s > 0.9 && s < 2) p.label('start!', 3.2, 0.4, 'goal', 'up');
         tick(p, 3.4, 0.4, s - 3.5, 0.6);
       },

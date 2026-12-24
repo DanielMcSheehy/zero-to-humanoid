@@ -119,7 +119,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Right for tools made for hands. Too much for a plain box: so many motors to steer. In the game, three fingers hold and two work.',
+      say: 'Right for tools made for hands. Too much for a plain box: so many motors to steer. In the game three fingers hold while two work.',
       alt: 'With a loose grip the bottle turns away when the thumb pushes the pump. With a firm grip the thumb pumps, the index finger sprays, and a candle goes out.',
       seconds: 10, still: 8.4,
       draw(p, t) {

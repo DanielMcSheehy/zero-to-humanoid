@@ -3,7 +3,7 @@ import type { P, Pen } from '@lesson';
 import { finger, palm, wrap } from './l8b-finger-pictures.ts';
 import type { Finger, Round } from './l8b-finger-pictures.ts';
 
-const CRUSH = 8; // N on one spot, the pear of the game
+const CRUSH = 7; // N on one spot, the pear of the game
 
 /** A pear around x, y: what the fingers feel, and how it looks. */
 const pear = (x: number, y: number): Round[] => [[x, y, 1.3], [x + 0.2, y + 1.15, 0.8]];
@@ -114,13 +114,13 @@ export default defineLesson({
         const h = closed ? each * u * ease(s, 1.2, 1.9) : 0;
         p.box(4.2, -3 + h / 2, 1.2, Math.max(0.1, h), { fill: 'force', round: 0.06 });
         p.line([[3.2, -3 + CRUSH * u], [5.2, -3 + CRUSH * u]], 'danger', { width: 0.1, dash: true });
-        p.label('pear crushes: 8 N', 4.2, -3 + CRUSH * u, 'danger', free ? 'up' : 'down');
+        p.label(`pear crushes: ${CRUSH} N`, 4.2, -3 + CRUSH * u, 'danger', free ? 'up' : 'down');
         if (h > 0.3) p.label(`${num(each)} N each`, 4.2, -3 + h, 'force', 'up');
         p.label(`${n} spots`, x, -3.9, 'signal', 'down');
       },
     },
     {
-      say: 'Right for odd shapes nobody measured. Wrong when a thing must sit exactly. In the game: watch how many parts touch, and the hardest spot.',
+      say: 'Right for odd shapes nobody measured. Wrong when a thing must sit exactly. In the game, finger parts turn red when they press too hard.',
       alt: 'The same hand wraps a pear, a bone and a rock, each in its own way. Then a key held by it hangs askew next to its lock.',
       seconds: 10, still: 9.4,
       draw(p, t) {
@@ -150,7 +150,7 @@ export default defineLesson({
   live: {
     formula: 'p = S / n',
     every: 0.25,
-    say: ({ free, crush }) => (free ? `One spot may take {force:${num(crush)} N} before it breaks.` : '{danger:Locked joints} touch at few spots.'),
+    say: ({ free, crush, weight }) => (free ? `Weighs {force:${num(weight, 1)} N}, one spot may take {force:${num(crush)} N}.` : '{danger:Locked joints} touch at few spots.'),
   },
-  won: ({ n0, n1, n2, hard0 }) => `Free joints found every shape by themselves: {n:${num(n0)}, ${num(n1)} and ${num(n2)} spots} shared the press. So the pear felt at most {p:${num(hard0, 1)} N} on one spot, and it breaks at 8 N.`,
+  won: ({ n0, n1, n2, hard0 }) => `Free joints found every shape by themselves: {n:${num(n0)}, ${num(n1)} and ${num(n2)} spots} shared the press. So the pear felt at most {p:${num(hard0, 1)} N} on one spot, and it breaks at ${CRUSH} N.`,
 });

@@ -66,20 +66,25 @@ export function swingJaw({ fit = 0.04, reach = 0.11, pad = 0.022, open = 90 } = 
   };
 }
 
-/** Jaws that slide towards the middle together: three of them centre anything round. Joints and pads `jaw_0`.. `pad_0`.. */
-export function chuckJaws({ angles = [90, 210, 330], radius = 0.075, travel = 0.05, height = 0.045, wide = 0.008 } = {}): Hand {
+/**
+ * Three jaws that slide towards the middle together. Each stands on a seat that can be turned around the chuck.
+ * Joints `seat_0`.. (radians, counter-clockwise seen from the fingers) with position servos of the same name, bodies `jaw_0`.. and geoms `pad_0`..
+ */
+export function chuckJaws({ radius = 0.075, travel = 0.05, height = 0.045, wide = 0.008 } = {}): Hand {
+  const all = [0, 1, 2];
   return {
     body: `
       <geom name="chuck" type="cylinder" size="${n(radius + 0.022)} .015" pos="0 0 -.015" material="graphite" friction=".15" mass="1" priority="1"/>
-      ${angles.map((a, i) => `<body name="jaw_${i}" euler="0 0 ${a}" pos="0 0 -.03" gravcomp="1">
-        <joint name="jaw_${i}" type="slide" axis="-1 0 0" range="0 ${travel}" armature=".2" damping="25"/>
-        <geom class="look" type="box" size=".016 .013 .006" pos="${n(radius + 0.01)} 0 -.004" material="steel"/>
-        <geom name="pad_${i}" class="metal" type="box" size=".006 ${wide} ${n(height / 2)}" pos="${n(radius + 0.006)} 0 ${n(-height / 2 - 0.002)}" material="sky"/>
+      ${all.map((i) => `<body name="seat_${i}" pos="0 0 -.03" gravcomp="1">
+        <joint name="seat_${i}" axis="0 0 -1" armature=".0004" damping=".002"/>
+        <geom class="look" type="box" size="${n(radius / 2 - 0.01)} .003 .0015" pos="${n(radius / 2 + 0.01)} 0 .029" material="steel"/>
+        <body name="jaw_${i}" gravcomp="1"><joint name="jaw_${i}" type="slide" axis="-1 0 0" range="0 ${travel}" armature=".2" damping="25"/>
+          <geom class="look" type="box" size=".016 .015 .006" pos="${n(radius + 0.01)} 0 -.004" material="${i ? 'player' : 'steel'}"/>
+          <geom name="pad_${i}" class="metal" type="box" size=".006 ${wide} ${n(height / 2)}" pos="${n(radius + 0.006)} 0 ${n(-height / 2 - 0.002)}" material="${i ? 'player' : 'sky'}"/></body>
       </body>`).join('')}`,
-    sections: oneMotor(angles.map((_, i) => `jaw_${i}`)),
+    sections: `${oneMotor(all.map((i) => `jaw_${i}`))}<actuator>${all.map((i) => `<position name="seat_${i}" joint="seat_${i}" kp="2" dampratio="1"/>`).join('')}</actuator>`,
   };
 }
-
 /** Finger names and places of the adaptive hand: one thumb against two fingers. */
 export const ADAPTIVE = [
   { name: 'thumb', side: -1, y: 0 }, { name: 'near', side: 1, y: -0.026 }, { name: 'far', side: 1, y: 0.026 },
