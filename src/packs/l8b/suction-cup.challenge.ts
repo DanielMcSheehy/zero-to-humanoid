@@ -49,7 +49,7 @@ export default defineChallenge({
   mjcf: bench(`${CLASSES}<worldbody>
     ${crane(-0.05, 0.3, `<geom name="housing" class="tool" type="cylinder" size=".062 .045" pos="0 0 .135" mass="3" material="shell"/>
       <geom class="ghost" type="cylinder" size=".016 .3" pos="0 0 .47" material="steel"/>${cup('small')}${cup('big')}`)}
-    <geom type="box" size=".012 .13 .06" pos="0 0 .06" material="graphite"/>
+    <geom name="fence" type="box" size=".012 .13 .06" pos="0 0 .06" material="graphite"/>
     <geom type="box" size=".22 .13 .006" pos="${BAY} 0 .006" material="mint"/>
     <geom type="box" size=".22 .13 .006" pos="${HOME} 0 .006" material="graphite"/>
     ${LOADS.map(({ name, kg, w, h, spot, smooth, hole, material }, i) => `<body name="${name}" pos="${8 + i} 0 ${h}">${planar(name)}
@@ -60,7 +60,7 @@ export default defineChallenge({
   start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const side = rng.next() < 0.5 ? -1 : 1;
     for (const name of MARKS) sim.model.geom_pos[3 * sim.geom(name).id] *= side;
-    const arm = new Crane(sim), loads = LOADS.map((l) => ({ ...l, spot: side * l.spot, hole: side * l.hole, load: new Load(sim, l.name) }));
+    const arm = new Crane(sim), fence = sim.geom('fence'), loads = LOADS.map((l) => ({ ...l, spot: side * l.spot, hole: side * l.hole, load: new Load(sim, l.name) }));
     const cups = (['small', 'big'] as const).map((name) => ({ name, r: CUPS[name], body: sim.body(name), site: sim.site(name), motor: sim.actuator(name) }));
     const face = viz.face(arm.body, v(0, -0.064, 0.14), 0.04);
     const zone = viz.zone('box', v(0.21, 0.13, 0.07), v(BAY, 0, 0.082));
@@ -70,7 +70,7 @@ export default defineChallenge({
     const from = v(0, 0, 0), arrow = v(0, 0, 0);
     const lipAt = Array.from({ length: LIPS }, (_, i) => Math.cos((2 * Math.PI * (i + 0.5)) / LIPS));
     const open = Array.from({ length: LIPS }, () => false);
-    let turn = 0, kPa = 0, share = 0, still = 0, leaking = 0, lost = 0, near = false, holding = false;
+    let turn = 0, kPa = 0, share = 0, still = 0, leaking = 0, lost = 0, near = false, holding = false, torn = false;
     const bring = () => {
       if (turn === loads.length) return;
       const { load, h, text } = loads[turn];
@@ -112,11 +112,13 @@ export default defineChallenge({
         holding = sealed === LIPS && kPa > 0.8 * VACUUM;
         if (was && !holding && on) {
           lost++;
-          tell(VACUUM * 1000 * area(active.r) < 9.81 * kg ? 'Torn off: this small cup pulls less than the load weighs.' : Math.abs(off) > 0.045 ? 'Torn off: the load tipped over. Grab it closer to the middle.' : share > 0.6 || leak > 0.5 ? 'Torn off: the load pulled harder than the vacuum.' : 'The lip opened and air rushed in.');
+          tell(VACUUM * 1000 * area(active.r) < 9.81 * kg ? 'Torn off: this small cup pulls less than the load weighs.' : sim.touching(load.body, fence) ? 'Torn off: it hit the fence. Lift it higher.' : Math.abs(off) > 0.045 ? 'Torn off: the load tipped over. Grab it closer to the middle.' : 'Torn off: a jerk pulls on top of the weight. Move more gently.');
+          torn = true;
           sfx('whoosh');
         }
+        if (holding || !on) torn = false; // until then the reason above stands
         const leaked = leaking;
-        leaking = on && !holding && sim.touching(active.body, load.body) ? leaking + dt : 0;
+        leaking = on && !holding && !torn && sim.touching(active.body, load.body) ? leaking + dt : 0;
         if (leaked < 0.35 && (leaking >= 0.35 || (leaked > 0.08 && leaking === 0 && on && !holding))) tell(holed ? 'Air comes in through the hole under the cup.' : 'Air leaks in: part of the lip is not on a flat spot.');
 
         const resting = load.speed < 0.02 && !holding;

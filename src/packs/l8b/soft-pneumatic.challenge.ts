@@ -24,7 +24,7 @@ const tank = (x: number, y: number, half: number, deep: number) => `
 
 export default defineChallenge({
   hook: 'Rubber fingers full of air: soft enough to carry a live fish.',
-  goal: 'Move three pufferfish to the clean tank. Hurt none.',
+  goal: 'Move three pufferfish to the clean tank. Hurt one, and one comes back.',
   why: 'Soft fingers follow a shape by themselves, so one hand can lift fish, fruit and bread without damage.',
   simplified: 'Each finger is a chain of joints with rubber springs; water only carries and slows a fish. Over 3.4 N on a spot hurts it.',
   hints: [
@@ -77,7 +77,7 @@ export default defineChallenge({
       viz.add(water);
     }
     const push = v(0, 0, 0), turn = v(0, 0, 0), nose = v(0, 0, 0), up = v(0, 0, 0), at = v(0, 0, 0);
-    let open = 0, wide = 0, hold = 0, peak = 0, most = 0, now = 0, air = 0, back = 0, sad = 0, free = 0, high = HOME[1] as number, dipped = false;
+    let open = 0, wide = 0, hold = 0, felt = 0, peak = 0, most = 0, now = 0, air = 0, back = 0, sad = 0, free = 0, high = HOME[1] as number, dipped = false;
     return {
       now: () => now,
       hardest: () => (now < fish.length ? fish[now].press : 0),
@@ -109,7 +109,7 @@ export default defineChallenge({
         free = held ? 0 : free + dt;
         let press = 0, scared = false;
         const lowering = crane.z < high - 0.02 * dt;
-        if (lowering && crane.x < 0) {
+        if (lowering && crane.x < 0 && !held) {
           open = air;
           hold = 0;
         } else if (held) hold = Math.max(hold, air);
@@ -123,7 +123,8 @@ export default defineChallenge({
           for (let i = 0; i < tips.length; i++) scared ||= tips[i].owns(other);
         }
         f.press += (press - f.press) * Math.min(1, 12 * dt);
-        if (back === 0) peak = Math.max(peak, f.press);
+        felt += (f.press - felt) * Math.min(1, 5 * dt); // a bump of a moment does not count, as for `sore`
+        if (back === 0) peak = Math.max(peak, felt);
         const beside = Math.abs(body.pos.x - crane.x) > 0.015;
         f.sore = f.press > (beside ? POKE : HURT) ? f.sore + dt : 0;
         if (back === 0 && (scared || f.sore > 0.2)) {
@@ -131,7 +132,7 @@ export default defineChallenge({
           sad = 2;
           sfx('thud', 0.6);
           viz.pop(scared ? 'Eek!' : 'Ouch!', body.pos, 'danger');
-          tell(scared ? 'Fingertips on its back scare it. Suck them wide open first.' : beside ? 'One finger pokes its side. Wait until the fish is right below the hand.' : 'Too much air: the fish stops the curl, so the rest presses. Use less.');
+          tell((scared ? 'Fingertips on its back scare it. Suck them wide open first.' : beside ? 'One finger pokes its side. Wait until the fish is right below the hand.' : 'Too much air: the fish stops the curl, so the rest presses. Use less.') + (now > 0 ? ' One comes back.' : ''));
         } else if (back === 0 && free > 0.25 && body.vel.length() < 0.2 && body.pos.z < 0.2) {
           if (zone.contains(body.pos)) {
             sfx('ding');
@@ -153,13 +154,22 @@ export default defineChallenge({
           } else if (Math.abs(body.pos.x - OLD) > HALF || Math.abs(body.pos.y) > DEEP) {
             back = 0.001;
             sad = 2;
-            tell('It slipped out. Blow in more air before you lift.');
+            tell(`It slipped out. Blow in more air before you lift.${now > 0 ? ' One comes back.' : ''}`);
           }
         }
         // A sore or lost fish goes home once the hand has let go.
         if (back > 0) back = held ? 0.001 : back + dt;
         if (back > 0.8) {
-          body.place(at.set(OLD, 0, SWIM));
+          if (now > 0) { // it waits, and the one before comes back: guessing gets nowhere
+            f.mid = 0.1 * now - 0.15;
+            f.y = 0.3;
+            body.place(at.set(f.mid, f.y, SWIM));
+            now--;
+          }
+          const next = fish[now];
+          next.mid = OLD;
+          next.y = 0;
+          next.body.place(at.set(OLD, 0, SWIM));
           viz.puff(at, undefined, { count: 6 });
           back = f.press = f.sore = peak = 0;
         }

@@ -52,9 +52,9 @@ export default defineChallenge({
     const alongHairs = hud.gauge({ label: 'Along hairs', unit: 'N', min: 0, max: STRONG * ROWS.length, color: 'force' });
     const awayFrom = hud.gauge({ label: 'Pulling away', unit: '% of limit', min: 0, max: 100, color: 'danger' });
     const from = v(0, 0, 0), vec = v(0, 0, 0);
-    let turn = 0, still = 0, along = 0, away = 0, touching = 0, dusted = 0, held = false, told = 0, carried = 0;
+    let turn = 0, still = 0, astray = 0, along = 0, away = 0, touching = 0, dusted = 0, held = false, told = 0, carried = 0;
     const bring = () => {
-      still = 0;
+      still = astray = 0;
       held = false;
       if (turn === panes.length) return;
       const { load, text } = panes[turn];
@@ -68,13 +68,15 @@ export default defineChallenge({
       step(dt) {
         const knob = controls.pad.value, { x, z } = arm.body.pos;
         // The robot feels the glass: against the back of a rack it presses with a few newtons only.
-        const pressing = turn < panes.length && touching > 0 && panes[turn].load.body.pos.z < HALF + BACK;
-        arm.step(pressing ? Math.min(knob.x - KNOB, x + 0.0004) : knob.x - KNOB, knob.z, dt);
+        const pane = turn < panes.length ? panes[turn].load.body.pos : undefined, low = pane ? pane.z - HALF : Infinity, pressing = touching > 0 && low < BACK;
+        // It touches first, at the height where the hand came in, and then takes up the weight softly. A calm hand that lifts at once would tear the hairs along.
+        const taking = pane !== undefined && low < FLOOR + 0.004 && along < 0.9 * KG * 9.81 && Math.abs(pane.x - THIN - x) < 0.02 && knob.x - KNOB > pane.x - THIN - 0.002;
+        arm.step(pressing ? Math.min(knob.x - KNOB, x + 0.0004) : knob.x - KNOB, knob.z, dt, taking ? (touching > 0 ? 0.03 : 0) : undefined);
         if (pressing) push.ctrl = Math.min(push.ctrl, x - START + 0.0003); // the servo makes 6 N of that
         told -= dt;
         along = away = touching = 0;
         if (turn === panes.length) return;
-        const { load, from: low, to: high } = panes[turn];
+        const { load, from: dustLow, to: dustHigh } = panes[turn];
         let dirty = 0, slipped = false, peeled = false;
         // Glass that stands is let go by pulling the pad off sideways, also when the hand wanders up a little.
         const aside = x - (knob.x - KNOB), leaving = load.body.pos.z - HALF < FLOOR + 0.004 && aside > 0.004 && aside > knob.z - z;
@@ -91,7 +93,7 @@ export default defineChallenge({
             row.anchor = row.last = h;
           }
           // Hairs that slide over dust stay dirty until the pad is set down again.
-          if (h > low && h < high) row.dusty = true;
+          if (h > dustLow && h < dustHigh) row.dusty = true;
           const limit = STRONG * (row.dusty ? DUSTY : 1), speed = (h - row.last) / dt;
           row.last = h;
           // They grip in one direction only: when the glass pulls down on them.
@@ -117,24 +119,26 @@ export default defineChallenge({
           load.pull(arm.body, x, z + row.z, row.along, -row.away);
         }
         dusted = dirty;
-        const { pos } = load.body, inAir = pos.z - HALF > FLOOR + 0.012;
+        const { pos } = load.body, inAir = pos.z - HALF > FLOOR + 0.012, beside = touching < ROWS.length && Math.abs(pos.x - HOME) < 0.02;
         if (inAir && touching > 0) carried += (along - carried) * Math.min(1, dt / 0.3);
         if (inAir && touching > 2) held = true;
-        if ((held || along > 6 || dirty > 1) && told < 0 && (slipped || (peeled && inAir && touching === 0))) {
+        if ((held || along > 6 || dirty > 1) && told < 0 && ((slipped && (inAir || dirty > 1 || beside)) || (peeled && inAir && touching === 0))) {
           told = 3;
-          tell(slipped ? (dirty > 1 ? 'Slipping: dusty rows hold almost nothing. Find clean glass.' : 'Slipping: that jerk was too strong for the hairs.') : 'Peeled off: you pulled away from the glass.');
+          tell(slipped ? (dirty > 1 ? 'Slipping: dusty rows hold almost nothing. Find clean glass.' : beside ? 'Slipping: some rows are above the glass. Touch it lower.' : 'Slipping: that jerk was too strong for the hairs.') : 'Peeled off: you pulled away from the glass.');
           sfx('whoosh', 0.5);
         }
 
         still = touching === 0 && load.speed < 0.02 ? still + dt : 0;
         const upright = Math.abs(load.turn) < 0.15 && pos.z < FLOOR + HALF + 0.01;
+        // A pane that tipped over may creep on for a long time.
+        astray = touching === 0 && !(upright && Math.min(Math.abs(pos.x - HOME), Math.abs(pos.x - BAY)) < 0.02) ? astray + dt : 0;
         if (still > 0.4 && upright && Math.abs(pos.x - BAY) < 0.02) {
           viz.pop('Standing!', pos, 'goal');
           sfx('ding');
           load.place(8 + turn, HALF);
           turn++;
           bring();
-        } else if (still > 1.2 && !(upright && Math.abs(pos.x - HOME) < 0.02)) {
+        } else if (astray > 1.5) {
           tell('That pane is not in the rack. Here it is again.');
           bring();
         }

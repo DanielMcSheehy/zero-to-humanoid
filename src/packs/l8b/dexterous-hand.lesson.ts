@@ -22,7 +22,7 @@ function candle(p: Pen, x: number, foot: number, top: number, burns: boolean, t:
 
 export default defineLesson({
   symbols: {
-    turn: { name: 'turn', unit: '°', times: 1 / DEG },
+    turn: { name: 'turn', text: (v) => `${num(v, 2)} (${num(v / DEG)}°)` },
     d: { name: 'fingertip moves', color: 'signal', unit: 'mm', digits: 1, times: 1000 },
     r: { name: 'lever length', unit: 'mm', times: 1000 },
   },
@@ -96,7 +96,7 @@ export default defineLesson({
       alt: 'Close view of a yellow trigger on its hinge. A fingertip pulls its end sideways, the lever turns past a green mark, and water sprays out.',
       seconds: 7, still: 3.9,
       formula: 'turn = d / r',
-      twice: 'Twice the {d:way}: twice the turn. On a lever half as long, the same move turns it twice as far.',
+      twice: 'Twice the {d:way}: twice the turn. A turn of 1 is 57°: the finger moves as far as the lever is long.',
       numbers: (_, t) => {
         const d = 0.013 * (ease(t, 0.8, 3) - ease(t, 5, 6.4));
         return { d, r: LEVER, turn: d / LEVER };
