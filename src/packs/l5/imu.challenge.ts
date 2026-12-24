@@ -109,7 +109,8 @@ export default defineChallenge({
     const downTag = viz.label('accelerometer', 'acceleration'), thoughtTag = viz.label('gyroscope', 'velocity');
     const balloons = [-1, 1].map((side) => ({ side, mesh: viz.scene.meshes[sim.geom(`balloon${side}`).id]!, geom: sim.geom(`balloon${side}`) }));
     const dir = new Vector3(), hit = new Vector3(), at = new Vector3(), side = rng.pick([-1, 1]);
-    let started = false, warm = false, shaking = 0, off = 0, left = LIVES, popped = 0, refill = 0, stops = 0, correcting = false, moved = 0, done = 0;
+    let started = false, warm = false, shaking = 0, off = 0, left = LIVES, popped = 0, refill = 0, stops = 0, correcting = false, done = 0;
+    let unchecked = 0, crept = 0, worst = 0; // seconds and degrees since the last good check, for the lesson
 
     return {
       /** What the player sees: how far the beam is from the middle of the plate, and how much the sensor shakes. */
@@ -130,6 +131,10 @@ export default defineChallenge({
         tilt += rate * dt;
         if (correct) tilt += (feltTilt - tilt) * (dt / LISTEN);
         if (correct && !correcting && !want) stops++;
+        const kept = correct && shaking < 0.05 ? 1 - dt / LISTEN : 1;
+        unchecked = (unchecked + (started ? dt : 0)) * kept;
+        crept = (crept + Math.abs(radToDeg(drift)) * dt) * kept;
+        worst = Math.max(worst, crept);
         correcting = correct;
         gimbal.ctrl = clamp(-tilt, -1.2, 1.2);
         plot.push(radToDeg(feltTilt), radToDeg(tilt), radToDeg(pitch.pos));
@@ -141,7 +146,6 @@ export default defineChallenge({
         dir.set(1, 0, 0).applyQuaternion(head.quat);
         hit.copy(laser.pos).addScaledVector(dir, Math.min(2, (drone.pos.x - laser.pos.x) / Math.max(0.05, dir.x)));
         done = clamp((cart.pos.x - START) / (END - START), 0, 1);
-        moved = cart.pos.x - START;
 
         const miss = hit.z - drone.pos.z, out = Math.abs(miss) > PLATE;
         if (popped !== 0) {
@@ -164,13 +168,12 @@ export default defineChallenge({
         else tell(why);
       },
       live(n) {
-        n.gyro = radToDeg(tilt);
-        n.acc = radToDeg(feltTilt);
-        n.real = radToDeg(pitch.pos);
-        n.off = n.gyro - n.real;
-        n.drift = DRIFT[warm ? 1 : 0];
+        n.t = unchecked;
+        n.e = crept;
+        n.d = unchecked > 0.01 ? crept / unchecked : DRIFT[warm ? 1 : 0]; // on average since the last check
+        n.shaking = shaking;
+        n.worst = worst;
         n.stops = stops;
-        n.way = moved;
       },
       progress: () => done,
       frame() {

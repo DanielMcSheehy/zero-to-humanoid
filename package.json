@@ -17,6 +17,7 @@
     "shot": "node scripts/shot.ts",
     "perf": "node scripts/perf.ts",
     "lessons": "node scripts/lessons.ts",
+    "blind": "node scripts/blind.ts",
     "check": "node scripts/check.ts"
   },
   "dependencies": {

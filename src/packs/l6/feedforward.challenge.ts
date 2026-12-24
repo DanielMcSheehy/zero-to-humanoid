@@ -125,7 +125,7 @@ export default defineChallenge({
     const miss = hud.gauge({ label: 'Off the wave', unit: 'cm', min: 0, max: 10, digits: 1, color: 'signal', goal: [0, 100 * SLACK] });
     const dot = v(0, 0, 0), a = v(0, 0, 0), f = v(0, 0, 0), potAt = v(0.62, -0.02, 0.036), hang = v(0, 0, 0), start = brush.pos.z;
     const known = { mass: 0, drag: 0 };
-    let clock = 0, round = 0, good = 0, worst = 0, off = 0, hung = 0;
+    let clock = 0, round = 0, good = 0, worst = 0, off = 0, hung = 0, most = 0, spare = 0;
     return {
       round: () => round,
       step(dt) {
@@ -133,7 +133,7 @@ export default defineChallenge({
         if (controls.drag.value !== known.drag) drag.set(known.drag = controls.drag.value);
         clock += dt;
         if (clock >= LAP + BACK) {
-          clock = worst = 0;
+          clock = worst = most = spare = 0;
           paint.clear();
         }
         const painting = clock < LAP, k = (clock - LAP) / BACK, angle = OMEGA * clock;
@@ -154,6 +154,8 @@ export default defineChallenge({
         if (!painting) return;
         paint.add(dot.copy(brush.pos).setY(WALL - 0.008), dt);
         worst = Math.max(worst, off);
+        most = Math.max(most, Math.abs(model));
+        spare = Math.max(spare, Math.abs(feedback));
         if (round === KG.length) return;
         // Counts on over the way back, so a lap may start anywhere on the wave.
         good = off < SLACK && (round === 0 || hung === 1) ? good + dt : 0;
@@ -166,6 +168,16 @@ export default defineChallenge({
         sfx('ding');
         viz.pop('A clean lap!', dot, 'goal');
         if (round === 1) tell('A full pot: the brush now weighs 2.5 kg. The model does not know yet.');
+      },
+      live(n) {
+        n.m = controls.mass.value;
+        n.b = controls.drag.value;
+        n.a = wanted.acc;
+        n.v = wanted.vel;
+        n.F = n.m * n.a + n.b * n.v;
+        n.rest = feedback;
+        n.most = most;
+        n.spare = spare;
       },
       progress: () => (round + good / LAP) / KG.length,
       frame() {

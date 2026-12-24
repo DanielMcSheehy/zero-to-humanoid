@@ -13,7 +13,7 @@ const CHAIRS = 4;
 
 export default defineChallenge({
   hook: 'Nothing touches this rotor. A turning field drags it, always late.',
-  goal: 'Keep the chairs at the green ring for 3 seconds. Then again with the brake on.',
+  goal: 'Keep the chairs at the green ring, when the brake bites and when it lets go.',
   why: 'Factory motors and some electric cars work like this: no magnets, and no brushes to wear out.',
   hints: [
     'The rotor is always slower than the field. Without that slip nothing pulls it.',
@@ -81,9 +81,9 @@ export default defineChallenge({
     const slipGauge = hud.gauge({ label: 'Slip', unit: 'turns/s', min: 0, max: 1.2, digits: 2, color: 'signal', goal: [0, GRIP] });
     const pull = hud.gauge({ label: 'Pull', unit: 'N m', min: 0, max: 0.8, digits: 2, color: 'torque' });
     const drag = new Vector3(), at = v(0, 0, MOTOR + 0.085), dir = v(0, 0, 0);
-    const rounds = [hold(3), hold(3)];
+    const rounds = [hold(2.5), hold(2.5), hold(2.5)];
     let angle = 0, slip = 0, round = 0, share = 0, lost = 0, brake = 0;
-    const slips = [0, 0]; // of the rounds that were won
+    const slips = [0, 0, 0], fields = [0, 0, 0]; // of the rounds that were won
     return {
       round: () => round,
       speed: () => rotor.vel / TURN,
@@ -103,19 +103,21 @@ export default defineChallenge({
         if (lost > 2) { lost = -8; tell('The field runs away from the rotor. Slow it down to grip again.'); }
       },
       progress() {
-        if (round < 2) {
+        if (round < rounds.length) {
           const speed = rotor.vel / TURN;
-          share = rounds[round]((round === 0 || brake === BRAKE) && speed > BAND[0] && speed < BAND[1]);
+          share = rounds[round]((round !== 1 || brake === BRAKE) && speed > BAND[0] && speed < BAND[1]);
           if (share === 1) {
             slips[round] = slip;
+            fields[round] = controls.field.value;
             round++;
             share = 0;
             sfx('ding');
-            viz.pop(round === 1 ? 'Flying!' : 'Still flying!', ring.position, 'goal');
+            viz.pop(['Flying!', 'Still flying!', 'What a ride!'][round - 1], ring.position, 'goal');
             if (round === 1) tell('Now a brake rubs on the shaft. The same field is not enough.');
+            else if (round === 2) tell('The brake lets go. Not too fast now!');
           }
         }
-        return (round + share) / 2;
+        return (round + share) / rounds.length;
       },
       live(n) {
         n.n_f = controls.field.value;
@@ -124,6 +126,7 @@ export default defineChallenge({
         n.pull = motor.ctrl;
         n.slip_1 = slips[0];
         n.slip_2 = slips[1];
+        n.braked = fields[1];
       },
       frame() {
         for (let i = 0; i < 6; i++) lightCoil(viz, `coil_${i}`, controls.field.value > 0 ? Math.cos(angle - (i * TURN) / 6) : 0);
@@ -154,5 +157,8 @@ export default defineChallenge({
     s.say('The brake asks for more pull: that takes more slip.');
     yield s.set('field', 1, 1);
     yield s.until(() => s.run.round() === 2, 12);
+    s.say('Brake off: less load, less slip. So the field slows down as well.');
+    yield s.set('field', 0.86, 1);
+    yield s.until(() => s.run.round() === 3, 12);
   },
 });

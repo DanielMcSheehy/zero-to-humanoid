@@ -17,6 +17,8 @@ export interface Sign {
   digits?: number;
   /** Shown value = value * times. Keep numbers in SI units and show 0.35 m as 35 cm, 0.25 as 25 %, radians as degrees. */
   times?: number;
+  /** The whole text of a value, unit included, when digits and unit cannot say it: 4700 as `4.7 kΩ`, 1000 as `×1000`. */
+  text?(value: number): string;
   /** How it is written, when the key is not enough: `t_rest`, `Δx`, `ω`. */
   sign?: string;
 }
@@ -29,10 +31,13 @@ export interface Drag {
   max: number;
   value: number;
   step?: number;
+  /** Equal ways multiply by the same factor, for values from 10 to 10000. They have two significant digits, and `step` does not count. */
+  log?: boolean;
   /** How the slider shows its value. Left out, it is shown like the symbol with the same name. */
   unit?: string;
   digits?: number;
   times?: number;
+  text?(value: number): string;
   at?(n: Numbers): readonly [x: number, y: number];
   /** In a 3D picture: the site or body of the MJCF that carries the knob. */
   on?: string;
@@ -93,16 +98,21 @@ export const SECONDS = 6;
 export const secondsOf = (step: Step) => step.seconds ?? SECONDS;
 export const stillOf = (step: Step) => step.still ?? secondsOf(step) / 2;
 
+export type Shown = Pick<Sign, 'unit' | 'digits' | 'times' | 'text'>;
 /** How a drag shows its value: with a unit of its own, or like its symbol, so that slider, picture and formula agree. */
-export function shownAs(key: string, drag: Drag, symbols: Symbols): Pick<Sign, 'unit' | 'digits' | 'times'> {
-  const own = drag.unit !== undefined || drag.times !== undefined, like = own ? undefined : symbols[key];
-  return { unit: drag.unit ?? like?.unit, digits: drag.digits ?? like?.digits, times: drag.times ?? like?.times };
+export function shownAs(key: string, drag: Drag, symbols: Symbols): Shown {
+  const own = drag.unit !== undefined || drag.times !== undefined || drag.text !== undefined, like = own ? undefined : symbols[key];
+  return { unit: drag.unit ?? like?.unit, digits: drag.digits ?? like?.digits, times: drag.times ?? like?.times, text: drag.text ?? like?.text };
 }
 
 /** The nearest value that the player can really reach: inside the range, and on a step. */
-export function reachable({ min, max, step }: Pick<Drag, 'min' | 'max' | 'step'>, value: number): number {
-  return Math.min(max, Math.max(min, step ? min + Math.round((value - min) / step) * step : value));
+export function reachable({ min, max, step, log }: Range, value: number): number {
+  return Math.min(max, Math.max(min, log ? Number(value.toPrecision(2)) : step ? min + Math.round((value - min) / step) * step : value));
 }
+type Range = Pick<Drag, 'min' | 'max' | 'step' | 'log'>;
+/** The value at a share of the way from min to max, 0 to 1, and back. */
+export const valueAt = ({ min, max, log }: Range, share: number) => (log ? min * (max / min) ** share : min + (max - min) * share);
+export const shareOf = ({ min, max, log }: Range, value: number) => (log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min));
 
 /** All numbers of a step at one moment. `dragged` holds what the player has moved so far. */
 export function numbersOf(step: Step, t: number, dragged: Numbers = {}): Numbers {
