@@ -1,34 +1,39 @@
-import { defineChallenge, heat, v } from '@kit';
+import { defineChallenge, v } from '@kit';
 import { battery, Flow, scenery, wire } from './l4-drive-circuit.ts';
 
 const CELL = 12, OHMS = 0.6, KE = 20; // volts, motor winding, volts per (m/s) of the lift (also newtons per amp)
-const SHUNTS = { tiny: 0.001, small: 0.02, big: 2 } as const; // ohms
-const NOISE = 0.015, MOST = 0.15; // volts: hiss on the wires, the most the chip can read
-const LIGHT = [3.4, 4.4] as const, HEAVY = [7.4, 8.4] as const; // kg
-const N = 5, BOX = 0.055, UP = 0.3, FLOOR = 0.045; // crates, half size, travel, height of the tray when down
+const SHUNTS = { tiny: 0.002, small: 0.02, big: 0.2 } as const; // ohms
+const NOISE = 0.03, MOST = 0.15; // volts: hiss on the wires, the most the chip can read
+/**
+ * Two sizes of crates: kg when empty, half size in metres, and the motor current of a full one. A small one needs ten times
+ * less current than a big one, so it needs another shunt to fill the same green band.
+ */
+const SIZES = { little: { kg: 0.08, box: 0.036, amps: 0.5 }, large: { kg: 0.3, box: 0.055, amps: 5 } } as const;
+const CLOSE = 0.2, TEARS = 1.5; // how far a full crate may be off, and how much too much breaks it
+const TRAY = 0.15; // kg of the hoist with its tray
+const N = 5, UP = 0.3, FLOOR = 0.045; // crates, travel, height of the tray when down
 const BACK = 0.17, TOP = 0.98, LOW = 0.74, CELL_X = -0.42, LEG = 0.36;
 const LOOP = [[CELL_X, LOW], [CELL_X, TOP], [LEG, TOP], [LEG, LOW], [CELL_X, LOW]] as const;
 const each = (part: (i: number) => string) => Array.from({ length: N }, (_, i) => part(i)).join('');
-const queue = (i: number) => ({ x: -0.32 + i * 0.16, y: 0.34, z: BOX + 0.001 });
+const queue = (i: number) => ({ x: -0.4 + i * 0.16, y: 0.34 });
 
 export default defineChallenge({
-  hook: 'Five sealed crates look the same. Only the motor feels the weight.',
-  goal: 'Lift each crate, read the current, send heavy right and light left.',
+  hook: 'Nobody can see into these crates. But the motor feels the sand.',
+  goal: 'Pour sand until the voltage is in the green band. Fill 5 crates.',
   why: 'A shunt tells a robot how hard each motor works, so it can feel a load, a jam or a collision.',
-  hints: ['A bigger shunt gives a bigger signal, but it also takes voltage from the motor.', 'Fit 20 mΩ, lift, and wait until the crate hangs still.', 'In the green band at the top: heavy. Around 60 mV: light.'],
-  simplified: 'Motor current, noise and heat come from a small model. MuJoCo weighs the crates.',
+  hints: ['Only hiss? More ohms make the signal bigger. Stuck at the top? Take fewer ohms.', 'A small crate needs little current, so it needs a shunt with more ohms.', 'The sand does not run evenly. Watch the voltage climb, and let go in the green.'],
+  simplified: 'Motor current and noise come from a small model. The sand is a force that grows on the hoist.',
   camera: { from: [0, -2.45, 1], look: [-0.02, 0, 0.47] },
   mat: { size: [1.8, 1] },
   controls: {
-    lift: { type: 'toggle', label: 'Lift', key: 'Space' },
-    left: { type: 'tap', label: 'Light', key: 'ArrowLeft' },
-    right: { type: 'tap', label: 'Heavy', key: 'ArrowRight' },
-    shunt: { type: 'choice', label: 'Shunt', options: { tiny: '1 mΩ', small: '20 mΩ', big: '2 Ω' }, value: 'tiny' },
+    pour: { type: 'hold', label: 'Pour', key: 'Space' },
+    done: { type: 'tap', label: 'Full', key: 'Enter' },
+    shunt: { type: 'choice', label: 'Shunt', options: { tiny: '2 mΩ', small: '20 mΩ', big: '200 mΩ' }, value: 'tiny' },
   },
   mjcf: (_controls, rng) => {
-    // Two or three heavy ones, in any order.
-    const heavy = Array.from({ length: N }, (_, i) => i < 2 || (i === 2 && rng.next() < 0.5));
-    for (let i = N - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [heavy[i], heavy[j]] = [heavy[j], heavy[i]]; }
+    // Small and big ones in any order, at least two of each.
+    const sizes: (keyof typeof SIZES)[] = ['little', 'large', 'little', 'large', rng.next() < 0.5 ? 'little' : 'large'];
+    for (let i = N - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [sizes[i], sizes[j]] = [sizes[j], sizes[i]]; }
     return scenery('friction=".25" priority="1" solref=".006 1"', `
     <worldbody>
       ${battery(CELL_X, BACK, (TOP + LOW) / 2)}
@@ -44,94 +49,103 @@ export default defineChallenge({
         <geom type="box" size=".008 .06 .07" pos="${s * 0.33} 0 .07" material="stone"/>
         <geom type="box" size=".26 .14 .004" pos="${s * 0.62} 0 .004" material="${s < 0 ? 'sky' : 'rose'}"/>
         <geom class="solid" type="box" size=".008 .14 .05" pos="${s * 0.88} 0 .05" material="stone"/>`).join('')}
-      <body name="lift" pos="0 0 ${FLOOR}"><joint name="lift" type="slide" axis="0 0 1" range="-.01 .4"/>
-        <geom type="box" size=".03 .012 .02" pos="0 .08 -.01" mass="1" material="graphite"/>
+      <body name="lift" pos="0 0 ${FLOOR}"><joint name="lift" type="slide" axis="0 0 1" range="-.01 .4" armature="1.8"/>
+        <geom type="box" size=".03 .012 .02" pos="0 .08 -.01" mass="${TRAY / 2}" material="graphite"/>
         <site name="hook" pos="0 .075 .02"/>
         <body name="tray"><joint name="tray" axis="0 1 0" range="-40 40" armature=".02"/>
-          <geom name="tray" class="solid" type="box" size=".08 .07 .008" mass="1" material="shell"/></body></body>
+          <geom name="tray" class="solid" type="box" size=".08 .07 .008" mass="${TRAY / 2}" material="shell"/></body></body>
+      <geom type="box" size=".05 .04 .04" pos=".34 -.01 .62" material="wood"/>
+      <geom type="capsule" size=".014" fromto=".3 -.01 .6 .05 -.01 .52" material="brass"/>
       <site name="drum" pos="0 .075 ${LOW}"/>
       ${each((i) => {
-        const { x, y, z } = queue(i), [least, most] = heavy[i] ? HEAVY : LIGHT, kg = rng.range(least, most);
-        return `<body name="crate${i}" pos="${x} ${y} ${z}"><freejoint/><geom class="solid" type="box" size="${BOX} ${BOX} ${BOX}" mass="${kg}" material="card"/>
-          <geom type="box" size=".012 ${BOX + 0.001} ${BOX + 0.001}" mass="0" material="wood"/></body>`;
+        const { x, y } = queue(i), { box, kg } = SIZES[sizes[i]];
+        return `<body name="crate${i}" pos="${x} ${y} ${box + 0.001}"><freejoint/><geom class="solid" type="box" size="${box} ${box} ${box}" mass="${kg}" material="card"/>
+          <geom type="box" size="${box * 0.22} ${box + 0.001} ${box + 0.001}" mass="0" material="wood"/></body>`;
       })}
     </worldbody>
     <tendon><spatial width=".004" material="graphite"><site site="drum"/><site site="hook"/></spatial></tendon>
     <equality><joint joint1="drum" joint2="lift" polycoef="0 25 0 0 0"/></equality>
     <actuator><motor name="winch" joint="lift"/><position name="tray" joint="tray" kp="60" dampratio="1"/></actuator>`);
   },
-  start({ sim, controls, viz, hud, rng, tell, fail, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const lift = sim.joint('lift'), winch = sim.actuator('winch'), tray = sim.actuator('tray'), trayGeom = sim.geom('tray');
-    const crates = Array.from({ length: N }, (_, i) => sim.body(`crate${i}`));
+    const crates = Array.from({ length: N }, (_, i) => { const body = sim.body(`crate${i}`), little = body.mass < 0.2; return { body, little, ...(little ? SIZES.little : SIZES.large) }; });
     const flow = new Flow(viz, LOOP, BACK - 0.03), meter = viz.label('', 'electric'), over = v(0, BACK, TOP), mark = viz.label('?', 'signal');
     const plot = hud.plot({ label: 'Shunt', unit: 'mV', min: -40, max: 150, seconds: 6, lines: [{ label: 'Reading', color: 'electric' }], goal: [80, 120] });
     const face = viz.face(sim.body('lift'), v(0, -0.074, 0.001), 0.022);
-    const light = viz.label('Light', 'signal').at(v(-0.62, -0.1, 0.02)), heavy = viz.label('Heavy', 'signal').at(v(0.62, -0.1, 0.02));
-    const seat = v(0, 0, 0);
-    let turn = 0, state: 'load' | 'ride' | 'send' = 'load', side = 0, amps = 0, reading = 0, shown = 0, wait = 0, warmth = 0, timer = 0, slow = 0, told = '';
-    const sent = { light: 0, heavy: 0 }; // the measured amps of the last crate of each kind, for the line after a win
-    light.visible = heavy.visible = true;
+    const wrong = viz.label('Back', 'signal').at(v(-0.62, -0.1, 0.02)), right = viz.label('Full', 'signal').at(v(0.62, -0.1, 0.02));
+    const seat = v(0, 0, 0), spout = v(0.05, -0.02, 0.5), fall = v(-0.1, 0, -0.9);
+    let turn = 0, state: 'load' | 'ride' | 'send' = 'load', side = 0, sand = 0, pace = 1, phase = 0, drip = 0, amps = 0, reading = 0, shown = 0, wait = 0, timer = 0, calm = 0;
+    const sent = { little: [0, 0], large: [0, 0] }; // measured amps and shunt of the last full crate of each size, for the line after a win
+    wrong.visible = right.visible = true;
     return {
       turn: () => turn,
       state: () => state,
       reading: () => shown,
+      little: () => crates[Math.min(turn, N - 1)].little,
+      open: () => controls.pour.enabled,
+      /** How full the crate really is: 1 is full. */
+      full: () => (((sand + crates[Math.min(turn, N - 1)].kg + TRAY) * 9.81) / KE) / crates[Math.min(turn, N - 1)].amps,
       still: () => lift.pos > UP - 0.03 && Math.abs(lift.vel) < 0.005,
       step(dt) {
-        const ohms = SHUNTS[controls.shunt.value], up = controls.lift.value && state === 'ride';
-        // Released, the driver joins the motor's two wires: it brakes, and the load sinks slowly.
+        const ohms = SHUNTS[controls.shunt.value];
         const high = lift.pos > UP - 0.03;
-        const drive = up || state === 'send' ? Math.min(CELL, Math.max(0, 300 * (UP - lift.pos)))
-          : state === 'load' ? Math.max(-8, -300 * lift.pos) : 0; // the empty tray is driven down
+        const drive = state !== 'load' ? Math.min(CELL, Math.max(0, 300 * (UP - lift.pos))) : Math.max(-8, -300 * lift.pos);
         amps = (drive - KE * lift.vel) / (OHMS + ohms);
-        winch.ctrl = KE * amps;
-        warmth += (amps * amps * ohms - warmth / 5) * dt;
-        if (warmth > 90 && state !== 'load' && turn < N) return fail('Too many ohms: the shunt eats the power and burns.');
+        winch.ctrl = KE * amps - sand * 9.81;
         // The chip looks 50 times a second and always hears some noise.
         if ((timer += dt) >= 0.02) {
           timer = 0;
-          reading = Math.min(MOST, amps * ohms + rng.range(-NOISE, NOISE)) * 1000;
+          reading = Math.max(-MOST, Math.min(MOST, amps * ohms + rng.range(-NOISE, NOISE))) * 1000;
           shown += (reading - shown) * 0.12;
         }
         plot.push(reading);
-        slow = up && !high && Math.abs(lift.vel) < 0.02 ? slow + dt : 0;
-        if (slow > 0.7) { slow = -4; tell('Stalled: a big shunt takes the voltage the motor needs.'); }
-        controls.left.enabled = controls.right.enabled = state === 'ride' && high;
+        calm = state === 'ride' && high && Math.abs(lift.vel) < 0.02 ? calm + dt : 0;
+        controls.pour.enabled = state === 'ride' && (calm > 0.2 || sand > 0);
+        controls.done.enabled = state === 'ride' && sand > 0 && !controls.pour.value;
         if (turn === N) return;
         const crate = crates[turn];
         if (state === 'load') {
           if (lift.pos > 0.004 || (wait += dt) < 0.3) return;
-          // Which one comes next depends on the player's timing: nobody can learn the order by failing.
-          if (turn > 0) {
-            const other = turn + (Math.round(sim.time / dt) % (N - turn));
-            crates[turn] = crates[other];
-            crates[other] = crate;
-          }
-          seat.z = FLOOR + lift.pos + 0.01 + BOX;
-          crates[turn].place(seat);
+          seat.z = FLOOR + lift.pos + 0.01 + crates[turn].box;
+          crates[turn].body.place(seat);
           sfx('pop');
           state = 'ride';
+          sand = 0;
+          pace = rng.next() < 0.5 ? rng.range(0.14, 0.19) : rng.range(0.32, 0.42);
+          phase = rng.range(0, 6);
         } else if (state === 'ride') {
-          if (high && controls.shunt.value !== 'small' && told !== controls.shunt.value) {
-            told = controls.shunt.value;
-            tell(told === 'tiny' ? '1 mΩ gives a tiny signal. It drowns in the noise.' : '2 Ω gives far more than the 150 mV this chip can read.');
+          const full = (crate.amps * KE) / 9.81, load = (sand + crate.kg + TRAY) / full;
+          if (controls.pour.value && controls.pour.enabled) {
+            // The sand runs unevenly, and differently for every crate: counting seconds does not help.
+            sand += full * pace * (1 + 0.5 * Math.sin(phase + sim.time * 2.4)) * dt;
+            if ((drip += dt) > 0.07) { drip = 0; viz.puff(spout, fall, { count: 2, size: 0.007, spread: 0.05 }); }
           }
-          if (!controls.left.value && !controls.right.value) return;
-          side = controls.right.value ? 1 : -1;
-          sent[side > 0 ? 'heavy' : 'light'] = shown / 1000 / ohms;
+          if (load > TEARS) {
+            viz.puff(crate.body.pos, undefined, { count: 24, spread: 0.5 });
+            sfx('thud');
+            tell(shown > 130 ? 'Too heavy! The reading was stuck at the top. Take fewer ohms.' : shown < 60 ? 'Too heavy! This shunt hardly showed it. Take more ohms.' : 'Too heavy! Let go when the line is in the green.');
+          } else if (!controls.done.value) return;
+          side = Math.abs(load - 1) < CLOSE ? 1 : -1;
+          if (side > 0) sent[crate.little ? 'little' : 'large'] = [Math.max(0, shown / 1000 / ohms), ohms];
+          else if (load < 1) tell(shown > 130 ? 'Nearly empty. This shunt runs off the scale too early.' : 'Not full yet. Watch the green band.');
+          sand = 0;
           state = 'send';
           wait = 0;
           sfx('whoosh');
         } else {
           tray.ctrl = side * 0.55;
           wait += dt;
-          if (wait < 0.3 || sim.touching(crate, trayGeom) || Math.abs(crate.pos.x) < 0.36) return;
-          const kg = crate.mass;
-          if ((kg > 6 ? 1 : -1) !== side) return fail(`That one weighs ${kg.toFixed(1)} kg: ${kg > 6 ? 'heavy' : 'light'}. Look at the shunt first.`);
-          viz.pop(`${kg.toFixed(1)} kg`, crate.pos, 'goal');
-          sfx('ding');
+          if (wait < 0.3 || sim.touching(crate.body, trayGeom) || Math.abs(crate.body.pos.x) < 0.36) return;
           tray.ctrl = 0;
           wait = 0;
           state = 'load';
+          if (side < 0) {
+            turn = Math.max(0, turn - 1); // a wrong one comes back, and brings the last right one with it
+            return;
+          }
+          viz.pop('Full!', crate.body.pos, 'goal');
+          sfx('ding');
           turn++;
         }
       },
@@ -141,34 +155,31 @@ export default defineChallenge({
         n.R = SHUNTS[controls.shunt.value];
         n.I = n.V / n.R;
         n.hangs = state === 'ride' && lift.pos > 0.01 ? 1 : 0;
-        n.still = Math.abs(lift.vel) < 0.01 ? 1 : 0;
         n.full = shown > 1000 * MOST - 20 ? 1 : 0;
-        n.wild = controls.shunt.value === 'tiny' ? 1 : 0;
-        n.light = sent.light;
-        n.heavy = sent.heavy;
+        n.wild = shown < 25 ? 1 : 0;
+        [n.I_small, n.R_small] = sent.little;
+        [n.I_big, n.R_big] = sent.large;
       },
       frame() {
         flow.run(amps * 0.06, sim.time);
         meter.number(shown, 'mV').at(over, 0.09);
         mark.visible = turn < N && state !== 'load';
-        if (turn < N) mark.at(crates[turn].pos, 0.0);
-        viz.tint('shunt', heat(warmth / 90), warmth > 20 ? 0.5 : 0);
-        face.mood = turn === N ? 'happy' : slow > 0.2 || warmth > 40 ? 'worried' : 'calm';
+        if (turn < N) mark.at(crates[turn].body.pos, 0);
+        face.mood = turn === N ? 'happy' : shown > 130 ? 'worried' : 'calm';
       },
     };
   },
   *solution(s) {
-    s.say('1 mΩ is too small to read, 2 Ω starves the motor. 20 mΩ fits.');
-    yield s.set('shunt', 'small');
     for (let i = 0; i < N; i++) {
       yield s.until(() => s.run.state() === 'ride');
-      yield s.set('lift', true);
-      if (i === 1) s.say('Speeding up costs extra current. Wait until it hangs still.');
-      yield s.until(() => s.run.still());
-      yield s.wait(1);
-      const heavy = s.run.reading() > 80;
-      if (i === 0) s.say(heavy ? 'High voltage, high current: this one is heavy.' : 'Low voltage, low current: this one is light.');
-      yield s.tap(heavy ? 'right' : 'left');
+      const little = s.run.little();
+      if (i < 3) s.say(little ? 'Small crate, small current: it takes 200 mΩ to see it.' : 'Big crate, big current: 20 mΩ are enough. More would run off the scale.');
+      yield s.set('shunt', little ? 'big' : 'small');
+      yield s.until(() => s.run.open());
+      yield s.hold('pour', () => s.run.reading() > 94);
+      if (i === 0) s.say('The voltage climbs with the load. In the green: let go.');
+      yield s.wait(0.5);
+      yield s.tap('done');
       yield s.until(() => s.run.turn() > i);
     }
   },

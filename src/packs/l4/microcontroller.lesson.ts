@@ -54,7 +54,7 @@ export default defineLesson({
     t_loop: { name: 'one pass', color: 'signal', unit: 'ms', times: 1000 },
     t_1: { name: 'balance', unit: 'ms', times: 1000 },
     t_2: { name: 'radio', unit: 'ms', times: 1000 },
-    t_3: { name: 'log', unit: 'ms', times: 1000 },
+    t_3: { name: 'camera', unit: 'ms', times: 1000 },
   },
   steps: [
     {
@@ -132,7 +132,7 @@ export default defineLesson({
     },
     {
       say: 'Every job in the loop adds its own time. The {t_loop:pass} is as long as all of them together, and balancing has to wait.',
-      alt: 'Blocks of time slide into a row: balance 2, radio 8, log 60 milliseconds. With the log block the row reaches far past a red line at 25 milliseconds, and the robot below falls.',
+      alt: 'Blocks of time slide into a row: balance 2, radio 8, camera 60 milliseconds. With the camera block the row reaches far past a red line at 25 milliseconds, and the robot below falls.',
       seconds: 9,
       still: 6.6,
       numbers: (_, t) => {
@@ -148,7 +148,7 @@ export default defineLesson({
         block(p, 0, 2, y, 'mint');
         block(p, 2, 8, mix(3.7, y, radio), 'sky');
         block(p, 10, 60, mix(3.7, y, log), 'rose');
-        p.text('log 60', X0 + 40 * MS, mix(3.7, y, log), { size: 0.5 });
+        p.text('camera 60', X0 + 40 * MS, mix(3.7, y, log), { size: 0.5 });
         p.text('8', X0 + 6 * MS, mix(3.7, y, radio), { size: 0.5 });
         p.line([[X0 + LATE * MS, y - 1.3], [X0 + LATE * MS, y + 1.3]], 'danger', { width: 0.13 });
         p.label('too late', X0 + LATE * MS, y - 1.3, 'danger', 'down');
@@ -159,7 +159,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A humanoid has one in every joint, with only {goal:short jobs} inside. Slow thinking runs elsewhere. In the game, count the ms of a pass first.',
+      say: 'A humanoid has one in every joint, with only {goal:short jobs} inside. Slow thinking runs elsewhere. In the game, run only what you need right now.',
       alt: 'A humanoid robot with a small fast blinking chip at each joint. Lines join them to one big slow chip beside it.',
       seconds: 6,
       still: 2.5,
@@ -185,5 +185,5 @@ export default defineLesson({
     formula: 't_loop = t_1 + t_2 + t_3',
     say: ({ t_loop }) => `${num(1 / t_loop)} looks a second. Up to {danger:${LATE} ms} it can balance.`,
   },
-  won: ({ t_loop, gone }) => `Your chip finished a pass in {t_loop:${num(t_loop * 1000)} ms} and looked at the lean ${num(1 / t_loop)} times a second. With the log it would take ${num(t_loop * 1000 + gone)} ms: the robot falls faster than that.`,
+  won: ({ falls }) => `One job at a time, a pass took 22 ms: 45 looks a second, enough to balance. Radio and camera together take 42 ms. ${falls > 0 ? 'That is how it fell: too long between two looks.' : 'You never let the robot wait that long.'}`,
 });
