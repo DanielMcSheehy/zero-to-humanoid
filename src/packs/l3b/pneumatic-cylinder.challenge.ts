@@ -70,6 +70,7 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Lift height', unit: 'cm', min: 34, max: 66, seconds: 8, lines: [{ label: 'Lift', color: 'signal' }, { label: 'Floor', color: 'goal' }] });
     const tag = viz.label('', 'force'), called = hold(0.8), aboard = hold(1), out = v(0.02, -0.06, 0.04), wind = v(0.5, -1.5, 0.2), puff = { count: 2, size: 0.03 };
     let amount = AIR * AREA * DEAD, pressure = AIR, floor = 0, boarding = false, level = false, settled = false, hiss = 0;
+    let need = 0, had = 0; // bar above the air around us, for the last robot: to tell after a win
     return {
       floor: () => floor,
       bar: () => (pressure - AIR) / 1e5,
@@ -120,6 +121,8 @@ export default defineChallenge({
         }
         zone.fill = boarding ? 0.4 + 0.6 * full : 0.4 * ready;
         if (full === 1) {
+          had = (pressure - AIR) / 1e5;
+          need = ((deck.mass + FLOORS.reduce((sum, { kg }) => sum + kg, 0)) * 9.81) / AREA / 1e5;
           sfx('ding');
           viz.pop('On board!', riders[floor].body.pos, 'goal');
           boarding = false;
@@ -130,6 +133,13 @@ export default defineChallenge({
           return floor / FLOORS.length;
         }
         return (floor + (boarding ? 0.4 + 0.5 * full : 0.3 * ready)) / FLOORS.length;
+      },
+      live(n) {
+        n.p = pressure;
+        n.h = DEAD + lift.pos;
+        n.N = n.p * n.h;
+        n.need = need;
+        n.had = had;
       },
       frame() {
         const busy = floor < FLOORS.length, now = riders[Math.min(floor, riders.length - 1)];
