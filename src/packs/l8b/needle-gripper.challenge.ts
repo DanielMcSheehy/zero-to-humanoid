@@ -5,7 +5,7 @@ import { HAND_SETUP, hoist, Hoist } from './l8b-fingers-hands.ts';
 /** Layers from the top of the pile down: thickness in m, mass, and how much one mm of needle holds (N). */
 const LAYERS = [
   { name: 'foam', label: 'Foam', thick: 0.026, kg: 0.17, grip: 0.15, bend: 0.2, material: 'mint' },
-  { name: 'fleece', label: 'Fleece', thick: 0.01, kg: 0.12, grip: 0.42, bend: 0.006, material: 'sky' },
+  { name: 'fleece', label: 'Fleece', thick: 0.01, kg: 0.12, grip: 0.36, bend: 0.006, material: 'sky' },
   { name: 'felt', label: 'Felt', thick: 0.017, kg: 0.2, grip: 0.24, bend: 0.06, material: 'rose' },
 ] as const;
 const PARTS = [-3, -2, -1, 0, 1, 2, 3], PART = 0.028; // strips across x, joined by hinges
@@ -18,7 +18,7 @@ const PILE = LAYERS.map((_, i) => TABLE + LAYERS.slice(i + 1).reduce((sum, l) =>
 
 export default defineChallenge({
   hook: 'Suction pulls air straight through cloth. Needles do not care.',
-  goal: 'Move the pile to the green table, one layer at a time.',
+  goal: 'Move the pile to the green table, one layer at a time. Two at once cost one.',
   why: 'Sewing robots pick cloth and foam with needles: deep enough to hold, too short to reach the next layer.',
   simplified: 'Cloth is a row of hinged strips. A needle holds more the deeper it sits in a layer; the threads are not simulated.',
   hints: [
@@ -75,7 +75,7 @@ export default defineChallenge({
       return { mesh, x: s * 0.03, y };
     }));
     const from = v(0, 0, 0), to = v(0, 0, 0), force = v(0, 0, 0), speed = v(0, 0, 0), arm = v(0, 0, 0), turn = v(0, 0, 0), flat = hand.quat.clone().identity();
-    let out = 0, count = 0, lost = 0, sad = 0, spoiled = false, missed = false, reached = false, strength = 0, load = 0;
+    let out = 0, count = 0, lost = 0, sad = 0, spoiled = false, short = false, missed = false, reached = false, strength = 0, load = 0;
     /** The next layers go back on the pile, flat. */
     const restack = (): void => {
       for (const l of layers) {
@@ -92,7 +92,8 @@ export default defineChallenge({
       viz.pop('Slipped off', l.body.pos, 'danger');
       sfx('whoosh', 0.6);
       sad = 1.5;
-      if (count < 3 && !spoiled) tell(controls.needles.value / 1000 < out - 0.0005 ? 'Needles in too early: lay it on the green table first.' : 'The needles were not deep enough to carry it.');
+      if (count < 3 && !spoiled) tell(controls.needles.value / 1000 < out - 0.0005 ? 'Needles in too early: lay it on the green table first.' : `The needles were not deep enough to carry it.${count > 0 ? ' One layer comes back.' : ''}`);
+      short = true;
     };
     return {
       count: () => count,
@@ -155,12 +156,13 @@ export default defineChallenge({
         else if (near) reached = true;
         else if (!reached && Math.abs(hand.pos.x - FROM) < 0.06 && bottom - top < 0.04) missed = true;
         if (missed && bottom - top > 0.06) { missed = false; tell('The needles never reached it. Lower the plate onto the pile first.'); }
-        if (held > 1 && bottom - top - carried > 0.004 && !spoiled) {
+        const through = count === 2 && held > 0 && out > layers[2].thick + 0.002; // nothing below the last layer but the table
+        if ((held > 1 || through) && bottom - top - carried > 0.004 && !spoiled) {
           spoiled = true; // even if it slips off later, it was pulled out of place
           sad = 2;
           sfx('thud', 0.6);
-          viz.pop('Two layers!', to.copy(hand.pos), 'danger');
-          tell('Too deep: the needles reached the next layer too. Pull them in.');
+          viz.pop(through ? 'Scratched!' : 'Two layers!', to.copy(hand.pos), 'danger');
+          tell(through ? 'Too deep: the needles went right through, into the table. Pull them in.' : 'Too deep: the needles reached the next layer too. Pull them in.');
         }
         // Laid down or lost? Only when the needles are in again.
         let wrong = 0, laid = -1;
@@ -171,7 +173,7 @@ export default defineChallenge({
           wrong++;
           if (zone.contains(pos)) laid = i;
         }
-        lost = held === 0 && (wrong > 0 || spoiled) ? lost + dt : 0;
+        lost = held === 0 && (wrong > 0 || spoiled || short) ? lost + dt : 0;
         if (lost > 0.4) {
           lost = 0;
           if (wrong === 1 && laid === count && !spoiled) {
@@ -182,10 +184,12 @@ export default defineChallenge({
             if (count < 3) tell(`Next: ${layers[count].label.toLowerCase()}. How thick is it?`);
           } else {
             sad = 2;
-            tell(spoiled ? 'The pile is straight again. Not so deep this time.' : 'Off the table. Lay it on the green one.');
+            if (spoiled || wrong > 0) tell((spoiled ? 'Not so deep this time.' : 'Off the table. Lay it on the green one.') + (count > 0 ? ' One layer comes back.' : ''));
+            if (count > 0) layers[--count].done = false; // one step back, so that guessing gets nowhere
             spoiled = false;
             restack();
           }
+          short = false;
         }
         zone.fill = count / 3;
       },
