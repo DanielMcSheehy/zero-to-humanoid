@@ -126,7 +126,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots empty bins of equal parts like this: the {d:nearest} one lies on top, so it goes first. In the game, light up one parcel alone.',
+      say: 'Robots empty bins of equal parts like this: the {d:nearest} one lies on top, so it goes first. In the game, you say where to cut.',
       alt: 'A bin full of equal grey rings under a depth camera. A slice moves down until the topmost one lights up, and a gripper lifts it out.',
       seconds: 8, still: 3.6,
       draw(p, t) {
@@ -152,7 +152,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'h = H - d',
-    say: ({ h }) => (h > 0.025 ? `The slice lies {h:${num(100 * h)} cm} above the table.` : h < -0.025 ? 'The slice lies below the table.' : 'The slice lies on the table.'),
+    say: ({ order }) => `Your last cut. On order: {h:${num(100 * order)} cm} tall.`,
   },
-  won: ({ tall, flat }) => `The tallest parcel lit up at {d:${num(tall, 2)} m} from the camera, the flattest at {d:${num(flat, 2)} m}. White on white, only the {d:distance} told them apart.`,
+  won: ({ d, H, h }) => `The last top was {d:${num(d, 2)} m} away and the table ${num(H, 2)} m: what stands between is {h:${num(100 * h)} cm} tall. White on white, only the {d:distance} told you.`,
 });
