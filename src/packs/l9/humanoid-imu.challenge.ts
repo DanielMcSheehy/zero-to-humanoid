@@ -60,7 +60,7 @@ export default defineChallenge({
     const feels = viz.arrow('signal', { scale: 0.3, width: 0.012 }), spine = viz.line('signal', { width: 0.01, shadow: false }), plumb = viz.line('goal', { width: 0.008, shadow: false });
     const word = viz.label('', 'signal'), down = v(0, 0, 0), at = v(0, 0, 0), top = v(0, 0, 0), dir = v(0, 0, 0), turn = new Euler();
     const fault = { forward: CROOKED[0].forward as number, side: CROOKED[0].side as number };
-    let round = 0, flying = false, hit = false, over = false, share = 0, forward = 0, right = 0;
+    let round = 0, flying = false, hit = false, over = false, share = 0, forward = 0, right = 0, first = 0;
 
     return {
       robot,
@@ -89,6 +89,7 @@ export default defineChallenge({
         const flat = Math.abs(error.forward) < FINE * RAD && Math.abs(error.side) < FINE * RAD;
         share = upright((round === 0 || hit) && flat && robot.mode === 'stand' && robot.tilt < 2 * RAD);
         if (share === 1) {
+          if (round === 0) first = controls.forward.value;
           round++;
           share = 0;
           upright(false);
@@ -118,6 +119,16 @@ export default defineChallenge({
         }
       },
       progress: () => (round + (round < 2 ? 0.95 * share : 0)) / 2,
+      live(n) {
+        const { error } = robot.imu;
+        n.a = robot.tilt;
+        n.h = robot.com.z;
+        n.s = n.h * Math.sin(n.a);
+        n.felt = Math.hypot(forward + error.forward / RAD, right - error.side / RAD);
+        n.first = first;
+        n.forward = controls.forward.value;
+        n.side = controls.side.value;
+      },
       frame() {
         const { error } = robot.imu, flat = Math.abs(error.forward) < FINE * RAD && Math.abs(error.side) < FINE * RAD;
         mount.position.copy(robot.head.pos).add(top.set(0.5, 0, 0.12));

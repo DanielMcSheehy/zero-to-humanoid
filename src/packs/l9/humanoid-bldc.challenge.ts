@@ -38,13 +38,14 @@ export default defineChallenge({
     const robot = new BodyRobot(sim), cheer = new Cheer(robot), face = new RobotFace(viz, robot);
     const balance = new BalanceView(viz, robot, { com: false, support: false, capture: false });
     const roofs = ROOFS.map((_, i) => sim.geom(`roof${i}`));
-    const knees = (['left_knee', 'right_knee'] as const).map((name) => ({ name, motor: robot.motor(name), at: sim.geom(name), warmth: 0.1 }));
+    const knees = (['left_knee', 'right_knee'] as const).map((name) => ({ name, motor: robot.motor(name), at: sim.geom(name), warmth: 0.1, square: 0 }));
     const disc = viz.zone('disc', v(0.25, 0, 0.01), v(GOAL, 0, 0.01)), arrived = hold(0.7);
     const big = new BigMotor(viz, 0.21), lead = viz.line('electric', { width: 0.005, shadow: false });
     const above = v(0, 0, 0);
     const gauge = hud.gauge({ label: 'Knee coils', unit: '%', min: 0, max: 100, digits: 0, color: 'danger' });
     const plot = hud.plot({ label: 'Knee torque', unit: 'N m', min: 0, max: 100, seconds: 6, lines: [{ label: 'left', color: 'torque' }, { label: 'right', color: 'signal' }] });
     let over = false, won = false, warned = false, cleared = 0;
+    const coils = { left: 0, entered: 0, top: 0 }; // warmth behind the first roof, in front of the second one, and at most from there on
     return {
       warmth: () => Math.max(knees[0].warmth, knees[1].warmth),
       robot,
@@ -56,7 +57,8 @@ export default defineChallenge({
         robot.step();
         plot.push(Math.abs(knees[0].motor.torque), Math.abs(knees[1].motor.torque));
         for (const knee of knees) {
-          const { load } = knee.motor;
+          const { load, torque } = knee.motor;
+          knee.square += (torque * torque - knee.square) * (dt / 0.5);
           knee.warmth = Math.min(1, knee.warmth + (WARM * load * load - COOL * knee.warmth) * dt);
           if (knee.warmth < 1 || over) continue;
           over = true;
@@ -76,7 +78,14 @@ export default defineChallenge({
         if (cleared < ROOFS.length && robot.com.x > ROOFS[cleared].to + 0.25) {
           cleared++;
           sfx('ding');
-          if (cleared === 1) tell('The next roof is much longer.');
+          if (cleared === 1) {
+            tell('The next roof is much longer.');
+            coils.left = coils.entered = hot;
+          }
+        }
+        if (cleared > 0) {
+          if (robot.com.x < ROOFS[1].from - 0.1) coils.entered = Math.min(coils.entered, hot);
+          else coils.top = Math.max(coils.top, hot);
         }
       },
       progress() {
@@ -85,6 +94,16 @@ export default defineChallenge({
         disc.fill = share;
         if (share > 0.99) won = true;
         return over ? 0 : 0.9 * Math.min(1, Math.max(0, (robot.com.x - START) / (GOAL - 0.2 - START))) + 0.1 * share;
+      },
+      live(n) {
+        const { motor, square, warmth } = knees[0].warmth > knees[1].warmth ? knees[0] : knees[1];
+        n.T = Math.sqrt(square); // the average of a walking knee, which is what heats
+        n.T_max = motor.fullLimit;
+        n.H_max = WARM;
+        n.H = WARM * (n.T / n.T_max) ** 2;
+        n.warm = warmth;
+        n.lose = COOL * warmth;
+        Object.assign(n, coils);
       },
       frame() {
         const hotter = knees[0].warmth > knees[1].warmth ? knees[0] : knees[1];
