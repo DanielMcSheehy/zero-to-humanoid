@@ -140,7 +140,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pump air into both. They {force:pull} against each other, so the arm stays. But the firmness of both adds up.',
+      say: 'Pump air into both: 100 kPa is 1 bar. They {force:pull} against each other, so the arm stays. But the firmness of both adds up.',
       alt: 'An arm with two muscles and a weight pressing on the hand. With more air in both muscles, the pull arrows grow and the hand sinks less.',
       drag: { air: { label: 'Air in the back muscle', min: 0, max: 140, value: 0, step: 5, unit: 'kPa', at: ({ air }) => [-5.2, -3.4 + (6.6 * air) / 140] } },
       numbers({ air }) {

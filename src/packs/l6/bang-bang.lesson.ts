@@ -95,7 +95,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Bring the lines closer: less {W:wobble}, but more clicks, and the switch gets {danger:hot}. The {u:gliding} never goes away.',
+      say: 'Bring the lines closer: less {W:wobble}, but more clicks, and the switch, a relay, gets {danger:hot}. The {u:gliding} never goes away.',
       alt: 'The path of the robot as a wavy line in a green window. With the lines far apart it leaves the window. With the lines close together it wobbles less but clicks so often that the switch overheats.',
       seconds: 6,
       still: 4,

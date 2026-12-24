@@ -33,7 +33,7 @@ Open the address it prints. One challenge directly: `#/play/lever` after that ad
 ## How to play
 
 - **Yellow is yours.** Drag yellow things in the scene, or use the controls below it. Green is where to go.
-- **New word?** Some challenges start with a short lesson of moving pictures, three so far. *Skip* goes straight to the game, *Learn* opens the lesson again.
+- **New word?** Every challenge starts with a short lesson of moving pictures. *Skip* goes straight to the game, *Learn* opens the lesson again.
 - **Stuck?** *Hint* helps in up to three steps. *Show solution* plays the challenge through your own controls and then hands them back.
 - **Any order.** Everything is open from the start, and progress is kept in your browser.
 - **Turn the view** by dragging the background, zoom with the wheel or two fingers.

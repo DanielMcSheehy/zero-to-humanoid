@@ -99,7 +99,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now a shake with two rhythms. Turn up the {f:winding speed}. Where the curve {m:leans}, a rhythm is hiding.',
+      say: 'Now a shake with two rhythms. Turn up the {f:winding speed}: 1 Hz is one turn a second. Where the curve {m:leans}, a rhythm is hiding.',
       alt: 'A messy shake is wound around a circle. A yellow knob changes the winding speed. At 2.5 and at 4.5 turns a second the curve leans over, and a tall green bar grows in the graph next to it.',
       seconds: 4,
       still: 2,
