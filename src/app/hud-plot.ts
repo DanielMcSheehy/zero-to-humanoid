@@ -27,15 +27,15 @@ export class PlotView {
 
   constructor(plot: Plot) {
     this.plot = plot;
-    const { label, unit, lines, min, max, goal } = plot.spec;
+    const { label, unit, lines, min, max, goal, numbers = true } = plot.spec;
     this.digits = digitsOf(min, max);
     this.colors = lines.map((l) => css(QUANTITY[l.color]));
-    this.values = lines.map(() => new Text());
+    this.values = numbers ? lines.map(() => new Text()) : [];
     const tickAt = min < 0 && max > 0 ? [max, 0, min] : [max, min];
-    this.ticks = tickAt.map((at) => ({ at, text: String(+at.toFixed(2)) }));
+    this.ticks = tickAt.map((at) => ({ at, text: numbers ? String(+at.toFixed(2)) : '' }));
     this.el = h('figure', { class: 'plot' },
       h('figcaption', {}, h('span', { class: 'plot-name' }, label, unit && h('small', {}, unit)),
-        h('span', { class: 'plot-legend' }, ...lines.map((l, i) => h('span', { class: 'plot-line', style: `--c: var(--${l.color})` }, lines.length > 1 && l.label, h('b', {}, this.values[i].node)))),
+        h('span', { class: 'plot-legend' }, ...lines.map((l, i) => h('span', { class: 'plot-line', style: `--c: var(--${l.color})` }, lines.length > 1 && l.label, numbers && h('b', {}, this.values[i].node)))),
         goal && h('span', { class: 'sr-only' }, `Goal: ${goal[0]} to ${goal[1]}`)),
       this.canvas);
   }
@@ -63,7 +63,7 @@ export class PlotView {
     if (plot.total === this.drawn || width < 10) return;
     this.drawn = plot.total;
     const { data, capacity, count, head, spec, marks, markColors } = plot;
-    const x0 = AXIS, w = width - x0 - 4, tall = height - PAD_TOP - PAD_BOTTOM, span = spec.max - spec.min;
+    const x0 = spec.numbers === false ? 4 : AXIS, w = width - x0 - 4, tall = height - PAD_TOP - PAD_BOTTOM, span = spec.max - spec.min;
     const y = (v: number) => PAD_TOP + (1 - (v - spec.min) / span) * tall;
 
     g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
@@ -130,7 +130,7 @@ export class PlotView {
 
     if (now - this.valuesAt < VALUES_MS || count === 0) return;
     this.valuesAt = now;
-    for (let k = 0; k < data.length; k++) this.values[k].set(fixed(data[k][(head - 1 + capacity) % capacity], this.digits));
+    for (let k = 0; k < this.values.length; k++) this.values[k].set(fixed(data[k][(head - 1 + capacity) % capacity], this.digits));
   }
 }
 const DASH = [3, 3], SOLID: number[] = [];
