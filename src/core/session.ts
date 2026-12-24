@@ -1,4 +1,4 @@
-import type { AnyChallenge, Context, Run, Sfx } from './challenge.ts';
+import type { AnyChallenge, Context, Reading, Run, Sfx } from './challenge.ts';
 import { ControlSet } from './controls.ts';
 import type { ControlSpecs } from './controls.ts';
 import { Grabber } from './grab.ts';
@@ -60,6 +60,8 @@ export class Session {
   private luck = 0;
   private ros_: Ros | undefined;
   private live: Record<string, number> = {};
+  /** What the challenge said about the last `numbers()`. */
+  reading: Reading | undefined;
   private starting = false;
   private readonly early: (() => void)[] = [];
   private grabber!: Grabber;
@@ -146,7 +148,7 @@ export class Session {
 
   /** The numbers of the lesson right now. The object is reused until the next attempt. */
   numbers(): Record<string, number> {
-    this.run.live?.(this.live);
+    this.reading = this.run.live?.(this.live) ?? undefined;
     return this.live;
   }
 
@@ -203,10 +205,10 @@ export class Session {
         this.report(() => this.events.onFail?.(reason));
       },
       sfx: (name, volume = 1) => this.report(() => this.events.onSfx?.(name, volume)),
-      hold: (seconds) => {
+      hold: (seconds, { again = false } = {}) => {
         let held = 0;
         return (ok) => {
-          held = ok ? held + this.sim.dt : 0;
+          held = !ok || (again && held >= seconds) ? 0 : held + this.sim.dt;
           return Math.min(1, held / seconds);
         };
       },
