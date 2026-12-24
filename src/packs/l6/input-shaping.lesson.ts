@@ -15,7 +15,7 @@ function swingOf(length: number): (t: number) => number {
 const ROPE = 0.7, swing = swingOf(ROPE), LONG_WAIT = Math.PI * Math.sqrt(ROPE / G);
 
 /** The graph with step 2 on its lower edge. */
-const SWING: Axes = { x: 0, y: -1.95, w: 11.6, h: 5.1, from: [0, -45], to: [5, 45], names: ['time', 'swing, °'], marksY: [-30, 0, 30] };
+const SWING: Axes = { x: 0, y: -1.95, w: 11.6, h: 5.1, from: [0, -55], to: [5, 55], names: ['time', 'swing, cm'], marksY: [-40, 0, 40] };
 
 interface Hang { rail: number; length: number; angle: number; size?: number; mood?: 'happy' | 'calm' | 'worried' | 'dizzy' }
 /** The trolley on its rail, the rope and the crate. Returns the middle of the crate. */
@@ -44,9 +44,9 @@ function printed(length: number, ripple: number): P[] {
 
 export default defineLesson({
   symbols: {
-    s_1: { name: 'swing of step 1', color: 'velocity', unit: '°', times: 1 / DEG },
-    s_2: { name: 'swing of step 2', color: 'energy', unit: '°', times: 1 / DEG },
-    s: { name: 'swing you see', color: 'signal', unit: '°', times: 1 / DEG },
+    s_1: { name: 'swing of step 1', color: 'velocity', unit: 'cm', times: 100 },
+    s_2: { name: 'swing of step 2', color: 'energy', unit: 'cm', times: 100 },
+    s: { name: 'swing you see', color: 'signal', unit: 'cm', times: 100 },
     t_wait: { name: 'half a swing', color: 'goal', unit: 's', digits: 2 },
     L: { name: 'rope length', color: 'signal', unit: 'm', digits: 2 },
     g: { name: 'gravity', unit: 'm/s²', digits: 2 },
@@ -74,23 +74,23 @@ export default defineLesson({
       still: 4.2,
       drag: { wait: { label: 'Step 2 comes after', min: 0.2, max: 1.7, value: 0.25, step: 0.05, unit: 's', digits: 2, at: ({ wait }) => [onAxes(SWING)(0.3 + wait, 0)[0], -4.35] } },
       numbers({ wait }, t) {
-        const s_1 = swing(t - 0.3), s_2 = swing(t - 0.3 - wait);
+        const s_1 = ROPE * swing(t - 0.3), s_2 = ROPE * swing(t - 0.3 - wait);
         return { s_1, s_2, s: s_1 + s_2 };
       },
       formula: 's_1 + s_2 = s',
       draw(p, t, { wait, s }) {
-        const one = (x: number) => swing(x - 0.3) / DEG, two = (x: number) => swing(x - 0.3 - wait) / DEG;
+        const one = (x: number) => 100 * ROPE * swing(x - 0.3), two = (x: number) => 100 * ROPE * swing(x - 0.3 - wait);
         p.floor(-10);
         rail(p, 4.1);
-        crane(p, -1.4 + 4.6 * (moved(t - 0.3) + moved(t - 0.3 - wait)), { rail: 4.1, length: 2.9, angle: s, size: 0.8 });
+        crane(p, -1.4 + 4.6 * (moved(t - 0.3) + moved(t - 0.3 - wait)), { rail: 4.1, length: 2.9, angle: s / ROPE, size: 0.8 });
         const graph = axes(p, SWING);
         graph.curve(one, 'velocity', { width: 0.09 });
         graph.curve(two, 'energy', { width: 0.09 });
         graph.curve((x) => one(x) + two(x), 'signal', { width: 0.19, until: t });
-        graph.dot(t, s / DEG, 'signal', 0.2);
+        graph.dot(t, 100 * s, 'signal', 0.2);
         let left = 0;
         for (let x = 0; x < 2; x += 0.02) left = Math.max(left, Math.abs(one(0.8 + wait + x) + two(0.8 + wait + x)));
-        p.label(`left over: ${num(left)}°`, 4.4, 1.35, left < 5 ? 'goal' : 'danger', 'up');
+        p.label(`left over: ${num(left)} cm`, 4.4, 1.35, left < 12 ? 'goal' : 'danger', 'up');
       },
     },
     {
@@ -151,7 +151,7 @@ export default defineLesson({
       },
     },
     {
-      say: '3D printers step like this too, to print sharp corners. In the game the {L:rope} changes: watch the load, it is your clock.',
+      say: '3D printers step like this too, to print sharp corners. In the game the {L:rope} changes. No clock helps: watch the load swing.',
       alt: 'Two print heads each draw a line round two corners. The left one shakes after every corner and leaves ripples. The right one leaves a clean line.',
       seconds: 8,
       still: 6.6,
@@ -176,5 +176,5 @@ export default defineLesson({
     formula: 's_1 + s_2 = s',
     say: ({ waiting }) => (waiting > 0.5 ? 'Which way does the load swing now?' : 'Two swings that point against each other cancel.'),
   },
-  won: ({ first, second, third }) => `You waited {t_wait:${num(first, 2)} s}, on the long rope {t_wait:${num(second, 2)} s}, on the short one {t_wait:${num(third, 2)} s}: half a swing each time. So step 2 cancelled step 1.`,
+  won: ({ last }) => `Four times you stepped while the load swung forwards, half a swing after step 1. Its {s_2:swing} cancelled the {s_1:first} one: at the end only {s:${num(100 * last)} cm} were left.`,
 });
