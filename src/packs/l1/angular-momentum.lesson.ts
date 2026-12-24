@@ -127,7 +127,7 @@ export default defineLesson({
       seconds: 9,
       still: 5,
       formula: 'I * w = L',
-      twice: 'Half the {I:moment of inertia}: twice the {w:spin}. The {L:angular momentum} stays.',
+      twice: 'Half the {I:moment of inertia}: twice the {w:spin}. The {L:angular momentum} stays. One turn a second is 6.3 rad/s.',
       numbers(_, t) {
         const I = inertia(tucked(t));
         return { I, L: JUMP, w: JUMP / I };
