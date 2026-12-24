@@ -6,7 +6,7 @@ const BASE = -0.28, BUTTON = v(0.14, 0, 0.2);
 const ARMS = { six: sixAxisArm({ pos: [BASE, 0, 0] }), seven: sevenAxisArm({ pos: [BASE, 0, 0] }) };
 /** The elbow turns on a circle around the line from shoulder to wrist: its middle and size with the hand on the button. */
 const MID = v(-0.057, 0, 0.293), SWING = 0.165;
-const FROM = 0.5, TO = -0.6, SPEED = 0.19, MANY = 4; // MANY gates in all
+const FROM = 0.5, TO = -0.6, SPEED = 0.19, MANY = 4; // MANY gates in a row
 const BLOCKS = {
   front: '<geom type="box" size=".05 .085 .11" pos="0 -.205 .31" material="card"/>',
   back: '<geom type="box" size=".05 .085 .11" pos="0 .205 .31" material="card"/>',
@@ -24,7 +24,7 @@ const gate = (shut: readonly (keyof typeof BLOCKS)[], i: number) => `<body name=
 
 export default defineChallenge({
   hook: 'The hand must stay on the button. The elbow is in the way.',
-  goal: 'Hold the button so the gates roll, and let 4 pass the arm. A bump costs one.',
+  goal: 'Hold the button so the gates roll. Let 4 in a row pass without a bump.',
   why: 'Seven joints, like a human arm: the elbow can avoid a shelf or a person while the hand keeps working.',
   hints: [
     'Six joints leave the elbow one place only. Take the arm with 7.',
@@ -103,11 +103,12 @@ export default defineChallenge({
             next(rng.int(3));
           }
         } else if (sim.touching(gates[kind], base)) {
+          const lost = turn > 0;
           back = true;
-          turn = Math.max(0, turn - 1);
+          turn = 0;
           sfx('thud');
           viz.pop('Bump!', arm.elbow!.pos, 'danger');
-          if (bumps++ % 2 === 0) tell(seven ? 'Another gate comes. Look for its open side, and swing the elbow there first.' : 'Six joints: the elbow cannot move away.');
+          if (bumps++ % 2 === 0 || lost) tell(seven ? `${lost ? 'Bump: count from one again' : 'Another gate comes'}. Look for its open side, and swing the elbow there first.` : 'Six joints: the elbow cannot move away.');
         } else if (on) spot.x -= SPEED * dt;
         if (spot.x < TO) {
           viz.puff(spot, undefined, { count: 6 });
