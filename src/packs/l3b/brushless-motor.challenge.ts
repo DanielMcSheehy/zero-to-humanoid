@@ -68,7 +68,7 @@ export default defineChallenge({
     const gauge = hud.gauge({ label: 'Torque', unit: 'N m', min: -TORQUE, max: TORQUE, digits: 1, color: 'torque' });
     const plot = hud.plot({ label: 'Current in one coil pair', unit: 'A', min: -10, max: 10, seconds: 4, lines: [{ label: 'Coils', color: 'electric' }] });
     const at = new Vector3(), dir = new Vector3(), parked = [hold(0.8), hold(1.2)];
-    let turn = 0, angle = 0, pull = 0, stuck = 0;
+    let turn = 0, angle = 0, pull = 0, stuck = 0, steep = 0;
     return {
       turn: () => turn,
       step(dt) {
@@ -77,6 +77,7 @@ export default defineChallenge({
         angle = wheel.pos + lead;
         pull = TORQUE * Math.sin(lead);
         motor.ctrl = pull - GENERATOR * wheel.vel;
+        if (turn === 1 && robot.pos.x > 0.3 && Math.sin(lead) > Math.sin(steep)) steep = lead;
         plot.push(8 * Math.cos(angle));
         const still = Math.abs(robot.vel.x) < 0.012;
         stuck = still && Math.abs(controls.lead.value) > 5 && robot.pos.x > TRACK[0][0] + 0.2 && robot.pos.x < BAYS[1].x - HALF ? stuck + dt : 0;
@@ -97,6 +98,12 @@ export default defineChallenge({
           if (turn === 1) tell('Now the steep one. It needs nearly all the torque.');
         }
         return Math.min(1, (turn + (turn < 2 ? share * 0.9 : 0)) / BAYS.length);
+      },
+      live(n) {
+        n.T_max = TORQUE;
+        n.a = MathUtils.degToRad(controls.lead.value);
+        n.T = TORQUE * Math.sin(n.a);
+        n.steep = steep;
       },
       frame() {
         for (let i = 0; i < 6; i++) lightCoil(viz, `coil_${i}`, Math.cos(angle - (i * Math.PI) / 3));

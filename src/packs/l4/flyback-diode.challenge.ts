@@ -62,6 +62,7 @@ export default defineChallenge({
     const gauge = hud.gauge({ label: 'Switch voltage', unit: 'V', min: 0, max: 60, color: 'danger' });
     const seat = v(START, 0, HANG - PUCK - 0.005), at = v(ROUNDS[0].cup, 0, 0), pull = v(0, 0, 0), top = v(0, 0, 0), hot = v(SWITCH_X, BACK - 0.03, (WIRE + LOW) / 2);
     let turn = 0, amps = 0, volts: number = CELL, target: number = START, state: 'load' | 'run' | 'back' = 'load', held = 0, rest = 0, dead = false;
+    const last = { amps: 0, hold: 0, was: false }; // the current at the last switch-off, and how long the magnet still held
     servo.ctrl = slide.pos = START;
     return {
       turn: () => turn,
@@ -70,6 +71,8 @@ export default defineChallenge({
         controls.diode.enabled = !controls.magnet.value && amps < 0.05;
         fit.ctrl = way === 'none' ? 0.12 : 0;
         flip.ctrl = way === 'right' ? Math.PI : 0;
+        if (last.was && !on) Object.assign(last, { amps, hold: 0 });
+        last.was = on;
         // On, the current climbs towards V / R. Off, it can only fade through the diode.
         if (on) amps += (CELL / OHMS - amps) * dt / FADE;
         else if (way === 'left') amps -= amps * dt / FADE;
@@ -88,6 +91,7 @@ export default defineChallenge({
         const caught = sim.touching(puck, magnetFace);
         // The trolley waits for a puck, carries it to the far end and comes back.
         held = caught ? held + dt : 0;
+        if (caught && !on) last.hold += dt;
         if (state === 'load' && held > 0.4) state = 'run';
         if (state === 'run' && target >= END) state = 'back';
         if (state === 'back' && target <= START) {
@@ -108,6 +112,18 @@ export default defineChallenge({
         } else tell(pos.x > goal ? 'Too late: the current fades slowly. Switch off earlier.' : 'Too early this time.');
       },
       progress: () => turn / 3,
+      live(n) {
+        const way = controls.diode.value;
+        n.L = OHMS * FADE;
+        n.I = dead ? last.amps : amps;
+        // Through the diode the coil's own resistance stops the current. Without one, the spark does it at 400 V.
+        n.t = way === 'left' || n.I < 0.01 ? FADE : (n.L * n.I) / 400;
+        n.V = (n.L * n.I) / n.t;
+        n.on = controls.magnet.value ? 1 : 0;
+        n.path = way === 'left' ? 1 : way === 'right' ? 2 : 0;
+        n.amps = last.amps;
+        n.hold = last.hold;
+      },
       frame() {
         zone.pos.x = at.x;
         zone.fill = turn > 0 && at.x === ROUNDS[turn - 1].cup ? 1 : 0;

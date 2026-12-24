@@ -101,12 +101,16 @@ export default defineChallenge({
     tag.at(v(X - 0.21, -0.06, Z + 0.21)); tag2.at(v(X + 0.21, -0.06, Z + 0.21));
     const force = new Vector3(), quat = new Quaternion(), up = new Vector3(0, 0, 1), away = v(X, -50, 0), middle = v(X, -0.17, 0.1);
     const steady = hold(2);
-    let sign = 1, turned = 0, stage = 0, held = 0, stuck = 0;
+    let sign = 1, turned = 0, stage = 0, held = 0, stuck = 0, flips = 0;
     controls.ring.enabled = false;
     return {
       stage: () => stage,
       step(dt) {
-        if (controls.flip.value) { sign = -sign; sfx('tap'); }
+        if (controls.flip.value) {
+          sign = -sign;
+          sfx('tap');
+          if (stage === 0) flips++;
+        }
         turned += Math.max(-9 * dt, Math.min(9 * dt, (sign > 0 ? 0 : Math.PI) - turned));
         if (stage === 1 && controls.ring.value) {
           stage = 2;
@@ -147,6 +151,15 @@ export default defineChallenge({
         held = steady(stage === 2 && Math.abs(lift.pos - SHELF - 0.02) < 0.05 && Math.abs(lift.vel) < 0.02 && crate.pos.z > lift.pos);
         zone.fill = held;
         return stage === 2 ? 0.5 + held / 2 : stage === 1 ? 0.5 : 0.49 * Math.max(0, Math.min(1, lift.pos / SHELF));
+      },
+      live(n) {
+        n.k = WIRE;
+        n.I = Math.abs(current[0]);
+        n.F = WIRE * n.I;
+        n.reach = R * Math.abs(Math.cos(rotor.pos));
+        n.ring = stage === 2 ? 1 : 0;
+        n.volts = controls.volts.value;
+        n.flips = flips;
       },
       frame() {
         for (let k = 0; k < 3; k++) {

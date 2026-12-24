@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now a light touch is enough, so people can teach a robot by hand. In the game, set the {T:torque} before the brake opens!',
+      say: 'Now a light touch is enough, so people can teach a robot by hand. In the game you are the {T:motor}: hold the arm level!',
       alt: 'A small robot leads the hand of a big floating arm with one hand. The arm draws a smooth curve and stays when it is let go.',
       seconds: 8, still: 5,
       draw(p, t) {
@@ -139,11 +139,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'T = m * g * x',
-    say: ({ kg, x, m, brake, guide, empty, drift }) => (empty ? 'No bag: nothing to carry but the arm itself.'
-      : brake ? `The brake holds {m:${num(kg)} kg} at {x:${num(x, 2)} m}. What must the motor give?`
-      : guide ? 'It floats, and the {T:torque} follows the distance.'
-      : Math.abs(drift) > 0.01 ? `${drift < 0 ? 'Sinking' : 'Rising'}: this {T:torque} is right for {m:${num(m, 1)} kg}, not for {m:${num(kg)} kg}.` : 'The brake is open. Hands off, and watch.'),
+    say: ({ kg, riding, left }) => (left === 0 ? 'All three bags stayed level.' : riding ? `This {T:torque} fits the {m:mass} above. The bag: {m:${num(kg, 1)} kg}.` : 'The robot still helps. Set the {T:torque} to take the bag.'),
   },
-  // After a miss the second bag is not the first one again.
-  won: ({ kg_near, x_near, x_far, T_near, T_far, kg_far, kg_last, x_last, T_last }) => `The {m:${num(kg_near)} kg} bag took {T:${num(T_near, 1)} N·m} at {x:${num(x_near, 1)} m} and ${kg_far === kg_near ? '' : `the {m:${num(kg_far)} kg} bag `}{T:${num(T_far, 1)} N·m} at {x:${num(x_far, 1)} m}: ${kg_far === kg_near ? 'further out, more torque' : 'mass and distance both count'}. {m:${num(kg_last)} kg} at {x:${num(x_last, 1)} m} took {T:${num(T_last, 1)} N·m}. You knew before it moved.`,
+  won: ({ kg_first, x_near, x_far, T_near, T_far }) => `Close in, at {x:${num(x_near, 1)} m}, the {m:${num(kg_first, 1)} kg} bag needed {T:${num(T_near)} N·m}. Out at {x:${num(x_far, 1)} m} it needed {T:${num(T_far)} N·m}. The bag never changed, only its place.`,
 });

@@ -84,7 +84,11 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Pin voltage', unit: 'V', min: 0, max: 3.3, lines: [{ label: 'Left', color: 'electric' }, { label: 'Right', color: 'signal' }] });
     const above = new Vector3(0, -0.17, 0.2);
     for (const side of sides) side.pin.pos = SPAN / 2;
-    let turns = 0, going = 1, quiet = 0, lastWall = 0, dead = 0;
+    let turns = 0, going = 1, quiet = 0, lastWall = 0, dead = 0, shown = sides[0], peak = 0; // `shown`: the pin pressed last, for the formula
+    /** Volts across the resistor of a pin, and the amperes through it. A loose resistor has none of both. */
+    const across = ({ pull, down, u }: typeof sides[number]) => 3.3 * Math.min(1, Math.max(0, pull > 0 ? 1 - u : down > 0 ? u : 0));
+    const current = (side: typeof sides[number]) => across(side) / ohms(side);
+    const ohms = ({ pull, down }: typeof sides[number]) => (pull + down >= WIRE ? 0.1 : 10_000);
     return {
       turns: () => turns,
       step(dt) {
@@ -124,6 +128,10 @@ export default defineChallenge({
           const noise = 0.5 + 0.8 * Math.sin(2.9 * time + side.phase) + 0.5 * Math.sin(5.3 * time + 2 * side.phase);
           const ground = side.down + (side.pressed ? SWITCH_ON : 0);
           side.pin.push(SPAN * (NOISE * (noise - side.u) + side.pull * (1 - side.u) - ground * side.u));
+          if (side.pressed) {
+            shown = side;
+            peak = Math.max(peak, current(side));
+          }
           const low = side.u < 0.4 || (side.low && side.u < 0.5);
           if (low && !side.low) {
             if (side.since < 0.1) {
@@ -165,6 +173,14 @@ export default defineChallenge({
         drive.ctrl = stuck ? 0 : going * 0.42;
         if (last !== going) sfx('whoosh', 0.2);
         plot.push(sides[0].u * 3.3, sides[1].u * 3.3);
+      },
+      live(n) {
+        n.U = across(shown);
+        n.R = ohms(shown);
+        n.I = n.U / n.R;
+        n.left = (sides[0].pull > 0 ? 1 : 0) + (sides[0].down > 0 ? 2 : 0);
+        n.right = (sides[1].pull > 0 ? 1 : 0) + (sides[1].down > 0 ? 2 : 0);
+        n.peak = peak;
       },
       progress: () => turns / TURNS,
       frame() {

@@ -111,6 +111,13 @@ export default defineChallenge({
         if (pad === 1) tell('Next pad: behind the gate. The gate listens to the radio.');
         return pad / PADS.length;
       },
+      live(n) {
+        n.t_1 = JOBS.balance / 1000;
+        n.t_2 = controls.radio.value ? JOBS.radio / 1000 : 0;
+        n.t_3 = controls.log.value ? JOBS.log / 1000 : 0;
+        n.t_loop = n.t_1 + n.t_2 + n.t_3;
+        n.gone = controls.log.value ? 0 : JOBS.log;
+      },
       frame() {
         zone.pos.x = PADS[Math.min(pad, 1)];
         zone.visible = pad < PADS.length;
