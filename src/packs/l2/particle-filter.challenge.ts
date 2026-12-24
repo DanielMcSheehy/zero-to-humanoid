@@ -42,6 +42,8 @@ export default defineChallenge({
     // Guesses (px, py), their weights, and room for the next generation.
     const px = new Float64Array(COUNT), py = new Float64Array(COUNT), weight = new Float64Array(COUNT), nx = new Float64Array(COUNT), ny = new Float64Array(COUNT);
     const at = new Vector3(), mole = { x: 0, y: 0, way: 0 }, middle = { x: 0, y: 0 };
+    const sizes = [0, 0]; // of the clouds in which the moles were found, for the lesson
+    let missed = 0; // how badly a guess in the middle of the cloud fits the last reading
     let turn = 0, wait = 0.6, left = TRIES, rest = 0, reading = 0, spread = 1, up = 0, lamp = 0;
 
     const scatter = () => {
@@ -78,6 +80,7 @@ export default defineChallenge({
       }
       px.set(nx);
       py.set(ny);
+      missed = Math.abs(Math.hypot(middle.x - x, middle.y - y) - reading);
       let squares = 0;
       for (let i = 0; i < COUNT; i++) squares += (px[i] - middle.x) ** 2 + (py[i] - middle.y) ** 2;
       spread = Math.sqrt(squares / COUNT);
@@ -122,6 +125,7 @@ export default defineChallenge({
           const body = bodies[turn];
           body.place(at.set(x + (x > 0.5 ? -0.12 : 0.12), y, 0.05));
           body.push(at.set(0, 0, (body.mass * 1.6) / dt));
+          sizes[turn] = spread;
           moleFaces[turn].mood = 'dizzy';
           viz.pop('Got it!', at.set(x, y, 0.3), 'goal');
           sfx('ding');
@@ -132,6 +136,15 @@ export default defineChallenge({
           sfx('thud');
           tell(spread > SMALL ? 'Empty hole. The cloud is still too big to know.' : `Empty hole. The sensor still hears it ${Math.round(reading * 100)} cm away. Step aside and look again.`);
         }
+      },
+      live(n) {
+        n.e = missed;
+        n.s = DOUBT;
+        n.w = Math.exp(-0.5 * (missed / DOUBT) ** 2);
+        n.size = spread;
+        n.reading = reading;
+        n.first = sizes[0];
+        n.second = sizes[1];
       },
       progress: () => (up > 0 ? turn + 0.99 : turn + 0.8 * Math.max(0, 1 - spread / 0.6)) / MOLES.length,
       frame() {
