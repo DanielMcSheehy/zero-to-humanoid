@@ -76,6 +76,9 @@ export default defineChallenge({
     const waste = hud.gauge({ label: 'Lost as heat', unit: 'W', min: 0, max: 120, color: 'danger' }), share = hud.gauge({ label: 'Switch is on', unit: '%', min: 0, max: 100, color: 'player' });
     const steady = hold(4), burnt = v(-0.28, Y - 0.05, ARCH + 0.02), up = v(0, 0, 0.6), smoke = { count: 10, size: 0.045, spread: 0.3 };
     let told = 0, kept = 0, volts = 0, amps = 0, warm = 0, melted = false, floor = 0, duty = 0, lost = 0, closed = false;
+    // For the lesson: the share of one tap and the pause after it, and what the switch did while each floor was held.
+    let tap = 0, pause = 0, rhythm = 0, wasted = 0;
+    const held = { on: 0, time: 0, heat: 0 }, floors = [0, 0];
     return {
       volts: () => volts,
       amps: () => amps,
@@ -85,7 +88,13 @@ export default defineChallenge({
         arm.ctrl = on.value ? 0 : OPEN;
         const before = closed;
         closed = lever.pos < 0.12;
-        if (closed && !before) sfx('tap', 0.4);
+        if (closed && !before) {
+          sfx('tap', 0.4);
+          if (tap > 0) rhythm = tap / (tap + pause);
+          tap = pause = 0;
+        }
+        if (closed) tap += dt;
+        else pause += dt;
         // The coil: its current cannot jump. With the switch open it comes through the diode instead.
         const node = closed ? BATTERY : amps > 0 ? 0 : volts;
         amps = Math.max(0, amps + ((node - volts) / COIL) * dt);
@@ -111,6 +120,10 @@ export default defineChallenge({
         }
         duty += ((closed ? 1 : 0) - duty) * 0.7 * dt;
         plot.push(node, volts);
+        if (kept === 0) held.on = held.time = held.heat = 0;
+        held.on += closed ? dt : 0;
+        held.time += dt;
+        held.heat += lost * dt;
         const speed = 0.045 * dt, through = closed ? amps : 0;
         flows.feed.move(through * speed);
         flows.coil.move(amps * speed);
@@ -120,6 +133,8 @@ export default defineChallenge({
         flows.home.move((through + extra) * speed);
         flows.lazy.move(extra * speed);
         if (kept >= 1 && floor < FLOORS.length) {
+          floors[floor] = held.on / held.time;
+          wasted = held.heat / held.time;
           floor++;
           sfx('ding');
           viz.pop(`${FLOORS[floor - 1]} V!`, robot.pos, 'goal');
@@ -130,6 +145,18 @@ export default defineChallenge({
             tell('Same battery, other voltage: only the rhythm changes.');
           }
         }
+      },
+      live(n) {
+        // A tap or a pause that already lasts longer than the last round counts at once.
+        const now = tap + pause, share = now > 1.5 ? tap / now : rhythm;
+        n.D = share;
+        n.V_in = BATTERY;
+        n.V_mix = share * BATTERY;
+        n.volts = volts;
+        n.next = FLOORS[floor] ?? 0;
+        n.first = floors[0];
+        n.second = floors[1];
+        n.heat = wasted;
       },
       progress() {
         if (floor === FLOORS.length) return 1;

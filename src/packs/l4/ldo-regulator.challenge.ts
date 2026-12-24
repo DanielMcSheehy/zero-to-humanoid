@@ -96,7 +96,7 @@ export default defineChallenge({
     const outAt = (x: number) => past[(head - Math.min(past.length - 1, Math.max(0, Math.round(x / FLOW / sim.dt))) + past.length) % past.length];
 
     const start = v(CART, 0, 0), smoke = { count: 6, size: 0.035, spread: 0.2 }, hot = v(0, -0.05, OUT * TALL + 0.05), up = v(0, 0, 0.5);
-    let now = 0, job = -1, amps: number = JOBS.calm.amps, vin = 9, vout = OUT, watts = 0, temp = ROOM, off = false, left = LIVES, lost = 0, sag = 0, why = '', low = 99;
+    let now = 0, job = -1, amps: number = JOBS.calm.amps, vin = 9, vout = OUT, watts = 0, temp = ROOM, off = false, left = LIVES, lost = 0, sag = 0, why = '', low = 99, hottest = ROOM, wavy = 0, wide = 0;
 
     return {
       /** What the player can see: how deep the next ripples are, and how wide the river is. */
@@ -116,11 +116,16 @@ export default defineChallenge({
         amps = 0.1 + (need - 0.1) * ease((since - EDGE) / 0.5) * ease((seconds - since) / 0.5);
 
         vin = controls.input.value + rippleAt(now);
+        // For the line after the win: the input at the deepest ripples and at the widest river.
+        const middle = Math.abs(since - seconds / 2) < 0.5;
+        if (middle && plan[i] === 'motor') wavy = controls.input.value;
+        if (middle && plan[i] === 'camera') wide = controls.input.value;
         // In regulation the output is flat. With too little input it can only follow, one dropout lower.
         const target = off ? 0 : Math.min(OUT, vin - DROPOUT);
         vout += Math.max(-9 * dt, Math.min(9 * dt, target - vout));
         watts = off ? 0 : Math.max(0, vin - vout) * amps;
         temp += ((ROOM + PER_WATT * watts - temp) / WARM_UP) * dt;
+        hottest = Math.max(hottest, temp);
         if (temp > LIMIT && !off) {
           off = true;
           why = `Too hot: ${watts.toFixed(1)} W went up in heat, so the LDO switched itself off.`;
@@ -156,13 +161,14 @@ export default defineChallenge({
         }
       },
       live(n) {
-        n.Vin = vin;
-        n.Vout = vout;
-        n.drop = vin - vout;
-        n.I = amps;
-        n.P = watts;
+        n.V_in = vin;
+        n.V_out = vout;
+        n.I = off ? 0 : amps;
+        n.P = (vin - vout) * n.I;
         n.T = temp;
-        n.least = OUT + DROPOUT;
+        n.hottest = hottest;
+        n.wavy = wavy;
+        n.wide = wide;
       },
       progress: () => (lost > 0 ? Math.min(0.99, now / total) : Math.min(1, now / total)),
       frame() {
