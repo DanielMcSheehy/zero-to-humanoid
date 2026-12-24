@@ -92,7 +92,7 @@ export default defineChallenge({
     const fast = hud.gauge({ label: 'Knee speed', unit: 'rad/s', min: 0, max: 14, digits: 0, color: 'velocity' });
     const axis = v(0, 0, 0), front = v(X, -0.08, Z), a = v(0, 0, 0), b = v(0, 0, 0), place = v(tee.x, -0.05, tee.z + 0.001), away = v(0.35, 0.3, BALL);
     const held = hold(2);
-    let turn = 0, filled = 0, mode: string = 'free', push = 0, stuck = 0, kicked = 0, happy = 0, best = 0, told = false;
+    let turn = 0, filled = 0, mode: string = 'free', push = 0, stuck = 0, kicked = 0, happy = 0, best = 0, told = false, kick = 0;
 
     /** Joins the ring to its new partner where both are now. */
     function join(next: string): void {
@@ -159,6 +159,7 @@ export default defineChallenge({
           if (sim.touching(ball, foot)) {
             kicked = 0.02;
             best = tee.x;
+            kick = LEG * Math.abs(knee.vel);
             sfx('thud', 0.6);
           } else ball.place(place);
           return;
@@ -187,6 +188,16 @@ export default defineChallenge({
         }
       },
       progress: () => (turn + filled) / TASKS.length,
+      live(n) {
+        n.mode = mode === 'free' ? 0 : mode === 'held' ? 1 : 2;
+        n.N_sun = SUN;
+        n.N_ring = RING;
+        n.T_motor = controls.motor.value ? motor.force : 0;
+        n.T_leg = n.T_motor * (n.mode === 1 ? (SUN + RING) / SUN : n.mode === 2 ? 1 : 0);
+        n.kick = kick;
+        n.lift = (STALL * (SUN + RING)) / SUN;
+        return { formula: mode };
+      },
       frame() {
         for (const m of bagMeshes) m.visible = turn !== 1;
         post.visible = shown.visible = turn === 1;

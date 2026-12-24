@@ -109,7 +109,7 @@ export default defineChallenge({
     const load = hud.gauge({ label: 'Knee shock', unit: 'N·m', min: 0, max: 160, digits: 0, color: 'torque' });
     const worst = hud.gauge({ label: 'One tooth carries', unit: '%', min: 0, max: 100, digits: 0, color: 'danger' });
     const up = v(0, 0, 0), from = v(0, 0, 0), to = v(0, 0, 0), spot = v(0, 0, 0);
-    let turn = 0, stomps = 0, phase: 'lift' | 'ready' | 'fall' | 'stand' | 'broken' = 'lift', t = 0, shock = 0, now = 0, mood = 0, fresh = false, kind: 'plain' | 'cycloidal' = controls.knee.value, press = 0;
+    let turn = 0, stomps = 0, phase: 'lift' | 'ready' | 'fall' | 'stand' | 'broken' = 'lift', t = 0, shock = 0, now = 0, mood = 0, fresh = false, kind: 'plain' | 'cycloidal' = controls.knee.value, press = 0, hardest = 0;
 
     /** Switches a servo off and on. */
     const power = (servo: { id: number }, kp: number, kv: number) => {
@@ -186,6 +186,7 @@ export default defineChallenge({
           viz.puff(spot, undefined, { count: 8, spread: 0.4 });
         } else if (phase === 'stand') {
           shock = Math.max(shock, now);
+          if (shock <= LIMIT[kind]) hardest = Math.max(hardest, shock);
           if (shock > LIMIT[kind]) {
             power(motor, 0, 1.5);
             viz.pop('Crack!', shin.pos, 'danger');
@@ -219,6 +220,14 @@ export default defineChallenge({
         }
       },
       progress: () => turn / POSTS.length,
+      live(n) {
+        n.T = shock;
+        n.z = kind === 'plain' ? 1 : PINS / 2;
+        n.r = 0.08;
+        n.F = shock / (n.z * n.r);
+        n.hardest = hardest;
+        return shock > 0 ? { note: 'Last stomp' } : { unknown: ['T', 'F'] };
+      },
       frame() {
         const on = kind === 'cycloidal', part = Math.min(1, (phase === 'lift' || phase === 'ready' ? 0 : now) / LIMIT[kind]);
         cycloid.visible = on;
