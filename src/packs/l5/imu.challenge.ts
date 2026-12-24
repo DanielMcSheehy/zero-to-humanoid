@@ -5,8 +5,8 @@ const { degToRad, radToDeg, clamp } = MathUtils;
 const WHEEL = 0.05, BASE = 0.12, SPEED = 0.42; // m: wheel radius, half the distance between the axles; m/s
 const START = -2.7, END = 2.2, WARM = -0.2; // metres along the road, and where the gyroscope gets warm
 const AWAY = 0.78, PLATE = 0.05, BALLOON = 0.055; // how far ahead the drone flies, half the height of its plate, balloon radius
-const DRIFT = [[0.6, 1], [0.9, 1.6]] as const; // degrees per second that the gyroscope is off, cool and warm, new after every check
-const SHAKE = 8, RHYTHM = 1.5 * 2 * Math.PI; // m/s² and rad/s of a loose motor
+const DRIFT = [[0.6, 1.1], [1, 1.8]] as const; // degrees per second that the gyroscope is off, cool and warm, new after every check
+const SHAKE = 11, RHYTHM = 1.5 * 2 * Math.PI; // m/s² and rad/s of a loose motor
 const SETTLE = [0.15, 0.45] as const; // the shaking dies away quickly or slowly, other at every stop: only the arrow tells when
 const LISTEN = 0.15; // seconds in which the accelerometer pulls the tilt right
 const LIVES = 3, BURN = 0.14, REFILL = 2.2; // balloons, the seconds a beam needs to pop one, and to blow up the next
