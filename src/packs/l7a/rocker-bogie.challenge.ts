@@ -84,7 +84,7 @@ export default defineChallenge({
       joints: PINS.flatMap((pin) => [-1, 1].map((s) => sim.joint(`${rover.name}_pin_${pin}${s}`))),
       locks: PINS.map((pin) => [-1, 1].map((s) => sim.equality(`${rover.name}_${pin}${s}`))),
       zone: viz.zone('box', v(0.12, 0.2, 0.05), v(END + 0.05, rover.y, 0.05)),
-      wheels: names(rover).map((name) => ({ geom: sim.geom(name), motor: sim.actuator(name), joint: sim.joint(name), hub: `hub_${name}`, at: name.split('_')[1].replace(/-?1$/, ''), air: 0, gap: 0, load: 0, marked: START, shown: -1 })),
+      wheels: names(rover).map((name) => ({ geom: sim.geom(name), motor: sim.actuator(name), joint: sim.joint(name), hub: `hub_${name}`, at: name.split('_')[1].replace(/-?1$/, ''), air: 0, gap: 0, marked: START, shown: -1 })),
     }));
     const view = sim.body('view'), pins = PINS.map((pin) => sim.body(pin)), loose = [false, false, false];
     const tags = PINS.map(() => viz.label('loose', 'player')), bolts = [-1, -1, -1];
@@ -94,7 +94,7 @@ export default defineChallenge({
     const touching = hud.gauge({ label: 'Wheels on the ground', min: 0, max: 6, digits: 0, color: 'signal' });
     const longest = hud.gauge({ label: 'Longest gap', unit: 'cm', min: 0, max: 100 * GAP, color: 'danger', digits: 0 });
     const at = v(0, 0, 0), eye = v(START, ROVERS[0].y, 0), level = view.quat.clone().identity();
-    let turn = 0, speed = 0, held: string | null = null, down = 4, gap = 0, dots = 0, stuck = false, fresh = true, folded = false, told = false;
+    let turn = 0, speed = 0, held: string | null = null, down = 4, gap = 0, dots = 0, stuck = false, fresh = true, folded = false, told = false, rough = 0, bent = 0; // of this drive: longest gap in metres, largest angle of a loose pin
     const wipe = () => {
       for (let i = 0; i < DOTS; i++) {
         firm.set(i, 0, 0, 0, 0);
@@ -113,7 +113,7 @@ export default defineChallenge({
       }
       sim.forward();
       wipe();
-      gap = speed = 0;
+      gap = speed = bent = 0;
       stuck = false;
     };
     return {
@@ -146,9 +146,7 @@ export default defineChallenge({
         for (const w of rover.wheels) {
           // Without a push the wheels roll freely, but a stuck or folded rover brakes.
           w.motor.ctrl = speed > 0 || stuck || folded || turn === 2 ? speed / R : w.joint.vel;
-          const load = sim.contactForce(w.geom);
-          w.load += (load - w.load) * Math.min(1, dt / 0.1);
-          w.air = load > 0 ? 0 : w.air + dt;
+          w.air = sim.contactForce(w.geom) > 0 ? 0 : w.air + dt;
           if (w.air > KEEP) w.gap += speed * dt;
           else {
             w.gap = 0;
@@ -169,14 +167,17 @@ export default defineChallenge({
                 : 'the pair behind is still one stiff piece'}. Change a pin, then drive again.`);
           }
         }
+        if (speed > 0) for (const pin of rover.pins) bent = Math.max(bent, Math.abs(pin.pos));
         if (turn < 2 && !stuck && !folded && x > END) {
           sfx('ding');
           viz.pop(`${rover.wheels.length} tracks, no gap`, rover.body.pos, 'goal');
           rover.zone.fill = 1;
           turn++;
+          rough = gap;
           speed = gap = 0;
           fresh = false; // the next rover waits until the button is pressed again
           if (turn === 1) {
+            bent = 0;
             loose.fill(false);
             wipe();
             tell('This one has six wheels. The rear pin now holds a beam with two of them.');
@@ -212,14 +213,11 @@ export default defineChallenge({
         now.face.mood = turn === 2 ? 'happy' : folded ? 'dizzy' : stuck ? 'worried' : 'calm';
       },
       live(n) {
-        const now = rovers[Math.min(turn, 1)];
-        n.wheels = now.wheels.length;
+        n.w = n.wheels = rovers[Math.min(turn, 1)].wheels.length;
+        n.s = n.w - 3;
         n.down = down;
-        n.loose = +loose[0] + +loose[1] + +loose[2];
-        n.gap = gap;
-        n.load = now.wheels.reduce((sum, w) => sum + w.load, 0) / now.wheels.length;
-        n.tilt = Math.abs(now.pins[1].pos); // of each arm against the hull
-        n.bogie = Math.abs(now.pins[2].pos);
+        n.rough = Math.ceil(100 * rough);
+        n.bent = (bent * 180) / Math.PI;
       },
     };
   },

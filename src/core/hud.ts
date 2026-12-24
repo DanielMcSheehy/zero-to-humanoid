@@ -11,6 +11,8 @@ export interface PlotSpec {
   lines: readonly { label: string; color: Quantity }[];
   /** Green band to aim for. */
   goal?: readonly [number, number];
+  /** `false` leaves out all numbers: for curves drawn above each other, where only the shape and the moment count. */
+  numbers?: boolean;
 }
 export interface GaugeSpec {
   label: string;

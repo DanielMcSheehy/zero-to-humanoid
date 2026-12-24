@@ -27,7 +27,7 @@ const PARCELS = [[7, 5.5, 3, 0.3], [20.5, 5, 3, 0.14], [9.5, 15, 3, 0.09], [23, 
 const heightAt = (col: number, row: number) => PARCELS.find(([x, y, half]) => Math.abs(col + 0.5 - x) < half && Math.abs(row + 0.5 - y) < half)?.[3] ?? 0;
 
 // Three parcels from the side, for the slice: x and height. One metre is 7 units.
-const ROW = [[-4.1, 0.3], [-1.3, 0.09], [1.5, 0.17]] as const, UNIT = 7, LENS = 3.85, TABLE = LENS - H * UNIT;
+const ROW = [[-4.1, 0.34], [-1.3, 0.09], [1.5, 0.17]] as const, UNIT = 7, LENS = 3.85, TABLE = LENS - H * UNIT;
 
 export default defineLesson({
   symbols: {

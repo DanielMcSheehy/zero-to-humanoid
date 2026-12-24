@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { loadMujoco } from '../core/mujoco.ts';
 import { parse } from '../lesson/formula.ts';
 import type { Drag, Lesson, Numbers, Step } from '../lesson/lesson.ts';
-import { numbersOf, reachable, secondsOf, shareOf, shownAs, stillOf, valueAt } from '../lesson/lesson.ts';
+import { numbersOf, reachable, secondsOf, shareOf, shownAs, sliderOf, stillOf, valueAt } from '../lesson/lesson.ts';
 import { Pen } from '../lesson/pen.ts';
 import { ScenePicture } from '../lesson/scene.ts';
 import { css } from '../viz/palette.ts';
@@ -58,7 +58,7 @@ class Viewer implements Mounted {
   private t = 0;
   private dragged: Numbers = {};
   private formulas: FormulaView[] = [];
-  private sliders: { key: string; input: HTMLInputElement; value: Text }[] = [];
+  private sliders: { key: string; input: HTMLInputElement; value: Text; stopAt(value: number): number }[] = [];
   /** The yellow knob that the pointer holds. */
   private held: string | undefined;
   private touched = false;
@@ -186,11 +186,10 @@ class Viewer implements Mounted {
     if (step.rule) parts.push(h('p', { class: 'lesson-rule' }, ...sentence(step.rule, symbols)));
     if (step.twice) parts.push(h('p', { class: 'lesson-twice' }, ...sentence(step.twice, symbols)));
     for (const [key, drag] of Object.entries(step.drag ?? {})) {
-      const { min, max, log } = drag, value = new Text();
-      // With `log`, the slider holds the share of its way. Each step is at least 10 % more, which always changes two digits.
-      const input = h('input', { type: 'range', ...(log ? { min: 0, max: 1, step: 1 / Math.floor(Math.min(100, Math.log(max / min) / Math.log(1.1)) || 1) } : { min, max, step: drag.step ?? (max - min) / 100 }), value: log ? shareOf(drag, drag.value) : drag.value });
-      input.addEventListener('input', () => this.drag(key, log ? valueAt(drag, Number(input.value)) : Number(input.value)));
-      this.sliders.push({ key, input, value });
+      const { stops, valueAt, stopAt } = sliderOf(drag), value = new Text();
+      const input = h('input', { type: 'range', min: 0, max: stops, step: 1, value: stopAt(drag.value) });
+      input.addEventListener('input', () => this.drag(key, valueAt(Number(input.value))));
+      this.sliders.push({ key, input, value, stopAt });
       drags.push(h('label', { class: 'lesson-drag' }, h('span', {}, drag.label), h('b', {}, value.node), input));
     }
     this.extra.replaceChildren(...parts);
@@ -250,8 +249,8 @@ class Viewer implements Mounted {
   private draw(): void {
     const { step, pen, ctx, scene } = this, n = numbersOf(step, this.t, this.dragged);
     for (const f of this.formulas) if (f.set(n)) f.fit(this.extra.clientWidth - 28, true);
-    for (const { key, input, value } of this.sliders) {
-      const drag = step.drag![key], share = shareOf(drag, n[key]), at = drag.log ? share : n[key];
+    for (const { key, input, value, stopAt } of this.sliders) {
+      const drag = step.drag![key], share = shareOf(drag, n[key]), at = stopAt(n[key]);
       if (document.activeElement !== input || Number(input.value) !== at) input.value = String(at);
       input.style.setProperty('--k', String(share));
       const text = full(n[key], shownAs(key, drag, this.lesson.symbols));
