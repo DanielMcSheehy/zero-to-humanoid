@@ -140,7 +140,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A robot waiter: soft when you bump it, stiff under the tray. In the game, look where the push and the load come from.',
+      say: 'A robot waiter: soft when you bump it, stiff under the tray. In the game the ellipse is yours: see who pushes, what pulls.',
       alt: 'A robot holds a tray with two cups. Another robot bumps into the tray. It slides aside and comes back, but it never sinks.',
       seconds: 7,
       still: 2.6,

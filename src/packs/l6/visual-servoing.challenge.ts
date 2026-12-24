@@ -12,10 +12,12 @@ const VIEW = 0.5; // the camera sees this many metres to each side per metre of 
 const NEAR = 0.13; // centred, in the same measure
 const FAR = HIGH + EYE - 2 * HALF; // m, the distance the controller was tuned for
 const FRAME = 1 / 30; // s between images
-/** Images of delay for each part. The second part comes with a slow camera link, so the gain must go down, then up again. */
-const LATE = [4, 14, 4] as const;
-/** How fast the plate turns for each part, in rad/s. The first part is led by the player. */
-const SPIN = [0, 0.4, -1.2] as const;
+/** Each part comes with its own trouble: pictures that arrive so many images late, and a plate that turns this fast, in rad/s. */
+interface Trouble { late: number; spin: number; news: string }
+const LED: Trouble = { late: 4, spin: 0, news: '' }; // the player leads the first part
+const LAGS: Trouble = { late: 14, spin: 0.4, news: 'A slow link: each picture arrives half a second late.' };
+const RUNS: Trouble = { late: 4, spin: -1.2, news: 'The pictures are quick again, but this part runs three times as fast.' };
+const TROUBLES = [LED, LAGS, RUNS, LAGS], PARTS = TROUBLES.length;
 const SCREEN = { at: v(0.38, 0.2, 0.53), half: 0.19, tilt: 1.3 };
 const model = sixAxisArm({
   pos: [0, 0.34, 0], yaw: -90, links: [0.26, 0.34, 0.32, 0.09], home: [0, 30, 80, 0, 70, 0],
@@ -28,7 +30,7 @@ const model = sixAxisArm({
 
 export default defineChallenge({
   hook: 'This robot has one wish: the part in the middle of its picture.',
-  goal: 'Lead the robot to the green pad. Then let it catch both parts on the plate.',
+  goal: 'Lead the robot to the green pad. Then let it catch three parts on the plate.',
   why: 'With a camera on the hand, a robot can pick parts that move or lie anywhere, without measuring where they are.',
   hints: ['The robot only follows what it sees. Bring the part between the four dark lines.', 'Shaking: lower the gain. Falling behind: raise it. Late pictures need a low gain.', 'Late pictures: a gain near 1.4. Quick pictures and the fast plate: near 3.4.'],
   simplified: 'The picture is calculated from the scene, with a short delay. Finding the part in the pixels is skipped.',
@@ -49,8 +51,7 @@ export default defineChallenge({
         <geom type="cylinder" size=".12 .003" pos="0 0 .003" mass=".5" contype="0" conaffinity="4" material="sky"/>
         ${[0, 60, 120].map((a) => `<geom class="ghost" type="box" size=".115 .003 .0005" pos="0 0 .0062" euler="0 0 ${a}" mass=".001" material="shell"/>`).join('')}</body>
       <body name="part0" pos=".29 .03 ${HALF}"><freejoint/><geom class="part" material="rose"/></body>
-      <body name="part1" pos="${PLATE.x} .36 ${HALF}"><freejoint/><geom class="part" contype="5" material="rose"/></body>
-      <body name="part2" pos="${PLATE.x - 0.07} .36 ${HALF}"><freejoint/><geom class="part" contype="5" material="rose"/></body>
+      ${Array.from({ length: PARTS - 1 }, (_, i) => `<body name="part${i + 1}" pos="${PLATE.x - 0.07 * i} .36 ${HALF}"><freejoint/><geom class="part" contype="5" material="rose"/></body>`).join('')}
       ${[[-0.07, 0, 0.004, 0.074], [0.07, 0, 0.004, 0.074], [0, -0.07, 0.074, 0.004], [0, 0.07, 0.074, 0.004]].map(([x, y, a, b]) => `<geom type="box" size="${a} ${b} .035" pos="${BIN.x + x} ${BIN.y + y} .035" material="wood"/>`).join('')}
       <body name="visor" pos="0 .34 0"/>
       <body pos="${SCREEN.at.x} ${SCREEN.at.y} ${SCREEN.at.z}" euler="${(SCREEN.tilt * 180) / Math.PI} 0 0">
@@ -58,12 +59,12 @@ export default defineChallenge({
       <geom class="ghost" type="cylinder" size=".01 .17" pos="${SCREEN.at.x} ${SCREEN.at.y + 0.02} .17" material="graphite"/>
       <geom class="ghost" type="cylinder" size=".07 .006" pos="${SCREEN.at.x} ${SCREEN.at.y + 0.02} .006" material="graphite"/>
     </worldbody>
-    <equality>${[0, 1, 2].map((i) => `<weld name="cup${i}" body1="arm_mount" body2="part${i}" active="false"/>`).join('')}</equality>
+    <equality>${Array.from({ length: PARTS }, (_, i) => `<weld name="cup${i}" body1="arm_mount" body2="part${i}" active="false"/>`).join('')}</equality>
     <actuator><velocity name="plate" joint="plate" kv="2"/></actuator>`),
 
   start({ sim, viz, hud, controls, ros, tell, sfx }) {
     const arm = openArm({ sim, viz }, model), { tip } = arm, down = aim(v(0, 0, -1));
-    const parts = SPIN.map((_, i) => ({ body: sim.body(`part${i}`), cup: sim.equality(`cup${i}`) }));
+    const parts = TROUBLES.map((_, i) => ({ body: sim.body(`part${i}`), cup: sim.equality(`cup${i}`) }));
     const plate = sim.actuator('plate'), knob = controls.part;
     const home = v(-0.08, -0.09, HIGH), goal = home.clone(), at = new Vector3(), a = new Vector3(), b = new Vector3();
     arm.place(arm.solve(home, down).q.slice());
@@ -97,9 +98,9 @@ export default defineChallenge({
     const lost = viz.label('Nothing in view', 'danger').at(SCREEN.at, 0);
 
     // The last few images: where the part's middle and corners are. A ring that is written over and over.
-    const shots = Array.from({ length: Math.max(...LATE) + 1 }, () => ({ seen: false, x: 0, y: 0, corners: new Float32Array(8) }));
+    const shots = Array.from({ length: Math.max(LAGS.late, RUNS.late) + 1 }, () => ({ seen: false, x: 0, y: 0, corners: new Float32Array(8) }));
     let newest = 0, clock = 0, turn = 0, mode: 'look' | 'carry' | 'back' = 'look', t = 0, near = 0, off = 1, rate = 0, told = 0, trying = 0, pace = 0;
-    const gains = [0, 0, 0]; // at each catch, for the line after a win
+    const gains = { calm: 0, quick: 0 }; // at the last catch of each kind, for the line after a win
     const speed = new Vector3();
     let shot = shots[0];
 
@@ -133,16 +134,17 @@ export default defineChallenge({
       parts[turn].body.place(at.set(PLATE.x, PLATE.y - RIDE, HALF + 0.007));
       viz.puff(at, undefined, { count: 6 });
       sfx('pop');
-      tell(turn === 1 ? 'This part moves, and now the pictures arrive half a second late.' : 'The pictures are quick again, but this part moves faster.');
+      tell(TROUBLES[turn].news);
     };
     begin();
 
     return {
       turn: () => turn,
+      late: () => TROUBLES[Math.min(turn, PARTS - 1)] === LAGS,
       step(dt) {
         t += dt;
         const now = Math.min(turn, parts.length - 1), { body, cup } = parts[now];
-        const wish = turn < parts.length && mode === 'look' ? SPIN[turn] : 0;
+        const wish = turn < parts.length && mode === 'look' ? TROUBLES[turn].spin : 0;
         rate += Math.max(-1.5 * dt, Math.min(1.5 * dt, wish - rate));
         plate.ctrl = rate;
 
@@ -159,7 +161,7 @@ export default defineChallenge({
         if ((clock += dt) >= FRAME) {
           clock -= FRAME;
           snap(body);
-          shot = shots[(newest + shots.length - LATE[now]) % shots.length]; // the picture arrives late
+          shot = shots[(newest + shots.length - TROUBLES[now].late) % shots.length]; // the picture arrives late
           seenAt.msg.data[0] = shot.x;
           seenAt.msg.data[1] = shot.y;
           if (shot.seen) seenAt.publish();
@@ -196,7 +198,7 @@ export default defineChallenge({
           }
           if (near > 0.15) {
             trying = 0;
-            gains[turn] = controls.gain.value;
+            if (TROUBLES[turn] !== LED) gains[TROUBLES[turn] === LAGS ? 'calm' : 'quick'] = controls.gain.value;
             cup.active = true;
             mode = 'carry';
             t = 0;
@@ -230,11 +232,11 @@ export default defineChallenge({
         n.K = controls.gain.value;
         n.e = seen ? off * FAR : 0; // as far as it is on the table when the hand is up
         n.v = n.K * n.e;
-        n.delay = (LATE[now] + 0.5) * FRAME;
-        n.pace = RIDE * Math.abs(SPIN[now]);
+        n.delay = (TROUBLES[now].late + 0.5) * FRAME;
+        n.pace = RIDE * Math.abs(TROUBLES[now].spin);
         n.left = parts.length - turn;
-        n.calm = gains[1];
-        n.quick = gains[2];
+        n.run = RIDE * Math.abs(RUNS.spin);
+        Object.assign(n, gains);
         return seen ? undefined : { note: mode === 'look' ? 'Nothing seen' : 'Carrying', unknown: ['e', 'v'] };
       },
       frame() {
@@ -279,11 +281,11 @@ export default defineChallenge({
     yield s.wait(0.6);
     yield s.set('part', [PAD.x, PAD.y, 0], 2.6);
     yield s.until(() => s.run.turn() > 0);
-    s.say('Late pictures: with a high gain it would chase old news. Turn it down.');
-    yield s.set('gain', 1.4, 0.8);
-    yield s.until(() => s.run.turn() > 1, 25);
-    s.say('Quick pictures, faster part: now it needs more gain to keep up.');
-    yield s.set('gain', 3.4, 0.8);
-    yield s.until(() => s.run.turn() > 2, 25);
+    for (let turn = 1; turn < PARTS; turn++) {
+      const late = s.run.late();
+      s.say(late ? 'Late pictures: with a high gain it would chase old news. Turn it down.' : 'Quick pictures, faster part: now it needs more gain to keep up.');
+      yield s.set('gain', late ? 1.4 : 3.4, 0.8);
+      yield s.until(() => s.run.turn() > turn, 25);
+    }
   },
 });
