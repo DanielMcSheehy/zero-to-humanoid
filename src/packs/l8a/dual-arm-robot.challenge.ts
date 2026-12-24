@@ -7,6 +7,7 @@ const POP = 16; // N that pull a plug out
 const OWN = 3.7; // N that bottle and lamp resist with by themselves: weight, or friction on the table
 const GRIP = 60; // N of each gripper: a quick pull must not slip off
 const STIFF = 3280; // N/m of the seat of a plug, measured in this model
+const ASKEW = Math.cos((35 * Math.PI) / 180), TIPPED = Math.cos((12 * Math.PI) / 180); // a plug jams when the pull, or the thing itself, leans more
 /** Two things to open. `out` is the way the plug comes out, `park` where the thing waits before and after. */
 const JOBS = [
   { thing: 'bottle', plug: 'cork', out: v(0, 0, 1), seat: v(0, 0, 0.215), park: v(-0.18, 0.27, 0) },
@@ -65,7 +66,7 @@ export default defineChallenge({
     const lines = arms.map(() => viz.line('danger', { width: 0.003 }));
     const loose = hold(0.15); // a knock is not enough
     const p = v(0, 0, 0), axis = v(0, 0, 0), arrow = v(0, 0, 0);
-    let turn = 0, rest = 0, alone = 0, pull = 0, waits = 0, lost = 0, tight = false, hands = 0, most = 0;
+    let turn = 0, rest = 0, alone = 0, pull = 0, waits = 0, lost = 0, jammed = 0, tight = false, hands = 0, most = 0;
     const put = (job: (typeof jobs)[number], where: Vector3) => {
       job.body.place(where, upright);
       job.top.place(p.copy(where).add(job.seat), upright);
@@ -105,11 +106,19 @@ export default defineChallenge({
         }
         const { body, top, weld } = job;
         axis.copy(job.out).applyQuaternion(body.quat);
-        pull = Math.max(0, p.copy(job.seat).applyQuaternion(body.quat).add(body.pos).sub(top.pos).dot(axis) * -STIFF);
+        p.copy(job.seat).applyQuaternion(body.quat).add(body.pos).sub(top.pos);
+        pull = Math.max(0, p.dot(axis) * -STIFF);
+        const straight = pull > ASKEW * STIFF * p.length() && axis.dot(job.out) > TIPPED;
         const working = grips[0].holds(top) || grips[1].holds(top), holding = grips[0].holds(body) || grips[1].holds(body);
         hands = holding ? 2 : working ? 1 : 0;
         most = pull;
-        if (loose(working && holding && pull > POP) === 1) {
+        jammed = working && holding && pull > POP && !straight ? jammed + dt : Math.min(0, jammed + dt);
+        if (jammed > 0.3) {
+          jammed = -5;
+          sfx('thud', 0.4);
+          tell(turn === 0 ? 'It tips and jams. Grip again and pull straight up, the way the cork sits.' : 'It tips and jams. Grip again and pull to the right, the way the pins point.');
+        }
+        if (loose(working && holding && straight && pull > POP) === 1) {
           loose(false);
           tight = false;
           weld.active = false;
@@ -123,7 +132,7 @@ export default defineChallenge({
         else if (!toggles[0].value || !toggles[1].value) tight = false;
         else if (tight && !(working && holding)) {
           tight = false;
-          tell('A hand slipped off. Open it, grip again and pull more slowly.');
+          if (jammed >= 0) tell('A hand slipped off. Open it, grip again and pull more slowly.');
         }
         const moved = Math.hypot(body.pos.x, body.pos.z);
         alone = working && !holding && moved > 0.03 ? alone + dt : 0;
@@ -133,6 +142,7 @@ export default defineChallenge({
         }
         const gone = !working && !holding && (Math.abs(body.pos.y) > 0.05 || moved > 0.25 || p.set(0, 0, 1).applyQuaternion(body.quat).z < 0.9);
         lost = gone ? lost + dt : 0;
+        if (lost > 2.5 && lost - dt <= 2.5) tell(`Knocked over. Move both hands away, and the ${job.thing} stands up again.`);
         if (lost > 0.7 && clear()) {
           put(job, ORIGIN);
           lost = 0;
