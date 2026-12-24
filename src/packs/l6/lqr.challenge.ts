@@ -81,6 +81,8 @@ export default defineChallenge({
     viz.label('Gains from LQR', 'signal').at(v(-0.62, 0.385, 0.46), 0.05);
     const steady = hold(HOLD), at = v(0, 0, 0), force = v(0, 0, 0), gust = v(0, 0, 0), breeze = v(0, 0, 0);
     let turn = 0, asked = NaN, solved = 0, next = 1, blow = 0, used = 2, held = 0, puffIn = 0, rest = 0, tick = 0, gusts = 0, quiet = 5;
+    let offs = 0, pushes = 0, widest = 0; // mean squares of place and force for the bill, and the furthest place of this hold
+    const furthest = [0, 0, 0], forces = [0, 0, 0]; // of each round that was won
 
     const solve = () => {
       model.length = ROUNDS[0].pole + reach.pos;
@@ -103,6 +105,8 @@ export default defineChallenge({
           drive.ctrl = Math.max(-40, Math.min(40, -(gains[0] * cart.pos + gains[1] * pole.pos + gains[2] * cart.vel + gains[3] * sway)));
         }
         used += (Math.abs(drive.ctrl) - used) * (dt / 1.5);
+        offs += (cart.pos ** 2 - offs) * (dt / 1.5);
+        pushes += (drive.ctrl ** 2 - pushes) * (dt / 1.5);
         plot.push(cart.pos * 100);
         const round = ROUNDS[Math.min(turn, ROUNDS.length - 1)];
         stretch.ctrl += Math.max(-0.12 * dt, Math.min(0.12 * dt, round.pole - ROUNDS[0].pole - stretch.ctrl));
@@ -129,7 +133,10 @@ export default defineChallenge({
           quiet = 8;
           tell(used >= round.force ? 'Too much force: place matters too much, or saving force too little.' : 'Out of the green box: place matters too little, or saving force too much.');
         }
+        widest = held > 0 ? Math.max(widest, Math.abs(cart.pos)) : 0;
         if (held < 1) return;
+        furthest[turn] = widest;
+        forces[turn] = used;
         held = 0;
         turn++;
         rest = 1.5;
@@ -139,6 +146,15 @@ export default defineChallenge({
         if (turn < ROUNDS.length) tell(ROUNDS[turn].text);
       },
       progress: () => Math.min(1, (turn + held) / ROUNDS.length),
+      live(n) {
+        n.q = wishes.place;
+        n.r = wishes.force;
+        n.x = Math.sqrt(offs);
+        n.F = Math.sqrt(pushes);
+        n.J = n.q * offs + n.r * pushes;
+        [n.near, n.far] = furthest;
+        [n.strong, n.weak] = forces;
+      },
       frame() {
         const box = turn < ROUNDS.length ? ROUNDS[turn].place : Infinity;
         spot.visible = box < Infinity;
