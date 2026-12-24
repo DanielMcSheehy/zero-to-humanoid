@@ -1,35 +1,37 @@
 import { Curve, Mesh, MeshStandardMaterial, TubeGeometry, Vector3 } from 'three';
 import { bench, defineChallenge, v } from '@kit';
 
-/** Millimetres the nut moves per turn, which is the way from one ridge of the thread to the next. */
-const LEADS = [24, 32, 40, 48, 64, 80] as const;
-/** Turns to choose from, by holes done so far: whole ones first, halves at the end. */
-const TURNS = [[3, 4, 5, 6], [4, 5, 6, 7, 8, 9], [2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5]] as const;
-const NEAR = 110, FAR = 600; // mm: the closest and the farthest place for a hole
-const SPEED = 18, BACK = 60; // rad/s of the motor, to work and to come back
+/** Millimetres the nut moves per turn, and how many threads run side by side to do that. */
+const THREADS = { coarse: { lead: 96, starts: 4 }, fine: { lead: 8, starts: 1 } } as const;
+const CLICKS = 8, RATE = 20; // steps of the motor per turn, as it cannot stop in between, and per second at full speed
+const STAY = 12; // seconds a block waits: enough for a long way in big steps, too short for it in small ones
+const FAR = 280, FIRST = 30, LAST = 640; // mm: least way to the next hole, and where holes can be
+const NEED = 3; // holes to fill
 const START = -0.33, END = 0.34, HALF = 0.44; // reach of the nut, half the length of the rod
 const PIN = 0.01, HOLE = 0.013, TOP = 0.13, ROD = 0.33, UP = TOP + 0.035; // sizes and heights in metres
 const BLOCK = 0.055, TAU = 2 * Math.PI; // half the length of the block with the hole
 
 class Helix extends Curve<Vector3> {
   private readonly lead: number;
-  constructor(lead: number) { super(); this.lead = lead; }
+  private readonly phase: number;
+  constructor(lead: number, phase: number) { super(); this.lead = lead; this.phase = phase; }
   override getPoint(t: number, out = new Vector3()): Vector3 {
-    const x = (2 * t - 1) * HALF, a = ((x - START) / this.lead) * TAU;
+    const x = (2 * t - 1) * HALF, a = (x / this.lead + this.phase) * TAU;
     return out.set(x, 0.017 * Math.cos(a), 0.017 * Math.sin(a));
   }
 }
 
 export default defineChallenge({
-  hook: 'This motor cannot see the hole. All it can do is count its turns.',
-  goal: 'Choose the turns that bring the pin over the hole. Fill three.',
-  why: 'Printers and robot rails move blind like this: the motor counts turns, the screw makes exact millimetres.',
-  hints: ['One turn always moves the nut from one ridge of the thread to the next.', 'How many ridges are there between the pin and the hole?', 'Divide the way to the hole by the way of one turn.'],
+  hook: 'The motor turns in rough clicks. The pin needs millimetres, and soon.',
+  goal: 'Put the pin into three holes before each block rolls on.',
+  why: 'A machine tool races close with big steps, then creeps the last bit. The lead of its screw sets both.',
+  hints: ['Turn with both threads. What does one click do to the nut?', 'The coarse thread jumps right over the hole. The fine one crawls.', 'Rush close with the coarse thread, then change to the fine one.'],
   camera: { from: [0, -1.4, 0.66], look: [0, 0, 0.21] },
   mat: { size: [1.2, 0.6] },
   controls: {
-    turns: { type: 'slider', label: 'Turns', min: 1, max: 12, value: 1, step: 0.5, keys: ['ArrowLeft', 'ArrowRight'] },
-    go: { type: 'tap', label: 'Start the motor', key: 'Space' },
+    turn: { type: 'slider', label: 'Turn the screw', min: -1, max: 1, value: 0, spring: true, keys: ['ArrowLeft', 'ArrowRight'] },
+    thread: { type: 'choice', label: 'Thread', options: { coarse: 'Coarse', fine: 'Fine' }, value: 'coarse' },
+    poke: { type: 'hold', label: 'Pin down', key: 'Space' },
   },
 
   mjcf: bench(`
@@ -66,113 +68,156 @@ export default defineChallenge({
       <position name="pin" joint="pin" kp="400" dampratio="1" forcerange="-12 12"/>
     </actuator>`),
 
-  start({ sim, controls, rng, viz, tell, sfx }) {
-    const nut = sim.body('nut'), slide = sim.joint('nut'), turned = sim.joint('screw'), grip = sim.equality('thread'), pin = sim.joint('pin'), screw = sim.body('screw'), motor = sim.actuator('motor'), push = sim.actuator('pin'), block = sim.body('block');
+  start({ sim, controls, rng, viz, hud, tell, sfx }) {
+    const nut = sim.body('nut'), turned = sim.joint('screw'), grip = sim.equality('thread'), pin = sim.joint('pin'), screw = sim.body('screw'), motor = sim.actuator('motor'), push = sim.actuator('pin'), block = sim.body('block');
     const steel = new MeshStandardMaterial({ color: 0x8f9bad, metalness: 0.7, roughness: 0.3 });
-    const threads = LEADS.map((mm) => {
-      const mesh = viz.add(new Mesh(new TubeGeometry(new Helix(mm / 1000), Math.ceil(((2000 * HALF) / mm) * 14), 0.0035, 5), steel));
+    const threads = Object.entries(THREADS).flatMap(([name, { lead, starts }]) => Array.from({ length: starts }, (_, i) => {
+      const mesh = viz.add(new Mesh(new TubeGeometry(new Helix(lead / 1000, i / starts), Math.ceil(((2000 * HALF) / lead) * 14), 0.0028, 5), steel));
       mesh.position.set(0, 0, ROD);
       mesh.castShadow = true;
-      return { mm, mesh };
-    });
+      return { name, mesh };
+    }));
     const face = viz.face(nut, v(0, -0.036, 0.067), 0.032), zone = viz.zone('box', v(HOLE, 0.05, 0.034), v(0, 0, TOP - 0.034));
-    const way = viz.line('signal', { width: 0.003 }), far = viz.label('', 'signal'), step = viz.label('', 'signal');
-    const a = v(START, -0.056, TOP + 0.012), b = v(0, -0.056, TOP + 0.012), over = v(0, 0, TOP + 0.1), at = v(0, 0, TOP - 0.035);
-    let done = 0, lead = 0, right = 0, chosen = 0, clock = 0, hit = false;
-    let phase: 'choose' | 'turn' | 'poke' | 'back' = 'choose';
-    /** Another thread and another hole. The turns of the last round, or those that are set now, never fit. */
-    const next = () => {
-      const last = right;
-      let mm = lead;
-      do {
-        mm = rng.pick(LEADS);
-        right = rng.pick(TURNS[done]);
-      } while (mm === lead || right === last || right === controls.turns.value || mm * right < NEAR || mm * right > FAR);
-      lead = mm;
+    const miss = viz.line('signal', { width: 0.003 }), number = viz.label('', 'signal'), step = viz.label('', 'signal');
+    const gauge = hud.gauge({ label: 'Block stays', unit: 's', min: 0, max: STAY, digits: 0, color: 'signal' });
+    const a = v(0, -0.056, TOP + 0.012), b = v(0, -0.056, TOP + 0.012), over = v(0, 0, TOP + 0.1), at = v(0, 0, TOP - 0.035);
+    let thread = '', click = 0, angle = 0, zero = 0, place = 0; // mm per click; motor aim; its angle when this thread went in; mm from START
+    let part = 0, done = 0, down = 0, told = false, dizzy = 0;
+    let hole = 0, from = 0, clock = 0; // mm from START to the hole now and before it rolled on; seconds in this phase
+    let phase: 'roll' | 'stay' | 'in' = 'roll';
+    /** The other rod goes in with the nut where it is. */
+    const fit = () => {
+      const { lead } = THREADS[controls.thread.value];
+      if (thread) sfx('tap');
+      thread = controls.thread.value;
+      click = lead / CLICKS;
+      place = Math.min((END - START) * 1000, Math.max(0, place));
+      zero = angle;
+      sim.model.eq_data[grip.address] = (place - (lead * angle) / TAU) / 1000;
       sim.model.eq_data[grip.address + 1] = lead / 1000 / TAU;
-      for (const thread of threads) thread.mesh.visible = thread.mm === lead;
-      at.x = b.x = over.x = zone.pos.x = START + (lead * right) / 1000;
-      block.place(at);
-      zone.fill = 0;
-      step.text = `1 turn = ${lead} mm`;
-      far.text = `${lead * right} mm`;
-      sfx('pop');
+      for (const { name, mesh } of threads) mesh.visible = name === thread;
+      step.text = `1 click = ${click} mm`;
     };
-    next();
+    fit();
+    /** A far place, halfway between two clicks of the coarse thread. */
+    const roll = () => {
+      from = hole;
+      const { lead } = THREADS.coarse, big = lead / CLICKS;
+      do hole = big * (0.5 + rng.int(Math.floor(LAST / big)));
+      while (hole < FIRST || Math.abs(hole - place) < FAR);
+      phase = 'roll';
+      clock = 0;
+      zone.fill = 0;
+    };
+    hole = LAST;
+    roll();
+    const off = () => (nut.pos.x - START) * 1000 - hole;
     return {
-      ready: () => phase === 'choose', done: () => done, lead: () => lead, far: () => lead * right,
+      off, done: () => done, here: () => phase === 'stay',
       step(dt) {
-        controls.turns.enabled = controls.go.enabled = phase === 'choose' && done < 3;
+        const free = pin.pos > -0.02; // a pin in a hole would bend
         clock += dt;
-        if (phase === 'choose') {
-          if (!controls.go.value || done === 3) return;
-          chosen = controls.turns.value;
-          phase = 'turn';
-          return;
-        }
-        if (phase === 'turn') {
-          const aim = Math.min(chosen * TAU, ((END - START) * 1000 * TAU) / lead), before = Math.floor(motor.ctrl / TAU);
-          motor.ctrl = Math.min(aim, motor.ctrl + SPEED * dt);
-          if (Math.floor(motor.ctrl / TAU) !== before) sfx('tap', 0.4);
-          if (motor.ctrl < aim) clock = 0;
-          if (clock < 0.25) return;
-          phase = 'poke';
-          clock = 0;
-        } else if (phase === 'poke') {
-          push.ctrl = clock < 0.8 ? -0.09 : 0;
-          if (clock < 0.6 || hit) {
-            if (clock < 1.4 || done === 3) return;
-            phase = 'back';
-            hit = false;
-            return;
+        dizzy = Math.max(0, dizzy - dt);
+        controls.thread.enabled = controls.turn.enabled = free && done < NEED;
+        if (thread !== controls.thread.value) fit();
+        part = free && controls.turn.value !== 0 ? part + controls.turn.value * RATE * dt : 0;
+        if (Math.abs(part) >= 1) {
+          const way = Math.sign(part), next = place + way * click;
+          part -= way;
+          if (next >= 0 && next <= (END - START) * 1000) {
+            place = next;
+            angle += (way * TAU) / CLICKS;
+            sfx('tap', 0.25);
           }
-          hit = true;
-          if (pin.pos < -0.07 && Math.abs(nut.pos.x - b.x) < 0.005) {
+        }
+        const most = 30 * dt;
+        motor.ctrl += Math.min(most, Math.max(-most, angle - motor.ctrl));
+
+        const k = phase === 'roll' ? Math.min(1, clock / 0.8) : 1;
+        at.x = START + (from + (hole - from) * k * k * (3 - 2 * k)) / 1000;
+        block.place(at);
+        zone.pos.x = at.x;
+        if (phase === 'roll' && k === 1) {
+          phase = 'stay';
+          clock = 0;
+        }
+        const press = controls.poke.value && phase !== 'roll' && !(phase === 'in' && clock > 0.7);
+        push.ctrl = press ? -0.09 : 0;
+        down = press && phase === 'stay' ? down + dt : 0;
+        if (down === 0) told = false;
+        if (phase === 'in') {
+          if (clock > 0.9 && free && done < NEED) roll();
+        } else if (down > 0.35 && !told) {
+          told = true;
+          if (pin.pos < -0.07 && Math.abs(off()) < 5) {
+            over.x = nut.pos.x;
             viz.pop('In!', over, 'goal');
+            sfx('ding');
             zone.fill = 1;
             done++;
-            sfx('ding');
+            phase = 'in';
+            clock = 0;
           } else {
-            tell(`${chosen} turns of ${lead} mm: ${chosen * lead} mm. The hole was ${lead * right} mm away.${done > 0 ? ' One step back.' : ''}`);
-            done = Math.max(0, done - 1);
             sfx('thud');
+            dizzy = 1;
+            if (Math.abs(off()) < click) tell(`One click is ${click} mm: this thread jumps right over the hole.`);
           }
-        } else {
-          motor.ctrl = Math.max(0, motor.ctrl - BACK * dt);
-          if (motor.ctrl > 0 || Math.abs(slide.pos) > 0.002) return;
-          phase = 'choose';
-          next();
+        }
+        if (phase === 'stay' && clock > STAY && free) {
+          tell(thread === 'fine' && Math.abs(off()) > 60 ? 'The fine thread is exact, but it crawls. The block rolls on.' : 'Too late: the block rolls on.');
+          roll();
         }
       },
-      progress: () => done / 3,
+      progress: () => done / NEED,
       live(n) {
-        n.L = lead / 1000;
-        n.n = Math.max(0, turned.pos / TAU);
+        n.L = (click * CLICKS) / 1000;
+        n.n = (turned.pos - zero) / TAU;
         n.x = n.L * n.n;
-        n.far = lead * right;
-        n.right = right;
+        n.coarse = Number(thread === 'coarse');
       },
       frame() {
         for (const { mesh } of threads) mesh.quaternion.copy(screw.quat);
-        way.set(a, b);
-        far.at(at, 0.09);
+        const by = off(), show = phase === 'stay';
+        gauge.set(show ? Math.max(0, STAY - clock) : STAY);
+        a.x = nut.pos.x;
+        b.x = START + hole / 1000;
+        miss.visible = number.visible = show;
+        if (show) {
+          miss.set(a, b);
+          number.number(Math.abs(by), 'mm').at(a, -0.1);
+        }
         step.at(nut.pos, 0.15);
-        face.mood = zone.fill > 0 ? 'happy' : hit ? 'dizzy' : 'calm';
+        face.mood = phase === 'in' ? 'happy' : dizzy > 0 ? 'dizzy' : 'calm';
       },
     };
   },
 
   *solution(s) {
-    for (const text of ['One turn, one ridge. Divide the way by it.', 'Another thread: count again.', 'Half a turn makes half the way of one.']) {
+    for (const text of ['Coarse thread: a few turns, and the pin is close.', 'Far again: big steps first, small ones last.', 'One thread for the way, one for the hole.']) {
       const before = s.run.done();
-      yield s.until(() => s.run.ready());
+      yield s.until(() => s.run.here());
       s.say(text);
-      yield s.wait(1);
-      yield s.set('turns', s.run.far() / s.run.lead(), 0.8);
-      yield s.wait(0.6);
-      yield s.tap('go');
-      yield s.until(() => s.run.done() > before);
+      yield s.set('thread', 'coarse');
+      const way = s.run.off() < 0 ? 1 : -1;
+      yield s.set('turn', way, 0.2);
+      yield s.until(() => Math.abs(s.run.off()) < 60);
+      yield s.set('turn', way * 0.25);
+      yield s.until(() => Math.abs(s.run.off()) < 20);
+      yield s.set('turn', 0);
+      yield s.wait(0.5);
+      if (before === 0) {
+        s.say('But every click jumps over the hole. Now the fine thread.');
+        yield s.hold('poke', 0.6);
+        yield s.wait(0.4);
+      }
+      yield s.set('thread', 'fine');
+      yield s.wait(0.4);
+      yield s.set('turn', s.run.off() < 0 ? 0.6 : -0.6);
+      yield s.until(() => Math.abs(s.run.off()) < 1.5);
+      yield s.set('turn', 0);
+      yield s.wait(0.3);
+      yield s.hold('poke', () => s.run.done() > before);
+      yield s.wait(0.3);
     }
-    yield s.wait(0.5);
   },
 });

@@ -14,6 +14,7 @@ const RADIUS = 0.065, HEAD = 0.085; // the robot's radius, the height of the las
 const BEAMS = 240, TURNS = 2; // laser shots per turn, turns per second
 const DOTS = 3 * BEAMS; // the picture keeps the last three turns
 const RANGE = 3, SPEED = 0.4;
+const LIGHT = 299792458; // metres per second
 
 export default defineChallenge({
   hook: 'Lights out! The walls are there, but only the laser can find them.',
@@ -87,7 +88,7 @@ export default defineChallenge({
     });
 
     const parked = hold(0.6);
-    let shot = 0, angle = 0, visited = 0, held = 0, closest = RANGE, shown = RANGE, crashed = false;
+    let shot = 0, angle = 0, visited = 0, held = 0, closest = RANGE, shown = RANGE, record = RANGE, crashed = false;
     return {
       bay: () => visited,
       step() {
@@ -110,6 +111,7 @@ export default defineChallenge({
           if (i === 0) {
             scan.publish();
             shown = closest;
+            record = Math.min(record, shown);
             closest = RANGE;
           }
         }
@@ -138,6 +140,14 @@ export default defineChallenge({
         }
       },
       progress: () => (visited + held) / BAYS.length,
+      live(n) {
+        n.c = LIGHT;
+        n.d = Math.min(shown, RANGE - RADIUS) + RADIUS; // from the laser, not from the hull
+        n.t = (2 * n.d) / LIGHT;
+        n.shots = shot;
+        n.close = record + RADIUS;
+        n.quick = (2 * n.close) / LIGHT;
+      },
       frame() {
         const done = visited === BAYS.length; // after a crash it stays dark: the next try must find the walls too
         bay.fill = held;
