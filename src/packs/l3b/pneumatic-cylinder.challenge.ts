@@ -66,7 +66,7 @@ export default defineChallenge({
     const air = viz.add(new Mesh(new CylinderGeometry(0.027, 0.027, 1, 28).rotateX(Math.PI / 2).translate(0, 0, 0.5), new MeshStandardMaterial({ roughness: 0.5, transparent: true, opacity: 0.75 })));
     air.position.z = 0.045;
     const push = viz.arrow('force', { scale: 0.0003, unit: 'N', labelAt: 'tail' }), under = v(0.09, -0.06, 0), force = v(0, 0, 0), drive = v(0, 0, 0), turn = v(0, 0, 0);
-    const gauge = hud.gauge({ label: 'Air pressure', unit: 'bar', min: 0, max: 6, digits: 1, color: 'force' });
+    const gauge = hud.gauge({ label: 'Air pressure', unit: 'bar', min: 0, max: 6, digits: 1, color: 'pressure' });
     const plot = hud.plot({ label: 'Lift height', unit: 'cm', min: 34, max: 66, seconds: 8, lines: [{ label: 'Lift', color: 'signal' }, { label: 'Floor', color: 'goal' }] });
     const tag = viz.label('', 'force'), called = hold(0.8), aboard = hold(1), out = v(0.02, -0.06, 0.04), wind = v(0.5, -1.5, 0.2), puff = { count: 2, size: 0.03 };
     let amount = AIR * AREA * DEAD, pressure = AIR, floor = 0, boarding = false, level = false, settled = false, hiss = 0;

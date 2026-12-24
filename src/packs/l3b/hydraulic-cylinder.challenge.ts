@@ -89,7 +89,7 @@ export default defineChallenge({
     const truck = sim.body('truck'), face = viz.face(sim.body('cab'), v(-0.02, -0.113, 0.09), 0.06);
     const zone = viz.zone('box', v(0.17, 0.17, 0.17), v(ZONE.x, 0, ZONE.z));
     const force = viz.arrow('force', { scale: 0.00004, unit: 'N', labelAt: 'tail' }), tag = viz.label('', 'force');
-    const gauge = hud.gauge({ label: 'Oil pressure', unit: 'bar', min: 0, max: 100, color: 'force', goal: [0, RELIEF - 2] });
+    const gauge = hud.gauge({ label: 'Oil pressure', unit: 'bar', min: 0, max: 100, color: 'pressure', goal: [0, RELIEF - 2] });
     const push = v(0, 0, 0), from = v(0, 0, 0), bed = truck.pos.clone(), spot = v(LOADS[1].x, 0, LOADS[1].h + 0.003), done = v(0.42, 0.4, LOADS[0].h + 0.003), kept = hold(1);
     let turn = 0, stage: 'lift' | 'truck' | 'leave' = 'lift', inside = false, stuck = 0, wait = 0;
     let most = 0, held = 0; // bar, for the heavy weight: to tell after a win

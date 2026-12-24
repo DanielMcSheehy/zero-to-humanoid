@@ -18,7 +18,7 @@ const settle = (t: number, beat = 7) => (t <= 0 ? 0 : 1 - Math.exp(-1.5 * t) * M
 
 export default defineLesson({
   symbols: {
-    p: { name: 'pressure', color: 'force', unit: 'bar', times: 1e-5, digits: 1 },
+    p: { name: 'pressure', color: 'pressure', unit: 'bar', times: 1e-5, digits: 1 },
     h: { name: 'height of the air', color: 'signal', unit: 'cm', times: 100 },
     N: { name: 'trapped air', unit: 'bar·cm', times: 1e-3 },
   },
@@ -43,7 +43,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Air is mostly empty space. Push the piston down and its {signal:beads} crowd together, hit the piston more often, and {p:push back} harder.',
+      say: 'Air is mostly empty space. Push the piston down and its {signal:beads} crowd together, hit the piston more often, and {force:push back} harder.',
       alt: 'A cylinder with 26 beads flying about. A piston comes down. The same beads now fly in half of the space, and the orange arrows on the piston grow.',
       seconds: 8,
       still: 4.6,
@@ -73,8 +73,8 @@ export default defineLesson({
         beads(p, -4.4, y, 3.6, high, t);
         p.measure([-0.3, y], [-0.3, y + high], `${num(h * 100)} cm`, 'signal', { side: 'right' });
         dial(p, 3.3, 1.9, 1.7, pressure / BAR / 5);
-        p.label(`${num(pressure / BAR, 1)} bar`, 3.3, 0, 'force', 'down');
-        p.arrow(1.4, y, 0, (pressure / BAR) * 0.8, 'force', { width: 0.4 });
+        p.label(`${num(pressure / BAR, 1)} bar`, 3.3, 0, 'pressure', 'down');
+        p.arrow(1.4, y, 0, (pressure / BAR) * 0.8, 'pressure', { width: 0.4 });
       },
     },
     {
