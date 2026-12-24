@@ -129,17 +129,20 @@ export default defineLesson({
       seconds: 6,
       still: 3,
       draw(p, t) {
-        const m = 13, go = track(t, [[0.8, 0], [4.6, 1], [5.4, 1], [6, 0]]);
+        const m = 13, go = ease(t, 0.8, 5), seen = during(t, -0.4, 6, 0.4);
         p.mat();
         p.line([[0, -4.4], [0, 4.4]], 'white', { width: 0.08, alpha: 0.8 });
         const pair = (x: number, y: number, turn: number, front: number, back: number) => p.at(x, y, { turn }, () => {
           for (const [y0, way] of [[1.95, front], [-1.95, back]] as const) p.arrow(-0.75 * way, y0, 1.7 * way, 0, 'velocity', { width: 0.36 });
         });
         const slide = mix(-4.2, -1.75, go), spin = -200 * DEG * go;
-        robot(p, slide, 0, 0, m, [0, 0, 0, 0], false);
-        pair(slide, 0, 0, 1, 1);
-        robot(p, 3.1, 0, spin, m, [0, 0, 0, 0], false);
-        pair(3.1, 0, spin, 1, -1);
+        const way = (slide + 4.2) / m, round = -spin * 0.17;
+        p.fade(seen, () => {
+          robot(p, slide, 0, 0, m, [way, -way, -way, way], false);
+          pair(slide, 0, 0, 1, 1);
+          robot(p, 3.1, 0, spin, m, [round, -round, round, -round], false);
+          pair(3.1, 0, spin, 1, -1);
+        });
         p.label('together: it slides', -3, 3.3, 'goal', 'up');
         p.label('apart: it spins', 3.1, 3.3, 'danger', 'up');
       },
