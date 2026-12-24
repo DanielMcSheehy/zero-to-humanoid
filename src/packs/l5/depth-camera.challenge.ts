@@ -3,6 +3,7 @@ import { bench, defineChallenge, QOS, v } from '@kit';
 import { Eye, Monitor, toward } from './l5-vision-eye.ts';
 
 const EYE_Z = 0.95, EYE_X = -0.27;
+const TABLE = 0.02; // height of the table top
 const HALF = 0.05; // half a parcel's width
 /** Four white parcels: where they stand and how tall they are. */
 const PARCELS = [
@@ -130,7 +131,7 @@ export default defineChallenge({
 
     const lip = sim.geom('cup'), axes = ['x', 'y', 'z'] as const;
     const joints = axes.map((a) => sim.joint(a)), drives = axes.map((a) => sim.actuator(a));
-    const parcels = PARCELS.map((p, i) => ({ ...p, body: sim.body(`parcel${i}`), weld: sim.equality(`hold${i}`), done: false }));
+    const parcels = PARCELS.map((p, i) => ({ ...p, body: sim.body(`parcel${i}`), weld: sim.equality(`hold${i}`), done: false, seen: 0 }));
     const face = viz.face(sim.body('bridge'), v(0, -0.033, 0.002), 0.03);
     const goal = new Vector3().copy(HOME), hand = new Vector3().copy(HOME), aim = new Vector3();
     joints.forEach((j, i) => { j.pos = hand.getComponent(i); });
@@ -175,6 +176,7 @@ export default defineChallenge({
           if (i >= 0) {
             parcels[i].weld.active = true;
             held = i;
+            parcels[i].seen = lens.pos.z - aim.z;
             sfx('pop');
             hand.z = joints[2].pos;
             go('up', aim.x, aim.y, HOME.z);
@@ -198,6 +200,13 @@ export default defineChallenge({
         end = settled(moved === parcels.length && parcels.every((p) => p.body.pos.x > 0.2));
       },
       progress: () => (moved + end) / (parcels.length + 1),
+      live(n) {
+        n.H = lens.pos.z - TABLE;
+        n.d = controls.slice.value;
+        n.h = n.H - n.d;
+        n.flat = parcels[0].seen;
+        n.tall = parcels[1].seen;
+      },
       frame() {
         face.mood = sad > 0 ? 'dizzy' : moved === parcels.length || held >= 0 ? 'happy' : 'calm';
         seen.text = lit < 60 ? 'Depth camera' : `Depth: ${lit} pixels lit`;
