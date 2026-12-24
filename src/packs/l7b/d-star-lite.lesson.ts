@@ -56,11 +56,11 @@ const SHUT = 46, HOME = 20;
 
 export default defineLesson({
   symbols: {
-    h: { name: 'this tile', color: 'signal' },
+    h: { name: 'this cell', color: 'signal' },
     a: { name: 'one side', color: 'signal' },
     b: { name: 'other side', color: 'signal' },
-    n: { name: 'tiles', color: 'signal' },
-    v: { name: 'tiles per second', unit: '/s' },
+    n: { name: 'cells', color: 'signal' },
+    v: { name: 'cells per second', unit: '/s' },
     t: { name: 'standing still', color: 'danger', unit: 's', digits: 2 },
   },
   steps: [
