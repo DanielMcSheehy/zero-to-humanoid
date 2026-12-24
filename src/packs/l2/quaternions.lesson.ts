@@ -182,7 +182,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Right over the top, two of three angles {danger:jump} half a turn. Four numbers glide. In the game, read them: which axle, and how far?',
+      say: 'Right over the top, two of three angles {danger:jump} half a turn. Four numbers glide. In the game, find the axle: one turn for three fireflies.',
       alt: 'An eye follows a drone from the front over the top to the back. In the upper graph the angle lines jump at the top. In the lower graph the lines of w and x stay smooth.',
       seconds: 9, still: 6.4,
       draw(p, t) {
@@ -206,11 +206,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'w = cos(a / 2)', say: ({ asks, w1, x1, y1, z1 }) => (asks ? `Next: w ${short(w1)}, x ${short(x1)}, y ${short(y1)}, z ${short(z1)}. Which lamp?` : 'One axle, one turn, no stop on the way.') },
-  won: ({ a1, axis }) => `The last turn was {a:${num(a1)}°} about ${['x', 'y', 'z'][axis]}. Half of it is ${num(Math.abs(a1) / 2)}°, and its cosine is {w:${num(Math.cos((a1 * DEG) / 2), 2)}}: that was your w. The other number named the rod.`,
+  live: { formula: 'w = cos(a / 2)', say: () => 'w keeps how far. x, y and z keep the axle.' },
+  won: ({ a1, w1 }) => `Three fireflies, one axle, one turn of {a:${num(a1)}°}. Half of it is ${num(a1 / 2)}°, and its cosine is {w:${num(w1, 2)}}: that was your w. The other three numbers kept the axle.`,
 });
-
-/** A number of the board, without the zeros that say nothing. */
-function short(value: number): string {
-  return Math.abs(value) < 0.005 ? '0' : num(value, 2);
-}

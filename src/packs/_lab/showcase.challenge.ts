@@ -162,6 +162,10 @@ export default defineChallenge({
         plot.push(margin * 100, wind.value);
       },
 
+      live(n) {
+        Object.assign(n, { m: block.mass, g: 9.81, W: block.mass * 9.81, F: wind.value, H: height.value, M: wind.value * height.value });
+        return { formula: wind.value > 0 ? 'tip' : 'lift' };
+      },
       progress() {
         const a = grip.active === false && onScale.contains(block.pos) && sim.touching(block, scale) && cargo.value === 'steel';
         const b = inCup.contains(ball.pos) && controls.hand.value.body !== 'ball', c = onDisc.contains(rover.pos);

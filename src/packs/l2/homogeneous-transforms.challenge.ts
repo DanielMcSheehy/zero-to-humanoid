@@ -5,7 +5,7 @@ import { aim, Gripper, openArm, parallelGripper, sixAxisArm } from '../../kits/a
 
 const RAD = Math.PI / 180;
 const STEP = 0.1; // metres: one square of the mat, and one step in a report
-const ROUNDS = 4; // right ones in a row
+const ROUNDS = 4; // balls to find; an empty lid takes one back
 const BASE = -0.32; // x of the arm
 const HALF = 0.027, TALL = 0.05, HIGH = 0.17; // a lid: half its width, its height; how high the hand carries it
 const LIDS = ['A', 'B', 'C', 'D', 'E'] as const;
@@ -81,7 +81,7 @@ const way = (x: number, y: number) => `${x} ahead, ${Math.abs(y)} ${y > 0 ? 'lef
 
 export default defineChallenge({
   hook: 'The scout saw where the ball is. But it looks another way.',
-  goal: 'Tap the lid with the ball under it. Four right ones in a row.',
+  goal: 'Tap the lid with the ball under it. Find 4: an empty lid costs one.',
   why: 'Every robot chains matrices like this: base to joint, joint to camera, camera to object. One wrong link and it misses.',
   hints: [
     'Start at the scout, not at the arm. One step is one square, 10 cm.',
@@ -204,7 +204,7 @@ export default defineChallenge({
               viz.pop('Found!', ball.pos, 'goal');
               if (found < ROUNDS) tell('The scout drives on and looks another way.');
             } else {
-              found = 0;
+              found = Math.max(0, found - 1);
               sfx('fail', 0.4);
               viz.pop('Empty', at.copy(goal).setZ(0.03), 'danger');
               tell(WHY[chosen]);

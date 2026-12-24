@@ -65,6 +65,7 @@ export default defineChallenge({
     const local: Pose = { x: 0, y: 0, yaw: 0 }, p = v(0, 0, 0), q = v(0, 0, 0), up = v(0, 0, 1);
     /** The guess as seen from home, where the old scan was made. */
     const inHome = () => seenFrom(HOME, guess, local);
+    const start = { off: 0, turn: 0, rounds: 0 }; // of this trip, for the lesson: the player's first guess, in m and degrees off, and rounds from there
     const seen = v(0, 0, 0), knob = controls.guess.value, here: Pose = { x: 0, y: 0, yaw: 0 };
     const reset = () => {
       guess.x = HOME.x;
@@ -73,6 +74,7 @@ export default defineChallenge({
       slider = controls.turn.value;
       seen.copy(knob.set(HOME.x, HOME.y, knob.z));
       settled = false;
+      start.rounds = 0;
       icp.pair.fill(-1);
     };
     const enter = (next: typeof phase) => {
@@ -111,15 +113,22 @@ export default defineChallenge({
             guess.x = knob.x;
             guess.y = knob.y;
             settled = false;
+            start.rounds = 0;
           }
           if (controls.turn.value !== slider) {
             slider = controls.turn.value;
             guess.yaw = turned(slider * DEG);
             settled = false;
+            start.rounds = 0;
           }
           if (controls.match.value && !settled) {
             if ((wait -= dt) <= 0) {
               wait = EVERY;
+              if (start.rounds++ === 0) {
+                truePose(rover, here);
+                start.off = Math.hypot(guess.x - here.x, guess.y - here.y);
+                start.turn = turned(guess.yaw - here.yaw) / DEG;
+              }
               icp.match(old, now, inHome(), REACH);
               const moved = icp.move(old, now, local);
               compose(HOME, local, guess);
@@ -160,6 +169,17 @@ export default defineChallenge({
             enter('done');
           }
         }
+      },
+      live(n) {
+        const on = phase === 'match' || phase === 'drive' || phase === 'done';
+        n.on = phase === 'match' ? 1 : 0;
+        n.home = phase === 'drive' || phase === 'done' ? 1 : 0;
+        n.n = now.count || FAN.rays;
+        n.e = n.gap = on ? icp.error : 0;
+        n.S = n.e * n.n;
+        Object.assign(n, start);
+        if (!on) return { unknown: ['S', 'e'] };
+        if (phase !== 'match') return { note: 'Last match' };
       },
       progress: () => trip / TRIPS.length + (phase === 'match' ? 0.3 * Math.max(0, 1 - icp.error * 10) : phase === 'drive' ? 0.4 : 0),
       frame() {

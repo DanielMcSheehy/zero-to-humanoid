@@ -62,6 +62,7 @@ export default defineChallenge({
 
     // From scratch is Dijkstra from the robot to the goal, which is what Nav2 does by default.
     let search: AStar | DStarLite = new AStar(map, START, GOAL, 0), planner = 'scratch', thinking = true, credit = 0, looked = 0;
+    let full = 0, repaired = 0, plans = 0; // for the lesson: cells of the first plan, and cells and new plans on the way
     let running = false, ended = false, time: number = TIME, stood = 0, passed = 0, landed = false, still = 0, blocked = 0;
     const target = v(PARK.x, PARK.y, 0), box = { x: PARK.x, y: PARK.y, ...CRATE };
     joints[0].pos = servos[0].ctrl = PARK.x;
@@ -99,10 +100,13 @@ export default defineChallenge({
         const cell = search.step();
         if (cell >= 0) {
           looked++;
+          if (running) repaired++;
           seen.paint(cell, LOOKED);
           continue;
         }
         thinking = false;
+        full ||= looked;
+        if (running) plans++;
         const cells = search instanceof DStarLite ? search.path() : cellsOf(search);
         if (cells.length < 2) return; // at the goal, or shut in until the crate moves
         const [first, ...rest] = spotsOf(map, cells), here = { x: rover.pos.x, y: rover.pos.y };
@@ -192,6 +196,16 @@ export default defineChallenge({
         }
       },
       progress: () => (nav.arrivals > 0 && passed === WALLS.length ? 1 : passed / (WALLS.length + 1)),
+      live(n) {
+        n.n = looked;
+        n.v = THINK;
+        n.t = looked / THINK;
+        n.scratch = planner === 'scratch' ? 1 : 0;
+        n.stood = stood;
+        n.cells = repaired;
+        n.plans = plans;
+        n.full = full;
+      },
       frame() {
         clock.set(time);
         work.set(looked);

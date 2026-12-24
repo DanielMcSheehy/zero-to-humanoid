@@ -185,5 +185,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'x = n * d * V', say: ({ grips }) => (grips ? '{V:Front holds}: when it shrinks, the back follows.' : '{V:Back holds}: when it grows, the front moves.') },
-  won: ({ steps, x, needle }) => `${num(steps)} full steps, then ${num(x * 1e6, 1)} µm from the last volts: {x:${num(needle, 1)} µm} in all. The grip made the way, the voltage the exact place.`,
+  won: ({ steps, x, needle }) => `${num(steps)} steps made ${num(needle - x * 1e6, 1)} µm, the last volts another ${num(x * 1e6, 1)}: {x:${num(needle, 1)} µm} in all. The grip made the way, the voltage the exact place.`,
 });

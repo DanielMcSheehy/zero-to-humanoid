@@ -1,21 +1,16 @@
-import { CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3 } from 'three';
-import { bench, defineChallenge, v } from '@kit';
+import { CylinderGeometry, Group, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3 } from 'three';
+import { bench, defineChallenge, QUANTITY, v } from '@kit';
 import { Digits } from './l2-signals-digits.ts';
 
-const MIDDLE = 0.44, DOME = 0.42; // height of the eye, how far away the lamps are
-const EYE = [0.5, -1.72, 1.1] as const, LOOK = [0, 0, 0.42] as const;
-const ROUNDS = 4; // right ones in a row
-const RATE = 1.7; // rad/s of the one big turn
+const MIDDLE = 0.46, DOME = 0.42, KNOB = 0.24; // height of the eye, how far away the fireflies are, where the axle is held
+const EYE = [0.5, -1.72, 1.1] as const, LOOK = [0, 0, 0.43] as const;
+const SWARMS = 4, FLIES = 3;
+const NEAR = Math.cos((11 * Math.PI) / 180); // the beam catches a firefly this close
+const RATE = 1.9; // rad/s at a full pull of the slider
 const STIFF = 3, DAMP = 0.22; // the motors: N·m per rad and per rad/s
 const RAD = Math.PI / 180;
-const LAMPS = ['A', 'B', 'C', 'D', 'E'] as const;
 const AXES = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)] as const;
 const COLORS = ['.85 .52 .55 1', '.45 .74 .61 1', '.48 .66 .86 1'] as const, TONES = [0xd9858c, 0x74bd9b, 0x7ba9dc] as const; // x, y, z as in the arm kit
-
-/** Turns to read, per round, and the rods for them: upright, lying, and then turns that are no quarter and no half. */
-const TURNS = [[90, -90], [90, -90, 180, -180], [60, -60, 120, -120], [60, -60, 120, -120]] as const;
-const RODS = [[2], [0, 1], [0, 1], [2]] as const;
-
 /** Strokes of w, x, y and z in half letter sizes. */
 const STROKES = [
   ['-1 1 -.5 -1', '-.5 -1 0 .3', '0 .3 .5 -1', '.5 -1 1 1'], ['-1 1 1 -1', '-1 -1 1 1'], ['-1 1 0 -.1', '1 1 0 -.1', '0 -.1 0 -1'], ['-1 1 1 1', '1 1 -1 -1', '-1 -1 1 -1'],
@@ -26,28 +21,20 @@ const letter = (i: number, x: number, y: number, z: number, size: number) => STR
 }).join('');
 const CELLS = [-0.375, -0.125, 0.125, 0.375];
 
-/** What to say when a lamp was wrong, by the mistake that leads to it. The first is for lamps that no mistake explains. */
-const WHY = [
-  'Not there. First find the rod that turns, then how far it turns.',
-  'Too short. w is the cosine of HALF the turn: 0.71 is 90°, 0.5 is 120°, 0 is 180°.',
-  'The other way round. Look at the sign, and at the curved arrow of that rod.',
-  'Another rod. The number that is not 0 says which one turns: x red, y green, z blue.',
-  'The right rod, another angle. w = 0.87 is 60°, 0.71 is 90°, 0.5 is 120°, 0 is 180°.',
-];
-
 export default defineChallenge({
-  hook: 'Four numbers hold one whole turn. Where will the eye look?',
-  goal: 'Read the four numbers. Tap the lamp that the beam will hit. Four in a row.',
+  hook: 'Any turn is one turn around one axle. If you find the axle.',
+  goal: 'Drag the axle, then turn: sweep up all 3 fireflies in one turn. Four swarms.',
   why: 'Drones, phones and humanoids store their tilt as a quaternion, so no direction makes them lose their way.',
   hints: [
-    'x red, y green, z blue: the number that is not 0 names the rod that turns.',
-    'w tells how far: 0.87 is 60°, 0.71 is 90°, 0.5 is 120° and 0 is 180°.',
-    'Curved arrows show the way round. With a minus sign it goes against them.',
+    'The blue ring is the way that the beam will take around this axle.',
+    'Lay the ring over all three fireflies. Then hold Turn, to either side.',
+    'The axle belongs in the middle of the ring: as far from the beam as from every firefly.',
   ],
   camera: { from: EYE, look: LOOK },
   mat: { size: [1.2, 0.95] },
   controls: {
-    lamp: { type: 'grab', label: 'Tap', bodies: Object.fromEntries(LAMPS.map((name) => [name, `Lamp ${name}`])), tap: true, maxForce: 0.02, arrowScale: 0.001 },
+    axle: { type: 'handle', label: 'Axle', at: [KNOB * 0.7, -0.1, MIDDLE + KNOB * 0.5], x: [-KNOB, KNOB], z: [MIDDLE - KNOB, MIDDLE + KNOB], geoms: ['tip'], knob: false },
+    turn: { type: 'slider', label: 'Turn (hold)', min: -1, max: 1, value: 0, step: 0.05, spring: true, keys: ['ArrowLeft', 'ArrowRight'] },
   },
   mjcf: bench(`
     <default><geom contype="0" conaffinity="0"/></default>
@@ -56,7 +43,7 @@ export default defineChallenge({
       <geom type="cylinder" size=".02 .15" pos="0 0 .17" material="steel"/>
       <geom type="box" size=".5 .012 .055" pos="0 -.42 .062" material="shell"/>
       ${CELLS.map((x, i) => letter(i, x, -0.42, 0.155, 0.026)).join('')}
-      ${letter(1, 0.3, 0, MIDDLE, 0.016)}${letter(2, 0, 0.3, MIDDLE, 0.016)}${letter(3, 0, 0, MIDDLE + 0.3, 0.016)}
+      ${letter(1, 0.2, 0, MIDDLE, 0.013)}${letter(2, 0, 0.2, MIDDLE, 0.013)}${letter(3, 0, 0, MIDDLE + 0.2, 0.013)}
       <body name="robot" pos="0 0 ${MIDDLE}">
         <joint name="ball" type="ball" damping=".002"/>
         <geom type="sphere" size=".085" mass="1" material="sky"/>
@@ -65,134 +52,93 @@ export default defineChallenge({
         <geom type="cylinder" size=".015 .013" pos="0 0 .09" mass=".02" material="rose"/><geom type="cylinder" size=".015 .013" pos="0 0 -.09" mass=".02" material="graphite"/>
         <site name="lens" pos="0 -.118 0"/>
       </body>
-      ${LAMPS.map((name, i) => `<body name="${name}" mocap="true" pos="${0.1 * i - 0.2} .3 .5"><geom name="${name}" type="sphere" size=".03" material="player"/></body>`).join('')}
+      <body name="tip" mocap="true" pos="0 0 ${MIDDLE + KNOB}"><geom name="tip" type="sphere" size=".03" material="player"/></body>
     </worldbody>
     <actuator>${['x', 'y', 'z'].map((a, i) => `<motor name="${a}" joint="ball" gear="${[0, 1, 2].map((k) => (k === i ? 1 : 0)).join(' ')} 0 0 0" ctrlrange="-3 3"/>`).join('')}</actuator>`),
 
   start({ sim, controls, viz, tell, sfx, rng }) {
-    const robot = sim.body('robot'), lens = sim.site('lens'), motors = ['x', 'y', 'z'].map((name) => sim.actuator(name)), lamps = LAMPS.map((name) => sim.body(name));
-    const center = new Vector3(0, 0, MIDDLE), face = viz.face(robot, v(0, -0.074, 0.042), 0.042), names = LAMPS.map((name) => viz.label(name));
-    const beam = viz.line('energy', { width: 0.008, shadow: false }), hit = viz.zone('ball', v(0.05, 0, 0), v(0, 0, 0));
+    const robot = sim.body('robot'), lens = sim.site('lens'), tip = sim.body('tip'), motors = ['x', 'y', 'z'].map((name) => sim.actuator(name));
+    const center = new Vector3(0, 0, MIDDLE), face = viz.face(robot, v(0, -0.074, 0.042), 0.042);
+    const beam = viz.line('energy', { width: 0.008, shadow: false }), rod = viz.line('player', { width: 0.007 }), way = viz.twist('signal', { full: 2 * Math.PI, radius: 0.13 });
     const digits = viz.add(new Digits(CELLS.map((x) => ({ x: x + 0.012, z: 0.062 })), -0.434, 0.064));
-    // Rods for x, y and z, each with a circle that the beam follows when that rod turns.
     AXES.forEach((axis, i) => {
-      const paint = new MeshBasicMaterial({ color: TONES[i] }), pale = new MeshBasicMaterial({ color: TONES[i], transparent: true, opacity: 0.5 }), group = viz.add(new Group());
+      const group = viz.add(new Group());
       group.position.copy(center);
-      group.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), axis);
-      group.add(new Mesh(new CylinderGeometry(0.005, 0.005, 0.5, 10), paint), new Mesh(new CylinderGeometry(0, 0.014, 0.035, 14).translate(0, 0.262, 0), paint));
-      const ring = viz.add(new Mesh(new TorusGeometry(DOME, 0.0022, 6, 96, i === 2 ? 2 * Math.PI : Math.PI), pale));
-      ring.position.copy(center);
-      if (i < 2) ring.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(AXES[1 - i], AXES[2], axis.clone().multiplyScalar(i ? -1 : 1)));
-      const way = viz.twist('signal', { full: 2 * Math.PI, radius: 0.045 });
-      way.set(axis.clone().multiplyScalar(0.21).add(center), axis.clone().multiplyScalar(1.5 * Math.PI));
+      group.quaternion.setFromUnitVectors(AXES[1], axis);
+      group.add(new Mesh(new CylinderGeometry(0.003, 0.003, 0.17, 8).translate(0, 0.085, 0), new MeshBasicMaterial({ color: TONES[i] })));
     });
-    const about = new Quaternion(), start = new Quaternion(), want = new Quaternion(), now = new Quaternion(), from = new Quaternion(), error = new Quaternion(), turn = new Quaternion();
-    const spin = new Vector3(), at = new Vector3(), dir = new Vector3(), front = new Vector3(0, -1, 0), view = new Vector3(...EYE).sub(new Vector3(...LOOK)).normalize();
-    const spots = LAMPS.map(() => ({ dir: new Vector3(), lamp: 0, why: 0 })); // the right one first
-    const set = LAMPS.map(() => false); // which of them have a place already
-    const task = { axis: 2, a: 90 }, won = { axis: 2, a: 90 };
-    let good = 0, phase: 'home' | 'ask' | 'turn' | 'show' = 'home', clock = 0, gone = 0, chosen = 0, homing = 1, sense = 1;
+    const ring = viz.add(new Mesh(new TorusGeometry(1, 0.008, 6, 120), new MeshBasicMaterial({ color: QUANTITY.velocity, transparent: true, opacity: 0.75 })));
+    const flies = Array.from({ length: FLIES }, () => ({ dir: new Vector3(), zone: viz.zone('ball', v(0.04, 0, 0), v(0, 0, 0)), lit: false }));
 
-    const swing = (axis: number, a: number, out: Vector3) => out.copy(front).applyQuaternion(start).applyQuaternion(about.setFromAxisAngle(AXES[axis], a * RAD));
-    /** A new start, a new turn, and lamps where it leads and where the usual mistakes lead. */
+    const axle = new Vector3(), held = new Vector3(), about = new Quaternion(), start = new Quaternion(), want = new Quaternion(), turn = new Quaternion();
+    const now = new Quaternion(), error = new Quaternion(), spin = new Vector3(), at = new Vector3(), dir = new Vector3(), from = new Vector3(), hidden = new Vector3();
+    const front = new Vector3(0, -1, 0), won = { a: 0, axle: new Vector3(0, 0, 1) };
+    let angle = 0, swarm = 0, rest = 0, told = 0;
+
+    /** The knob slides over the front half of a ball, as a finger sees it. */
+    const read = () => {
+      const { x, z } = controls.axle.value, up = z - MIDDLE, long = Math.hypot(x, up);
+      return axle.set(x, -Math.sqrt(Math.max(0, KNOB * KNOB - long * long)), up).normalize();
+    };
+    /** Three fireflies on one ring that starts at the beam. Never on the ring that is there already. */
     const deal = () => {
-      const level = Math.min(good, ROUNDS - 1);
+      from.copy(front).applyQuaternion(want);
       for (let tries = 0; tries < 4000; tries++) {
-        const axis = rng.pick<number>(RODS[level]), a = rng.pick(TURNS[level]), yaw = axis === 2 ? rng.pick([0, 90, -90]) : axis === 0 ? 0 : rng.pick([90, -90]);
-        if (level === ROUNDS - 1 && Math.sign(a) === sense) continue; // the upright rod turned that way in the first round
-        start.setFromAxisAngle(AXES[2], yaw * RAD);
-        // The beam must not pass through the stand on its way.
-        if (axis !== 2 && swing(axis, a / 2, dir).z < 0.2) continue;
-        // Half the turn, the other way, another rod, and a quarter whatever w says. From a quarter that is a half.
-        const slips = [a, a / 2, -a, a, (Math.abs(a) === 90 ? 180 : 90) * Math.sign(a)];
+        const a = rng.range(0, 2 * Math.PI), r = Math.sqrt(rng.range(0, 1));
+        if (swarm === 0) hidden.set(0, 0, 1); // the first ring lies level
+        else hidden.set(r * Math.cos(a), -Math.sqrt(1 - r * r), r * Math.sin(a));
+        if (Math.abs(hidden.dot(from)) > 0.6 || Math.abs(hidden.dot(axle)) > 0.88) continue;
+        const sign = rng.pick([-1, 1]), first = rng.range(40, 60);
         let fine = true;
-        set.fill(false);
-        for (const i of [0, 4, 1, 2, 3]) {
-          if (!fine) break;
-          const place = spots[i].dir;
-          swing(i === 3 ? (axis + 1) % 3 : axis, slips[i], place);
-          // Far enough apart for a finger, as seen by the camera.
-          const clear = () => place.z > -0.1 && spots.every((other, k) => k === i || !set[k] || (spin.copy(other.dir).sub(place).projectOnPlane(view).length() * DOME > 0.15 && other.dir.angleTo(place) > 27 * RAD));
-          spots[i].why = clear() ? i : 0;
-          if (i === 4 && level > 1 && spots[4].why === 0) fine = false; // w must matter
-          // A mistake that leads nowhere: some other place on one of the circles.
-          for (let k = 0; k < 60 && i > 0 && !clear(); k++) swing(rng.int(3), 30 * rng.int(12), place);
-          fine &&= clear();
-          set[i] = true;
+        for (let i = 0; i < FLIES; i++) {
+          flies[i].dir.copy(from).applyAxisAngle(hidden, sign * (first + i * rng.range(42, 55)) * RAD);
+          fine &&= flies[i].dir.z > -0.3 && flies.every((other, k) => k >= i || other.dir.angleTo(flies[i].dir) > 24 * RAD);
         }
-        if (!fine) continue;
-        task.axis = axis;
-        task.a = a;
-        if (level === 0) sense = Math.sign(a);
-        break;
+        if (fine) break;
       }
-      const letters = [0, 1, 2, 3, 4], right = letters.splice((spots[0].lamp + 1 + rng.int(4)) % 5, 1)[0]; // never the same letter twice in a row
-      spots.forEach((spot, i) => { spot.lamp = i === 0 ? right : letters.splice(rng.int(letters.length), 1)[0]; });
-      from.copy(want);
-      homing = Math.max(0.3, from.angleTo(start) / 4);
-      hit.visible = false;
+      for (const fly of flies) {
+        fly.lit = false;
+        fly.zone.pos.copy(fly.dir).multiplyScalar(DOME).add(center);
+      }
+      sfx('pop', 0.6);
     };
-    const go = (to: typeof phase) => {
-      phase = to;
-      clock = 0;
+    /** A new axle starts a new turn, from where the eye looked when the swarm came: only from there one ring meets all three. */
+    const restart = () => {
+      angle = 0;
+      held.copy(axle);
+      if (flies.some((fly) => fly.lit)) {
+        for (const fly of flies) fly.lit = false;
+        sfx('whoosh', 0.3);
+        if (told < 2) {
+          told++;
+          tell('Another axle, so back to the start. Get all three with one turn.');
+        }
+      }
     };
+    read();
+    held.copy(axle);
     deal();
 
     return {
-      good: () => good,
-      asks: () => phase === 'ask' && good < ROUNDS,
-      /** The lamp that the turn leads to, for the solution. */
-      right: () => LAMPS[spots[0].lamp],
-      task,
-      spots,
+      swarm: () => swarm,
+      ready: () => rest <= 0 && swarm < SWARMS,
+      /** The axle of the ring with the fireflies, for the solution. */
+      hidden,
+      /** Which way round is shorter. */
+      side: () => Math.sign(at.crossVectors(from, flies[0].dir).dot(hidden)),
       step(dt) {
-        clock += dt;
-        controls.lamp.enabled = phase === 'ask' && good < ROUNDS;
-        gone = 0;
-        if (phase === 'home') {
-          want.slerpQuaternions(from, start, Math.min(1, clock / homing));
-          if (clock > homing + 0.25) {
-            for (const spot of spots) lamps[spot.lamp].place(at.copy(spot.dir).multiplyScalar(DOME).add(center));
-            face.mood = 'calm';
-            sfx('pop');
-            go('ask');
-          }
-        } else if (phase === 'ask') {
-          const { body } = controls.lamp.value;
-          if (controls.lamp.enabled && body) {
-            chosen = spots.findIndex((spot) => LAMPS[spot.lamp] === body);
-            sfx('whoosh', 0.4);
-            go('turn');
-          }
-        } else if (phase === 'turn') {
-          const all = Math.abs(task.a) * RAD, k = Math.min(1, (clock * RATE) / all), soft = k * k * (3 - 2 * k);
-          gone = task.a * RAD * soft;
-          want.copy(about.setFromAxisAngle(AXES[task.axis], gone)).multiply(start);
-          if (k === 1 && clock > all / RATE + 0.35) {
-            face.mood = chosen === 0 ? 'happy' : 'dizzy';
-            hit.pos.copy(at.copy(spots[0].dir).multiplyScalar(DOME).add(center));
-            hit.visible = true;
-            if (chosen === 0) {
-              good++;
-              Object.assign(won, task);
-              sfx('ding');
-              viz.pop('Right!', at, 'goal');
-              if (good < ROUNDS) tell(['', 'Now a rod that lies down: straight over the top, without a stop.', 'Now a turn that is no quarter and no half.', 'The upright rod again. Mind the sign.'][good]);
-            } else {
-              good = 0;
-              sfx('fail', 0.4);
-              tell(WHY[spots[chosen].why]);
-            }
-            go('show');
-          }
-        } else {
-          gone = task.a * RAD;
-          if (clock > 1.3 && good < ROUNDS) {
-            deal();
-            go('home');
-          }
+        read();
+        tip.place(at.copy(axle).multiplyScalar(KNOB).add(center));
+        if (rest > 0 && (rest -= dt) <= 0) {
+          for (const fly of flies) fly.lit = false;
+          start.copy(want);
+          restart();
+          if (swarm < SWARMS) deal();
         }
-        // The shortest single turn from here to there, in the robot's own frame, drives the motors.
+        if (held.dot(axle) < 0.99995 && rest <= 0 && swarm < SWARMS) restart();
+        if (rest <= 0) angle += controls.turn.value * RATE * dt;
+        want.copy(about.setFromAxisAngle(held, angle)).multiply(start);
+        // The shortest single turn from here to there, in the eye's own frame, drives the motors.
         now.copy(robot.quat);
         error.copy(now).invert();
         spin.copy(robot.spin).applyQuaternion(error);
@@ -201,44 +147,70 @@ export default defineChallenge({
         motors[0].ctrl = STIFF * sign * error.x - DAMP * spin.x;
         motors[1].ctrl = STIFF * sign * error.y - DAMP * spin.y;
         motors[2].ctrl = STIFF * sign * error.z - DAMP * spin.z;
+        // Fireflies count only while the eye follows the turn, not on its way back to the start.
+        if (rest > 0 || swarm === SWARMS || angle === 0 || Math.abs(error.w) < 0.96) return;
+        dir.copy(front).applyQuaternion(now);
+        for (const fly of flies) {
+          if (fly.lit || fly.dir.dot(dir) < NEAR) continue;
+          fly.lit = true;
+          sfx('ding', 0.5);
+          if (flies.every((other) => other.lit)) {
+            swarm++;
+            rest = 1.2;
+            won.a = angle;
+            won.axle.copy(held);
+            viz.pop('All three!', fly.zone.pos, 'goal');
+            if (swarm < SWARMS) tell(swarm === 1 ? 'Now a ring that is not level. Tip the axle over.' : 'One turn, three fireflies. Here is another ring.');
+          }
+        }
       },
-      progress: () => good / ROUNDS,
+      progress: () => swarm / SWARMS,
       live(n) {
-        n.a = Math.abs(gone);
-        n.w = Math.cos(gone / 2);
-        n.asks = phase === 'ask' ? 1 : 0;
-        n.a1 = won.a;
-        n.axis = won.axis;
-        turn.setFromAxisAngle(AXES[task.axis], task.a * RAD);
-        n.w1 = turn.w;
-        n.x1 = turn.x;
-        n.y1 = turn.y;
-        n.z1 = turn.z;
+        n.a = Math.abs(angle);
+        n.w = Math.cos(angle / 2);
+        const s = Math.sin(angle / 2);
+        n.x = held.x * s;
+        n.y = held.y * s;
+        n.z = held.z * s;
+        n.a1 = Math.abs(won.a) / RAD;
+        n.w1 = Math.cos(won.a / 2);
       },
       frame() {
-        const wait = phase === 'home';
-        beam.set(lens.pos, at.copy(front).multiplyScalar(phase === 'show' ? DOME : 0.3).applyQuaternion(now.copy(robot.quat)).add(center));
-        turn.setFromAxisAngle(AXES[task.axis], task.a * RAD);
-        const numbers = [turn.w, turn.x, turn.y, turn.z];
-        for (let i = 0; i < 4; i++) digits.show(i, wait ? NaN : numbers[i]);
-        for (let i = 0; i < 5; i++) {
-          names[i].visible = !wait;
-          names[i].at(lamps[i].pos, 0.045);
-        }
+        now.copy(robot.quat);
+        dir.copy(front).applyQuaternion(now);
+        beam.set(lens.pos, at.copy(dir).multiplyScalar(DOME).add(center));
+        rod.set(spin.copy(axle).multiplyScalar(-KNOB).add(center), tip.pos);
+        way.visible = Math.abs(angle) > 0.15;
+        way.set(center, spin.copy(held).multiplyScalar(Math.max(-6.2, Math.min(6.2, angle))));
+        // The ring: every place that the beam meets around this axle.
+        const high = axle.dot(at.copy(front).applyQuaternion(start));
+        ring.position.copy(axle).multiplyScalar(high * DOME).add(center);
+        ring.quaternion.setFromUnitVectors(AXES[2], axle);
+        ring.scale.setScalar(Math.max(0.01, DOME * Math.sqrt(Math.max(0, 1 - high * high))));
+        ring.visible = swarm < SWARMS;
+        for (const fly of flies) fly.zone.fill = fly.lit ? 1 : 0;
+        turn.setFromAxisAngle(held, angle);
+        digits.show(0, turn.w);
+        digits.show(1, turn.x);
+        digits.show(2, turn.y);
+        digits.show(3, turn.z);
+        face.mood = rest > 0 || swarm === SWARMS ? 'happy' : 'calm';
       },
     };
   },
 
   *solution(s) {
-    const says = ['Only z is not 0: the blue rod turns. w tells how far.', 'A lying rod: the beam goes over the top.', 'w is the cosine of half the turn.', 'First the rod, then how far.'];
-    for (let n = 1; n <= ROUNDS; n++) {
-      yield s.until(() => s.run.asks());
-      s.say(says[n - 1]);
-      yield s.wait(1.4);
-      const name = s.run.right();
-      yield s.drag('lamp', name, s.sim.body(name).pos.clone(), 0.1);
-      yield s.drop('lamp');
-      yield s.until(() => s.run.good() === n);
+    const says = ['Three fireflies on a level ring: the axle stands upright.', 'Tip the axle until the ring lies on all three.', 'One axle and one turn, wherever they are.', 'The four numbers keep the axle, and how far.'];
+    for (let n = 0; n < SWARMS; n++) {
+      yield s.until(() => s.run.swarm() === n && s.run.ready());
+      s.say(says[n]);
+      yield s.wait(0.4);
+      const { x, z } = s.run.hidden;
+      yield s.set('axle', [x * KNOB, 0, MIDDLE + z * KNOB], 1.3);
+      yield s.wait(0.4);
+      const side = s.run.side();
+      while (s.run.swarm() === n) yield s.all(s.set('turn', side), s.wait(0.05));
+      yield s.set('turn', 0);
     }
   },
 });

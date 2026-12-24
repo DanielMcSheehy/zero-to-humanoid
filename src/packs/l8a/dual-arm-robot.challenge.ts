@@ -4,6 +4,7 @@ import { aim, Gripper, openArm, parallelGripper, sixAxisArm } from '../../kits/a
 
 const FAR = 0.44; // the shoulders stand this far left and right of the middle
 const POP = 16; // N that pull a plug out
+const OWN = 3.7; // N that bottle and lamp resist with by themselves: weight, or friction on the table
 const GRIP = 60; // N of each gripper: a quick pull must not slip off
 const STIFF = 3280; // N/m of the seat of a plug, measured in this model
 /** Two things to open. `out` is the way the plug comes out, `park` where the thing waits before and after. */
@@ -64,7 +65,7 @@ export default defineChallenge({
     const lines = arms.map(() => viz.line('danger', { width: 0.003 }));
     const loose = hold(0.15); // a knock is not enough
     const p = v(0, 0, 0), axis = v(0, 0, 0), arrow = v(0, 0, 0);
-    let turn = 0, rest = 0, alone = 0, pull = 0, waits = 0, lost = 0, tight = false;
+    let turn = 0, rest = 0, alone = 0, pull = 0, waits = 0, lost = 0, tight = false, hands = 0, most = 0;
     const put = (job: (typeof jobs)[number], where: Vector3) => {
       job.body.place(where, upright);
       job.top.place(p.copy(where).add(job.seat), upright);
@@ -106,6 +107,8 @@ export default defineChallenge({
         axis.copy(job.out).applyQuaternion(body.quat);
         pull = Math.max(0, p.copy(job.seat).applyQuaternion(body.quat).add(body.pos).sub(top.pos).dot(axis) * -STIFF);
         const working = grips[0].holds(top) || grips[1].holds(top), holding = grips[0].holds(body) || grips[1].holds(body);
+        hands = holding ? 2 : working ? 1 : 0;
+        most = pull;
         if (loose(working && holding && pull > POP) === 1) {
           loose(false);
           tight = false;
@@ -136,6 +139,15 @@ export default defineChallenge({
         }
       },
       progress: () => turn / jobs.length,
+      live(n) {
+        // What no hand holds, the thing must hold by itself.
+        n.F = pull;
+        n.W = hands === 2 ? Math.min(pull, OWN) : pull;
+        n.H = n.F - n.W;
+        n.hands = rest > 0 ? 0 : hands;
+        n.lamp = turn;
+        n.most = most;
+      },
       frame() {
         gauge.set(pull);
         works.visible = holds.visible = false;

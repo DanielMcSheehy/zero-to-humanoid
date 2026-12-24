@@ -5,7 +5,8 @@
  *   npm run lessons -- <id | pack> ... [--out dir]    one contact sheet per lesson: every step at three moments, on a desk and on a phone
  *
  * More options: --size desk | phone, --step 3 (one step), --at 0.5,2,4 (seconds, instead of three moments),
- *   --drag r=0.1,0.3 (values, instead of start, min, middle and max; once per knob, all combinations are shown).
+ *   --drag r=0.1,0.3 (values, instead of start, min, middle and max; once per knob, all combinations are shown),
+ *   --frames 8 (a film strip: so many pictures of every step in motion, one step per row, without the words).
  * Set CHROME_PATH if Chrome is somewhere unusual.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
@@ -29,7 +30,7 @@ declare const window: { zthLesson?: Tool } & typeof globalThis;
 
 const SIZES = { desk: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } } as const;
 const root = fileURLToPath(new URL('..', import.meta.url));
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, size: { type: 'string' }, step: { type: 'string' }, at: { type: 'string' }, drag: { type: 'string', multiple: true } } });
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, size: { type: 'string' }, step: { type: 'string' }, at: { type: 'string' }, drag: { type: 'string', multiple: true }, frames: { type: 'string' } } });
 
 const all = (readdirSync(join(root, 'src/packs'), { recursive: true, encoding: 'utf8' })).map((path) => path.split(/[\\/]/)).filter((path) => path.length === 2 && path[1].endsWith('.challenge.ts'))
   .map(([pack, name]) => ({ pack, id: name.slice(0, -'.challenge.ts'.length) })).map((e) => ({ ...e, has: existsSync(join(root, 'src/packs', e.pack, `${e.id}.lesson.ts`)) }));
@@ -55,6 +56,11 @@ const asked = (values.drag ?? []).map((text): [string, number[]] => {
   }
   return [key, numbers];
 });
+const frames = Number(values.frames ?? 0);
+if (values.frames !== undefined && !(Number.isInteger(frames) && frames > 1 && frames <= 24)) {
+  console.error(`--frames needs a whole number from 2 to 24, not "${values.frames}"`);
+  process.exit(2);
+}
 const out = resolve(values.out ?? join(tmpdir(), 'zero-to-humanoid-lessons'));
 mkdirSync(out, { recursive: true });
 const cacheDir = mkdtempSync(join(tmpdir(), 'zth-vite-')); // two scripts at once must not share a cache
@@ -76,15 +82,17 @@ async function pictures(page: Page, id: string): Promise<{ name: string; src: st
     if (asked.length > 0 && own.length === 0) continue;
     // Every combination of the values that were asked for.
     const picked = own.reduce<Record<string, number>[]>((all, [key, list]) => all.flatMap((d) => list.map((v) => ({ ...d, [key]: reachable(drag![key], v) }))), [{}]);
-    const places = own.length > 0 ? picked : drag && !values.at ? [Object.fromEntries(ways.map(([key, d]) => [key, d.value])), ...[0, 0.5, 1].map((k) => Object.fromEntries(ways.map(([key, d]) => [key, reachable(d, valueAt(d, k))])))] : [{}];
-    const times = values.at ? values.at.split(',').map(Number) : drag ? [still] : [0.15, 0.5, 0.85].map((k) => k * seconds);
+    const places = own.length > 0 ? picked : drag && !values.at && !frames ? [Object.fromEntries(ways.map(([key, d]) => [key, d.value])), ...[0, 0.5, 1].map((k) => Object.fromEntries(ways.map(([key, d]) => [key, reachable(d, valueAt(d, k))])))] : [{}];
+    const times = frames ? Array.from({ length: frames }, (_, k) => (k * seconds) / frames) : values.at ? values.at.split(',').map(Number) : drag ? [still] : [0.15, 0.5, 0.85].map((k) => k * seconds);
     const moments = places.flatMap((dragged) => times.map((t) => ({ t, dragged })));
     for (const { t, dragged } of moments) {
       await page.evaluate((step, at, d) => window.zthLesson!.show(step, at, d), i, t, dragged);
       await page.waitForFunction(() => window.zthLesson!.ready(), { timeout: 60_000 });
       await page.evaluate((step, at, d) => window.zthLesson!.show(step, at, d), i, t, dragged);
       await sleep(60);
-      shots.push({ name: `step ${i + 1}, ${Object.entries<number>(dragged).map(([key, value]) => `${key} = ${+value.toPrecision(3)}`).join(', ') || `${t.toFixed(1)} s`}`, src: `data:image/png;base64,${await page.screenshot({ encoding: 'base64' })}` });
+      const drags = Object.entries<number>(dragged).map(([key, value]) => `${key} = ${+value.toPrecision(3)}`), from = frames ? (await page.$('.lesson-picture'))! : page;
+      const name = [`step ${i + 1}`, ...drags, ...(frames || drags.length === 0 ? [`${t.toFixed(1)} s`] : [])].join(', ');
+      shots.push({ name, src: `data:image/png;base64,${await from.screenshot({ encoding: 'base64' })}` });
     }
   }
   if (shots.length === 0) throw new Error(`${id}: no step fits${values.step ? ` --step ${values.step}` : ''}${asked.map(([key]) => ` --drag ${key}`).join('')}`);
@@ -107,9 +115,9 @@ try {
       await page.setViewport({ ...view, hasTouch: size === 'phone', isMobile: size === 'phone' });
       const shots = await pictures(page, id);
       await page.close();
-      const sheet = await browser.newPage(), w = size === 'phone' ? 300 : 620;
-      await sheet.setViewport({ width: size === 'phone' ? 6 * (w + 8) + 8 : 3 * (w + 8) + 8, height: 600 });
-      await sheet.setContent(`<style>body{margin:8px;display:grid;grid-template-columns:repeat(${size === 'phone' ? 6 : 3},${w}px);gap:8px;background:#6b7385;font:14px system-ui;color:#fff}figure{margin:0}img{width:100%;display:block}</style>${shots.map((s) => `<figure><img src="${s.src}">${s.name}</figure>`).join('')}`, { waitUntil: 'load' });
+      const sheet = await browser.newPage(), w = frames || size === 'phone' ? 300 : 620, columns = frames || (size === 'phone' ? 6 : 3);
+      await sheet.setViewport({ width: columns * (w + 8) + 8, height: 600 });
+      await sheet.setContent(`<style>body{margin:8px;display:grid;grid-template-columns:repeat(${columns},${w}px);gap:8px;background:#6b7385;font:14px system-ui;color:#fff}figure{margin:0}img{width:100%;display:block}</style>${shots.map((s) => `<figure><img src="${s.src}">${s.name}</figure>`).join('')}`, { waitUntil: 'load' });
       const path = join(out, `${id}-${size}.png`) as `${string}.png`;
       await sheet.screenshot({ path, fullPage: true });
       await sheet.close();

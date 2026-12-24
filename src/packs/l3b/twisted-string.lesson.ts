@@ -52,6 +52,9 @@ export default defineLesson({
   symbols: {
     L: { name: 'string', unit: 'cm', times: 100 },
     w: { name: 'around', color: 'torque', unit: 'cm', times: 100 },
+    T: { name: 'effort needed', color: 'torque', unit: 'N·m', digits: 2 },
+    F: { name: 'load', color: 'force', unit: 'N' },
+    r: { name: 'drum radius', unit: 'cm', times: 100 },
     x: { name: 'lift', color: 'signal', unit: 'cm', digits: 1, times: 100 },
   },
   steps: [
@@ -185,6 +188,9 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'x = L - sqrt(L^2 - w^2)', say: ({ twisted, step }) => (twisted ? `The next turn lifts {x:${num(1000 * step)} mm}.` : 'The drum winds. It does not twist.') },
+  live: {
+    formula: { drum: 'T = F * r', string: 'x = L - sqrt(L^2 - w^2)' },
+    say: ({ twisted, step }) => (twisted ? `The next turn lifts {x:${num(1000 * step)} mm}.` : 'This motor has only {T:0.26 N·m}.'),
+  },
   won: ({ turns, thin, lift, torque, kg }) => `${num(turns)} turns of ${thin ? 'thin' : 'thick'} string lifted ${num(kg)} kg by ${num(100 * lift, 1)} cm with {torque:${num(torque, 2)} N·m}. ${thin ? 'Thick strings: half the turns, twice the effort.' : 'Thin strings: half the effort, twice the turns.'}`,
 });

@@ -25,7 +25,7 @@ const dropHeight = (rows: number) => LOW + (rows - 0.5) * DZ;
 
 export default defineChallenge({
   hook: 'Every peg is one small random bump.',
-  goal: 'Make 3 green bells. You have one pour for each: choose the rows first.',
+  goal: 'Make 3 green bells: set the spout and the rows of pegs, then pour.',
   why: 'Sensor noise is many small errors added up. So it makes a bell: a middle and a width.',
   hints: ['The spout sets the middle. The rows of pegs below it set the width.', 'Bumps to the left and right cancel, so twice the rows is not twice as wide.', 'Compare with the pile you know. Twice as wide needs 4 times the rows.'],
   simplified: 'Between two rows, every ball gets a small random push, so that each peg is a fair toss of a coin.',
@@ -54,7 +54,7 @@ export default defineChallenge({
       <joint type="hinge" axis="0 1 0" damping="0"/><geom/></body>`)}
   </worldbody>`),
 
-  start({ sim, controls, viz, hud, rng, tell, fail, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const robot = sim.body('robot'), face = viz.face(robot, v(0, -0.022, 0.075), 0.04);
     const x = Array.from({ length: BALLS }, (_, i) => sim.joint(`x_${i}`)), z = Array.from({ length: BALLS }, (_, i) => sim.joint(`z_${i}`));
     const target = viz.add(bell('goal', 0.5)), known = viz.add(bell('signal', 0.3)), mine = viz.add(bell('signal', 0.35));
@@ -73,7 +73,7 @@ export default defineChallenge({
     }
     rounds.forEach((round, i) => (round.mid = overPeg(side * [0.09, -0.12, 0.06][i], round.to)));
     const piles = rounds.map(() => ({ rows: 0, wide: 0 })), level = new Int8Array(BALLS); // rows of pegs still below each ball
-    let turn = 0, poured = 0, pouring = false, rows = 6, x0 = 0, wait = 0, settle = 0, mean = 0, spread = 0, landed = 0;
+    let turn = 0, poured = 0, pouring = false, rows = 6, x0 = 0, wait = 0, settle = 0, mean = 0, spread = 0, landed = 0, missed = false;
 
     const park = () => {
       for (let i = 0; i < BALLS; i++) {
@@ -82,7 +82,7 @@ export default defineChallenge({
         x[i].vel = z[i].vel = 0;
       }
       poured = landed = settle = 0;
-      pouring = false;
+      pouring = missed = false;
     };
     const fill = (mesh: typeof mine, balls: number, mid: number, wide: number) => {
       mesh.position.x = mid;
@@ -95,11 +95,17 @@ export default defineChallenge({
       aim.text = `make it ${+(wideOf(to) * 100).toFixed(1)} cm wide`;
       knownTag.text = `${from === 1 ? '1 row gives' : `${from} rows give`} ${+(wideOf(from) * 100).toFixed(1)} cm`;
     };
+    const miss = (reason: string) => {
+      missed = true;
+      sfx('fail', 0.4);
+      tell(reason);
+    };
     park();
     show();
 
     return {
       turn: () => turn,
+      ready: () => !pouring || turn === rounds.length,
       round: () => rounds[turn],
       step(dt) {
         const { pour } = controls, k = Math.min(1, 12 * dt);
@@ -147,10 +153,15 @@ export default defineChallenge({
           spread = Math.sqrt(Math.max(0, squares / landed - mean * mean));
         }
         if (landed < BALLS || (settle += dt) < 1) return;
+        // A pile that does not fit stays a moment longer, next to the green bell. Then the same bell again.
+        if (missed) {
+          if (settle > 2.8) park();
+          return;
+        }
         const { to, mid } = rounds[turn], wide = wideOf(to);
-        if (Math.abs(mean - mid) > MID_OFF) return fail(`The middle is too far ${mean < mid ? 'left' : 'right'}. A pile lands under its spout.`);
-        if (spread > wide * TOO_WIDE) return fail('Too wide. The width shrinks slowly: take away a lot more rows.');
-        if (spread < wide * TOO_NARROW) return fail('Too narrow. The width grows slowly: it takes a lot more rows.');
+        if (Math.abs(mean - mid) > MID_OFF) return miss(`The middle is too far ${mean < mid ? 'left' : 'right'}. A pile lands under its spout.`);
+        if (spread > wide * TOO_WIDE) return miss('Too wide. The width shrinks slowly: take away a lot more rows.');
+        if (spread < wide * TOO_NARROW) return miss('Too narrow. The width grows slowly: it takes a lot more rows.');
         piles[turn] = { rows, wide: spread };
         turn++;
         viz.pop('It fits!', tag.set(mean, -0.05, 0.36), 'goal');
@@ -201,8 +212,12 @@ export default defineChallenge({
       s.say(factor > 2.5 ? 'Three times as wide: that takes 9 times the rows.' : factor > 1 ? 'Twice as wide: that takes 4 times the rows.' : factor < 0.6 ? 'Half as wide: a quarter of the rows.' : 'Two thirds as wide: 2/3 times 2/3 of the rows, 4 of 9.');
       yield s.all(s.set('rows', to, 1.2), s.set('middle', Math.round(mid * 100), 1.2));
       yield s.wait(0.5);
-      yield s.tap('pour');
-      yield s.until(() => s.run.turn() > turn);
+      // Chance can spoil a pile even with the right rows. Then it pours again.
+      while (s.run.turn() === turn) {
+        yield s.tap('pour');
+        yield s.wait(1);
+        yield s.until(() => s.run.ready());
+      }
     }
   },
 });

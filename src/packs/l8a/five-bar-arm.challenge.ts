@@ -92,7 +92,7 @@ export default defineChallenge({
     const tape = new Float32Array(2 * 6000);
     let taped = 0, seconds = 0;
     const want = [0, 0]; // radians from the start pose
-    let shape = 0, point = 1, play = 0, runs = 0, astray = 0;
+    let shape = 0, point = 1, play = 0, runs = 0, astray = 0, faster = 1;
 
     const record = () => {
       if (taped === tape.length || (taped > 0 && Math.abs(want[0] - tape[taped - 2]) + Math.abs(want[1] - tape[taped - 1]) < 0.01)) return;
@@ -152,7 +152,8 @@ export default defineChallenge({
           point = 1;
           if (shape === 1) tell('Now a straight line. No single motor can draw that.');
           else {
-            speed.text = `${Math.round((seconds * FAST) / (tapeLength(tape, taped) || 1))}x faster`;
+            faster = (seconds * FAST) / (tapeLength(tape, taped) || 1);
+            speed.text = `${Math.round(faster)}x faster`;
             tell('Now the robot repeats your drawing at full speed.');
             sfx('whoosh');
           }
@@ -163,6 +164,12 @@ export default defineChallenge({
         }
       },
       progress: () => runs === 2 ? 1 : Math.min(shape, 2) * 0.45 + (shape < 2 ? (0.44 * (point - 1)) / SHAPES[shape].length : 0),
+      live(n) {
+        n.turns = (Math.abs(joints[1].vel) > 0.05 ? 1 : 0) + (Math.abs(joints[0].vel) > 0.05 ? 2 : 0);
+        n.by = seconds;
+        n.faster = faster;
+        n.kg = base[0].mass + base[1].mass;
+      },
       frame() {
         next.visible = shape < SHAPES.length;
         for (let s = 0; s < plan.length; s++) for (const line of plan[s]) line.visible = s === Math.min(shape, 1);
