@@ -112,7 +112,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So robots look for a {goal:known mark} now and then and start the count afresh. In the game there is none: do not slip!',
+      say: 'So robots look for a {goal:known mark} now and then and start the count afresh. In the game one flag stands just before the ice.',
       alt: 'A rover and its blue ghost drive apart. The rover sees a flag at a known place, and the ghost jumps back onto it.',
       seconds: 8, still: 5.2,
       draw(p, t) {
@@ -130,7 +130,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'd = n * 2 pi r',
-    say: ({ need, left }) => (left ? `The green hatch is at {d:${num(need, 2)} m}.` : 'Both balls are in.'),
+    say: ({ need, left }) => (left ? `The green hatch is {d:${num(need, 2)} m} from the start.` : 'All four balls are in.'),
   },
-  won: ({ n, d, slip }) => `{n:${num(n, 2)} turns} of 0.188 m make {d:${num(d, 2)} m}, and the robot was really within ${num(Math.max(0.1, slip * 100), 1)} cm of that. The count held because the wheels hardly slipped.`,
+  won: ({ slip, resets, time }) => `Four balls in ${num(time)} s. ${resets > 0 ? 'The count had slipped, and the flag set it right.' : `Ghost and robot were never more than ${num(Math.max(0.1, slip * 100), 1)} cm apart at a hatch.`} Fast where the wheels grip, gentle where they slip: so {n:turns} stay a true {d:way}.`,
 });

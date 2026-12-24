@@ -1,22 +1,22 @@
 import { bench, defineChallenge, QOS, QUANTITY, Quaternion, v } from '@kit';
 import { Dots } from './l5-range-dots.ts';
 
-/** Glass doors: where they stand and how far they are turned from facing the robot, in degrees. */
-const DOORS = [{ x: -0.12, turn: 0 }, { x: 0.36, turn: 36 }, { x: 0.8, turn: -42 }] as const;
-const START = -0.78, EAR = 0.095; // where the robot starts, height of the sensor
+const DOORS = 3, START = -0.8, EAR = 0.095; // glass doors, where the robot starts, height of the sensor
 const RAYS = 25, CONE = 15; // rays per ping, half the opening angle in degrees
 const STEP = (2 * CONE) / (RAYS - 1);
 const SOUND = 343, SHOWN = 2.4; // m/s in air, and as drawn
-const EVERY = 0.55, REACH = 0.62; // seconds between pings, metres
-const NEAR = 0.17, FAR = 0.23; // metres: the gap that opens a door
+const EVERY = 0.55, REACH = 0.72; // seconds between pings, metres
+const NEAR = 0.155, FAR = 0.245; // metres: the gap that opens a door
 const HALF = 0.21; // half the width of a door
+const SWAY = 17, BEAT = 10; // the last door swings by so many degrees, once in so many seconds
+const GLINT = 0.45; // seconds that the spots stay where sound met glass
 const RAD = Math.PI / 180;
 
 export default defineChallenge({
-  hook: 'Cameras and lasers look straight through glass. Sound does not.',
-  goal: 'Stop with the echo at 20 cm to open each of the three glass doors.',
+  hook: 'Glass doors that nobody sees. The robot has to hear them.',
+  goal: 'Find each hidden glass by its echo and stop 20 cm in front of it. Three doors.',
   why: 'Ultrasonic sensors find glass and water for a few cents. They cannot tell where in the wide beam the echo came from.',
-  hints: ['A ping flies out and back. The later the echo, the farther the glass.', 'No echo? Slanted glass throws the sound aside. Turn the ear to face the glass.', 'Turn the ear left about 36° for the second door, and right about 42° for the third.'],
+  hints: ['A ping flies out and back. The later the echo, the farther the glass. 20 cm: 1.2 ms.', 'No echo? The glass is slanted and throws the sound aside. The dots show where they hit.', 'Turn the ear until it faces the glass. The last door swings: follow it, and keep your gap.'],
   simplified: 'Sound is drawn about 140 times slower than real. It bounces like light off a mirror and is heard only when it comes straight back.',
   camera: { from: [-0.05, -1.38, 1.4], look: [0, 0.02, 0] },
   mat: { size: [2, 0.95] },
@@ -39,21 +39,19 @@ export default defineChallenge({
           ${Array.from({ length: RAYS }, (_, i) => { const a = (i * STEP - CONE) * RAD; return `<site name="ray${i}" zaxis="${Math.cos(a)} ${Math.sin(a)} 0"/>`; }).join('')}
         </body>
       </body>
-      ${DOORS.map(({ x, turn }, i) => `<body name="door${i}" pos="${x} 0 .1"><joint name="door${i}" type="slide" axis="0 0 1" range="-.23 0" limited="true"/>
-        <geom name="glass${i}" type="box" size=".005 ${HALF} .09" euler="0 0 ${turn}" mass=".5" material="glass"/>
-        <geom class="show" type="box" size=".009 ${HALF} .006" pos="0 0 .092" euler="0 0 ${turn}" mass=".05" material="graphite"/></body>`).join('')}
+      ${Array.from({ length: DOORS }, (_, i) => `<body name="door${i}" mocap="true" pos="${0.4 * i} 0 .1">
+        <geom name="glass${i}" type="box" size=".005 ${HALF} .09" material="glass"/>
+        <geom name="rail${i}" class="show" type="box" size=".009 ${HALF} .006" pos="0 0 .092" material="graphite"/></body>`).join('')}
     </worldbody>
-    <contact>${DOORS.map((_, i) => `<exclude body1="world" body2="door${i}"/>`).join('')}</contact>
-    <actuator>
-      <velocity name="x" joint="x" kv="30" forcerange="-3 3"/><position name="ear" joint="ear" kp=".5" dampratio="1"/>
-      ${DOORS.map((_, i) => `<position name="door${i}" joint="door${i}" kp="120" dampratio="1"/>`).join('')}
-    </actuator>
+    <actuator><velocity name="x" joint="x" kv="30" forcerange="-3 3"/><position name="ear" joint="ear" kp=".5" dampratio="1"/></actuator>
     <sensor>${Array.from({ length: RAYS }, (_, i) => `<rangefinder name="ray${i}" site="ray${i}" data="dist normal"/>`).join('')}</sensor>`),
 
-  start({ sim, controls, viz, hud, ros, sfx, tell, fail, hold }) {
+  start({ sim, controls, viz, hud, ros, rng, sfx, tell, hold }) {
     const robot = sim.body('robot'), shell = sim.geom('shell'), head = sim.body('head'), drive = sim.actuator('x'), ear = sim.actuator('ear');
-    const panes = DOORS.map((_, i) => sim.geom(`glass${i}`)), doors = DOORS.map((_, i) => sim.actuator(`door${i}`));
     const rays = Array.from({ length: RAYS }, (_, i) => sim.sensor(`ray${i}`));
+    // The first door stands straight, the second leans to one side, the last one swings on the other side. All stand elsewhere in every try.
+    const side = rng.next() < 0.5 ? -1 : 1, leans = [0, side * rng.range(28, 42), -side * rng.range(26, 32)], places = [rng.range(-0.22, -0.08), rng.range(0.28, 0.38), rng.range(0.78, 0.84)];
+    const doors = places.map((x, i) => ({ x, lean: leans[i], z: 0.1, body: sim.body(`door${i}`), glass: sim.geom(`glass${i}`), meshes: [sim.geom(`glass${i}`).id, sim.geom(`rail${i}`).id] }));
 
     const node = ros.node('/ultrasonic'), range = node.publisher('/ultrasound', 'sensor_msgs/msg/Range', QOS.sensor);
     Object.assign(range.msg, { radiation_type: 0, field_of_view: 2 * CONE * RAD, min_range: 0.02, max_range: REACH, range: Infinity });
@@ -61,15 +59,16 @@ export default defineChallenge({
     node.staticTransform('base_link', 'ultrasonic_link', v(0.02, 0, EAR));
 
     const face = viz.face(robot, v(0, -0.057, 0.052), 0.034);
-    const gauge = hud.gauge({ label: 'Echo distance', unit: 'cm', min: 0, max: 60, color: 'signal', goal: [NEAR * 100, FAR * 100] });
+    const gauge = hud.gauge({ label: 'Echo time', unit: 'ms', min: 0, max: 4, digits: 1, color: 'goal' });
     const label = viz.label('Ping...', 'signal'), square = viz.line('goal', { width: 0.003, shadow: false });
-    const dots = new Dots(RAYS, 0.0085);
+    const dots = new Dots(RAYS, 0.0085), glints = new Dots(RAYS, 0.0085);
     viz.add(dots.mesh);
+    viz.add(glints.mesh);
     // One ping: where it began, and for each ray its way out, its length and its way after the bounce.
     const from = v(0, 0, 0), out = rays.map(() => v(1, 0, 0)), back = rays.map(() => v(1, 0, 0)), normal = v(0, 0, 0), to = v(0, 0, 0), foot = v(0, 0, 0);
-    const length = rays.map(() => 0), heard = rays.map(() => false), turn = new Quaternion();
-    let age = Infinity, echo = Infinity, measured = Infinity, silent = 0, last = REACH, opened = 0, held = 0, crashed = false, told = false;
-    const parked = hold(1.3);
+    const length = rays.map(() => 0), heard = rays.map(() => false), turn = new Quaternion(), up = v(0, 0, 1), at = v(0, 0, 0);
+    let age = Infinity, echo = Infinity, measured = Infinity, silent = 0, last = REACH, opened = 0, held = 0, bumped = 0, bumps = 0, told = false;
+    const parked = hold(1);
 
     const ping = () => {
       age = 0;
@@ -79,7 +78,7 @@ export default defineChallenge({
       for (let i = 0; i < RAYS; i++) {
         const a = (i * STEP - CONE) * RAD, hit = rays[i].at(0);
         out[i].set(Math.cos(a), Math.sin(a), 0).applyQuaternion(turn);
-        length[i] = hit < 0 ? Infinity : hit;
+        length[i] = hit < 0 || hit > REACH ? Infinity : hit;
         normal.set(rays[i].at(1), rays[i].at(2), rays[i].at(3));
         const along = out[i].dot(normal);
         back[i].copy(out[i]).addScaledVector(normal, -2 * along);
@@ -92,17 +91,18 @@ export default defineChallenge({
     };
     const receive = (distance: number) => {
       measured = distance;
-      if (distance < Infinity) last = distance;
       range.msg.range = distance;
       range.publish();
       if (distance < Infinity) {
+        last = distance;
+        silent = 0;
         sfx('tap', 0.4);
-        label.text = `${((2000 * distance) / SOUND).toFixed(1)} ms = ${Math.round(distance * 100)} cm`;
+        label.text = `Echo after ${((2000 * distance) / SOUND).toFixed(1)} ms`;
       } else {
         label.text = 'No echo';
         if (++silent > 3 && opened > 0 && !told) {
           told = true;
-          tell('The glass is slanted: the sound bounces away. Turn the ear.');
+          tell('Silence does not mean a free road. Watch where the sound goes, and turn the ear.');
         }
       }
     };
@@ -110,48 +110,63 @@ export default defineChallenge({
     return {
       opened: () => opened,
       measured: () => measured,
+      bumps: () => bumps,
+      /** Where the ear has to point, in degrees of its slider. */
+      facing: () => -doors[Math.min(opened, DOORS - 1)].lean,
       step(dt) {
-        const over = crashed || opened === DOORS.length;
-        drive.ctrl = over ? 0 : controls.drive.value * 0.28;
+        const over = opened === DOORS;
+        bumped -= dt;
+        drive.ctrl = over ? 0 : bumped > 0 ? -0.22 : controls.drive.value * 0.28;
+        controls.drive.enabled = bumped <= 0;
         ear.ctrl = -controls.ear.value * RAD;
+        for (let i = 0; i < DOORS; i++) {
+          const door = doors[i];
+          if (i < opened) door.z = Math.max(-0.13, door.z - 0.5 * dt);
+          door.lean = leans[i] + (i === 2 ? SWAY * Math.sin((2 * Math.PI * sim.time) / BEAT) : 0);
+          door.body.place(at.set(door.x, 0, door.z), turn.setFromAxisAngle(up, door.lean * RAD));
+        }
         const before = age;
         age += dt;
         // The number is known only when the echo is back, not when the ping leaves.
         const due = Math.min(2 * echo, 2 * REACH) / SHOWN;
         if (before < due && age >= due) receive(echo);
         if (age > EVERY) ping();
-
         if (over) return;
-        held = parked(measured > NEAR && measured < FAR && Math.abs(robot.vel.x) < 0.01);
+        held = parked(bumped <= 0 && measured > NEAR && measured < FAR && Math.abs(robot.vel.x) < 0.01);
         if (held === 1) {
-          doors[opened].ctrl = -0.225;
+          opened++;
           viz.pop('Open!', robot.pos.setZ(0.2), 'goal');
           sfx('ding');
           held = silent = 0;
           measured = echo = Infinity;
-          opened++;
+          label.text = opened === DOORS ? '' : 'Ping...';
+          if (opened === 2) tell('The last door swings to and fro. Follow it with the ear.');
+          return;
         }
-        for (let i = opened; i < panes.length; i++) {
-          if (!sim.touching(shell, panes[i])) continue;
-          crashed = true;
-          sfx('thud');
-          fail(measured === Infinity ? 'Bump! No echo does not mean no glass. Turn the ear to face it.' : 'Bump! Stop when the echo says 20 cm.');
-        }
+        if (bumped > 0 || !sim.touching(shell, doors[opened].glass)) return;
+        bumped = 1.3;
+        bumps++;
+        measured = Infinity;
+        sfx('thud');
+        tell(silent > 0 ? 'Bump! No echo does not mean no glass.' : 'Bump! A short echo time means that the glass is close.');
       },
-      progress: () => (opened + held * 0.95) / DOORS.length,
+      progress: () => (opened + held * 0.95) / DOORS,
       live(n) {
         n.d = last;
         n.v = SOUND;
         n.t = (2 * last) / SOUND;
         n.heard = Number(measured < Infinity);
+        n.bumps = bumps;
       },
       frame() {
-        gauge.set(measured * 100); // no echo: no number
+        gauge.set((measured * 2000) / SOUND); // no echo: no number
         label.at(robot.pos, 0.2);
-        const fresh = measured < Infinity && opened < DOORS.length;
+        const fresh = measured < Infinity && opened < DOORS;
         square.visible = fresh;
         if (fresh) square.set(head.pos, foot);
-        face.mood = crashed ? 'dizzy' : held > 0 || opened === DOORS.length ? 'happy' : measured === Infinity ? 'worried' : 'calm';
+        face.mood = bumped > 0 ? 'dizzy' : held > 0 || opened === DOORS ? 'happy' : measured === Infinity ? 'worried' : 'calm';
+        // Glass is seen only when it is open, or by a robot that has just run into it.
+        for (let i = 0; i < DOORS; i++) for (const id of doors[i].meshes) viz.scene.meshes[id]!.visible = i < opened || (i === opened && bumped > 0);
         const flown = age * SHOWN;
         for (let i = 0; i < RAYS; i++) {
           const there = length[i], after = flown - there;
@@ -159,6 +174,10 @@ export default defineChallenge({
           if (after < 0) to.copy(from).addScaledVector(out[i], Math.min(flown, 9));
           else to.copy(from).addScaledVector(out[i], there).addScaledVector(back[i], Math.min(after, 9));
           dots.set(i, to.x, to.y, to.z, gone ? 0 : heard[i] && after > 0 ? 1.7 : 1, after < 0 ? QUANTITY.signal : heard[i] ? QUANTITY.goal : QUANTITY.danger);
+          // The spots where the sound met the glass: they show how it stands.
+          const since = after / SHOWN;
+          if (since > 0 && since < GLINT) to.copy(from).addScaledVector(out[i], there);
+          glints.set(i, to.x, to.y, to.z, since > 0 && since < GLINT ? 1 - since / GLINT : 0, heard[i] ? QUANTITY.goal : QUANTITY.danger);
         }
       },
     };
@@ -166,27 +185,23 @@ export default defineChallenge({
 
   *solution(s) {
     const { run } = s;
-    /** Drives towards the glass, slower when close, until the echo says 20 cm. */
+    /** Follows the glass with the ear and drives towards it, slower when close, until the echo says 20 cm. */
     function* approach(door: number) {
       while (run.opened() === door) {
-        const off = Math.min(0.3, run.measured() - 0.2);
-        yield s.set('drive', Math.abs(off) < 0.015 ? 0 : Math.sign(off) * Math.min(0.55, 0.12 + 2 * Math.abs(off)), 0.05);
+        const seen = run.measured(), off = seen === Infinity ? 0.12 : seen - 0.2;
+        yield s.all(s.set('drive', Math.abs(off) < 0.02 ? 0 : Math.sign(off) * Math.min(0.55, 0.12 + 2 * Math.abs(off)), 0.05), s.set('ear', Math.round(run.facing()), 0.05));
         yield s.wait(0.05);
       }
-      yield s.set('drive', 0);
+      yield s.set('drive', 0, 0.05);
     }
     s.say('Ping, bounce, echo. Drive until the echo comes from 20 cm.');
-    yield s.wait(0.8);
     yield* approach(0);
-    s.say('This glass is slanted: the ping bounces aside. No echo.');
-    yield s.wait(2);
-    s.say('Turn the ear until it faces the glass.');
-    yield s.set('ear', -36, 1);
-    yield s.wait(1);
+    s.say('No echo, and the dots fly aside: this glass is slanted. Turn the ear to face it.');
+    yield s.wait(1.5);
+    yield s.set('ear', Math.round(run.facing()), 1);
     yield* approach(1);
-    s.say('The last one leans the other way.');
-    yield s.set('ear', 42, 1.4);
-    yield s.wait(1);
+    s.say('The last one leans the other way, and it swings. Follow it.');
+    yield s.set('ear', Math.round(run.facing()), 1.4);
     yield* approach(2);
     yield s.wait(0.5);
   },

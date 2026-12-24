@@ -1,9 +1,8 @@
 import { bench, defineChallenge, QUANTITY, v } from '@kit';
 
 const BOXES = 8, RING = 0.55, POST = 0.14, HALF = 0.045; // boxes around the robot, metres
-/** The boxes that chirp, one after the other, in steps of 45° to the right of the start. The second one is exactly behind the robot. */
-const SINGERS = [2, 6, 1] as const;
-/** The microphones in the robot's own frame: it looks along -y, so its left is +x. */
+const HITS = 5, TIME = 60, RELOAD = 5; // boxes to hit, seconds, and what a miss costs
+/** The microphones in the robot's own frame: it looks along -y, so its left is +x. They stand still, only the cannon turns. */
 const MICS = [
   { name: 'left', x: 0.1, y: 0, color: 'electric' },
   { name: 'right', x: -0.1, y: 0, color: 'velocity' },
@@ -16,11 +15,11 @@ const RAD = Math.PI / 180;
 
 export default defineChallenge({
   hook: 'One of these boxes chirps. The robot has three ears and no eyes.',
-  goal: 'Aim by the microphones and knock down the chirping box. Three times.',
+  goal: 'Hear which box chirps, aim there and hit it. Five hits in a minute.',
   why: 'Robots turn to the person who speaks this way. Even 0.1 ms between two microphones tells the direction.',
-  hints: ['The microphone nearer to the sound hears it first. Turn towards that side.', 'Left and right hear it together? Then it is straight ahead, or straight behind.', 'Ahead of you, the pink rear microphone hears it last. If it comes first, turn around.'],
+  hints: ['The ear nearer to the sound hears it first. That tells the side.', 'The longest delay, about 0.6 ms, comes straight from the side. A shorter one: slanted.', 'In front or behind? The pink rear ear hears a box behind the robot first.'],
   simplified: 'The sound is computed from distance and the speed of sound, without echoes. The plot runs 850 times slower than real.',
-  camera: { from: [0, -1.45, 1.35], look: [0, -0.02, 0.05] },
+  camera: { from: [0, -1.45, 1.35], look: [0, 0.05, 0.05] },
   mat: { size: [1.5, 1.4] },
   controls: {
     turn: { type: 'slider', label: 'Turn', min: -180, max: 180, value: 0, step: 1, unit: '°', keys: ['ArrowLeft', 'ArrowRight'] },
@@ -35,24 +34,26 @@ export default defineChallenge({
           <body name="box${i}" pos="${x} ${y} ${POST + HALF}" euler="0 0 ${-45 * i}"><freejoint/>
             <geom name="box${i}" type="box" size="${HALF} ${HALF} ${HALF}" mass=".06" material="card"/>
             <geom class="show" type="cylinder" size=".026 .002" pos="0 ${-HALF} 0" euler="90 0 0" mass=".001" material="graphite"/>
-            <geom class="show" type="box" size=".014 ${HALF + 0.001} ${HALF + 0.001}" mass=".001" material="wood"/></body>`;
+            <geom name="voice${i}" class="show" type="box" size=".014 ${HALF + 0.001} ${HALF + 0.001}" mass=".001" material="wood"/></body>`;
       }).join('')}
       <geom class="show" type="cylinder" size=".075 .02" pos="0 0 .02" material="graphite"/>
+      <body name="cannon" pos="0 0 .04" euler="0 0 180"><joint name="turn" axis="0 0 1" armature=".002"/>
+        <geom class="show" type="cylinder" size=".062 .012" pos="0 0 .03" mass=".2" material="iron"/>
+        <geom class="show" type="capsule" size=".016" fromto="0 -.05 .04 0 -.12 .055" mass=".05" material="iron"/>
+        <site name="muzzle" pos="0 -.14 .06"/>
+      </body>
       <body name="robot" pos="0 0 .04" euler="0 0 180">
-        <joint name="turn" axis="0 0 1" armature=".002"/>
         <geom class="show" type="cylinder" size=".05 .05" pos="0 0 .05" mass=".5" material="shell"/>
         <geom class="show" type="sphere" size=".05" pos="0 0 .1" mass=".1" material="shell"/>
-        <geom class="show" type="capsule" size=".015" fromto="0 -.03 .05 0 -.09 .06" mass=".05" material="iron"/>
         ${MICS.map(({ name, x, y }) => `<geom class="show" type="capsule" size=".005" fromto="${x * 0.35} ${y * 0.35} .12 ${x} ${y} ${EAR - 0.04}" mass=".01" material="steel"/>
           <geom name="${name}" class="show" type="sphere" size=".019" pos="${x} ${y} ${EAR - 0.04}" mass=".01" material="shell"/><site name="${name}" pos="${x} ${y} ${EAR - 0.04}"/>`).join('')}
-        <site name="muzzle" pos="0 -.11 .09"/>
       </body>
       <body name="ball" pos="0 0 .5"><freejoint/><geom name="ball" type="sphere" size="${BALL}" mass=".04" material="brass"/></body>
     </worldbody>
     <actuator><position name="turn" joint="turn" kp="3" dampratio="1"/></actuator>`),
 
   start({ sim, controls, viz, hud, ros, rng, sfx, tell, fail }) {
-    const robot = sim.body('robot'), servo = sim.actuator('turn'), muzzle = sim.site('muzzle'), ball = sim.body('ball');
+    const robot = sim.body('robot'), cannon = sim.body('cannon'), servo = sim.actuator('turn'), muzzle = sim.site('muzzle'), ball = sim.body('ball');
     const boxes = Array.from({ length: BOXES }, (_, i) => sim.body(`box${i}`)), mics = MICS.map(({ name }) => sim.site(name));
     const speed = sim.model.jnt_dofadr[sim.model.body_jntadr[ball.id]];
 
@@ -62,14 +63,25 @@ export default defineChallenge({
 
     const face = viz.face(robot, v(0, -0.047, 0.1), 0.036);
     const plot = hud.plot({ label: 'Microphones', min: -3.4, max: 3.4, seconds: 3, lines: [{ label: 'Left', color: 'electric' }, { label: 'Right', color: 'velocity' }, { label: 'Rear', color: 'energy' }] });
-    const lag = hud.gauge({ label: 'Delay', unit: 'ms', min: -0.6, max: 0.6, digits: 2, color: 'signal', goal: [-0.04, 0.04] });
+    const clock = hud.gauge({ label: 'Time left', unit: 's', min: 0, max: TIME, digits: 0, color: 'signal' });
     const label = viz.label('Listening...', 'signal'), aim = viz.line('player', { width: 0.003, shadow: false });
     const from = v(0, 0, 0), to = v(0, 0, 0), out = v(0, 0, 0), arrival = MICS.map(() => Infinity), wave = MICS.map(() => 0), glow = MICS.map(() => 0);
-    let round = 0, chirp = 0.6, flying = -1, over = false, judged = true, late = 0, rear = 0, hit = false;
+    let round = 0, turned = 0, chirp = 0.6, flying = -1, reload = 0, left = TIME, lost = false, over = false, judged = true, late = 0, rear = 0, hit = false, misses = 0;
+
+    /** Another box each time, never the one that the cannon points at. The three behind the robot chirp more often, as people forget them. */
+    const voices = [0, 1, 2, 3, 3, 4, 4, 5, 5, 6, 7];
+    let singer = 0;
+    const next = () => {
+      const aimed = ((Math.round(controls.turn.value / 45) % BOXES) + BOXES) % BOXES, before = singer;
+      do singer = rng.pick(voices); while (singer === before || singer === aimed);
+    };
+    next();
+    const homes = boxes.map((box) => ({ pos: box.pos.clone(), quat: box.quat.clone() }));
+    let toppled = -1;
 
     /** When each microphone hears this chirp, in slowed-down seconds from now. */
     const sing = () => {
-      const source = boxes[SINGERS[round]].pos, middle = Math.hypot(source.x - robot.pos.x, source.y - robot.pos.y);
+      const source = boxes[singer].pos, middle = Math.hypot(source.x - robot.pos.x, source.y - robot.pos.y);
       for (let i = 0; i < mics.length; i++) {
         const p = mics[i].pos;
         arrival[i] = sim.time + LEAD + ((Math.hypot(source.x - p.x, source.y - p.y) - middle) / SOUND) * SLOW + rng.gauss(0, 0.003);
@@ -90,10 +102,17 @@ export default defineChallenge({
 
     return {
       round: () => round,
-      ready: () => flying < 0,
+      /** The angle of the chirping box, to the right of straight ahead. */
+      angle: () => ((singer * 45 + 180) % 360) - 180,
+      ready: () => flying < 0 && reload <= 0,
       step(dt) {
         servo.ctrl = -controls.turn.value * RAD;
-        controls.fire.enabled = flying < 0 && !over;
+        reload -= dt;
+        controls.fire.enabled = flying < 0 && reload <= 0 && !over;
+        if (!over && (left -= dt) < 0) {
+          over = lost = true;
+          fail(`${round} of ${HITS} hits. First the side, then how slanted, then front or behind.`);
+        }
         chirp -= dt;
         if (chirp < 0 && !over && flying < 0) {
           chirp = EVERY;
@@ -107,11 +126,12 @@ export default defineChallenge({
         }
         plot.push(2.2 + wave[0], wave[1], -2.2 + wave[2]);
 
-        out.set(0, -1, 0).applyQuaternion(robot.quat);
+        out.set(0, -1, 0).applyQuaternion(cannon.quat);
         if (flying < 0) {
           ball.place(muzzle.pos);
-          if (controls.fire.value && !over) {
+          if (controls.fire.value && reload <= 0 && !over) {
             flying = 0;
+            turned = controls.turn.value;
             const { qvel } = sim.data;
             qvel[speed] = SHOT * out.x;
             qvel[speed + 1] = SHOT * out.y;
@@ -125,67 +145,70 @@ export default defineChallenge({
           if (flying > 0.5 || !sim.touching(boxes[i], ball)) continue;
           sfx('thud');
           hit = true;
-          if (i === SINGERS[round]) {
+          flying = 0.5; // this throw is judged
+          toppled = i;
+          if (i === singer) {
             viz.pop('Found it!', boxes[i].pos, 'goal');
             viz.puff(boxes[i].pos, undefined, { count: 8 });
             sfx('ding');
-            flying = 0.5; // this throw is judged
-            over = ++round === SINGERS.length;
-            if (!over) tell('Now another box chirps.');
+            over = ++round === HITS;
           } else {
-            over = true;
-            fail(Math.abs(late) < 0.06 && rear < 0 ? 'Silent box! The rear microphone heard it first: it is behind you.' : 'Silent box! Turn until left and right hear it together.');
+            const side = Math.round(2 * Math.sin((i * Math.PI) / 4)); // above 0: thrown to the right
+            misses++;
+            reload = RELOAD;
+            tell(i === (12 - singer) % BOXES ? 'Silent box! In front or behind? Left and right cannot tell. The rear ear can.'
+              : side * late > 0.03 ? 'Silent box! It came from the other side: the nearer ear hears it first.'
+              : 'Silent box! Look how long the delay is: the longer, the more from the side.');
           }
+          if (!over) next();
         }
         if (flying > 1.2 && !over) {
           if (!hit) tell('Missed: that went between two boxes.');
           hit = false;
           flying = -1;
+          if (toppled >= 0) boxes[toppled].place(homes[toppled].pos, homes[toppled].quat); // it stands up again
+          toppled = -1;
           chirp = 0.2;
           label.text = 'Listening...';
         }
       },
-      progress: () => round / SINGERS.length,
+      progress: () => round / HITS,
       live(n) {
         n.t = Math.abs(late) / 1000;
         n.c = SOUND;
         n.s = SOUND * n.t;
+        n.side = Math.round(late / 0.4); // -1 right, 1 left
+        n.rear = rear;
+        n.turned = turned;
+        n.misses = misses;
       },
       frame() {
-        lag.set(late);
+        clock.set(Math.max(0, left));
         label.at(robot.pos, 0.27);
         for (let i = 0; i < MICS.length; i++) viz.tint(MICS[i].name, QUANTITY[MICS[i].color], 1.6 * glow[i]);
         from.copy(out).multiplyScalar(0.13).setZ(0.11);
         aim.set(from, to.copy(out).multiplyScalar(RING - 0.06).setZ(0.15));
-        aim.visible = !over;
-        for (let i = 0; i < round; i++) viz.tint(`box${SINGERS[i]}`, QUANTITY.goal);
-        face.mood = !over ? 'calm' : round === SINGERS.length ? 'happy' : 'dizzy';
+        aim.visible = !over && reload <= 0;
+        for (let i = 0; i < BOXES; i++) viz.tint(`voice${i}`, i === toppled ? (reload > 0 ? QUANTITY.danger : QUANTITY.goal) : 0xdcb98a);
+        face.mood = lost || reload > 0 ? 'dizzy' : over ? 'happy' : 'calm';
       },
     };
   },
 
   *solution(s) {
     const { run } = s;
-    s.say('Blue hears it before teal: the sound comes from the right.');
-    yield s.wait(2);
-    yield s.set('turn', 90, 1.6);
-    s.say('Now both hear it together, and the rear one last: straight ahead.');
-    yield s.wait(2.6);
-    yield s.tap('fire');
-    yield s.until(() => run.round() === 1);
-    yield s.until(() => run.ready());
-    s.say('Together again. But now the rear one is first: it is behind us!');
-    yield s.wait(2.6);
-    yield s.set('turn', -90, 2);
-    yield s.wait(1.8);
-    yield s.tap('fire');
-    yield s.until(() => run.round() === 2);
-    yield s.until(() => run.ready());
-    s.say('Right first: keep turning right until they agree.');
-    yield s.wait(1.6);
-    yield s.set('turn', 45, 2);
-    yield s.wait(1.8);
-    yield s.tap('fire');
-    yield s.until(() => run.round() === 3);
+    for (let round = 0; round < HITS; round++) {
+      yield s.wait(2.2);
+      const angle = run.angle(), away = Math.abs(angle), side = angle > 0 ? 'Right' : 'Left';
+      if (away === 0 || away === 180) s.say(`Left and right together: no side. The rear ear is ${away ? 'first: it is behind' : 'last: it is ahead'}.`);
+      else if (away === 90) s.say(`${side} first by 0.6 ms, the longest delay: straight from the side.`);
+      else s.say(`${side} first, but not by the longest delay: slanted. The rear ear is ${away > 90 ? 'first: behind' : 'last: ahead'}.`);
+      yield s.wait(0.6);
+      yield s.set('turn', angle, 1.4);
+      yield s.wait(0.6);
+      yield s.tap('fire');
+      yield s.until(() => run.round() === round + 1);
+      if (round < HITS - 1) yield s.until(() => run.ready());
+    }
   },
 });

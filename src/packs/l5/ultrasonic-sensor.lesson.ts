@@ -150,7 +150,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Parking cars listen like this too. In the game, stop by the {t:echo}, and be careful when it is quiet.',
+      say: 'Parking cars listen like this too. In the game nobody sees the glass. Stop by the {t:echo}, and mistrust silence.',
       alt: 'A car backs towards a wall. Rings of sound run between its bumper and the wall, faster and faster, and the car stops just in time.',
       seconds: 7, still: 5.4,
       draw(p, t) {
@@ -175,5 +175,5 @@ export default defineLesson({
     formula: 'd = 1/2 * v * t',
     say: ({ heard }) => (heard ? 'The echo time covers both ways.' : 'Silence. These numbers are the last echo.'),
   },
-  won: ({ d, t }) => `The last echo took {t:${num(t * 1000, 1)} ms}. In that time sound flies ${num(200 * d)} cm, there and back: the glass was {d:${num(100 * d)} cm} away. Slanted glass only answered when faced.`,
+  won: ({ d, t, bumps }) => `The last echo took {t:${num(t * 1000, 1)} ms}. In that time sound flies ${num(200 * d)} cm, there and back: the glass was {d:${num(100 * d)} cm} away.${bumps > 0 ? '' : ' Not one bump, and nobody saw a thing.'}`,
 });
