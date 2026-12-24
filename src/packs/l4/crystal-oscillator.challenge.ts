@@ -3,10 +3,10 @@ import { bench, defineChallenge, QUANTITY, v } from '@kit';
 
 const TURN = 1.6; // s for one turn of the robot, and between two balls
 const TICKS = 16; // ticks the chip counts for one turn: the fork must tick 10 times a second
-const NEEDED = 3; // forks in a row
-const LOOK = 2, RUN = 3; // turns of the test, and turns with a ball
+const NEEDED = 2, RUN = 3; // forks, and balls to catch in a row with each
+const TRAIL = 3; // turns that leave a dot
 const NOTCH = 8; // degrees between two marks around the robot
-const MOST = 4; // turns of the screw, up or down
+const MOST = 6, WRONG = 4; // turns of the screw, up or down, and how far off a fork may be cut
 const FORK = -0.42, ROBOT = 0.2; // x of the clock and of the robot
 const PIVOT = 0.12, GOLD = 0.185; // height of the tines' roots; gold above the roots at 0 mm
 const TABLE = 0.1, REACH = 0.23, CUP = 0.17, RING = 0.042; // height of the round table; the cup: distance from the axis, height, radius
@@ -29,26 +29,25 @@ const tine = (name: string, side: number) => `
     <geom type="box" size=".014 .02 .15" pos="0 0 .15" mass=".05" material="glass"/>
     <geom type="box" size=".015 .008 .14" pos="0 0 .145" mass="0.001" material="sky"/>
     <body name="${name}_gold" pos="0 0 ${GOLD}" gravcomp="1">
-      <joint name="${name}_gold" type="slide" axis="0 0 1" range="-.005 .05" limited="true"/>
+      <joint name="${name}_gold" type="slide" axis="0 0 1" range="-.015 .06" limited="true"/>
       <geom type="box" size=".022 .028 .016" mass="${WEIGHT}" material="player"/>
     </body>
   </body>`;
 
 export default defineChallenge({
   hook: 'This robot is blind. It only counts the ticks of its clock.',
-  goal: `Watch two test turns, trim the fork, catch ${RUN} balls. ${NEEDED} forks in a row.`,
+  goal: `Trim the fork while it runs: catch ${RUN} balls in a row, with ${NEEDED} forks.`,
   why: 'A robot runs on one beat. A quartz clock is off by under a minute a month, a plain RC clock by minutes a day.',
   hints: [
-    'The cup runs ahead: the fork is too fast. Gold further up makes it slower.',
-    'The error adds up: 2 is twice as far off as 1. What counts is the error of a single turn.',
-    'One turn of the screw takes away one mark per turn. Count the marks from green to dot 1.',
+    'The dots show where the cup was. If they wander, the clock is wrong.',
+    'Dots run ahead: the fork is too fast. Gold further up makes it slower.',
+    'First stop the dots. A step too far brings them back to green, then undo that step.',
   ],
   simplified: 'A real crystal swings 32,768 times a second, 6,500 times faster than this one. Makers trim its gold with a laser, not a screw.',
   camera: { from: [0, -1.5, 0.98], look: [-0.01, 0, 0.23] },
   mat: { size: [1.24, 0.86] },
   controls: {
     gold: { type: 'slider', label: 'Gold up', min: -MOST, max: MOST, value: 0, step: 1, unit: 'turns', keys: ['ArrowDown', 'ArrowUp'] },
-    go: { type: 'tap', label: 'Drop the balls', key: 'Space' },
   },
   mjcf: bench(`
     <default><geom contype="0" conaffinity="0"/>
@@ -90,46 +89,33 @@ export default defineChallenge({
     const face = viz.face(robot, v(0, -0.057, 0.085), 0.045);
     const plot = hud.plot({ label: 'Cup ahead of the green line', unit: '°', min: -72, max: 72, seconds: 9, lines: [{ label: 'Drift', color: 'signal' }], goal: [-9, 9] });
     const state = viz.label('', 'goal'), nest = v(ROBOT, -REACH, DROP), above = v(ROBOT, -REACH, CUP + 0.12), top = v(ROBOT, 0, 0.27);
-    /** Where the cup was after each test turn. */
-    const marks = Array.from({ length: LOOK }, (_, i) => ({ label: viz.label(String(i + 1), 'signal'), peg: viz.add(new Mesh(new SphereGeometry(0.013, 16, 12), new MeshStandardMaterial({ color: QUANTITY.signal, roughness: 0.4 }))), at: new Vector3(), set: false }));
+    /** Where the cup was when the last balls came, the newest first. */
+    const dots = Array.from({ length: TRAIL }, (_, i) => ({ peg: viz.add(new Mesh(new SphereGeometry(0.016 - 0.004 * i, 16, 12), new MeshStandardMaterial({ color: QUANTITY.signal, roughness: 0.4 }))), angle: 0, set: false }));
+    const newest = viz.label('', 'signal'), newestAt = new Vector3();
     fork.pos = SWING * 0.8;
     other.pos = -SWING * 0.8;
     for (const name of ['left_gold', 'right_gold']) sim.joint(name).pos = height(controls.gold.value);
+    const heights = Array.from({ length: 2 * MOST + 1 }, (_, i) => height(i - MOST));
     let count = 0, half = TURN / TICKS, last = -half / 2, // the fork starts at the end of a swing, half a tick before the middle
-      before = fork.pos, ticks = 0, base = 0, began = 0;
-    let phase: 'test' | 'set' | 'run' | 'over' = 'test', turned = 0, caught = 0, good = 0, extra = 0, drift = 0, rate = 0, shownDrift = 0, shownTurn = 0, was = 0, target = 0;
-    const height0 = Array.from({ length: 2 * MOST + 1 }, (_, i) => height(i - MOST));
-    const begin = (p: 'test' | 'run') => {
-      phase = p;
-      base = ticks;
-      began = sim.time;
-      turned = 0;
-      drift = 0;
-      face.mood = 'calm';
-    };
+      before = fork.pos, ticks = 0, turns = 0, judged = 0, extra = 0, drift = 0, lastDrift = 0, step1 = 0, caught = 0, good = 0;
     /** Another fork, always wrong for the screw as it stands now. */
     const fresh = () => {
       const now = controls.gold.value;
       let n = now;
-      while (Math.abs(n - now) < 2 || Math.abs(n - now) > MOST) n = rng.int(2 * MOST + 1) - MOST;
+      while (Math.abs(n - now) < 2) n = rng.int(2 * WRONG + 1) - WRONG;
       extra = exact(n) - exact(0);
-      for (const mark of marks) mark.set = false;
-      servo.ctrl = target = 0;
-      begin('test');
+      caught = 0;
     };
-    const end = (p: 'set' | 'over') => { phase = p; began = sim.time; };
     fresh();
     return {
       good: () => good,
-      ready: () => phase === 'set' && sim.time - began > 0.5,
-      /** Marks that the cup ran ahead in the first test turn. */
-      first: () => Math.round(rate * TURN / NOTCH),
-      step(dt) {
+      turns: () => turns,
+      /** Marks that the cup is ahead of the ball, and marks it gained in the last turn. */
+      ahead: () => near(lastDrift) / NOTCH,
+      gained: () => step1 / NOTCH,
+      step() {
         const { time } = sim;
-        const setting = phase === 'set' && good < NEEDED;
-        controls.gold.enabled = setting;
-        controls.go.enabled = setting;
-        for (const g of golds) g.ctrl = height0[controls.gold.value + MOST];
+        for (const g of golds) g.ctrl = heights[controls.gold.value + MOST];
         // The oscillator circuit feels the swing and pushes along with it, softly, up to a set size. `extra`: each fork is cut a little stiffer or softer.
         const push = 0.012 * (1 - 4 * (fork.pos / SWING) ** 2);
         fork.push(push * fork.vel - extra * fork.pos);
@@ -142,95 +128,80 @@ export default defineChallenge({
         }
         before = fork.pos;
         ticks = count + Math.min(1, (time - last) / half);
+        drift = (ticks - (time / TURN) * TICKS) * DEGREES;
+        servo.ctrl = (ticks / TICKS) * 2 * Math.PI + 0.045 * Math.min(1, time / 0.2); // the servo trails a little
+        plot.push(near(drift));
 
-        const since = time - began, moving = phase === 'test' || phase === 'run';
-        if (moving) {
-          drift = (ticks - base - (since / TURN) * TICKS) * DEGREES;
-          shownDrift = drift;
-          shownTurn = since / TURN;
-          target = ((ticks - base) / TICKS) * 2 * Math.PI;
-          servo.ctrl = target + 0.045 * Math.min(1, since / 0.2); // the servo trails a little
-        } else {
-          // Back to the green line, on the shortest way.
-          const home = 2 * Math.PI * Math.round(target / (2 * Math.PI));
-          servo.ctrl += Math.max(-1.6 * dt, Math.min(1.6 * dt, home - servo.ctrl));
+        const beat = time % TURN;
+        if (beat > 0.6 && beat < TURN - FALL) ball.place(nest);
+        if (time >= (turns + 1) * TURN) {
+          turns++;
+          step1 = drift - lastDrift;
+          lastDrift = drift;
+          for (let i = TRAIL - 1; i > 0; i--) {
+            dots[i].angle = dots[i - 1].angle;
+            dots[i].set = dots[i - 1].set;
+          }
+          dots[0].angle = (drift * Math.PI) / 180;
+          dots[0].set = true;
         }
-        plot.push(moving ? drift : 0);
-
-        const beat = since % TURN;
-        if (phase !== 'run') {
-          if (phase !== 'over') ball.place(nest);
-        } else if (beat > 0.6 && beat < TURN - FALL) ball.place(nest);
-
-        if (phase === 'test' && since >= (turned + 1) * TURN) {
-          const mark = marks[turned++], angle = (drift * Math.PI) / 180;
-          mark.peg.position.set(ROBOT + 0.285 * Math.sin(angle), -0.285 * Math.cos(angle), TABLE + 0.008);
-          mark.at.set(ROBOT + 0.4 * Math.sin(angle), -0.4 * Math.cos(angle), TABLE - 0.03);
-          mark.set = true;
-          rate = drift / since;
-          was = rate * TURN / 360;
-          sfx('pop', 0.6);
-          if (turned === LOOK) end('set');
-        } else if (phase === 'set' && setting && controls.go.value) {
-          target = servo.ctrl = 0;
-          sim.joint('turn').pos -= 2 * Math.PI * Math.round(sim.joint('turn').pos / (2 * Math.PI));
-          begin('run');
-        } else if (phase === 'run' && since > (turned + 1) * TURN + 0.25) {
-          turned++;
+        if (good < NEEDED && turns > judged && beat > 0.25) {
+          judged = turns;
           if (ball.pos.distanceTo(cup.pos) < 0.05) {
             caught++;
             sfx('pop');
             viz.pop(`${caught}!`, above, 'goal');
-            if (turned === RUN) {
+            face.mood = 'happy';
+            if (caught === RUN) {
               good++;
-              face.mood = 'happy';
               sfx('ding');
-              end('over');
+              if (good < NEEDED) {
+                fresh();
+                tell('A new fork, cut a little differently. Watch where the dots go.');
+              }
             }
           } else {
-            sfx('thud');
-            plot.mark('danger');
-            viz.pop(drift > 0 ? 'Too early' : 'Too late', above, 'danger');
-            tell(`After ${turned} ${turned === 1 ? 'turn' : 'turns'} the cup was ${Math.abs(drift).toFixed(0)}° ${drift > 0 ? 'ahead' : 'behind'}. Here is another fork.`);
-            face.mood = 'dizzy';
-            good = 0;
-            end('over');
+            caught = 0;
+            sfx('thud', 0.6);
+            viz.pop(near(drift) > 0 ? 'Too early' : 'Too late', above, 'danger');
+            face.mood = 'worried';
           }
-        } else if (phase === 'over' && since > 1.4 && good < NEEDED) {
-          caught = 0;
-          sim.joint('turn').pos -= 2 * Math.PI * Math.round(sim.joint('turn').pos / (2 * Math.PI));
-          fresh();
         }
       },
       live(n) {
-        n.a = Math.max(0.01, shownTurn * 2 * Math.PI);
-        n.e = (shownDrift * Math.PI) / 180;
+        n.a = 2 * Math.PI;
+        n.e = (step1 * Math.PI) / 180;
         n.r = n.e / n.a;
-        n.was = was;
       },
-      progress: () => (good + (good < NEEDED ? 0.25 * caught : 0)) / NEEDED,
+      progress: () => (good + (good < NEEDED ? 0.9 * caught / RUN : 0)) / NEEDED,
       frame() {
-        for (const mark of marks) {
-          mark.label.visible = mark.peg.visible = mark.set;
-          mark.label.at(mark.at);
+        for (const dot of dots) {
+          dot.peg.visible = dot.set;
+          dot.peg.position.set(ROBOT + 0.285 * Math.sin(dot.angle), -0.285 * Math.cos(dot.angle), TABLE + 0.008);
         }
-        state.text = phase === 'test' ? 'Test turns' : phase === 'set' ? 'Trim the fork' : `${caught} of ${RUN}`;
+        newest.visible = dots[0].set;
+        newest.number(near(lastDrift), '°');
+        newest.at(newestAt.set(ROBOT + 0.4 * Math.sin(dots[0].angle), -0.4 * Math.cos(dots[0].angle), TABLE - 0.03));
+        state.text = good < NEEDED ? `Fork ${good + 1}: ${caught} of ${RUN}` : 'All exact';
         state.at(top);
       },
     };
   },
 
   *solution(s) {
-    const captions = ['The cup drifts by the same step in every turn. Only the step of one turn counts.', 'Dot 2 is twice as far: the error adds up. So count to dot 1.', 'No error in one turn, and none adds up.'];
+    const captions = ['The dots wander: the error of every turn adds up. Trim until they stand still.', 'A new fork. Stop the dots, and bring them back to green.'];
     while (s.run.good() < NEEDED) {
       s.say(captions[s.run.good()]);
-      yield s.until(() => s.run.ready() || s.run.good() === NEEDED);
-      if (s.run.good() === NEEDED) return;
-      yield s.wait(0.6);
-      yield s.set('gold', s.controls.gold.value + s.run.first(), 0.6);
-      yield s.wait(0.6);
-      yield s.tap('go');
-      yield s.until(() => !s.run.ready());
+      const turn = s.run.turns();
+      yield s.until(() => s.run.turns() > turn);
+      // What stops the drift, and a bit more to bring the cup back.
+      const back = Math.max(-2, Math.min(2, Math.round(s.run.ahead())));
+      yield s.set('gold', Math.max(-MOST, Math.min(MOST, s.controls.gold.value + Math.round(s.run.gained()) + back)), 0.1);
     }
   },
 });
+
+/** An angle in degrees as the shortest way round, from -180 to 180. */
+function near(angle: number): number {
+  return angle - 360 * Math.round(angle / 360);
+}

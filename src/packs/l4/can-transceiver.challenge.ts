@@ -5,7 +5,7 @@ const N = 15, LEFT = -0.5, LENGTH = 1, GAP = LENGTH / (N - 1); // beads that mak
 const REST = { h: 0.36, l: 0.345 }; // height of the two wires at rest: 2.5 V on both
 const VOLT = 0.045; // m that a wire moves for one volt
 const TENSION = 5, BEAD = 0.01, SPEED = Math.sqrt(TENSION * GAP / BEAD); // N, kg, m/s of a pulse on the wire
-const BITS = 6, NEEDED = 3; // bits in a message, messages in a row
+const BITS = 6, NEEDED = 3; // bits in a message, messages to read
 const BIT = 1.5, READ = 1.2, LEAD = 1.4, REPLY = 0.9; // s: one bit, the moment in it that counts, the wait before a message, the wait for the answer
 const LANE = 0.6, SLOT = 0.115; // height of the bits that were read, m for one bit
 const MOTORS = [-0.24, 0.08, 0.4]; // x
@@ -22,7 +22,7 @@ const string = (name: string, material: string) => `
 
 export default defineChallenge({
   hook: 'You are the ear of a motor, next to a very noisy neighbour.',
-  goal: `Read the two wires: hold while they carry a bar. ${NEEDED} messages in a row.`,
+  goal: `Read the two wires: hold while they carry a bar. ${NEEDED} messages.`,
   why: 'Dozens of motor drivers share one CAN bus. Noise hits both wires alike, so the difference between them stays clean.',
   hints: [
     'A bar pushes the upper wire up and the lower wire down.',
@@ -133,14 +133,12 @@ export default defineChallenge({
           if (read[bit] === bits[bit]) sfx('tap', 0.5);
           else {
             over = true;
-            done = 0;
             clock = LEAD + BITS * BIT - 1;
             sfx('thud');
             plot.mark('danger');
             motor.face.mood = 'dizzy';
             viz.pop('Wrong bit', motor.top, 'danger');
             tell(bits[bit] ? 'The wires were apart: that was a bar.' : 'The wires were together: that was no bar, only noise or a pause.');
-            for (const m of motors) m.arm.ctrl = -1.1;
           }
         }
         if (clock < LEAD + BITS * BIT + (over ? 1.2 : REPLY - 0.5)) return;

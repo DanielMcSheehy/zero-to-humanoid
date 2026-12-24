@@ -7,7 +7,7 @@ const WEIGHTS = [
   { value: 2, r: 0.025, half: 0.02, x: 0.054 },
   { value: 1, r: 0.02, half: 0.016, x: 0.104 },
 ] as const;
-const NEEDED = 3; // numbers in a row
+const NEEDED = 3; // numbers
 const STEPS = 16, ASK = 4; // steps of the ladder, comparisons for one number: 2^4 = 16
 const UNIT = 0.1; // kg of the smallest weight
 const VOLTS = 3.3 / STEPS; // volts of the smallest weight
@@ -30,7 +30,7 @@ const pan = (name: string, x: number) => `
 
 export default defineChallenge({
   hook: 'A chip cannot read a voltage. It can only compare two.',
-  goal: `Find the hidden voltage in ${ASK} comparisons, ${NEEDED} times in a row.`,
+  goal: `Find the hidden voltage in ${ASK} comparisons, ${NEEDED} times.`,
   why: 'Every analog sensor on a robot goes through an ADC. Four bits give 16 steps, and the 12 bits of a common chip give 4,096.',
   hints: [
     'Every answer rules out one whole side of the ladder.',
@@ -161,7 +161,6 @@ export default defineChallenge({
               viz.pop(`Only ${value} is left!`, sumAt, 'goal');
               face.mood = 'happy';
             } else {
-              good = 0;
               sfx('thud');
               viz.pop('Not found', sumAt, 'danger');
               tell(sure > 1 ? `Up to ${bigger} steps could stay, and ${ASK - used} more ${ASK - used === 1 ? 'comparison sorts' : 'comparisons sort'} out only ${sure}. An ADC must find any voltage.` : `Up to ${bigger} steps could stay after the last comparison. An ADC must find any voltage.`);

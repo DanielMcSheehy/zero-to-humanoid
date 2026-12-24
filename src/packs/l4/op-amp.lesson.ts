@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Fingers, feet and wrists of a robot all whisper like this. In the game every fingertip is another one: set its gain before the grip.',
+      say: 'Fingers, feet and wrists of a robot all whisper like this. In the game you squeeze, and feel only what the amplifier shows.',
       alt: 'Three tubes with the same gain. The raspberry stays in the noise, the paper cup fits, the bottle runs against the rail.',
       seconds: 7,
       still: 4,
@@ -165,5 +165,5 @@ export default defineLesson({
   ],
 
   live: { formula: 'V_out = min(G * V_in, U)', say: ({ want }) => `This grip whispers {V_in:${num(want, 2)} mV} when it is right.` },
-  won: ({ G1, G2, G3 }) => `Loud fingertips got little gain, soft ones a lot: {G:${times(G1)}}, {G:${times(G2)}} and {G:${times(G3)}}. So each signal filled the tube and never hit the rail.`,
+  won: ({ G1, G2, G3 }) => `The loud bottle got little gain, the soft raspberry a lot: {G:${times(G1)}}, {G:${times(G2)}} and {G:${times(G3)}}. So each signal filled the tube and never hit the rail.`,
 });
