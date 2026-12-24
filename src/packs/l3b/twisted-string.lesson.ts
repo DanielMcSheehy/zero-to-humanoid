@@ -145,14 +145,14 @@ export default defineLesson({
       seconds: 7,
       still: 4.2,
       draw(p, t) {
-        const lift = Math.max(1e-6, LIFT * (ease(t, 0.3, 3.8) - ease(t, 5.2, 6.8))), w = woundFor(lift), S = 9.2, top = 2.4, pull = 12 * 9.81;
+        const lift = Math.max(1e-6, LIFT * (ease(t, 0.3, 3.8) - ease(t, 5.2, 6.8))), w = woundFor(lift), S = 9.2, top = 2.4, pull = 4 * 9.81; // the light load of the game
         p.floor(-4.8);
         p.box(0, 3.55, 11, 0.4, { fill: 'steel' });
         for (const [x, r, thick, name] of [[-3, THICK, 0.17, 'thick'], [2.6, THIN, 0.085, 'thin']] as const) {
           const turns = w / (TAU * r), low = lifter(p, x, top, S, turns, w, thick), torque = (pull * r * w) / left(w);
           p.box(x, low - 0.75, 2.3, 1.5, { fill: 'iron' });
-          p.text('12 kg', x, low - 0.75, { size: 0.6, color: 'white' });
-          p.twist(x, top - 1.6, 1.25, 200 * DEG, torque * 11, 'torque', { width: 0.34 });
+          p.text('4 kg', x, low - 0.75, { size: 0.6, color: 'white' });
+          p.twist(x, top - 1.6, 1.25, 200 * DEG, torque * 33, 'torque', { width: 0.34 });
           p.label(`${num(torque, 2)} N·m`, x + 1.5, top - 1.7, 'torque', 'right');
           p.label(`${num(turns)} turns`, x - 0.2, top - 3.9, 'signal', 'left');
           p.text(name, x, top + 0.78, { size: 0.52, color: 'white' });
@@ -186,5 +186,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'x = L - sqrt(L^2 - w^2)', say: ({ twisted, step }) => (twisted ? `The next turn lifts {x:${num(1000 * step)} mm}.` : 'The drum winds. It does not twist.') },
-  won: ({ turns, thin, x, torque }) => `${num(turns)} turns of ${thin ? 'thin' : 'thick'} string took ${num(100 * x, 1)} cm out of its length. They asked your motor for only {torque:${num(torque, 2)} N·m} to hold 12 kg.`,
+  won: ({ turns, thin, lift, torque, kg }) => `${num(turns)} turns of ${thin ? 'thin' : 'thick'} string lifted ${num(kg)} kg by ${num(100 * lift, 1)} cm with {torque:${num(torque, 2)} N·m}. ${thin ? 'Thick strings: half the turns, twice the effort.' : 'Thin strings: half the effort, twice the turns.'}`,
 });

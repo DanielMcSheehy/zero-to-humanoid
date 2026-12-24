@@ -170,7 +170,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Your own arm does this: tense both sides and it goes stiff. In the game, keep an eye on both {force:pull} arrows.',
+      say: 'Your own arm does this: tense both sides and it goes stiff. In the game, look who is coming, and watch both {force:pull} arrows.',
       alt: 'A robot arm holds a cup. Relaxed, a bump shakes it and water spills. With both muscles tense, the same bump hardly moves it.',
       seconds: 8,
       still: 6.4,
@@ -198,6 +198,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'k = k_front + k_back' },
-  won: ({ front, back, k, alone }) => `${num(front)} N against ${num(back)} N: the pulls nearly cancel, but the firmness adds up to {k:${num(k, 1)} N/cm}. The front muscle alone would give ${num(alone, 1)}.`,
+  live: { formula: 'k = k_front + k_back', say: ({ soft }) => (soft ? 'A friend will press the hand down with {force:8 N}.' : 'A ball will fall on the hand.') },
+  won: ({ ball, friend, front, back }) => `{k:${num(ball, 1)} N/cm} for the ball, with ${num(front)} N against ${num(back)} N. {k:${num(friend, 1)} N/cm} for the friend. The pulls cancel, the firmness adds up: so one arm can be both.`,
 });
