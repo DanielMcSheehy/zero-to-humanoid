@@ -175,7 +175,7 @@ export default defineLesson({
 
   live: {
     formula: 'P = F / (2 * tan(a))',
-    say: ({ need }) => (need > 0 ? `The most it can press here. This nut needs {P:${num(need)} N}.` : 'All nuts are open.'),
+    say: ({ need }) => `The most it can press here. A nut needs {P:${num(need)} N}.`,
   },
-  won: ({ met, at, force }) => `The ram met the last nut with the links bent by {a:${num(met / DEG)}°}. At {a:${num(at / DEG)}°} your 100 N had become {P:${num(force)} N}. A table set lower or higher wastes that short, strong end.`,
+  won: ({ met, at, force }) => `Five nuts, always the same last step. The ram met the last nut with the links bent by only {a:${num(met / DEG)}°}. At {a:${num(at / DEG)}°} your 100 N had become {P:${num(force)} N}.`,
 });

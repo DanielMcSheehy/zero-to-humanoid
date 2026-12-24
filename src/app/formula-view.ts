@@ -1,6 +1,6 @@
 import type { Node } from '../lesson/formula.ts';
 import { RELATIONS, isTall } from '../lesson/formula.ts';
-import type { Numbers, Sign, Symbols } from '../lesson/lesson.ts';
+import type { Numbers, Shown, Sign, Symbols } from '../lesson/lesson.ts';
 import { words } from '../lesson/lesson.ts';
 import { num } from '../lesson/time.ts';
 import { h } from './dom.ts';
@@ -42,6 +42,10 @@ const fence = (kind: 'round' | 'bars', high: boolean, inside: Element[]): Elemen
 
 export const signOf = (key: string, symbols: Symbols) => symbols[key].sign ?? key;
 export const unitOf = ({ unit }: Pick<Sign, 'unit'>) => (!unit ? '' : unit === '°' ? unit : `\u00a0${unit}`);
+/** What stands for a number that the player has yet to find. */
+const UNKNOWN = '?';
+/** A value with its unit. */
+export const full = (value: number, look: Shown) => (look.text ? look.text(value) : show(value, look) + unitOf(look));
 export const show = (value: number, { digits = 0, times = 1 }: Pick<Sign, 'digits' | 'times'>) => (Number.isFinite(value) ? num(value * times, digits) : '–');
 
 /** Words in a formula. Not `mtext`: MathML takes that for empty space and moves the signs next to it. */
@@ -69,7 +73,7 @@ export class FormulaView {
   private readonly symbols: Symbols;
   private readonly mode: Mode;
   private most = 0;
-  private readonly live: { key: string; text: Text; open: Text | undefined; close: Text | undefined; always: boolean }[] = [];
+  private readonly live: { key: string; text: Text; unit: Text | undefined; open: Text | undefined; close: Text | undefined; always: boolean }[] = [];
 
   constructor(node: Node, symbols: Symbols, mode: Mode, split = false) {
     this.symbols = symbols;
@@ -79,11 +83,12 @@ export class FormulaView {
     this.el.classList.add('formula', mode);
   }
   /** True when the formula has more letters than ever before, so that it may need a smaller size. */
-  set(n: Numbers): boolean {
+  set(n: Numbers, unknown: readonly string[] = []): boolean {
     let letters = 0;
-    for (const { key, text, open, close, always } of this.live) {
-      const shown = show(n[key], this.symbols[key]), guard = always || shown.startsWith('\u2212');
+    for (const { key, text, unit, open, close, always } of this.live) {
+      const sign = this.symbols[key], hidden = unknown.includes(key), shown = hidden ? UNKNOWN : sign.text ? sign.text(n[key]) : show(n[key], sign), guard = !hidden && (always || shown.startsWith('\u2212'));
       text.set(shown);
+      unit?.set(hidden ? '' : unitOf(sign));
       open?.set(guard ? '(' : '');
       close?.set(guard ? ')' : '');
       letters += shown.length + (open && guard ? 2 : 0);
@@ -155,11 +160,11 @@ export class FormulaView {
     if (this.mode === 'words') parts.push(named(sign.name));
     else if (this.mode === 'signs') parts.push(letters(signOf(key, this.symbols)));
     else {
-      const text = new Text(), open = guard ? new Text() : undefined, close = guard ? new Text() : undefined, always = power && sign.unit !== undefined;
-      this.live.push({ key, text, open, close, always });
+      const text = new Text(), open = guard ? new Text() : undefined, close = guard ? new Text() : undefined, unit = sign.unit && !sign.text ? new Text() : undefined, always = power && (sign.unit ?? sign.text) !== undefined;
+      this.live.push({ key, text, unit, open, close, always });
       if (open) parts.push(m('mtext', open));
       parts.push(m('mn', text));
-      if (sign.unit) parts.push(m('mtext', unitOf(sign)));
+      if (unit) parts.push(m('mtext', unit));
       if (close) parts.push(m('mtext', close));
     }
     const el = m('mrow', ...parts);

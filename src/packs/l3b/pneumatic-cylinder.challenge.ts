@@ -62,7 +62,7 @@ export default defineChallenge({
     const beads = viz.add(new InstancedMesh(new SphereGeometry(0.004, 10, 8), new MeshStandardMaterial({ color: 0x4a86c5, roughness: 0.4 }), 80)), m = new Matrix4();
     beads.frustumCulled = false;
     const push = viz.arrow('force', { scale: 0.0003, unit: 'N', labelAt: 'tail' }), under = v(0.09, -0.06, 0), force = v(0, 0, 0);
-    const gauge = hud.gauge({ label: 'Air pressure', unit: 'bar', min: 0, max: 6, digits: 1, color: 'force' });
+    const gauge = hud.gauge({ label: 'Air pressure', unit: 'bar', min: 0, max: 6, digits: 1, color: 'pressure' });
     const plot = hud.plot({ label: 'Lift height', unit: 'cm', min: 34, max: 66, seconds: 8, lines: [{ label: 'Lift', color: 'signal' }, { label: 'Floor', color: 'goal' }] });
     const tag = viz.label('', 'force'), out = v(0.02, -0.06, 0.04), wind = v(0.5, -1.5, 0.2), puff = { count: 2, size: 0.03 }, spot = v(HOME, 0, 0);
     let amount = 1.29 * AIR * AREA * DEAD, pressure = AIR, ride = 0, stage: 'on' | 'ride' | 'off' = 'on', rolled = 0, waiting = 0, hiss = 0, load = 0, moving = false;

@@ -128,7 +128,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Swap ends, and moves shrink, shaking too. Surgical robots do the same with computers. In the game, see how far each end goes.',
+      say: 'Swap ends, and moves shrink, shaking too. Surgical robots do the same with computers. In the game, watch reach and shaking.',
       alt: 'A robot leads the big end along a line and its hand shakes a lot. A round window shows the small end: it follows the same line with a much smaller shake.',
       seconds: 7,
       still: 6,
@@ -153,7 +153,7 @@ export default defineLesson({
 
   live: {
     formula: 'D = L / s * d',
-    say: ({ hand }) => (hand === 0 ? 'Since the last dot. You hold the {d:small end}.' : 'Since the last dot. You hold the {D:big end}.'),
+    say: ({ s, shake }) => `Your hand shakes ${num(1000 * shake)} mm, the pen {D:${num((400 * shake) / s)} mm}.`,
   },
-  won: ({ d0, D0, d1, D1 }) => `First your hand went {d:${num(100 * d0)} cm} and the pen {D:${num(100 * D0)} cm}. Then you swapped: {D:${num(100 * D1)} cm} by hand made {d:${num(100 * d1)} cm} of fine line. The bars gave 40 : 16, both times.`,
+  won: ({ big, tiny, shake }) => `Short bars of ${num(100 * big)} cm made every move {D:${num(0.4 / big, 1)} times} as big: enough reach for the big star. For the tiny one you took ${num(100 * tiny)} cm, so the pen only shook {D:${num((400 * shake) / tiny)} mm}.`,
 });

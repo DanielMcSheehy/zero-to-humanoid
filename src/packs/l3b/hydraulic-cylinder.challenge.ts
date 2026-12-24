@@ -99,7 +99,7 @@ export default defineChallenge({
     const truck = sim.body('truck'), face = viz.face(sim.body('cab'), v(-0.02, -0.113, 0.09), 0.06);
     const zone = viz.zone('box', v(0.17, 0.17, 0.17), v(ZONE.x, 0, ZONE.z));
     const force = viz.arrow('force', { scale: 0.00004, unit: 'N', labelAt: 'tail' }), tag = viz.label('', 'force');
-    const gauge = hud.gauge({ label: 'Oil pressure', unit: 'bar', min: 0, max: 100, color: 'force', goal: [0, RELIEF - 2] });
+    const gauge = hud.gauge({ label: 'Oil pressure', unit: 'bar', min: 0, max: 100, color: 'pressure', goal: [0, RELIEF - 2] });
     const clock = hud.gauge({ label: 'Truck leaves in', unit: 's', min: 0, max: 20, color: 'signal' });
     const push = v(0, 0, 0), from = v(0, 0, 0), bed = truck.pos.clone(), spot = v(0, 0, 0), done = v(0, 0, 0), level = new Quaternion(), kept = hold(1);
     let turn = 0, stage: 'lift' | 'truck' | 'leave' | 'late' = 'lift', inside = false, stuck = 0, wait = 0, time = 0, area = areaOf(controls.piston.value), quickest = 99;
