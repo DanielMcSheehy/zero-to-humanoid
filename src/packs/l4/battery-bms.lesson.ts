@@ -146,7 +146,7 @@ export default defineLesson({
 
   live: {
     formula: 'U = min(c_1, c_2, c_3, c_4)',
-    say: ({ weakest, fullest }) => `Weakest: cell ${weakest}. Fullest: cell ${fullest}.`,
+    say: () => 'The robot can use only what the weakest cell has.',
   },
   won: ({ went, used, first }) => `You drove off with ${percent(went)} in the weakest cell. The climb took {U:${percent(used)}} from every cell at once: at the start, cell 1 had only ${percent(first)}.`,
 });

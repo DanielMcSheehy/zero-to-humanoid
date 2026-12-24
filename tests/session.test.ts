@@ -314,6 +314,19 @@ describe('attempts', () => {
     expect(() => wild.step()).toThrow(/blew up/);
   });
 
+  test('a meter stays full while held, and starts again for the next round when asked to', () => {
+    const seen: [number, number][] = [];
+    const session = new Session(mj, defineChallenge({ ...words, mjcf: bench(''), controls: {}, start: ({ sim, hold }) => {
+      const stays = hold(2.5 * sim.dt), again = hold(2.5 * sim.dt, { again: true });
+      return { step: () => { seen.push([stays(true), again(true)]); }, progress: () => 0 };
+    }, * solution() {} }));
+    for (let i = 0; i < 6; i++) session.step();
+    session.dispose();
+    expect(seen.map(([stays]) => stays === 1)).toEqual([false, false, true, true, true, true]);
+    expect(seen.map(([, again]) => again === 1)).toEqual([false, false, true, false, false, false]);
+    expect(seen[3][1]).toBe(0);
+  });
+
   test('what a challenge says in `start` waits for the first step, on every try', () => {
     const heard: string[] = [];
     let session: Session | undefined;

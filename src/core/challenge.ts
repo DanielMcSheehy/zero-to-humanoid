@@ -26,8 +26,11 @@ export interface Context<C extends ControlSpecs> {
   /** Ends the attempt with a reason; the player gets a "Try again" button. */
   fail(reason: string): void;
   sfx(name: Sfx, volume?: number): void;
-  /** Makes a progress meter that fills while `ok` is true for `seconds` in a row, and empties otherwise. Call once per step. */
-  hold(seconds: number): (ok: boolean) => number;
+  /**
+   * Makes a progress meter that fills while `ok` is true for `seconds` in a row, and empties otherwise. Call once per step.
+   * It stays full while `ok` is true. With `again` it starts from zero after it was full, for the next round.
+   */
+  hold(seconds: number, options?: { again?: boolean }): (ok: boolean) => number;
 }
 
 export interface Run {
@@ -38,7 +41,15 @@ export interface Run {
   /** After every physics step: 0 to 1. Reaching 1 passes the challenge. */
   progress(): number;
   /** Fills in the numbers that the lesson shows during the game and after a win: `n.F = hand.force.length()`. Only reads. */
-  live?(n: Record<string, number>): void;
+  live?(n: Record<string, number>): Reading | void;
+}
+
+/** What the strip should know about its numbers. */
+export interface Reading {
+  /** One or two words in front, when the numbers are not from this moment: 'Example', 'Last run'. */
+  note?: string;
+  /** Symbols that the player has yet to find out. The strip shows them as "?". */
+  unknown?: readonly string[];
 }
 
 export interface Challenge<C extends ControlSpecs = ControlSpecs, R extends Run = Run> {
