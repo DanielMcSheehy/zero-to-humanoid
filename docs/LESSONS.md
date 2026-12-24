@@ -111,6 +111,8 @@ A symbol can be written differently from its key: `sign: 'ω'`, and `t_rest` get
 
 **Before the first run** there may be nothing to show. `live` in the challenge can then return `{ unknown: ['F'] }`, and the strip shows `?` for F instead of a zero or the answer; or `{ note: 'Example' }` or `{ note: 'Last run' }`, a chip in front of its line (12 characters). Return nothing when the numbers are from right now. `say` still gets all numbers.
 
+**When the tool changes on the way**, write several formulas, `formula: { drum: 'F = T / r', string: 'F = T / p' }`, and let `live` in the challenge return `{ formula: 'string' }`. The first one is shown until then. `live` sets the symbols of the formula it picks.
+
 **The strip** (`live`): a formula, a short `say(n)`, or both. Fractions keep letters of full size there, and a long formula goes on in a new line at its `=`; up to about 35 characters of numbers on a line stay easy to read on a phone. It helps to think and does not give the answer: "This bolt needs 24 N·m", not "use the end ring". `every: 0.5` slows down numbers that jump.
 
 ## Drawing
@@ -155,11 +157,12 @@ scene: {
 npm run lessons -- torque --out /tmp/sheets     # torque-desk.png and torque-phone.png: every step at three moments, or with its knob at the start value, min, middle and max
 npm run lessons -- torque --step 2 --at 1,2.5,4 # one step, chosen moments
 npm run lessons -- torque --step 2 --drag r=0.05,0.12   # chosen values of a knob; once per knob
+npm run lessons -- torque --step 2 --frames 8          # a film strip: 8 pictures of the step in motion
 npm run proof -- -t l1/torque                   # also with a lesson: limits, sums, edges, overlaps, live numbers
 npm run shot -- torque --solution --at 5,end    # the strip and the line after the win
 ```
 
-In a browser: `#/learn/torque`. Watch the motion there; sheets do not show it. A dev server without hot reload must be started again to find a new file.
+In a browser: `#/learn/torque`. Watch the motion there; a film strip gives only an idea of it. A dev server without hot reload must be started again to find a new file.
 
 ## Checklist
 
