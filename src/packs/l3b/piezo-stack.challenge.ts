@@ -92,7 +92,7 @@ export default defineChallenge({
           sfx('tap');
           const now = rear.joint.pos / UM;
           if (!before) {
-            if (now - start > 8 && ++strides === 1) tell('One step done. The back caught up, and the needle stayed ahead.');
+            if (now - start > 2 && ++strides === 1) tell('One step done. The back caught up, and the needle stayed ahead.');
             start = now;
           }
         }

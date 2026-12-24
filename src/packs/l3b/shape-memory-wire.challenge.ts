@@ -3,7 +3,7 @@ import { Rod } from './l3b-soft-strands.ts';
 
 const SHRINK = 0.04; // share of its length that nickel-titanium wire can shrink, again and again
 const ROOM = 25, HOTTEST = 170; // °C
-const POWER = 125; // °C per second while the current flows
+const POWER = 90; // °C per second while the current flows
 const COOLING = 2.4; // s, time constant in still air
 const WARM = [86, 98] as const, COLD = [72, 60] as const; // °C: shrinks while warming, grows back while cooling
 
@@ -14,7 +14,7 @@ const TUBE = -0.62; // x of the tube with the waiting balls
 const PULLEY = v(-0.115, 0.075, 0.98), ANCHOR = v(0.66, 0.075, 0.98);
 const GREENS = 6, REDS = 3; // balls that take turns
 const NEED = 3, MOST = 3; // groups to sort, and green balls in one at most
-const NEXT = 1.1, RED = 2.4, GROUP = 2.8; // s after the ball before: another green one, the red one, a new group
+const NEXT = 1.1, RED = 1.7, GROUP = 2.8; // s after the ball before: another green one, the red one, a new group
 const tilt = (x: number) => CHUTE - Math.tan((SLOPE * Math.PI) / 180) * x;
 
 /** A sloped piece of chute from x = a to b, its top on the line of the chute. */
