@@ -168,8 +168,8 @@ export default defineLesson({
     },
   ],
 
-  live: { formula: 'e = r * a', every: 0.4, say: () => 'The cup may be {goal:9°} off, no more.' },
-  won: ({ e, gold }) => `Quartz, gold at ${num(gold, 1)} mm: after six catches the cup was only {e:${num(Math.abs((e * 360) / TAU))}°} off. A steady clock adds up almost nothing.`,
+  live: { formula: 'e = r * a', every: 0.4, say: () => 'Last turn. The cup keeps what it has gathered.' },
+  won: () => 'You first stopped the drift, then brought the cup back. With the clock exact, a turn added almost nothing, so ball after ball met the cup.',
 });
 
 /** A point on a ring around the robot, `angle` ahead of the ball. */
