@@ -53,10 +53,15 @@ export default defineChallenge({
     </actuator>
     <sensor><rangefinder name="range" site="beam"/></sensor>`),
 
-  start({ sim, controls, viz, hud, ros, sfx, tell, fail, hold }) {
+  start({ sim, controls, viz, hud, ros, rng, sfx, tell, fail, hold }) {
     const robot = sim.body('robot'), shell = sim.geom('robot'), floor = sim.geom('floor'), spin = sim.joint('spin'), range = sim.sensor('range');
     const drives = [sim.actuator('x'), sim.actuator('y')], cart = sim.actuator('cart'), cartBody = sim.body('cart');
     sim.actuator('spin').ctrl = spin.vel = TURNS * 2 * Math.PI;
+
+    // The cart starts somewhere else on its way in every try, so nobody passes it by heart.
+    const early = rng.range(0, 2 * Math.PI), cartAt = (time: number) => CART.reach * Math.sin(CART.pace * time + early);
+    sim.joint('cart').pos = cart.ctrl = cartAt(0);
+    sim.joint('cart').vel = CART.reach * CART.pace * Math.cos(early);
 
     const driver = ros.node('/lidar');
     const scan = driver.publisher('/scan', 'sensor_msgs/msg/LaserScan', QOS.sensor);
@@ -95,7 +100,7 @@ export default defineChallenge({
         const { x, y } = controls.drive.value, over = crashed || visited === BAYS.length;
         drives[0].ctrl = over ? 0 : x * SPEED;
         drives[1].ctrl = over ? 0 : y * SPEED;
-        cart.ctrl = CART.reach * Math.sin(CART.pace * sim.time);
+        cart.ctrl = cartAt(sim.time);
 
         // One shot every time the head has turned by one step.
         const now = Math.floor((angle / (2 * Math.PI)) * BEAMS);
