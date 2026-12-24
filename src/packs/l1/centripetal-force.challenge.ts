@@ -27,7 +27,7 @@ export default defineChallenge({
   camera: { from: [0, -1.9, 2.1], look: [0, -0.04, 0] },
   mat: { size: [2.3, 1.65] },
   controls: {
-    pull: { type: 'slider', label: 'Rope pull', min: 0, max: 16, step: 0.1, value: 1, unit: 'N', keys: ['ArrowLeft', 'ArrowRight'] },
+    pull: { type: 'slider', label: 'Rope pull', min: 0.5, max: 16, step: 0.1, value: 1, unit: 'N', keys: ['ArrowLeft', 'ArrowRight'] },
     go: { type: 'tap', label: 'Skate / let go', key: 'Space' },
   },
   mjcf: bench(`
@@ -205,13 +205,12 @@ export default defineChallenge({
       },
       progress: () => (round + (phase === 'free' || phase === 'out' ? 0 : Math.min(0.99, lap / (2 * Math.PI)))) / (LAPS.length + 1),
       live(n) {
-        // The circle that the pull of the last lap makes. Without a pull it is endless: 200 m is as good as straight.
-        const rope = phase === 'free' || round > LAPS.length ? 0 : last.F;
+        // The circle that the pull of the last lap makes. Without the rope there is none, so these numbers stay.
         n.m = MASS;
         n.v = last.v;
-        n.r = rope > 0 ? (MASS * n.v ** 2) / rope : 200;
-        n.F = (MASS * n.v ** 2) / n.r;
-        n.pull = rope;
+        n.F = last.F;
+        n.r = (MASS * n.v ** 2) / n.F;
+        n.free = phase === 'free' || (phase === 'out' && flown) || round > LAPS.length ? 1 : 0;
         n.ring = RINGS[now.ring].r;
         n.next = now.fast * base;
         n.plan = phase === 'plan' ? 1 : 0;

@@ -86,6 +86,8 @@ export default defineChallenge({
     }));
     const next = [viz.zone('ball', v(NEAR, 0, 0), v(STAR[0].x, 0, STAR[0].z)), viz.zone('ball', v(NEAR / K, 0, 0), v(MINI[0].x, 0, MINI[0].z))];
     const pull = [v(T.x, 0, T.z), v(CENTRE.x, 0, CENTRE.z)], force = v(0, 0, 0);
+    // For the lesson: where both ends were at the last dot, and how far each has gone in each round.
+    const from = [tips[0].pos.clone(), tips[1].pos.clone()], before = [tips[0].pos.clone(), tips[1].pos.clone()], ways = [[0, 0], [0, 0]];
     let round = 0, at = 0; // points already reached
 
     return {
@@ -109,9 +111,15 @@ export default defineChallenge({
         trails[0].add(tips[0].pos, dt);
         trails[1].add(tips[1].pos, dt);
 
+        for (let end = 0; end < 2; end++) {
+          if (round < 2 && at > 0) ways[round][end] += before[end].distanceTo(tips[end].pos);
+          before[end].copy(tips[end].pos);
+        }
+
         if (round === 2 || !next[round].contains(tips[pen].pos)) return;
         if (at > 0) done[round][at - 1].visible = true;
         at++;
+        for (let end = 0; end < 2; end++) from[end].copy(tips[end].pos);
         sfx('tap', 0.6);
         if (at === stars[round].length) {
           sfx('ding');
@@ -126,6 +134,14 @@ export default defineChallenge({
         next[round].pos.z = stars[round][at].z;
       },
       progress: () => round === 2 ? 1 : (round + (0.98 * at) / STAR.length) / 2,
+      live(n) {
+        n.d = from[0].distanceTo(tips[0].pos);
+        n.D = K * n.d;
+        n.L = BAR;
+        n.s = BAR / K;
+        n.hand = round;
+        [[n.d0, n.D0], [n.d1, n.D1]] = ways;
+      },
       frame() {
         for (let r = 0; r < 2; r++) {
           next[r].visible = r === round;

@@ -69,7 +69,7 @@ export default defineChallenge({
     const weakest = hud.gauge({ label: 'Weakest cell', unit: '%', min: 0, max: 100, digits: 0, color: 'electric', goal: [92, 100] });
     const parked = hold(0.5), smoke = { count: 3, size: 0.04, spread: 0.3 }, up = v(0, 0, 0.8), at = v(PARK, PACK_Y, BASE + TALL + 0.09);
     const fullest = viz.label('', 'electric');
-    let kept = 0, low = 0, high = 0, warned = 0, smoking = 0, burning = -1, over = false;
+    let kept = 0, low = 0, high = 0, warned = 0, smoking = 0, burning = -1, over = false, went = 0;
     return {
       level: (cell: number) => cells[cell].level,
       low: () => low,
@@ -112,7 +112,20 @@ export default defineChallenge({
           tell(low > 0.9 ? 'All full. Now drive.' : 'One cell is full: stop charging and drain it.');
           sfx('tap');
         }
+        if (home) went = low;
         if (burning >= 0 && smoking < 3 && Math.floor(smoking * 10) !== Math.floor((smoking += dt) * 10)) viz.puff(cells[burning].mouth, up, smoke);
+      },
+      live(n) {
+        n.weakest = n.fullest = 1;
+        for (let i = 0; i < cells.length; i++) {
+          n[`c_${i + 1}`] = cells[i].level;
+          if (cells[i].level < cells[n.weakest - 1].level) n.weakest = i + 1;
+          if (cells[i].level > cells[n.fullest - 1].level) n.fullest = i + 1;
+        }
+        n.U = cells[n.weakest - 1].level;
+        n.first = CELLS[0];
+        n.went = went;
+        n.used = went - low;
       },
       progress: () => {
         const there = pad.contains(robot.pos) && !over;

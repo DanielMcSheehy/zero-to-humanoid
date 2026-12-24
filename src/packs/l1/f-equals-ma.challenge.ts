@@ -3,8 +3,12 @@ import { bench, defineChallenge, v } from '@kit';
 import type { Rng } from '../../core/rng.ts';
 
 const EMPTY = 2; // kg, cart and passenger
-const TOTALS = [4, 7, 11, 18]; // kg, what a cart may weigh with its iron: far enough apart that no push is right for two of them
-/** Three different carts in any order, so that neither the last push nor a recipe helps. */
+const TOTALS = [3, 5, 8, 13, 21]; // kg, what a cart may weigh with its iron: far enough apart that no push is right for two of them
+const ROUNDS = 3, MISSES = 3; // carts to bring through, and how many misses end the attempt
+/**
+ * Every mass once, in any order, one for each try: ROUNDS and the misses before the last one.
+ * A miss brings another mass, so that no step towards the answer helps.
+ */
 function draw(rng: Rng): number[] {
   const left = [...TOTALS];
   return PARKED.map(() => left.splice(rng.int(left.length), 1)[0]);
@@ -17,17 +21,17 @@ const THIN = 0.03, TALL = 0.15; // half sizes of the passenger: it tips above g 
 const TIP = (9.81 * THIN) / TALL;
 const SLOW = (2 * (GATE - START)) / CLOSE ** 2;
 const DECK = 0.15, SEAT = -0.13;
-const PARKED = [-0.32, -0.08, 0.16]; // x of the blocks that wait behind the track
+const PARKED = [-0.48, -0.28, -0.08, 0.12, 0.32]; // x of the blocks that wait behind the track
 
 export default defineChallenge({
   hook: 'A tall passenger, a closing gate, and a cart that changes weight.',
-  goal: 'Set the push, then go. About 1.5 m/s² beats the gate and tips nobody over.',
+  goal: 'Set a push that makes about 1.5 m/s², then go. Three carts, two misses at most.',
   why: 'An empty robot and a loaded one need different motor force for the same motion.',
   hints: ['Read the mass on the cart. Every kilogram needs its own share of the push.', 'Push = mass × acceleration, and every cart needs about 1.5 m/s².', 'A cart of 10 kg would need 10 × 1.5 = 15 N.'],
   camera: { from: [-0.14, -2.5, 0.95], look: [-0.14, 0, 0.3] },
   mat: { size: [2.2, 1] },
   controls: {
-    push: { type: 'slider', label: 'Push', min: 0, max: 30, value: 0, unit: 'N', step: 0.5, keys: ['ArrowLeft', 'ArrowRight'] },
+    push: { type: 'slider', label: 'Push', min: 0, max: 36, value: 0, unit: 'N', step: 0.5, keys: ['ArrowLeft', 'ArrowRight'] },
     go: { type: 'tap', label: 'Go', key: 'Space' },
   },
   // The wheels weigh next to nothing. Spinning them up would take a push of its own, and the cart would feel heavier than its label.
@@ -74,12 +78,12 @@ export default defineChallenge({
     const force = viz.arrow('force', { scale: 0.02, unit: 'N', digits: 1, labelAt: 'tail' });
     const accel = viz.arrow('acceleration', { scale: 0.12, unit: 'm/s²', digits: 1, labelAt: 'tail' });
     const mass = viz.label('', 'signal'), gauge = hud.gauge({ label: 'Acceleration', unit: 'm/s²', min: 0, max: 5, digits: 1, color: 'acceleration', goal: [SLOW + 0.1, TIP - 0.1] });
-    const speed = hud.gauge({ label: 'Speed', unit: 'm/s', min: 0, max: 3, digits: 1, color: 'velocity' });
+    const missed = hud.gauge({ label: 'Misses', min: 0, max: MISSES, digits: 0, color: 'danger' });
     const at = new Vector3(), push = new Vector3(), shown = new Vector3(), jet = new Vector3();
-    let round = 0, state: 'ready' | 'run' | 'through' | 'lost' = 'ready', t = 0, f = 0, a = 0, puff = 0, kg = EMPTY;
-    const rounds = PARKED.map(() => ({ F: 0, m: 0, a: 0 })); // of each cart that got through
+    let round = 0, misses = 0, tried = 0, state: 'ready' | 'run' | 'through' | 'lost' = 'ready', t = 0, f = 0, a = 0, puff = 0, kg = EMPTY;
+    const rounds = Array.from({ length: ROUNDS }, () => ({ F: 0, m: 0, a: 0 })); // of each cart that got through
 
-    /** Puts the cart back at the start with the load of this round. */
+    /** Puts the cart back at the start with the load of this try. */
     const load = () => {
       cart.pos = cart.vel = 0;
       for (const axle of axles) axle.pos = axle.vel = 0;
@@ -88,16 +92,23 @@ export default defineChallenge({
       passenger.place(at.set(START + SEAT, 0, DECK + TALL + 0.001), level);
       blocks.forEach((block, i) => {
         const h = half(block.mass);
-        if (i === round) block.place(at.set(START + 0.07, 0, DECK + h + 0.001), level);
-        else if (i === round - 1) block.place(at.set(PARKED[i], 0.38, h + 0.001), level);
+        if (i === tried) block.place(at.set(START + 0.07, 0, DECK + h + 0.001), level);
+        else if (i === tried - 1) block.place(at.set(PARKED[i], 0.38, h + 0.001), level);
       });
-      kg = Math.round(body.mass + passenger.mass + blocks[round].mass);
+      kg = Math.round(body.mass + passenger.mass + blocks[tried].mass);
       mass.number(kg, 'kg');
       gate.place(at.set(GATE + 0.24, 0, 0.7));
       controls.push.enabled = controls.go.enabled = true;
     };
     const level = passenger.quat.clone();
     load();
+    const miss = (why: string) => {
+      state = 'lost';
+      t = 0;
+      sfx('thud');
+      if (++misses === MISSES) fail(why);
+      else tell(`${why} Now another cart.`);
+    };
 
     return {
       ready: () => state === 'ready' && t > 0.5,
@@ -115,7 +126,7 @@ export default defineChallenge({
         }
         if (state === 'run') {
           // Everything that rides along, not the cart alone: the passenger rocks a little. The speeds of bodies are one step old.
-          const block = blocks[round];
+          const block = blocks[tried];
           if (t > 1.5 * dt) a = (body.mass * body.vel.x + passenger.mass * passenger.vel.x + block.mass * block.vel.x) / (kg * (t - dt));
           t += dt;
           body.push(push.set(f, 0, 0));
@@ -125,10 +136,7 @@ export default defineChallenge({
           }
           gate.place(at.set(GATE + 0.24, 0, 0.7 - 0.55 * Math.min(1, t / CLOSE)));
           const { x, y } = passenger.quat, upright = 1 - 2 * (x * x + y * y);
-          if (upright < 0.75) {
-            state = 'lost';
-            return fail(`Tipped over: ${f} N on ${kg} kg makes ${(f / kg).toFixed(1)} m/s². That is too much.`);
-          }
+          if (upright < 0.75) return miss(`Tipped over: ${f} N on ${kg} kg makes ${(f / kg).toFixed(1)} m/s². That is too much.`);
           if (body.pos.x > GATE) {
             state = 'through';
             Object.assign(rounds[round], { F: f, m: kg, a });
@@ -136,23 +144,20 @@ export default defineChallenge({
             viz.pop('Through!', at.set(GATE, 0, 0.55), 'goal');
             sfx('ding');
             round++;
-          } else if (t > CLOSE) {
-            state = 'lost';
-            sfx('thud');
-            fail(`The gate is shut: ${f} N on ${kg} kg makes only ${(f / kg).toFixed(1)} m/s².`);
-          }
+          } else if (t > CLOSE) miss(`The gate is shut: ${f} N on ${kg} kg makes only ${(f / kg).toFixed(1)} m/s².`);
           return;
         }
         // Brakes. The passenger leans on the board in front of it.
         t += dt;
         body.push(push.set(Math.max(-7, Math.min(7, -14 * cart.vel)) * kg, 0, 0));
-        if (state === 'through' && t > 1.6 && round < PARKED.length) {
-          load();
-          viz.puff(body.pos, undefined, { count: 8 });
-          tell(`Now ${kg} kg. The last push does not fit any more.`);
-        }
+        if (t < 1.6 || round === ROUNDS || misses === MISSES) return;
+        const passed = state === 'through';
+        tried++;
+        load();
+        viz.puff(body.pos, undefined, { count: 8 });
+        if (passed) tell(`Now ${kg} kg. The last push does not fit any more.`);
       },
-      progress: () => round / PARKED.length,
+      progress: () => round / ROUNDS,
       live(n) {
         n.F = a > 0 ? f : 0; // no push while the brake holds; after the run, the numbers of that run
         n.m = kg;
@@ -175,7 +180,7 @@ export default defineChallenge({
         force.set(at.set(body.pos.x - 0.31 - on * 0.02, -0.12, DECK - 0.03), shown.set(on, 0, 0));
         accel.set(at.set(body.pos.x - 0.05, -0.12, 0.56), shown.set(state === 'run' ? a : 0, 0, 0));
         gauge.set(Math.max(0, a));
-        speed.set(Math.max(0, cart.vel));
+        missed.set(misses);
         mass.at(at.set(body.pos.x + 0.1, -0.1, DECK + 0.17));
         face.mood = state === 'through' ? 'happy' : Math.abs(passenger.quat.y) > 0.04 ? 'dizzy' : 'calm';
       },
