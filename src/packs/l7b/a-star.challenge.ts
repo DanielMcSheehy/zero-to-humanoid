@@ -1,8 +1,9 @@
 import { bench, defineChallenge, v } from '@kit';
 import { Bars, goalMark, Tiles } from './l7b-plan-draw.ts';
-import { boxGeoms, gridFrom, wallsOf } from './l7b-plan-map.ts';
+import { boxGeoms, distance, gridFrom, wallsOf } from './l7b-plan-map.ts';
+import type { Spot } from './l7b-plan-map.ts';
 import { Navigation, roverBody, roverMotors } from './l7b-plan-rover.ts';
-import { AStar, cellsOf, spotsOf } from './l7b-plan-search.ts';
+import { AStar, cellsOf, Moves, spotsOf } from './l7b-plan-search.ts';
 
 const ROOM = [
   '....................',
@@ -21,12 +22,24 @@ const CELL = 0.11;
 /** `price` is the battery per cell on this floor; `cells` and `battery` are just enough for a good guess. */
 const TRIPS = [
   { from: 101, to: 78, floor: 'Smooth floor', price: 1, paint: 0, speed: 0.45, cells: 40, battery: 18.7 },
-  { from: 78, to: 181, floor: 'Gravel', price: 2, paint: 0x8d93a3, speed: 0.38, cells: 26, battery: 39 },
-  { from: 181, to: 198, floor: 'Mud', price: 3, paint: 0xa0713f, speed: 0.32, cells: 26, battery: 53.5 },
+  { from: 78, to: 181, floor: 'Mud', price: 3, paint: 0xa0713f, speed: 0.38, cells: 26, battery: 58.5 },
+  { from: 181, to: 198, floor: 'Gravel', price: 2, paint: 0x8d93a3, speed: 0.38, cells: 26, battery: 35.7 },
 ] as const;
 const PACE = 22; // cells per second, slow enough to watch
+const PAY = 2, REST = 1.5; // seconds: to follow a path until the battery is empty, and to look at a miss
 const LOOKED = 0x5a78b8, WAITING = 0xc3d3f2; // tints of the signal colour
 const { x: STARTX, y: STARTY } = spotsOf(gridFrom(ROOM, CELL), [TRIPS[0].from])[0];
+
+/** The first metres of a path. */
+function cut(path: readonly Spot[], metres: number): Spot[] {
+  const part = [path[0]];
+  for (let i = 1; i < path.length && metres > 0; i++) {
+    const a = path[i - 1], b = path[i], leg = distance(a, b), k = Math.min(1, metres / leg);
+    part.push({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+    metres -= leg;
+  }
+  return part;
+}
 
 export default defineChallenge({
   hook: 'Searching everywhere is slow. A good guess points the way.',
@@ -54,9 +67,13 @@ export default defineChallenge({
     const ground = viz.add(new Tiles(map, 0.002, 0.8)), seen = viz.add(new Tiles(map, 0.004, 0.85));
     const good = viz.add(new Bars(60, 'goal', 0.01, 0.012)), bad = viz.add(new Bars(60, 'danger', 0.01, 0.012));
     const zone = goalMark(viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03)), 0.085);
-    const sign = viz.label('', 'signal'), limit = viz.label('', 'signal');
+    const sign = viz.label('', 'signal'), limit = viz.label('', 'signal'), empty = viz.label('battery empty', 'danger');
+    empty.visible = false;
 
-    let trip = 0, search: AStar | null = null, wait = 0, arrivals = 0, count = 0, cost = 0;
+    let trip = 0, search: AStar | null = null, wait = 0, arrivals = 0, count = 0, cost = 0, everywhere = 0, rest = 0;
+    let short: { path: Spot[]; metres: number } | null = null; // a path that is too expensive, and how far the battery gets
+    const last = { g: 0, w: 0, d: 0 };
+    const moves = new Moves(map);
     const plan = () => {
       const { from, to, floor, price: each, paint } = TRIPS[trip];
       ground.wipe();
@@ -73,14 +90,17 @@ export default defineChallenge({
     limit.pos.set(-0.72, -0.62, 0.02);
 
     const finish = (found: AStar) => {
+      const blind = new AStar(map, found.start, found.goal, 0, () => TRIPS[trip].price);
+      while (!blind.done) blind.step();
+      everywhere = blind.looked;
       const { battery, speed, to } = TRIPS[trip], spots = spotsOf(map, cellsOf(found));
       search = null;
       cost = found.cost[to];
       if (cost > battery) {
-        bad.path(spots);
+        short = { path: spots, metres: (battery / TRIPS[trip].price) * CELL };
+        rest = PAY + REST;
         face.mood = 'worried';
-        sfx('thud');
-        tell(`Fast, but this path costs ${cost.toFixed(1)}. The battery holds ${battery}: a cheaper way was missed.`);
+        tell(`This path costs ${cost.toFixed(1)}, but the battery holds ${battery}: a cheaper way was missed.`);
         return;
       }
       good.path(spots);
@@ -93,7 +113,7 @@ export default defineChallenge({
 
     return {
       trip: () => trip,
-      ready: () => trip < TRIPS.length && !search && !nav.driving && nav.arrivals === arrivals,
+      ready: () => trip < TRIPS.length && !search && !nav.driving && nav.arrivals === arrivals && rest === 0,
       step(dt) {
         nav.step();
         if (nav.arrivals > arrivals) {
@@ -104,12 +124,27 @@ export default defineChallenge({
           }
         }
         if (trip === TRIPS.length) return;
-        controls.search.enabled = controls.guess.enabled = !search && !nav.driving;
+        if (rest > 0) {
+          rest = Math.max(0, rest - dt);
+          if (short) {
+            const paid = cut(short.path, short.metres * Math.min(1, (PAY + REST - rest) / PAY));
+            bad.path(paid);
+            if (rest < REST && !empty.visible) {
+              const { x, y } = paid[paid.length - 1];
+              empty.at(v(x, y, 0), 0.12).visible = true;
+              face.mood = 'dizzy';
+              sfx('thud');
+            }
+          }
+        }
+        controls.search.enabled = controls.guess.enabled = !search && !nav.driving && rest === 0;
         const { from, to, price: each, cells } = TRIPS[trip];
-        if (controls.search.value && !search && !nav.driving) {
+        if (controls.search.value && !search && !nav.driving && rest === 0) {
           search = new AStar(map, from, to, controls.guess.value, () => each);
           seen.wipe();
           bad.wipe();
+          short = null;
+          empty.visible = false;
           count = cost = wait = 0;
           face.mood = 'calm';
           sfx('whoosh', 0.5);
@@ -117,6 +152,7 @@ export default defineChallenge({
         if (!search) return;
         for (wait += PACE * dt; wait >= 1 && search; wait--) {
           const cell = search.step();
+          Object.assign(last, { g: search.cost[cell], w: controls.guess.value, d: moves.straight(cell, to) });
           count = search.looked;
           for (let k = 0; k < search.open.length; k++) seen.paint(search.open[k], WAITING, 0.8);
           seen.paint(cell, LOOKED);
@@ -124,6 +160,7 @@ export default defineChallenge({
           if (search.done) finish(search);
           else if (count >= cells) {
             search = null;
+            rest = REST;
             face.mood = 'worried';
             sfx('fail');
             tell(controls.guess.value < each ? `${cells} cells and still no path: it looks in too many directions.` : `${cells} cells and still no path.`);
@@ -131,6 +168,14 @@ export default defineChallenge({
         }
       },
       progress: () => trip / TRIPS.length,
+      live(n) {
+        Object.assign(n, last); // the cell that it looked at last
+        n.f = n.g + n.w * n.d;
+        n.looked = count;
+        n.all = everywhere;
+        n.price = n.w;
+        return search ? undefined : count > 0 ? { note: 'Last cell' } : { unknown: ['f', 'g', 'd', 'w'] };
+      },
       frame() {
         if (trip === TRIPS.length) return;
         looked.set((100 * count) / TRIPS[trip].cells);
@@ -153,7 +198,7 @@ export default defineChallenge({
     yield s.wait(0.2);
     yield s.until(ready);
     yield s.wait(1.5);
-    const lines = ['One cell costs 1, so guess 1.', 'Gravel costs 2 per cell, so guess 2.', 'Mud costs 3 per cell, so guess 3.'];
+    const lines = ['One cell costs 1, so guess 1.', 'Mud costs 3 per cell, so guess 3.', 'Gravel costs 2 per cell. The old guess is too high now.'];
     for (let trip = 0; trip < TRIPS.length; trip++) {
       yield s.until(() => run.trip() === trip && ready());
       s.say(lines[trip]);

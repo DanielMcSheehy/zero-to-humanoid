@@ -74,7 +74,7 @@ export default defineChallenge({
     const down = hud.gauge({ label: 'Feet down', min: 0, max: 6, color: 'signal', goal: [3, 6] });
     const moves = hud.gauge({ label: 'Moves to disc two', min: 0, max: BUDGET, color: 'signal' });
     const saved = sim.data.qpos.slice(), places = legs.map(() => 0);
-    let held: string | null = null, turn = 0, state: 'pick' | 'swing' | 'land' = 'pick', t = 0, used = 0, from = START, best = 0, safe = true, over = false;
+    let held: string | null = null, turn = 0, state: 'pick' | 'swing' | 'land' = 'pick', t = 0, used = 0, from = START, best = 0, safe = true, over = false, least = 1, longest = 0, push: number = STRIDE;
 
     /** Joint angles that put a foot `u` ahead of its home and `up` above the floor. */
     const reach = (l: (typeof legs)[number], teleport: boolean) => {
@@ -93,9 +93,14 @@ export default defineChallenge({
     };
     for (const l of legs) reach(l, true);
 
-    const begin = () => {
-      let push: number = STRIDE;
+    /** How far the standing legs can push the body: until the first one is stretched back. */
+    const reachBack = () => {
+      push = STRIDE;
       for (const l of legs) if (!l.lifted) push = Math.min(push, l.u + STRIDE / 2);
+    };
+    const begin = () => {
+      reachBack();
+      longest = Math.max(longest, push);
       if (push < 0.02) tell('A standing leg is stretched back as far as it goes. Lift that one.');
       for (const l of legs) {
         l.from = l.u;
@@ -125,8 +130,15 @@ export default defineChallenge({
       }
       state = 'pick';
       used = 0;
+      least = 1;
+      longest = 0;
     };
 
+    const standing = () => {
+      let n = 0;
+      for (const l of legs) if (!l.lifted && l.up < 0.01) n++;
+      return n;
+    };
     return {
       ready: () => state === 'pick' && !over && legs.every((l) => l.up === (l.lifted ? LIFT : 0)),
       turn: () => turn,
@@ -145,6 +157,8 @@ export default defineChallenge({
         }
         if (move.value && state === 'pick' && !over && turn < 2) begin();
         move.enabled = hand.enabled = state === 'pick';
+        if (state === 'pick') reachBack();
+        else if (Number.isFinite(patch.margin)) least = Math.min(least, patch.margin);
         if (state === 'swing') {
           const k = Math.min(1, t / SWING), ease = k * k * (3 - 2 * k);
           for (const l of legs) l.u = l.from + (l.to - l.from) * ease;
@@ -154,13 +168,13 @@ export default defineChallenge({
             for (const l of legs) l.lifted = false;
           }
         }
-        let standing = 0, tipped = false;
+        let count = 0, tipped = false;
         for (const l of legs) {
           const goal = l.lifted ? LIFT : 0;
           l.up += Math.max(-dt * LIFT / RISE, Math.min(dt * LIFT / RISE, goal - l.up));
           if (Math.abs(goal - l.up) < 1e-6) l.up = goal;
           reach(l, false);
-          if (!l.lifted) standing++;
+          if (!l.lifted) count++;
           l.hit = l.lifted && l.up > 0.8 * LIFT && sim.touching(l.foot, floor) ? l.hit + dt : 0;
           tipped ||= l.hit > 0.12;
         }
@@ -168,7 +182,7 @@ export default defineChallenge({
         const { x } = robot.com;
         best = Math.max(best, Math.min(1, (x - from) / (DISCS[turn] - from)));
         if (tipped || robot.pos.z < 0.6 * HEIGHT) {
-          return again(standing < 3 ? 'Fewer than three feet make no area to stand on: it tipped.' : 'The weight is not above the area between the standing feet: it tipped.');
+          return again(count < 3 ? 'Fewer than three feet make no area to stand on: it tipped.' : 'The weight is not above the area between the standing feet: it tipped.');
         }
         if (state !== 'land' || t < LAND) return;
         state = 'pick';
@@ -185,10 +199,15 @@ export default defineChallenge({
         } else if (used === BUDGET) again('Out of moves. Lift as many legs at once as can be lifted.');
       },
       progress: () => (turn + (turn < 2 ? Math.max(0, best) * 0.95 : 0)) / 2,
+      live(n) {
+        n.down = standing();
+        n.inside = 100 * (Number.isFinite(patch.margin) ? patch.margin : 0);
+        n.push = 100 * push;
+        n.least = 100 * least;
+        n.longest = 100 * longest;
+      },
       frame() {
-        let n = 0;
-        for (const l of legs) if (!l.lifted && l.up < 0.01) n++;
-        down.set(n);
+        down.set(standing());
         moves.set(used);
         marker.set(robot.com, 0, safe);
         face.mood = turn === 2 ? 'happy' : safe ? 'calm' : 'worried';

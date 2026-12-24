@@ -9,6 +9,12 @@ export default defineLesson({
   symbols: {
     a: { name: 'joint angle', color: 'signal', unit: '°', digits: 0, times: 1 / DEG },
     L: { name: 'arm length', color: 'signal', unit: 'm', digits: 2 },
+    W: { name: 'weight', color: 'force', unit: 'N', digits: 1 },
+    m: { name: 'mass', color: 'signal', unit: 'kg', digits: 1 },
+    g: { name: 'gravity', color: 'acceleration', unit: 'm/s²', digits: 1 },
+    M: { name: 'tipping torque', color: 'torque', unit: 'N·m', digits: 2 },
+    F: { name: 'wind', color: 'force', unit: 'N', digits: 2 },
+    H: { name: 'height', color: 'signal', unit: 'm', digits: 2 },
     v: { name: 'speed', color: 'velocity', unit: 'm/s', digits: 2 },
     w: { name: 'turning speed', color: 'velocity', unit: 'rad/s', digits: 1, sign: 'ω' },
     h: { name: 'height', color: 'goal', unit: 'm', digits: 2 },
@@ -112,6 +118,7 @@ export default defineLesson({
       },
     },
   ],
-  live: { say: () => 'Try everything in the box.' },
+  // Two formulas: `live` in the challenge says which one fits now.
+  live: { formula: { lift: 'W = m * g', tip: 'M = F * H' }, say: () => 'Try everything in the box.' },
   won: () => 'You used every control of the kit.',
 });

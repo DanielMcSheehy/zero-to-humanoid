@@ -84,6 +84,7 @@ export default defineChallenge({
     const ring = viz.add(new Mesh(new RingGeometry(NEAREST, FARTHEST, 72), new MeshBasicMaterial({ color: QUANTITY.player, transparent: true, opacity: 0.16, side: DoubleSide, depthWrite: false })));
     ring.position.z = 0.002;
     const height = viz.line('signal', { width: 0.004 }), radius = viz.line('signal', { width: 0.004 }), stem = viz.line('player', { width: 0.004, shadow: false }), a = v(0, 0, 0), b = v(0, 0, 0);
+    const last = v(0, 0, 0); // where the last tray was delivered
     let goalTurn = Math.PI, outside = 0, blocked = 0;
     return {
       carries: (i: number) => sim.touching(trays[i].body, boom),
@@ -133,12 +134,23 @@ export default defineChallenge({
           }
           goal.zone.fill = goal.fill = goal.still(there);
           if (goal.fill === 1 && before < 1) {
+            for (const { body } of trays) if (body.pos.distanceTo(goal.at) < 0.03) last.copy(body.pos);
             sfx('ding');
             viz.pop('Delivered!', goal.at, 'goal');
           }
         }
       },
       progress: () => (goals[0].fill + goals[1].fill) / 2,
+      live(n) {
+        n.a = joints[0].pos / RAD;
+        n.r = joints[2].pos;
+        n.h = joints[1].pos;
+        n.x = n.r * Math.cos(joints[0].pos);
+        n.y = n.r * Math.sin(joints[0].pos);
+        n.x1 = last.x;
+        n.y1 = last.y;
+        n.h1 = last.z;
+      },
       frame() {
         const { pos } = fork;
         angle.set(joints[0].pos / RAD);

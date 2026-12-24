@@ -332,6 +332,8 @@ b.q { font-weight: 700; }
   .play:not(:has(> .side:not([hidden]))) {
     .strip:not([hidden]) { position: fixed; top: 66px; right: calc(clamp(220px, 21.5vw, 272px) + 28px); left: calc(clamp(260px, 26vw, 330px) + 28px); display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; width: fit-content; margin: 0 auto; padding: 5px 46px 5px 16px; border: 0; border-radius: 15px; background: var(--plastic); box-shadow: var(--lift); }
     .strip-formula { min-width: var(--widest, 0px); }
+    /* Letters stand at the top of their rows, which have a fixed height. Moved, not padded: the strip stays as high as it is. */
+    .strip-formula:not(:has(mfrac, mtable, .drawn, .stacked)) { translate: 0 5px; }
     .strip-say { max-width: 216px; line-height: 1.28; text-wrap: balance; }
     .strip-close { position: absolute; top: 5px; right: 6px; display: grid; place-items: center; width: 34px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink-soft); cursor: pointer; }
     .strip-close .icon { width: 1.25em; height: 1.25em; }
