@@ -18,7 +18,7 @@ const symbols: Symbols = {
   c: { name: 'turning speed', color: 'velocity', unit: 'rad/s', sign: 'ω_out' }, d: { name: 'angle', unit: '°', sign: 'θ' }, e: { name: 'change', sign: 'Δx' },
 };
 const numbers = { a: -0.5, b: 9.8, c: 3, d: 45, e: 2 };
-const FORMULAS = ['c = 2 pi * sqrt(a / b)', 'c = sqrt(b)', 'b = (a / b + 1) * (a - b)^2', '[a, b; c, d] * [a; e]', 'd <= abs(a / b) -> sum(e^2)', 'a >= abs(b) ~ change(d) < c > sin(d)', 'e = exp(-(a / b)^2) + atan2(a, b)', 'c = "largest" a "with" b <= e'];
+const FORMULAS = ['c = 2 pi * sqrt(a / b)', 'c = sqrt(b)', 'b = (a / b + 1) * (a - b)^2', '[a, b; c, d] * [a; e]', 'd <= abs(a / b) -> sum(e^2)', 'a >= abs(b) ~ change(d) < c > sin(d)', 'e = exp(-(a / b)^2) + atan2(a, b)', 'c = "largest" a "with" b <= e', 'e = floor(b / a)', 'e = floor(b)'];
 /** Parts that go around others, drawn by the CSS. */
 const AROUND = ['msqrt', 'root', 'round', 'square', 'bars'];
 interface Shown { show(formula: string, symbols: unknown, numbers: unknown): void; layers: Element[][] }
