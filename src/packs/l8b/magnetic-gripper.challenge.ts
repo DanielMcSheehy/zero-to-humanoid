@@ -45,10 +45,11 @@ export default defineChallenge({
     const face = viz.face(arm.body, v(0, -0.054, 0.05), 0.036);
     const zone = viz.zone('box', v(0.15, 0.125, 0.045), v(BAY, 0, 0.058));
     const first = hud.gauge({ label: '1st sheet', unit: '× weight', min: 0, max: 4, digits: 1, color: 'force', goal: [1.2, 4] });
-    const second = hud.gauge({ label: '2nd sheet', unit: '× weight', min: 0, max: 4, digits: 1, color: 'force', goal: [0, 1] });
-    const arrows = [0, 1].map(() => viz.arrow('force', { scale: 0.0006 }));
+    const second = hud.gauge({ label: '2nd sheet', unit: '× weight', min: 0, max: 4, digits: 1, color: 'danger', goal: [0, 1] });
+    const arrows = (['force', 'danger'] as const).map((color) => viz.arrow(color, { scale: 0.0006 }));
     const from = v(0, 0, 0), vec = v(0, 0, 0);
-    let turn = 0, still = 0, two = false, met = false;
+    let turn = 0, still = 0, two = false, met = false, amps = 0;
+    const used = STACKS.map(() => 0); // A, while a sheet was up
     const bring = () => {
       still = 0;
       two = met = false;
@@ -66,7 +67,8 @@ export default defineChallenge({
         arm.step(knob.x, knob.z - TOP, dt);
         if (turn === stacks.length) return;
         const { sheets, w, t, kg, cover } = stacks[turn], { x, z } = arm.body.pos;
-        const field = controls.on.value ? (FULL / SPOTS.length) * (controls.current.value / 10) ** 2 : 0;
+        amps = controls.on.value ? controls.current.value : 0;
+        const field = (FULL / SPOTS.length) * (amps / 10) ** 2;
 
         let out = 0, inBay = 0, lifted = 0, moving = false;
         for (const sheet of sheets) {
@@ -86,6 +88,7 @@ export default defineChallenge({
           if (pos.x > HOME + 0.12) out++;
           if (zone.contains(pos) && Math.abs(load.turn) < 0.1 && sheet.pull < 0.5 * kg * 9.81) inBay++;
         }
+        if (lifted === 1 && amps > 0) used[turn] = amps;
         if (lifted > 1 && !two) { two = true; tell('Two sheets at once! The field reaches through the first one.'); sfx('thud', 0.5); }
         if (lifted === 0) two = false;
         // The magnet lay on the stack and went up alone.
@@ -107,6 +110,15 @@ export default defineChallenge({
         }
       },
       progress: () => turn / stacks.length,
+      live(n) {
+        const now = turn < stacks.length ? stacks[turn] : undefined;
+        n.I = now ? amps : 0;
+        n.F_1 = now ? now.sheets[0].pull : 0;
+        n.F_2 = now ? now.sheets[1].pull : 0;
+        n.k = n.I > 0 ? n.F_1 / n.I ** 2 : 0;
+        n.weight = now ? 9.81 * now.kg : 0;
+        [n.thick, n.thin, n.covered] = used;
+      },
       frame() {
         const now = turn < stacks.length ? stacks[turn] : undefined;
         face.mood = !now ? 'happy' : two ? 'worried' : 'calm';

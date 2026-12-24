@@ -52,7 +52,7 @@ export default defineChallenge({
     const alongHairs = hud.gauge({ label: 'Along hairs', unit: 'N', min: 0, max: STRONG * ROWS.length, color: 'force' });
     const awayFrom = hud.gauge({ label: 'Pulling away', unit: '% of limit', min: 0, max: 100, color: 'danger' });
     const from = v(0, 0, 0), vec = v(0, 0, 0);
-    let turn = 0, still = 0, along = 0, away = 0, touching = 0, held = false, told = 0;
+    let turn = 0, still = 0, along = 0, away = 0, touching = 0, dusted = 0, held = false, told = 0, carried = 0, left = 0;
     const bring = () => {
       still = 0;
       held = false;
@@ -116,7 +116,12 @@ export default defineChallenge({
           away += row.away;
           load.pull(arm.body, x, z + row.z, row.along, -row.away);
         }
+        dusted = dirty;
         const { pos } = load.body, inAir = pos.z - HALF > FLOOR + 0.012;
+        if (inAir && touching > 0) {
+          carried += (along - carried) * Math.min(1, dt / 0.3);
+          left = along;
+        } else if (touching > 0) left = Math.min(left, along);
         if (inAir && touching > 2) held = true;
         if ((held || along > 6 || dirty > 1) && told < 0 && (slipped || (peeled && inAir && touching === 0))) {
           told = 3;
@@ -138,6 +143,18 @@ export default defineChallenge({
         }
       },
       progress: () => turn / panes.length,
+      live(n) {
+        const on = turn < panes.length ? touching : 0;
+        n.P_0 = REST * on;
+        n.b = PEEL;
+        n.F = on > 0 ? along : 0;
+        n.P = n.P_0 + n.b * n.F;
+        n.weight = turn < panes.length ? 9.81 * KG : 0;
+        n.clean = on > 0 ? on - dusted : 0;
+        n.carried = carried;
+        n.held = REST * ROWS.length + PEEL * carried;
+        n.left = left;
+      },
       frame() {
         face.mood = turn === panes.length ? 'happy' : along > 0.85 * STRONG * ROWS.length ? 'worried' : along > 10 ? 'happy' : 'calm';
         rows.forEach(({ stuck, dusty, along: n }, i) => viz.tint(`row_${i}`, !stuck ? 0x8d93a3 : dusty ? QUANTITY.danger : n > 0.5 ? QUANTITY.goal : 0xf5f6fa, stuck ? 0.4 : 0));

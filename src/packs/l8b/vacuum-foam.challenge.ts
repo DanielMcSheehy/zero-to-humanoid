@@ -2,7 +2,8 @@ import { bench, defineChallenge, QUANTITY, v } from '@kit';
 import { CLASSES, Crane, crane, craneMotors, Load, planar } from './l8b-stick-parts.ts';
 
 const CELLS = 12, PITCH = 0.036; // rows of holes in the foam, metres apart
-const PULL = 12; // N per closed row at full vacuum
+const VACUUM = 30e3, AREA = 4e-4; // Pa with every hole closed, m² of holes in a row
+const PULL = VACUUM * AREA; // N per closed row at full vacuum
 const REST = 0.05; // how far the foam sticks out below its housing
 const LINE = 0.2; // height that every box must reach
 const CRUSH = 120; // N
@@ -50,12 +51,12 @@ export default defineChallenge({
     const rounds = ROUNDS.map((boxes, r) => boxes.map((b, i) => ({ ...b, load: new Load(sim, `box_${r}_${i}`), rows: 0, reached: false })));
     const face = viz.face(arm.body, v(0, -0.086, REST + 0.034), 0.045);
     const lines = [viz.line('goal', { width: 0.005 }), viz.line('goal', { width: 0.005 })];
-    const vacuum = hud.gauge({ label: 'Vacuum', unit: '%', min: 0, max: 100, color: 'signal', goal: [65, 100] });
+    const vacuum = hud.gauge({ label: 'Vacuum', unit: '%', min: 0, max: 100, color: 'pressure', goal: [65, 100] });
     const press = hud.gauge({ label: 'Pressing', unit: 'N', min: 0, max: CRUSH, color: 'force' });
     const a = v(0, 0, 0), b = v(0, 0, 0), up = v(0, 0, 0);
     const arrows = rounds[0].map(() => viz.arrow('force', { scale: 0.002 }));
     const steady = hold(1.2);
-    let round = 0, share = 0, down = 0, crushed = 0, high = 0, lost = 0, told = false;
+    let round = 0, share = 0, down = 0, crushed = 0, high = 0, lost = 0, told = false, closed = 0, last = 0, kept = 0;
     const bring = () => {
       if (round === rounds.length) return;
       for (const { load, x, h } of rounds[round]) load.place(x, h + 0.013);
@@ -75,7 +76,7 @@ export default defineChallenge({
         if (crushed > 0.15) return fail('Crushed! The foam was already flat. Press less.');
 
         const boxes = rounds[round];
-        let leaks = 0, used = 0;
+        let leaks = 0, used = 0, shut = 0;
         for (const one of boxes) one.rows = 0;
         for (let i = 0; i < CELLS; i++) {
           const cell = cells[i], { x, z } = cell.body.pos;
@@ -87,6 +88,7 @@ export default defineChallenge({
             one.load.find(x, z);
             if (Math.abs(one.load.lx) > one.w || Math.abs(one.load.lz - one.h) > 0.003) continue;
             one.rows++;
+            shut++;
             one.reached = true;
             cell.state = 2;
             one.load.pull(cell.body, x, z, PULL * share);
@@ -94,6 +96,7 @@ export default defineChallenge({
           }
           if (cell.state === 1) leaks++;
         }
+        closed = shut;
         share += ((used ? 1 / (1 + 0.25 * leaks) : 0) - share) * Math.min(1, dt / 0.08);
 
         let above = true, bad = false, left = false, weak = false, highest = 0;
@@ -118,6 +121,8 @@ export default defineChallenge({
           viz.puff(load.body.pos, undefined, { count: 5 });
           load.place(AWAY + round * 2, h);
         }
+        last = closed;
+        kept = share * VACUUM;
         viz.pop('Lifted!', arm.body.pos, 'goal');
         sfx('ding');
         round++;
@@ -125,6 +130,16 @@ export default defineChallenge({
         bring();
       },
       progress: () => (round + (round < rounds.length ? high * 0.9 : 0)) / rounds.length,
+      live(n) {
+        n.n = round < rounds.length ? closed : 0;
+        n.p = share * VACUUM;
+        n.A = AREA;
+        n.F = n.n * n.p * n.A;
+        n.weight = 0;
+        if (round < rounds.length) for (const { kg } of rounds[round]) n.weight += 9.81 * kg;
+        n.closed = last;
+        n.kept = kept;
+      },
       frame() {
         face.mood = down > 0.75 * CRUSH ? 'worried' : high > 0 ? 'happy' : 'calm';
         for (const { geom, state } of cells) viz.tint(geom, state === 2 ? QUANTITY.goal : state ? QUANTITY.danger : 0x8d93a3, state ? 0.3 : 0);

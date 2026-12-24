@@ -52,7 +52,8 @@ export default defineChallenge({
     const left = hud.gauge({ label: 'Charge left', unit: 'kV', min: 0, max: 5, digits: 1, color: 'electric' });
     const grip = hud.gauge({ label: 'Hold', unit: '× weight', min: 0, max: 5, digits: 1, color: 'force', goal: [1.5, 5] });
     const force = v(0, 0, 0), shown = v(0, 0, 0), settled = hold(0.8);
-    let turn = 0, charge = 0, blocked = 0, flat = 0, state: 'work' | 'done' | 'lost' = 'work', lost = 0, waiting = 0, swungBack = false, over = false, fell = '';
+    let turn = 0, charge = 0, blocked = 0, flat = 0, state: 'work' | 'done' | 'lost' = 'work', lost = 0, waiting = 0, release = 0, swungBack = false, over = false, fell = '';
+    const used = CLOTHS.map(() => 0); // kV, while it hung on the plate
     const lay = () => {
       state = 'work';
       over = false;
@@ -113,12 +114,14 @@ export default defineChallenge({
         swungBack = angle < 1.5;
         if (on > STRIPS - 3) {
           fell = '';
+          if (angle > 1.2 && angle < 1.9) used[turn] = charge;
           if (angle > 3) over = true;
           else if (over && swungBack) { over = false; tell('Still charged: the cloth came back with the plate. Over the table, set 0 kV and wait.'); }
         } else if (on < 3 && fell === '') {
           fell = over ? 'Crumpled: the charge still held it when the plate left. Wait longer.'
             : volts < 0.5 ? (charge < 1 && angle < 2 ? 'It slid off: nothing held it.' : 'Let go too early. Swing right over the table first.') : 'Too weak: it fell off on the way. More voltage.';
         }
+        if (angle > 3) release = charge;
         const good = low === STRIPS && to - from > 0.93 * (STRIPS - 1) * LONG;
         flat = settled(good && swungBack);
         lost = still && on < 3 && !good && Math.abs(hinge.vel) < 0.05 ? lost + dt : 0;
@@ -134,6 +137,15 @@ export default defineChallenge({
           tell(`${fell} Swing back for a new one.`);
           sfx('thud', 0.4);
         }
+      },
+      live(n) {
+        n.V = charge;
+        n.c = PULL * STRIPS;
+        n.F = n.c * n.V ** 2;
+        n.denim = turn === 1 ? 1 : 0;
+        n.weight = turn < CLOTHS.length ? 9.81 * CLOTHS[turn].kg * STRIPS : 0;
+        [n.first, n.second] = used;
+        n.release = release;
       },
       progress: () => (turn + (turn < CLOTHS.length ? flat * 0.5 : 0)) / CLOTHS.length,
       frame() {

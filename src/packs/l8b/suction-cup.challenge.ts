@@ -60,12 +60,12 @@ export default defineChallenge({
     const face = viz.face(arm.body, v(0, -0.064, 0.14), 0.04);
     const zone = viz.zone('box', v(0.21, 0.13, 0.07), v(BAY, 0, 0.082));
     const pull = viz.arrow('force', { scale: SCALE, unit: 'N holds' }), weight = viz.arrow('force', { scale: SCALE, unit: 'N weight' });
-    const pressure = hud.gauge({ label: 'Vacuum', unit: 'kPa', min: 0, max: VACUUM, color: 'signal', goal: [27, VACUUM] });
+    const pressure = hud.gauge({ label: 'Vacuum', unit: 'kPa', min: 0, max: VACUUM, color: 'pressure', goal: [27, VACUUM] });
     const used = hud.gauge({ label: 'Cup load', unit: '% of limit', min: 0, max: 100, color: 'force' });
     const from = v(0, 0, 0), arrow = v(0, 0, 0);
     const lipAt = Array.from({ length: LIPS }, (_, i) => Math.cos((2 * Math.PI * (i + 0.5)) / LIPS));
     const open = Array.from({ length: LIPS }, () => false);
-    let turn = 0, kPa = 0, share = 0, still = 0, leaking = 0, near = false, holding = false;
+    let turn = 0, kPa = 0, share = 0, still = 0, leaking = 0, lost = 0, near = false, holding = false;
     const bring = () => {
       if (turn === loads.length) return;
       const { load, h, text } = loads[turn];
@@ -103,6 +103,7 @@ export default defineChallenge({
         const was = holding, { pos } = load.body;
         holding = sealed === LIPS && kPa > 0.8 * VACUUM;
         if (was && !holding && on) {
+          lost++;
           tell(VACUUM * 1000 * area(active.r) < 9.81 * kg ? 'Torn off: this small cup pulls less than the load weighs.' : share > 0.6 || leak > 0.5 ? 'Torn off: the load pulled harder than the vacuum.' : 'The lip opened and air rushed in.');
           sfx('whoosh');
         }
@@ -124,6 +125,15 @@ export default defineChallenge({
         }
       },
       progress: () => turn / loads.length,
+      live(n) {
+        n.p = kPa * 1000;
+        n.A = area(cups[controls.cup.value === 'big' ? 1 : 0].r);
+        n.F = n.p * n.A;
+        n.weight = turn < loads.length ? 9.81 * loads[turn].kg : 0;
+        n.big = VACUUM * 1000 * area(CUPS.big);
+        n.small = VACUUM * 1000 * area(CUPS.small);
+        n.lost = lost;
+      },
       frame() {
         face.mood = turn === loads.length ? 'happy' : share > 0.85 ? 'worried' : holding ? 'happy' : 'calm';
         const active = cups[controls.cup.value === 'big' ? 1 : 0], on = controls.vacuum.value;
