@@ -94,7 +94,7 @@ export default defineChallenge({
     const hardest = hud.gauge({ label: 'Landing', unit: '% of glass', min: 0, max: 100, digits: 0, color: 'danger' });
     const zone = viz.zone('disc', v(0.09, 0, 0.012), v(0, 0, 0)), push = viz.arrow('force', { scale: 0.0002 }), gears = viz.label('', 'signal'), weight = viz.label('', 'signal');
     const place = v(0, 0, 0), up = v(0, 0, 0), spot = v(0, 0, 0);
-    let turn = 0, load = PACKS[0], phase: 'stand' | 'push' | 'air' | 'land' | 'broken' = 'stand', t = 0, force = 0, peak = 0, rang = false, released = true, best = 0, happy = 0, short = 0, spun = 0, tried = 0;
+    let turn = 0, load = PACKS[0], phase: 'stand' | 'push' | 'air' | 'land' | 'broken' = 'stand', t = 0, force = 0, peak = 0, rang = false, released = true, best = 0, happy = 0, short = 0, spun = 0, tried = 0, landing = 0;
 
     const go = (next: typeof phase) => {
       phase = next;
@@ -132,7 +132,7 @@ export default defineChallenge({
         if (!jump.value) released = true;
         if (on && jump.value && released) {
           released = false;
-          best = peak = short = spun = 0;
+          best = peak = short = spun = landing = 0;
           tried = n;
           rang = false;
           sfx('whoosh', 0.3);
@@ -164,6 +164,7 @@ export default defineChallenge({
         } else if (phase === 'air' && t > 1.2) go('stand');
         else if (phase === 'land') {
           peak = Math.max(peak, force);
+          landing = (100 * peak) / limit;
           if (peak > limit) {
             go('broken');
             spot.copy(sole.pos);
@@ -205,7 +206,7 @@ export default defineChallenge({
         n.m = n.m_1 * n.n ** 2;
         // What the last jump showed counts for its own ratio only.
         n.short = tried === n.n ? short : 0;
-        n.landing = tried === n.n ? (100 * peak) / load.glass : 0;
+        n.landing = tried === n.n ? landing : 0;
         n.kg = load.kg;
       },
       frame() {
@@ -230,7 +231,7 @@ export default defineChallenge({
         viz.tint('glass', broken ? 0xd81f45 : 0xcfe4f5, broken ? 0.4 : 0);
         push.set(spot.copy(sole.pos).setY(-0.09), up.set(0, 0, force));
         heavy.set((n * n * ROTOR) / (LINK * Math.sin(CROUCH * DEG)) ** 2);
-        hardest.set(busy ? Math.min(100, (100 * peak) / load.glass) : 0);
+        hardest.set(busy ? Math.min(100, landing) : 0);
         face.mood = !busy || happy > 0 ? 'happy' : broken ? 'dizzy' : phase === 'air' ? 'worried' : 'calm';
       },
     };
