@@ -174,5 +174,5 @@ export default defineLesson({
     formula: 'F_max / m = a',
     say: ({ F }) => `The wave pulls with {F:${num(Math.abs(F))} N} of 8 N now.`,
   },
-  won: ({ m, a, took, slips }) => `{F:8 N} on {m:${num(m)} kg} allows a start of only {a:${num(a, 1)} m/s²}. ${slips > 0 ? 'Whenever your wave was hastier, it ran away.' : 'Your wave never ran away from the cart.'} The last trip took ${num(took, 1)} s.`,
+  won: ({ took, slips }) => `{F:8 N} on the cart with the big iron, {m:17 kg}, allow a start of only {a:0.5 m/s²}. ${slips > 0 ? 'Whenever your wave was hastier, it slipped away.' : 'Your wave never slipped away.'} You brought it home in ${num(took, 1)} s.`,
 });

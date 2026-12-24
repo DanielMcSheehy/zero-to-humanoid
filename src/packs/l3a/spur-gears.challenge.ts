@@ -2,25 +2,24 @@ import { Vector3 } from 'three';
 import { bench, defineChallenge, v } from '@kit';
 import { gear } from './l3a-gears-parts.ts';
 
-interface Size { r: number; of: readonly (readonly [kg: number, time: number])[]; fits: number }
-/** Light, middle and heavy: disc size, and pairs of mass and seconds allowed. Only the gears in `fits` ring the bell in time. */
-const LOADS: readonly Size[] = [
-  { r: 0.04, of: [[0.4, 0.7], [0.5, 0.7], [0.7, 0.8]], fits: 24 },
-  { r: 0.06, of: [[1.8, 1.7], [2, 1.8], [2.2, 1.9]], fits: 12 },
-  { r: 0.085, of: [[5, 5], [5.5, 5.5], [6, 6]], fits: 8 },
-];
-const ROW = 3; // bells in a row
+/** Light, middle and heavy: disc size, masses, and the gear that lifts them fastest. */
+const LOADS = [
+  { r: 0.04, of: [0.4, 0.5, 0.6], best: 24 },
+  { r: 0.06, of: [1.8, 2, 2.2], best: 16 },
+  { r: 0.085, of: [4.2, 4.5], best: 8 },
+] as const;
+const ORDER = [0, 1, 0, 2, 0, 1, 0] as const, TIME = 34; // what comes, and the seconds for all of it
 const TEETH = 48, SIZES = [8, 12, 16, 20, 24]; // teeth of both gears together, and the motor gears to choose from
 const GAP = 0.3; // metres between the two shafts
 const ARM = 0.42, LOW = -50, TOP = 58, DEG = Math.PI / 180;
-const STALL = 7, FREE = 6; // the motor: N·m at standstill, rad/s without a load
+const STALL = 7, FREE = 3; // the motor: N·m at standstill, rad/s without a load
 const X = -0.02, Z = 0.42; // the shoulder
 
 export default defineChallenge({
-  hook: 'A motor of 7 N·m at most. You never know what it has to lift next.',
-  goal: 'Pick the gears, then lift: ring the bell in time, 3 dumbbells in a row.',
+  hook: 'One small motor for feathers and monsters. Shift gears like on a bike.',
+  goal: 'Hold Lift and shift: ring the bell with 7 dumbbells before the time is up.',
   why: 'Motors like to spin fast and weak. Nearly every robot joint has gears that make them slow and strong.',
-  hints: ['A small motor gear makes the arm strong but slow, a big one fast but weak.', 'Lifting 1 kg takes about 4 N·m at the arm. How often do 7 N·m of the motor fit?', '8 : 40 teeth make it 5 times as strong. Take the fastest pair that is strong enough.'],
+  hints: ['The arm hangs still? A smaller motor gear makes it stronger.', 'The arm is light and still slow? A bigger motor gear makes it faster.', 'Shift while the arm comes down: the next dumbbell is already on it.'],
   simplified: 'The teeth are drawn. The physics joins the two shafts with an exact gear ratio, without play or friction.',
   camera: { from: [0.04, -1.95, 0.8], look: [0.04, 0, 0.52] },
   mat: { size: [1.3, 0.8] },
@@ -64,7 +63,7 @@ export default defineChallenge({
     </worldbody>
     <equality><joint name="mesh" joint1="arm" joint2="motor" polycoef="0 -.5 0 0 0" solref=".004 1" solimp=".99 .999 .001"/></equality>
     <actuator><general name="motor" joint="motor" ctrlrange="0 1" gainprm="${-STALL}" biastype="affine" biasprm="0 0 ${-STALL / FREE}"/></actuator>`),
-  start({ sim, controls, viz, hud, rng, tell, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, fail, sfx }) {
     const { teeth, lift } = controls;
     const motor = sim.joint('motor'), arm = sim.joint('arm'), drive = sim.actuator('motor'), load = sim.body('load'), mesh = sim.equality('mesh');
     const motorAt = sim.body('motor').pos.clone();
@@ -78,93 +77,80 @@ export default defineChallenge({
     const speed = viz.arrow('velocity', { scale: 0.12 });
     const push = viz.twist('torque', { full: 40, radius: 0.09 }), pull = viz.twist('torque', { full: 40, radius: 0.14 });
     const ratio = viz.label('', 'torque'), weight = viz.label('', 'force');
-    const clock = hud.gauge({ label: 'Time left', unit: 's', min: 0, max: 8, digits: 1, color: 'signal' });
+    const clock = hud.gauge({ label: 'Time left', unit: 's', min: 0, max: TIME, digits: 0, color: 'signal' });
     const torque = hud.gauge({ label: 'Arm torque', unit: 'N·m', min: 0, max: 36, digits: 0, color: 'torque' });
     const front = v(motorAt.x, -0.07, Z), hub = v(X, -0.07, Z), axis = new Vector3();
-    let turn = 0, phase: 'ready' | 'lift' | 'back' = 'ready', rang = false, size = -1, kg = 0, time = 0, left = 0, n = 0, k = 1, best = 0;
-    const last = { kg: 0, teeth: 0 }; // the last dumbbell that rang the bell
+    let turn = 0, phase: 'ready' | 'lift' | 'back' = 'ready', started = false, kg = 0, left: number = TIME, n = 0, k = 1, stuck = 0, told = 0;
     arm.pos = LOW * DEG;
 
-    /** The new pair meets where the arm stands now. */
+    /** The new pair meets where the arm stands now, and turns on as fast as the arm does. */
     function fit(count: number): void {
       n = count;
       k = n / (TEETH - n);
       motor.pos = 0;
-      motor.vel = 0;
+      motor.vel = -arm.vel / k;
       const at = mesh.address;
       sim.model.eq_data[at] = arm.pos;
       sim.model.eq_data[at + 1] = -k;
     }
     /** N·m that hold the load and the arm level. */
     const need = () => 9.81 * (kg * ARM + 0.3 * (ARM / 2));
-    /** Another dumbbell, never of the same size as before: no gear is right twice in a row. */
     function next(): void {
-      size = size < 0 ? rng.int(LOADS.length) : (size + 1 + rng.int(LOADS.length - 1)) % LOADS.length;
-      [kg, time] = rng.pick(LOADS[size].of);
-      left = time;
+      kg = rng.pick(LOADS[ORDER[turn]].of);
       sim.model.body_mass[load.id] = kg;
     }
     fit(teeth.value);
     next();
     return {
       turn: () => turn,
-      fits: () => LOADS[size].fits,
+      best: () => LOADS[ORDER[Math.min(turn, ORDER.length - 1)]].best,
       ready: () => phase === 'ready',
       step(dt) {
-        teeth.enabled = phase === 'ready';
-        if (phase === 'ready' && teeth.value !== n) {
+        if (teeth.value !== n) {
           fit(teeth.value);
           sfx('tap');
         }
-        if (turn === ROW) {
-          drive.ctrl = 0;
-          return;
-        }
-        if (phase === 'ready' && lift.value) {
+        const over = turn === ORDER.length;
+        if (phase === 'ready' && lift.value && !over) {
           phase = 'lift';
-          best = 0;
+          started = true;
         }
         drive.ctrl = phase === 'lift' && lift.value ? 1 : 0;
-        if (phase === 'back') arm.push(Math.max(-60, 30 * (-2.2 - arm.vel))); // lowered at a steady speed, whatever the gears
-        if (phase === 'lift') {
-          left -= dt;
-          best = Math.max(best, arm.pos);
-          if (arm.pos >= TOP * DEG) {
-            viz.pop('Ding!', zone.pos, 'goal');
-            sfx('ding');
-            phase = 'back';
-            rang = true;
-            last.kg = kg;
-            last.teeth = n;
-            turn++;
-          } else if (left <= 0) {
-            tell(best < 25 * DEG && arm.vel < 0.15 ? `Too weak: ${kg} kg needs ${need().toFixed(0)} N·m, and ${n} : ${TEETH - n} teeth give ${(STALL / k).toFixed(0)}.` : `Strong enough, but too slow: ${n} : ${TEETH - n} teeth leave too little speed.`);
-            sfx('thud', 0.4);
-            phase = 'back';
-            rang = false;
-            turn = 0;
-          }
-        } else if (phase === 'back' && arm.pos < (LOW + 2) * DEG) {
-          phase = 'ready';
-          next();
-          sfx('thud', 0.3);
+        if (phase === 'back') {
+          arm.push(Math.max(-60, 30 * (-2.2 - arm.vel))); // lowered at a steady speed, whatever the gears
+          if (arm.pos < (LOW + 2) * DEG) phase = 'ready';
         }
+        if (over) return;
+        if (started && (left -= dt) <= 0) {
+          fail(`Time is up after ${turn} bells. Every load has a gear that lifts it fastest.`);
+          return;
+        }
+        if (phase !== 'lift') return;
+        told -= dt;
+        stuck = lift.value && arm.vel < 0.1 ? stuck + dt : 0;
+        if (stuck > 0.8 && told < 0) {
+          tell('The motor cannot turn the arm: too little torque for this load.');
+          told = 6;
+        }
+        if (arm.pos < TOP * DEG) return;
+        viz.pop('Ding!', zone.pos, 'goal');
+        sfx('ding');
+        phase = 'back';
+        if (++turn < ORDER.length) next();
       },
-      progress: () => turn / ROW,
+      progress: () => turn / ORDER.length,
       live(m) {
         m.N_motor = n;
         m.N_arm = TEETH - n;
         m.T_motor = Math.max(0, -drive.force);
         m.T_arm = m.T_motor / k;
         m.kg = kg;
-        m.time = time;
         m.need = need();
-        m.won = turn === ROW ? 1 : 0;
-        m.lastKg = last.kg;
-        m.lastTeeth = last.teeth;
+        m.left = left;
+        m.won = turn === ORDER.length ? 1 : 0;
       },
       frame() {
-        for (let i = 0; i < discs.length; i++) for (let j = 0; j < 3; j++) discs[i][j].visible = i === size;
+        for (let i = 0; i < discs.length; i++) for (let j = 0; j < 3; j++) discs[i][j].visible = i === ORDER[Math.min(turn, ORDER.length - 1)];
         const a = motor.pos, big = TEETH - n;
         for (let i = 0; i < SIZES.length; i++) {
           small[i].visible = large[i].visible = SIZES[i] === n;
@@ -179,21 +165,18 @@ export default defineChallenge({
         speed.set(load.pos, load.vel);
         clock.set(Math.max(0, left));
         torque.set(Math.max(0, -drive.force / k));
-        zone.visible = turn < ROW;
-        face.mood = turn === ROW || (phase === 'back' && rang) ? 'happy' : phase === 'lift' && arm.vel < 0.1 ? 'worried' : 'calm';
+        zone.visible = turn < ORDER.length;
+        face.mood = turn === ORDER.length || phase === 'back' ? 'happy' : stuck > 0.4 ? 'worried' : 'calm';
       },
     };
   },
   *solution(s) {
     while (s.run.progress() < 1) {
-      const { run } = s, turn = run.turn();
+      const { run } = s, turn = run.turn(), best = run.best();
+      s.say(best === 24 ? 'Light load: a big motor gear makes the arm fast.' : best === 8 ? 'Heavy load: a small motor gear trades speed for torque.' : 'In between: some speed and some torque.');
+      yield s.set('teeth', best, 0.5);
       yield s.until(() => run.ready());
-      const teeth = run.fits();
-      s.say(teeth === 24 ? 'Light load: a big motor gear makes the arm fast.' : teeth === 8 ? 'Heavy load: a small motor gear trades speed for torque.' : 'In between: some speed and some torque.');
-      yield s.set('teeth', teeth, 0.6);
-      yield s.wait(0.6);
       yield s.hold('lift', () => run.turn() > turn);
-      yield s.wait(0.5);
     }
   },
 });

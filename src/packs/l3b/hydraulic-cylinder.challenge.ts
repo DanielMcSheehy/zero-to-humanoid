@@ -1,13 +1,20 @@
-import { MathUtils } from 'three';
+import { MathUtils, Quaternion } from 'three';
 import { bench, defineChallenge, heat, v } from '@kit';
 import { CylinderVisual } from './l3b-push-cylinder.ts';
 
-/** Iron weights in the order they come: radius and half height in metres. */
-const LOADS = [{ kg: 40, r: 0.11, h: 0.066, x: 0.3 }, { kg: 120, r: 0.15, h: 0.108, x: 0.45 }] as const;
+/** Iron weights in the order they come: radius and half height in metres, where they wait and where they come from, and how many seconds the truck waits. */
+const LOADS = [
+  { kg: 30, r: 0.1, h: 0.06, x: 0.42, from: 0.42, time: 14 },
+  { kg: 120, r: 0.15, h: 0.108, x: 0.3, from: 0.38, time: 60 },
+  { kg: 30, r: 0.1, h: 0.06, x: 0.42, from: 0.68, time: 14 },
+] as const;
 const PIVOT = { x: -0.6, z: 0.3 }, BOOM = 0.7, STICK = 0.45;
 const RELIEF = 80; // bar, where the pump gives up
-const AREA = Math.PI * 0.015 ** 2; // m2, a piston 3 cm wide
-const LIMIT = RELIEF * 1e5 * AREA; // N, about 5650
+const FLOW = 1.7e-5; // m³ of oil per second, the same for both pistons
+/** Thin fills up quickly, thick has more area to push on. */
+const PISTONS = { thin: 0.0085, thick: 0.015 } as const; // radius in metres
+const areaOf = (piston: keyof typeof PISTONS) => Math.PI * PISTONS[piston] ** 2;
+const LIMIT = RELIEF * 1e5 * areaOf('thick'); // N, about 5650
 const ZONE = { x: -0.08, z: 0.37 }, BED = 0.12, PARK = 0.44; // height of the truck bed, y where the truck waits
 const RAD = 180 / Math.PI;
 const { clamp } = MathUtils;
@@ -21,17 +28,20 @@ function reach(x: number, z: number): { boom: number; stick: number } {
 
 export default defineChallenge({
   hook: 'This piston is as thin as a broom handle. It can push half a tonne.',
-  goal: 'Hold each weight in the green box and let go: oil keeps it there.',
+  goal: 'Hold each weight in the green box before its truck leaves. Pick your piston!',
   why: 'Force is pressure times area, and oil does not squeeze: excavators and the first Atlas robot used it.',
   hints: [
-    'Touch the top of the weight with the claw. It grips by itself.',
-    '80 bar is the limit. The further out the weight hangs, the more pressure it needs.',
-    'Heavy weight: drag it over the floor towards you first. Then lift.',
+    'Touch the top of the weight with the claw. It grips by itself. In the box, let go.',
+    'The pump fills a thin piston quickly, but its oil has little area to push on.',
+    'Heavy weight: take the thick piston, and drag it over the floor towards you first.',
   ],
   simplified: 'Oil is a stiff piston with a flow rate and a pressure limit. Pump, hoses and leaks are left out.',
   camera: { from: [-0.08, -2.05, 0.95], look: [-0.08, 0, 0.42] },
   mat: { size: [1.75, 1.3] },
-  controls: { drive: { type: 'pad', label: 'Boom and stick', keys: 'arrows' } },
+  controls: { 
+    drive: { type: 'pad', label: 'Boom and stick', keys: 'arrows' },
+    piston: { type: 'choice', label: 'Pistons', options: { thin: 'Thin', thick: 'Thick' }, value: 'thick' },
+  },
   mjcf: bench(`<default><default class="arm"><geom contype="0" conaffinity="0"/><joint axis="0 -1 0" damping="6" armature=".05"/></default></default>
   <worldbody>
     <geom type="box" size=".17 .17 .025" pos="-.63 0 .025" material="graphite"/>
@@ -56,7 +66,7 @@ export default defineChallenge({
         <site name="stick_b" pos=".046 0 .1"/><site name="claw" pos="0 0 ${-STICK}"/>
       </body>
     </body>
-    ${LOADS.map(({ kg, r, h, x }, i) => `<body name="load_${i}" pos="${i ? 0.42 : x} ${i ? 0.4 : 0} ${h + 0.001}"><joint type="free" damping="8"/>
+    ${LOADS.map(({ kg, r, h, from }, i) => `<body name="load_${i}" pos="${from} ${i ? 0.42 : 0} ${h + 0.001}"><joint type="free" damping="8"/>
       <geom type="cylinder" size="${r} ${h}" mass="${kg}" material="iron" friction=".3" priority="1"/>
       <geom type="cylinder" size=".022 .012" pos="0 0 ${h + 0.012}" mass=".01" material="steel" contype="0" conaffinity="0"/><site name="lug_${i}" pos="0 0 ${h + 0.024}"/></body>`).join('')}
     <body name="truck" mocap="true" pos="${ZONE.x} ${PARK} 0">
@@ -90,10 +100,12 @@ export default defineChallenge({
     const zone = viz.zone('box', v(0.17, 0.17, 0.17), v(ZONE.x, 0, ZONE.z));
     const force = viz.arrow('force', { scale: 0.00004, unit: 'N', labelAt: 'tail' }), tag = viz.label('', 'force');
     const gauge = hud.gauge({ label: 'Oil pressure', unit: 'bar', min: 0, max: 100, color: 'force', goal: [0, RELIEF - 2] });
-    const push = v(0, 0, 0), from = v(0, 0, 0), bed = truck.pos.clone(), spot = v(LOADS[1].x, 0, LOADS[1].h + 0.003), done = v(0.42, 0.4, LOADS[0].h + 0.003), kept = hold(1);
-    let turn = 0, stage: 'lift' | 'truck' | 'leave' = 'lift', inside = false, stuck = 0, wait = 0;
+    const clock = hud.gauge({ label: 'Truck leaves in', unit: 's', min: 0, max: 20, color: 'signal' });
+    const push = v(0, 0, 0), from = v(0, 0, 0), bed = truck.pos.clone(), spot = v(0, 0, 0), done = v(0, 0, 0), level = new Quaternion(), kept = hold(1);
+    let turn = 0, stage: 'lift' | 'truck' | 'leave' | 'late' = 'lift', inside = false, stuck = 0, wait = 0, time = 0, area = areaOf(controls.piston.value), quickest = 99;
     let most = 0, held = 0; // bar, for the heavy weight: to tell after a win
 
+    const home = (i: number) => spot.set(loads[i].x, 0, loads[i].h + 0.003);
     /** Lets oil in or out. The piston follows, unless the load asks for more than the pressure can give. */
     const flow = ({ oil, tendon }: (typeof parts)[number], speed: number, dt: number) => {
       oil.ctrl = clamp(oil.ctrl + speed * dt, tendon.length - 0.006, tendon.length + 0.006);
@@ -103,8 +115,17 @@ export default defineChallenge({
       gripped: () => turn < loads.length && loads[turn].grip.active,
       step(dt) {
         const { x, y } = controls.drive.value, free = stage !== 'truck';
-        flow(boom, free ? 0.07 * y : 0, dt);
-        flow(stick, free ? -0.08 * x : 0, dt);
+        const now = areaOf(controls.piston.value), speed = FLOW / now;
+        if (now !== area) {
+          area = now;
+          sfx('tap');
+        }
+        for (const { oil } of parts) {
+          sim.model.actuator_forcerange[2 * oil.id] = -RELIEF * 1e5 * area;
+          sim.model.actuator_forcerange[2 * oil.id + 1] = RELIEF * 1e5 * area;
+        }
+        flow(boom, free ? speed * y : 0, dt);
+        flow(stick, free ? -1.15 * speed * x : 0, dt);
         if (turn === loads.length) return;
         const { body, lug, grip } = loads[turn];
         if (stage === 'lift') {
@@ -114,11 +135,21 @@ export default defineChallenge({
           }
           const { pos } = body;
           inside = grip.active && x === 0 && y === 0 && Math.abs(pos.x - ZONE.x) < 0.07 && Math.abs(pos.z - ZONE.z) < 0.07;
-          stuck = y > 0.3 && boom.oil.force > 0.99 * LIMIT && lift.vel < 0.03 ? stuck + dt : 0;
+          stuck = y > 0.3 && boom.oil.force > 0.99 * RELIEF * 1e5 * area && lift.vel < 0.03 ? stuck + dt : 0;
           if (stuck > 0.6) {
-            tell('80 bar: the relief valve opens. Too heavy, this far out.');
+            tell(controls.piston.value === 'thin' ? '80 bar, and the valve opens: too little area to push on.' : '80 bar: the relief valve opens. Too heavy, this far out.');
             sfx('whoosh', 0.5);
             stuck = -3;
+          }
+          if (time > 0 || x !== 0 || y !== 0) time += dt;
+          if (time > loads[turn].time) {
+            stage = 'late';
+            wait = 0;
+            grip.active = false;
+            body.place(home(turn), level);
+            viz.puff(spot, undefined, { count: 10, size: 0.05 });
+            sfx('whoosh', 0.5);
+            tell(controls.piston.value === 'thick' ? 'The truck is gone. A thick piston is strong, but slow to fill.' : 'The truck is gone. The next one is coming.');
           }
           return;
         }
@@ -133,6 +164,12 @@ export default defineChallenge({
             stage = 'leave';
             wait = 0;
           }
+        } else if (stage === 'late') {
+          bed.y = PARK + 0.9 * Math.sin((Math.PI * Math.min(wait, 2)) / 2);
+          if (wait > 2) {
+            stage = 'lift';
+            time = 0;
+          }
         } else bed.y = PARK * MathUtils.smoothstep(wait, 0, 2.6);
         truck.place(bed);
       },
@@ -141,7 +178,7 @@ export default defineChallenge({
         const full = kept(stage === 'lift' && inside);
         zone.fill = stage === 'lift' ? full : 1;
         if (turn === 1 && stage === 'lift' && loads[1].grip.active) {
-          held = Math.abs(boom.oil.force) / AREA / 1e5;
+          held = Math.abs(boom.oil.force) / area / 1e5;
           most = Math.max(most, held);
         }
         if (stage === 'lift' && full === 1) {
@@ -149,29 +186,36 @@ export default defineChallenge({
           wait = 0;
           sfx('ding');
           viz.pop('Oil holds it!', loads[turn].body.pos, 'goal');
+          if (loads[turn].kg < 100) quickest = Math.min(quickest, time);
         }
-        if (stage === 'leave' && (wait > 2.7 || turn === 1)) {
+        if (stage === 'leave' && (wait > 2.7 || turn === loads.length - 1)) {
           stage = 'lift';
           wait = 0;
           if (++turn < loads.length) {
-            loads[turn - 1].body.place(done);
-            loads[turn].body.place(spot);
+            time = 0;
+            loads[turn].body.place(home(turn), level);
+            loads[turn - 1].body.place(done.set(loads[turn].from, 0.42, loads[turn - 1].h + 0.003), level);
             viz.puff(spot, undefined, { count: 10, size: 0.05 });
-            tell('120 kg, three times as heavy, and further away.');
+            tell(loads[turn].kg > 100 ? '120 kg, four times as heavy. This truck has time.' : '30 kg again, and this truck is in a hurry.');
           }
         }
-        return (turn + (turn < loads.length ? (stage === 'lift' ? 0.7 * full : 0.8) : 0)) / loads.length;
+        return (turn + (turn < loads.length ? (stage === 'lift' ? 0.7 * full : stage === 'late' ? 0 : 0.8) : 0)) / loads.length;
       },
       live(n) {
-        n.A = AREA;
+        n.A = area;
         n.F = Math.abs(boom.oil.force);
         n.p = n.F / n.A;
         n.most = most;
         n.held = held;
+        n.quickest = quickest;
       },
       frame() {
-        for (const { oil, a, b, look } of parts) look.set(a.pos, b.pos, heat(Math.abs(oil.force) / LIMIT));
-        const { a, b, oil } = boom, far = Math.max(0.01, boom.tendon.length), bar = Math.abs(oil.force) / AREA / 1e5;
+        const thick = PISTONS[controls.piston.value] / PISTONS.thick;
+        for (const { oil, a, b, look } of parts) {
+          look.set(a.pos, b.pos, heat(Math.abs(oil.force) / area / 1e5 / RELIEF));
+          look.scale.set(1.25 * thick, 1.25 * thick, 1);
+        }
+        const { a, b, oil } = boom, far = Math.max(0.01, boom.tendon.length), bar = Math.abs(oil.force) / area / 1e5;
         push.x = ((b.pos.x - a.pos.x) / far) * oil.force;
         push.z = ((b.pos.z - a.pos.z) / far) * oil.force;
         from.x = a.pos.x + 0.07;
@@ -179,6 +223,7 @@ export default defineChallenge({
         from.z = a.pos.z;
         force.set(from, push);
         gauge.set(bar);
+        clock.set(turn < loads.length ? Math.max(0, loads[turn].time - time) : 0);
         tag.visible = zone.visible = turn < loads.length;
         if (turn < loads.length) tag.number(loads[turn].kg, 'kg').at(loads[turn].body.pos);
         tag.pos.y -= 0.17;
@@ -193,30 +238,25 @@ export default defineChallenge({
     const boom = s.sim.joint('boom'), stick = s.sim.joint('stick');
     const drive = (goal: { boom: number; stick: number }) => s.set('drive', { x: clamp(9 * (goal.stick - stick.pos), -1, 1), y: clamp(9 * (goal.boom - boom.pos), -1, 1) });
     /** Steers the claw to a point, for at most some seconds. */
-    function* go(x: number, z: number, limit = 6) {
+    function* go(x: number, z: number, limit = 12) {
       const goal = reach(x, z), end = s.sim.time + limit;
       while (s.sim.time < end && Math.hypot(goal.boom - boom.pos, goal.stick - stick.pos) > 0.025) yield drive(goal);
       yield s.set('drive', { x: 0, y: 0 });
     }
     for (let i = 0; i < LOADS.length; i++) {
-      const { x, h } = LOADS[i], top = 2 * h + 0.024;
-      s.say(i ? 'Now the heavy one.' : 'Up and down moves the boom, left and right the stick.');
+      const { x, h, kg } = LOADS[i], top = 2 * h + 0.024, heavy = kg > 100;
+      s.say(heavy ? 'Heavy: the thick piston. Slow, but with more area to push on.' : 'Light and in a hurry: the thin piston fills up quickly.');
+      yield s.set('piston', heavy ? 'thick' : 'thin');
       yield* go(x, top + 0.12);
       yield* go(x, top + 0.02, 3);
       yield s.until(() => s.run.gripped());
-      if (i) {
-        s.say('Straight up? The pressure hits 80 bar and nothing moves.');
-        yield s.set('drive', { x: 0, y: 1 }, 0.2);
-        yield s.wait(2);
-        yield s.set('drive', { x: 0, y: 0 });
-        s.say('Drag it closer: a shorter arm needs less pressure.');
-        for (let k = 0.35; k > -0.05; k -= 0.1) yield* go(k, top + 0.015, 2);
+      if (heavy) {
+        s.say('Drag it closer first: a shorter arm needs less pressure.');
+        for (let k = 0.35; k > -0.05; k -= 0.1) yield* go(k, top + 0.015, 4);
       }
-      yield s.wait(0.3);
-      if (!i) s.say('40 kg goes up easily.');
-      else s.say('Now 80 bar is enough.');
-      yield* go(i ? -0.1 : 0.1, ZONE.z + h + 0.03, 6);
-      yield* go(ZONE.x, ZONE.z + h + 0.024, 6);
+      yield s.wait(0.2);
+      yield* go(heavy ? -0.1 : 0.1, ZONE.z + h + 0.03, 12);
+      yield* go(ZONE.x, ZONE.z + h + 0.024, 12);
       s.say('Let go. The valves close, and the oil cannot escape.');
       yield s.until(() => s.run.turn() > i);
     }

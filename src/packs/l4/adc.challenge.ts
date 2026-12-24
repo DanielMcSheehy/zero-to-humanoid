@@ -155,6 +155,12 @@ export default defineChallenge({
           next('bring');
         }
       },
+      live(n) {
+        n.N = read;
+        n.s = VOLTS;
+        n.V = read * VOLTS;
+        n.next = turn < 3 ? WEIGHTS[turn + 1].value : 0;
+      },
       progress: () => (good + (good < NEEDED ? 0.9 * turn / 4 : 0)) / NEEDED,
       frame() {
         at.copy(left.pos);

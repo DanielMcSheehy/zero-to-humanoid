@@ -131,7 +131,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'p * h = N',
-    say: () => '{p:Pressure}: the gauge plus 1 bar of air around us.',
+    say: ({ kg }) => (kg > 1 ? `${num(kg)} kg on board squeeze the air.` : '{p:Pressure}: the gauge plus 1 bar of air around us.'),
   },
-  won: ({ need, had }) => `Both robots needed {p:${num(need, 1)} bar} more than the air around us. You pressed the lift against the stop with {p:${num(had, 1)} bar}, so there was nothing left to squeeze.`,
+  won: ({ p_before, N_before, p_after, N_after }) => `The 30 kg robot raised the pressure from {p:${num(p_before / BAR, 1)}} to {p:${num(p_after / BAR, 1)} bar}. To stay level, the trapped air had to grow from ${num(N_before / 1000)} to ${num(N_after / 1000)} bar·cm, and you let it in while it rolled on.`,
 });
