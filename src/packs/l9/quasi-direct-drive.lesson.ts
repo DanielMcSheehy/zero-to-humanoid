@@ -91,7 +91,7 @@ export default defineLesson({
         p.disc(...hip, 0.5, { fill: 'graphite' });
         p.box(ankle[0] + 0.2, ankle[1] - 0.3, 1.5, 0.4, { fill: 'rubber', round: 0.12 });
         // The knee bends by twice the angle of the shin; the rotor turns n times as far.
-        flatMotor(p, ...knee, 1.15, 2 * Math.acos((4.6 - give) / 5.2) * n, 0);
+        flatMotor(p, ...knee, 1.15, -2 * Math.acos((4.6 - give) / 5.2) * n, 0);
         p.arrow(ankle[0], ankle[1] - 0.6 - 1.4, 0, 1.4 * press, 'force', { width: 0.36 });
         p.label('push', ankle[0] - 0.4, ankle[1] - 1.5, 'force', 'left');
         const side = 0.148 * n, x0 = 0.9, y0 = -3.6;
@@ -147,7 +147,7 @@ export default defineLesson({
           });
           const knee = walker(p, hip, ankle, { mood: high > 1 ? 'happy' : 'worried', size: 0.95, look: 0 });
           p.disc(...knee, 0.42, { fill: 'graphite' });
-          cog(p, ...knee, 9, 0.055, ratio * (squat + soft) * 2, { fill: 'player', mark: false });
+          cog(p, ...knee, 9, 0.055, -ratio * (squat + soft) * 2, { fill: 'player', mark: false });
           p.label(high > 1 ? 'a few gears' : 'too few', knee[0] + 0.45, knee[1], high > 1 ? 'goal' : 'danger', 'right');
           if (rings) p.label('ding!', x + 0.8, 4.4, 'goal', 'right');
         }
