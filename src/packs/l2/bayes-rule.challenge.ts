@@ -47,7 +47,7 @@ const bin = (side: number, material: string) => `<geom type="box" size=".11 .1 .
 
 export default defineChallenge({
   hook: 'It beeped! Is this part really cracked?',
-  goal: 'Sort 5 parts: keep or scrap? The scale stays locked until you decide.',
+  goal: 'Sort 5 parts: keep or scrap? A mistake costs one that you had.',
   why: 'Sensors give false alarms. A robot adds each clue to what it already knew.',
   hints: ['Start with the crate. How many good parts are there for one cracked part?', 'Multiply on each side: a beep is 4.5 for cracked, silence is 8 for good.', 'Compare the two products under the cups. The bigger one is more likely.'],
   simplified: 'The tester beeps at 9 of 10 cracked parts and 2 of 10 good ones. The parts are picked so that the likelier answer is always the true one.',
@@ -79,7 +79,7 @@ export default defineChallenge({
   <equality><weld name="whole" body1="half_l" body2="half_r" solref=".004 1"/></equality>
   <actuator><position name="robot" joint="robot" kp="400" dampratio="1"/></actuator>`),
 
-  start({ sim, controls, viz, hud, rng, tell, fail, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const beam = sim.joint('beam'), arms = sim.actuator('robot'), whole = sim.equality('whole');
     const halves = [sim.body('half_l'), sim.body('half_r')], cups = { good: sim.body('good'), bad: sim.body('bad') };
     const beeps = Array.from({ length: EACH }, (_, i) => sim.body(`beep_${i}`)), quiets = Array.from({ length: EACH }, (_, i) => sim.body(`quiet_${i}`)), priors = [sim.body(`prior_${FEW}`), sim.body(`prior_${RARE}`)];
@@ -90,17 +90,28 @@ export default defineChallenge({
     viz.label('Scrap', 'danger').at(v(BIN, TABLE, 0.15));
     const at = new Vector3(), upright = halves[0].quat.clone(), apart = v(0.35, 0, 0), back = v(-0.35, 0, 0);
     // One case of each group, all in a new order.
-    const parts = GROUPS.map((group) => {
-      const { crate, says } = rng.pick([...group]), beeped = says.split('B').length - 1;
+    const pick = (group: number) => {
+      const { crate, says } = rng.pick([...GROUPS[group]]), beeped = says.split('B').length - 1;
       const cracked = Math.max(1, 1 / crate) * BEEP ** beeped, good = Math.max(1, crate) * QUIET ** (says.length - beeped);
-      return { crate, says: rng.next() < 0.5 ? says : [...says].reverse().join(''), chance: cracked / (cracked + good) };
-    });
+      return { group, crate, says: rng.next() < 0.5 ? says : [...says].reverse().join(''), chance: cracked / (cracked + good) };
+    };
+    const parts = GROUPS.map((_, group) => pick(group));
     for (let i = parts.length - 1; i > 0; i--) {
       const k = rng.int(i + 1);
       [parts[i], parts[k]] = [parts[k], parts[i]];
     }
-    const surprise = parts.find(({ crate, says }) => crate === FEW ? says === 'BB' : crate === RARE && says === 'BBB')!; // for the lesson
-    let part = 0, heard = 0, beeped = 0, quieted = 0, busy = 0, moving = 0, choice = 0, lamp = 0, loud = false, opened = false;
+    let surprise = parts.find(({ group }) => group === 1)!; // for the lesson
+    /** After a mistake, the part before it and one like it go to the end of the row. So no rule of thumb ever gets through. */
+    const again = () => {
+      const from = Math.max(0, part - 1), back = parts.splice(from, part - from + 1);
+      part = from;
+      for (const { group } of back) {
+        const fresh = pick(group);
+        if (group === 1) surprise = fresh;
+        parts.push(fresh);
+      }
+    };
+    let part = 0, heard = 0, beeped = 0, quieted = 0, busy = 0, moving = 0, choice = 0, lamp = 0, loud = false, opened = false, wrong = false;
 
     const drop = (body: typeof cups.good, side: 'good' | 'bad', slot: number) => {
       at.copy(cups[side].pos);
@@ -146,12 +157,13 @@ export default defineChallenge({
         controls.keep.enabled = controls.scrap.enabled = !choice && busy <= 0 && heard === says.length;
         if (choice) {
           moving += dt;
-          if (moving > 1 && cracked !== choice > 0) {
-            fail(`${cracked ? 'Cracked' : 'Good'} was more likely: ${forGood.text}, ${forBad.text}. Multiply, then compare.`);
-            return;
+          if (moving > 1 && !wrong && cracked !== choice > 0) {
+            wrong = true;
+            sfx('fail', 0.4);
+            tell(`${cracked ? 'Cracked' : 'Good'} was more likely: ${forGood.text}, ${forBad.text}. See which side is heavier.`);
           }
-          arms.ctrl = moving < 1 ? 0 : choice * 0.45 * Math.min(1, (moving - 1) / 0.5);
-          if (moving > 2.1 && !opened) {
+          arms.ctrl = moving < 1 || wrong ? 0 : choice * 0.45 * Math.min(1, (moving - 1) / 0.5);
+          if (moving > 2.1 && !opened && !wrong) {
             opened = true;
             whole.active = !cracked;
             if (cracked) {
@@ -162,9 +174,11 @@ export default defineChallenge({
             sfx('ding');
           }
           if (moving > 2.3) arms.ctrl = 0;
-          if (moving < 2.9) return;
-          if (++part === parts.length) return;
-          if (part === 1) tell('A new part, from another crate.');
+          if (moving < (wrong ? 5 : 2.9)) return; // time to read, and to see the scale tip
+          if (wrong) again();
+          else if (++part === parts.length) return;
+          else if (part === 1) tell('A new part, from another crate.');
+          wrong = false;
           next();
           return;
         }
