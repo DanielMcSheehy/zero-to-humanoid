@@ -11,14 +11,14 @@ const RIM: Box[] = [
   { x: 0, y: HALL.far + 0.015, hx: 1.13, hy: 0.015 }, { x: 0, y: HALL.near - 0.015, hx: 1.13, hy: 0.015 },
   { x: HALL.right + 0.015, y: 0.22, hx: 0.015, hy: 0.42 }, { x: HALL.left - 0.015, y: 0.22, hx: 0.015, hy: 0.42 },
 ];
-const PILLARS: Box[] = [{ x: -0.55, y: 0.3, hx: 0.05, hy: 0.05 }, { x: 0, y: 0.14, hx: 0.05, hy: 0.05 }, { x: 0.52, y: 0.3, hx: 0.05, hy: 0.05 }];
+const PILLARS: Box[] = [{ x: -0.55, y: 0.3, hx: 0.05, hy: 0.05 }, { x: 0, y: 0.14, hx: 0.05, hy: 0.05 }, { x: -0.1, y: 0.44, hx: 0.05, hy: 0.05 }, { x: 0.52, y: 0.3, hx: 0.05, hy: 0.05 }];
 /** Two people. They wait at the walls first. On the second trip the shortest way brushes past one of them. */
 const PEOPLE = [{ x: 0.07, wait: 0.57, stand: 0.41 }, { x: 0.13, wait: -0.13, stand: 0.19 }];
 const REACH = 0.5; // metres of each curve that are checked for room
 const NEAR = 0.12; // metres: this close is there
-const WIDE = 0.045, POLITE = 0.068; // metres: half a person, and how much room they want
+const WIDE = 0.045, POLITE = 0.078; // metres: half a person, and how much room they want
 const START = { x: -0.95, y: 0.22 };
-const TRIPS = [{ to: { x: 0.95, y: 0.22 }, time: 4.8 }, { to: { x: -0.95, y: 0.22 }, time: 10 }];
+const TRIPS = [{ to: { x: 0.95, y: 0.22 }, time: 4.5 }, { to: { x: -0.95, y: 0.22 }, time: 10 }];
 
 // The corners of the mixing board, for how much each wish counts.
 const GOAL: Spot = { x: 0, y: -0.29 }, SPEED: Spot = { x: 0.26, y: -0.63 }, ROOM: Spot = { x: -0.26, y: -0.63 };
@@ -298,7 +298,7 @@ export default defineChallenge({
     yield s.hold('go', () => run.trip() === 1);
     yield s.until(() => controls.go.enabled && controls.mix.enabled);
     s.say('This mix brushes past people. Keep more room from everything.');
-    yield s.set('mix', at(0.14, 0.44), 0.8);
+    yield s.set('mix', at(0.14, 0.3), 0.8);
     yield s.hold('go', () => run.trip() === 2);
   },
 });

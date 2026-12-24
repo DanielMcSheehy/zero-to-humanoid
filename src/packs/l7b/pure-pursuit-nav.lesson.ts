@@ -5,15 +5,15 @@ import { Line } from './l7b-follow-path.ts';
 import { arcFrom, polar, roverAbove, wedge } from './learn-l7b-follow.ts';
 
 // The first bend of the game, in metres, and how its rover drives.
-const LINE = new Line([{ x: -0.9, y: -0.35 }, { x: -0.62, y: 0.02 }, { x: -0.35, y: 0.35 }, { x: 0, y: 0 }, { x: 0.35, y: -0.35 }]);
-const SHELF = { x: -0.35, y: 0, hx: 0.05, hy: 0.2 }, HALF_WIDTH = 0.05;
-const PACE = 1.5, FAST = 0.4, DT = 0.02;
+const LINE = new Line([{ x: -0.03, y: -0.34 }, { x: 0.35, y: -0.34 }, ...Array.from({ length: 7 }, (_, i) => { const [x, y] = polar(0.17, (i / 6 - 0.5) * Math.PI); return { x: 0.73 + x, y: y - 0.17 }; }), { x: 0.1, y: 0 }]);
+const SHELF = { x: 0.33, y: -0.17, hx: 0.35, hy: 0.035 }, HALF_WIDTH = 0.045;
+const PACE = 1.5, FAST = 0.8, DT = 0.02;
 
 interface Pose { x: number; y: number; yaw: number; dot: [number, number] }
 /** Drives like the game with a dot that stays `ahead` metres before the rover, until it hits the shelf or time is up. */
 function drive(ahead: number, seconds: number): { poses: Pose[]; hit: boolean } {
   const poses: Pose[] = [], { points, end } = LINE;
-  let { x, y } = points[0], near = 0, yaw = 52 * DEG, speed = 0, spin = 0;
+  let { x, y } = points[0], near = 0, yaw = 0, speed = 0, spin = 0;
   for (let k = 0; k < seconds / DT; k++) {
     for (let i = near; i <= Math.min(end, near + 20); i++) if (Math.hypot(points[i].x - x, points[i].y - y) < Math.hypot(points[near].x - x, points[near].y - y)) near = i;
     const dot = points[Math.min(end, near + Math.round(ahead / 0.02))], far = Math.hypot(dot.x - x, dot.y - y), off = wrap(Math.atan2(dot.y - y, dot.x - x) - yaw);
@@ -28,7 +28,7 @@ function drive(ahead: number, seconds: number): { poses: Pose[]; hit: boolean } 
   }
   return { poses, hit: false };
 }
-const HASTY = drive(0.44, 9), SHY = drive(0.09, 9);
+const HASTY = drive(0.5, 9), SHY = drive(0.1, 9);
 
 const dotAt = (p: Pen, x: number, y: number) => p.disc(x, y, 0.3, { fill: 'player', thick: 0.05 });
 const pin = (p: Pen, x: number, y: number) => {
@@ -120,13 +120,13 @@ export default defineLesson({
       },
     },
     {
-      say: 'The dot runs along the line. Far ahead: the rover hurries, but its arc cuts the corner. Very near: it stays on the line, but it creeps.',
-      alt: 'A rover follows a line around a shelf. With the dot far ahead it is quick and crashes into the shelf. With the dot very near it stays on the line, but it is slow.',
+      say: 'Dot far ahead: the rover hurries, but at the end of the shelf its arc cuts the corner. Dot very near: it stays on the line, but it creeps.',
+      alt: 'A rover follows a line around the end of a shelf. With the dot far ahead it is quick and crashes into the shelf. With the dot very near it stays on the line, but it is slow.',
       seconds: 10,
       still: 2.3,
       draw(p, t) {
-        const m = 8.6, X = 0.31, at = (x: number, y: number): [number, number] => [(x + X) * m, (y - 0.03) * m];
-        const { poses, hit } = t < 3.9 ? HASTY : SHY, i = Math.min(poses.length - 1, Math.floor(clamp(t < 3.9 ? t - 0.3 : t - 4.2, 0, 9) / DT));
+        const m = 11.2, at = (x: number, y: number): [number, number] => [(x - 0.45) * m, (y + 0.17) * m + 0.2];
+        const { poses, hit } = t < 3.6 ? HASTY : SHY, i = Math.min(poses.length - 1, Math.floor(clamp(t < 3.6 ? t - 0.3 : t - 3.7, 0, 9) / DT));
         const { x, y, yaw, dot } = poses[i], here = at(x, y), over = hit && i === poses.length - 1, spot = at(...dot);
         const trail = (all: Pose[], alpha = 1) => p.line(all.filter((_, k) => k % 5 === 0).map((q) => at(q.x, q.y)), 'velocity', { width: 0.16, alpha });
         p.mat();
@@ -141,8 +141,8 @@ export default defineLesson({
         }
         roverAbove(p, ...here, yaw, 1.4, { mood: over ? 'dizzy' : 'calm' });
         if (over) cross(p, here[0] - 0.2, here[1] + 1.2, t - 0.3 - i * DT, 0.5);
-        if (hit) p.label(over ? 'cuts the corner' : 'dot far: quick', here[0] + 0.7, here[1] - 0.3, over ? 'danger' : 'player', 'right');
-        else p.label('dot near: slow', here[0] - 0.7, here[1] + 0.2, 'player', 'left');
+        if (hit) p.label(over ? 'cuts the corner' : 'dot far: quick', here[0], here[1] - 0.9, over ? 'danger' : 'player', 'down');
+        else p.label('dot near: slow', here[0], here[1] - 0.9, 'player', 'down');
       },
     },
     {
@@ -175,7 +175,7 @@ export default defineLesson({
   live: {
     formula: 'R = L / (2 * sin(a))',
     every: 0.3,
-    say: ({ speed, a }) => (a > 1.4 ? 'The dot is beside it: turn on the spot.' : `Dot ${speed > 0.3 ? 'far: quick, wide' : speed > 0.14 ? 'at hand: medium' : 'near: slow, exact'}. Speed {velocity:${num(speed, 2)} m/s}.`),
+    say: ({ speed, a }) => (a > 1.4 ? 'The dot is beside it: turn on the spot.' : `Dot ${speed > 0.45 ? 'far: quick, wide' : speed > 0.2 ? 'at hand: medium' : 'near: slow, exact'}. Speed {velocity:${num(speed, 2)} m/s}.`),
   },
-  won: ({ mean, worst }) => `Your dot ran {L:${num(100 * mean)} cm} ahead on average. Far enough to be quick, and near enough that the arcs left the line by no more than ${num(100 * worst)} cm.`,
+  won: ({ straight, bend, worst }) => `Along the shelves your dot ran {L:${num(100 * straight)} cm} ahead: quick. In the bends only {L:${num(100 * bend)} cm}: small arcs, never more than ${num(100 * worst)} cm off the line.`,
 });

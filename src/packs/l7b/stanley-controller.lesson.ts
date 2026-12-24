@@ -195,5 +195,5 @@ export default defineLesson({
     every: 0.3,
     say: ({ d, fixed }) => (fixed === 0 ? 'Fix heading is off, so it counts as {h:0°}.' : Math.abs(d) > LOCK ? 'The wheels turn 34° at most.' : 'Minus is to the right.'),
   },
-  won: ({ slow, fast }) => `Slow, you went for the line with a correction of {k:${num(slow, 1)}}. Fast, with {k:${num(fast, 1)}}: the wheels need time to turn, and at speed a strong pull swings over the line.`,
+  won: ({ slow, fast }) => `Slow, with little room, you went for the line with a correction of {k:${num(slow, 1)}}. Fast, with only {k:${num(fast, 1)}}: the wheels need time to turn, and at speed a strong pull swings.`,
 });
