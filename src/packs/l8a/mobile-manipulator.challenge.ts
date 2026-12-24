@@ -6,6 +6,7 @@ const WALL = 0.38; // y of the wall, the arm stands at y = 0
 const DECK = 0.15, WHEEL = 0.05; // height of the cart, radius of its wheels
 const LINKS = [0.24, 0.3, 0.26, 0.09] as const, ROLLER = 0.085; // the roller touches the wall this far from the mount
 const CELLS = 26, CELL = 0.05; // pieces of one stripe, and their width
+const SMEAR = 6; // pieces that are lost when the arm is stretched out
 const STRIPES = [0.52, 0.85]; // heights: the first at the shoulder, the second far above it
 const SHOULDER = DECK + LINKS[0];
 /** With the roller straight at the wall, the wrist stands this far in front of it. The stretched arm draws a circle there. */
@@ -24,7 +25,7 @@ const WHEELS = [['fl', 0.14, -0.13], ['fr', 0.14, 0.13], ['bl', -0.14, -0.13], [
 
 export default defineChallenge({
   hook: 'The wall is 1.3 m long. The arm reaches only half a metre.',
-  goal: 'Paint the low stripe from end to end, then the high one.',
+  goal: 'Paint both stripes from end to end. A stretched arm smears the last piece.',
   why: 'Wheels carry the reach of the arm to any place, so one robot can work all over a warehouse or a home.',
   hints: ['The dark circle on the wall is all that the arm can reach from here.', 'Drive to the next place. The hand stays where it is, and the joints make up for it.', 'High up the circle is narrow, so stop at about -0.45, 0 and 0.45 m.'],
   camera: { from: [0, -2.0, 0.95], look: [0, 0.1, 0.5] },
@@ -61,8 +62,8 @@ export default defineChallenge({
       cell.position.set(x(i), WALL - 0.002, z);
       return cell;
     }));
-    const done = new Uint8Array(CELLS);
-    let stripe = 0, painted = 0, far = 0, force = 0, drove = 0, was = 0, most = 0;
+    const done = new Uint8Array(CELLS), order = new Uint8Array(CELLS); // what is painted, and in which order
+    let stripe = 0, painted = 0, far = 0, force = 0, drove = 0, was = 0, most = 0, smeared = false;
     return {
       stripe: () => stripe,
       cart: () => cart.pos.x,
@@ -79,10 +80,21 @@ export default defineChallenge({
         drove += Math.abs(cart.pos.x - was);
         was = cart.pos.x;
         far = arm.miss > 0.03 ? far + dt : 0;
-        if (far > 1) {
-          tell('The arm is stretched out. Drive the cart closer.');
-          far = -8;
+        if (far > 0.5 && !smeared) { // once each time the hand is asked for too much
+          smeared = true;
+          const lost = Math.min(SMEAR, painted);
+          for (let k = 0; k < lost; k++) {
+            const i = order[--painted];
+            done[i] = 0;
+            cells[stripe][i].material = plain;
+          }
+          if (lost > 0) {
+            viz.pop('Smeared!', tip.pos, 'danger');
+            sfx('thud', 0.6);
+          }
+          tell(lost > 0 ? 'The arm was stretched out and smeared the paint. Drive the cart closer first.' : 'The arm is stretched out. Drive the cart closer.');
         }
+        if (far === 0) smeared = false;
         const { pos } = tip;
         if (force < 0.5 || Math.abs(pos.z - STRIPES[stripe]) > 0.045) return;
         const i = Math.round(pos.x / CELL + (CELLS - 1) / 2);
@@ -90,6 +102,7 @@ export default defineChallenge({
         done[i] = 1;
         most = Math.max(most, Math.abs(pos.x - cart.pos.x));
         cells[stripe][i].material = paint;
+        order[painted] = i;
         if (++painted % 4 === 0) sfx('tap', 0.4);
         if (painted < CELLS) return;
         sfx('ding');

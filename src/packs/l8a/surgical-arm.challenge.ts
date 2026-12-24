@@ -7,8 +7,12 @@ const SKIN = [0.27, 0.35]; // m: height of the skin, first flat, then lifted by 
 const REACH = 0.36; // length of the thin tool
 const LIMIT = 7; // mm: the skin may be pulled this far
 const HOLE = 0.017, ROSE = 0xe8b4b8;
-/** Spots to touch: x, z, and how high the skin is by then. */
-const SPOTS = [{ x: CUT - 0.11, z: 0.09, gas: 0 }, { x: CUT + 0.12, z: 0.08, gas: 0 }, { x: CUT - 0.13, z: 0.13, gas: 1 }, { x: CUT + 0.13, z: 0.1, gas: 1 }] as const;
+/** Spots to touch: x, z, and how high the skin is by then. Four of them are one job, done in one go. */
+const SPOTS = [
+  { x: CUT - 0.11, z: 0.09, gas: 0 }, { x: CUT + 0.12, z: 0.08, gas: 0 }, { x: CUT - 0.12, z: 0.11, gas: 0 }, { x: CUT + 0.11, z: 0.12, gas: 0 },
+  { x: CUT - 0.13, z: 0.13, gas: 1 }, { x: CUT + 0.13, z: 0.1, gas: 1 }, { x: CUT - 0.12, z: 0.08, gas: 1 }, { x: CUT + 0.12, z: 0.12, gas: 1 },
+] as const;
+const JOB = 4;
 
 const tool = {
   body: `<geom name="shaft" type="capsule" fromto="0 0 0 0 0 ${REACH - 0.012}" size=".006" mass=".04" material="steel"/>
@@ -24,9 +28,9 @@ const EDGE = 0.045; // where the stiff skin ends, from the cut
 
 export default defineChallenge({
   hook: 'The cut is tiny. The tool inside must move, the cut must not.',
-  goal: 'Touch each green spot inside, without pulling the skin more than 7 mm.',
+  goal: 'Two jobs of 4 green spots. Never pull the skin more than 7 mm during a job.',
   why: 'A surgical arm turns every tool about one fixed point in the cut, so the wound stays small and heals fast.',
-  hints: ['When the hand goes right, the tip goes left. What stays still in between?', 'The tool turns about the yellow pivot. Drag it up or down.', 'Put the pivot exactly at the skin. When gas lifts the skin, move it again.'],
+  hints: ['When the hand goes right, the tip goes left. What stays still in between?', 'The tool turns about the yellow pivot. Drag it up or down.', 'Put the pivot at the skin, then go left and right. When gas lifts the skin, move it again.'],
   simplified: 'The belly is a box cut open, with a ring on springs for the skin around the cut.',
   camera: { from: [0.08, -1.55, 0.62], look: [0.08, 0, 0.32] },
   mat: { size: [1.1, 0.5], grid: 0.1 },
@@ -56,7 +60,7 @@ export default defineChallenge({
     arm.place(start.q.slice());
     arm.handSpeed = 0.35;
     const face = viz.face(sim.body('arm_base'), v(...model.face), 0.04), patient = viz.face(sim.body('patient'), v(-0.005, -0.07, 0.01), 0.045);
-    const zone = viz.zone('ball', v(0.032, 0, 0), v(SPOTS[0].x, 0, SPOTS[0].z)), there = hold(0.7);
+    const zone = viz.zone('ball', v(0.032, 0, 0), v(SPOTS[0].x, 0, SPOTS[0].z)), there = hold(0.5);
     const inside = viz.arrow('velocity', { scale: 1.1 }), outside = viz.arrow('velocity', { scale: 1.1 });
     const pull = viz.arrow('force', { scale: 0.012, unit: 'N' }), force = v(0, 0, 0);
     const gauge = hud.gauge({ label: 'Skin pulled', unit: 'mm', min: 0, max: 40, color: 'danger', goal: [0, LIMIT] });
@@ -68,7 +72,7 @@ export default defineChallenge({
       return band;
     });
     const a = v(0, 0, 0), b = v(0, 0, 0);
-    let turn = 0, sore = 0, pulled = 0;
+    let turn = 0, sore = 0, quiet = 0, pulled = 0;
     return {
       turn: () => turn,
       skin: () => skin.pos.z,
@@ -84,12 +88,24 @@ export default defineChallenge({
         arm.step();
         pulled = Math.hypot(pullx.pos, pully.pos) * 1000;
         if (turn === SPOTS.length) return;
-        const touching = zone.contains(tip.pos);
-        sore = touching && pulled > LIMIT ? sore + dt : 0;
-        if (sore > 0.5) {
-          tell('Ouch! The tool turns about the wrong point and drags the cut along.');
-          sfx('thud', 0.4);
-          sore = -6;
+        const touching = zone.contains(tip.pos), begun = turn % JOB;
+        sore = (touching || begun > 0) && pulled > LIMIT ? sore + dt : 0;
+        quiet -= dt;
+        if (sore > 0.3) {
+          if (begun > 0) { // the job starts again at its first spot
+            turn -= begun;
+            zone.pos.set(SPOTS[turn].x, 0, SPOTS[turn].z);
+            spot.place(zone.pos);
+            viz.pop('Ouch!', cut.pos, 'danger');
+          }
+          if (begun > 0 || quiet < 0) {
+            tell(begun > 0 ? 'Ouch! The tool drags the cut along. This job starts again.' : 'Ouch! The tool turns about the wrong point and drags the cut along.');
+            sfx('thud', 0.4);
+            quiet = 6;
+          }
+          sore = 0;
+          there(false);
+          return;
         }
         const share = there(touching && pulled < LIMIT);
         zone.fill = share;
@@ -133,7 +149,7 @@ export default defineChallenge({
     s.say('Pivot down to the skin: hand and tip swing, the cut stays still.');
     yield s.set('pivot', [0, 0, SKIN[0]], 1.2);
     for (const [i, { x, z, gas }] of SPOTS.entries()) {
-      if (i === 2) {
+      if (i === JOB) {
         s.say('Gas lifted the skin, so the pivot goes up with it.');
         yield s.set('tip', [CUT, 0, 0.12], 0.8);
         yield s.until(() => s.run.skin() > SKIN[1] - 0.005);
