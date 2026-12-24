@@ -83,6 +83,7 @@ export default defineChallenge({
     const out = new Float64Array(6), filled = CUPS.map(() => false);
     const level = hold(0.25);
     let tilt = 0, twist = 0, turn = 0, riding = false, blocked = 0, quiet = 0, since = 0;
+    const last = new Float64Array(6); // the legs when the last ball fell into its cup
 
     /** Leg lengths for a platform pose: from each foot to its joint under the platform. False if a leg cannot. */
     const solve = (at: Vector3, lean: number, about: number): boolean => {
@@ -150,6 +151,7 @@ export default defineChallenge({
           zones[i].fill = 1;
           riding = false;
           turn++;
+          last.set(out);
           sfx('ding');
           viz.pop(`${turn} of 3`, zones[i].pos, 'goal');
           if (turn < CUPS.length) tell('Level the platform to get the next ball.');
@@ -162,6 +164,20 @@ export default defineChallenge({
         }
       },
       progress: () => turn / CUPS.length,
+      live(n) {
+        // The leg with the least way left, and the triangle that it is the long side of.
+        let leg = 0, least = Infinity;
+        for (let i = 0; i < 6; i++) {
+          const left = Math.min(out[i] - SHORT, LONG - out[i]);
+          if (left < least) [leg, least] = [i, left];
+          n[`l${i + 1}`] = last[i];
+        }
+        p.copy(tips[leg]).applyQuaternion(quat.setFromEuler(euler.set(0, tilt, twist))).add(pos).sub(feet[leg]);
+        n.d = Math.hypot(p.x, p.y);
+        n.h = p.z;
+        n.L = Math.hypot(n.d, n.h);
+        n.end = LONG - n.L < n.L - SHORT ? LONG : SHORT;
+      },
       frame() {
         for (let i = 0; i < 6; i++) {
           const { frame, now, end, x } = bars[i], share = (slides[i].pos + HOME_LEG - SHORT) / (LONG - SHORT), top = 0.1 + 0.24 * Math.min(1, Math.max(0.03, share));

@@ -66,6 +66,8 @@ export default defineChallenge({
     });
     const a = v(0, 0, 0), b = v(0, 0, 0), there = hold(1);
     let shot = 0, slackFor = 0, fullFor = 0;
+    let low = 0, high = 0; // the hardest pull of a winch at the first two shots, and at the last
+    const flat = [0, 0]; // degrees from level of both ropes at the last shot
     /** The hanging shape of a rope, a parabola: deeper the more rope is left over. */
     const drawRope = (pieces: Line[], from: Vector3, rope: number, straight: number, winch: ActuatorRef) => {
       const sag = Math.sqrt(Math.max(0, 0.375 * straight * (rope - straight - 0.004)));
@@ -108,12 +110,25 @@ export default defineChallenge({
         viz.pop('Click!', cam.pos, 'goal');
         sfx('ding');
         there(false);
+        const pull = Math.max(-winches[0].force, -winches[1].force);
+        if (shot < 2) low = Math.max(low, pull);
+        else high = pull;
+        for (let i = 0; i < 2; i++) flat[i] = (Math.asin((TOP - hook.pos.z) / ropes[i].length) * 180) / Math.PI;
         shot++;
         if (shot === SHOTS.length) return;
         zone.pos.set(SHOTS[shot].x, 0, SHOTS[shot].z);
         if (shot === 2) tell('Now up high. Watch how hard the ropes must pull.');
       },
       progress: () => shot / SHOTS.length,
+      live(n) {
+        n.F1 = -winches[0].force;
+        n.F2 = -winches[1].force;
+        n.slack = Math.min(n.F1, n.F2) < 0.3 ? 1 : 0;
+        n.low = low;
+        n.high = high;
+        n.a1 = flat[0];
+        n.a2 = flat[1];
+      },
       frame() {
         for (let i = 0; i < 2; i++) {
           drawRope(lines[i], ends[i], paid[i], ropes[i].length, winches[i]);
