@@ -76,7 +76,7 @@ export default defineChallenge({
     const warmth = hud.plot({ label: 'Wire', unit: '°C', min: 0, max: 180, seconds: 8, lines: [{ label: 'Temperature', color: 'danger' }], goal: [WARM[1], 150] });
     const length = hud.gauge({ label: 'Shorter by', unit: 'mm', min: 0, max: 50, color: 'signal' });
     const degrees = viz.label('', 'danger'), degreesAt = v(0.28, 0.07, 1.06);
-    let temperature = ROOM, shrunk = 0, turn = 0, wait = 1.2, right = 0, open = false, burnt = false;
+    let temperature = ROOM, shrunk = 0, turn = 0, wait = 1.2, right = 0, open = false, burnt = false, hottest = ROOM, off = 0, lag = 0;
 
     return {
       temperature: () => temperature,
@@ -89,6 +89,8 @@ export default defineChallenge({
         shrunk = Math.min(cooling, Math.max(warming, shrunk));
         wire.ctrl = full * (1 - SHRINK * shrunk) + (shrunk === 0 ? 0.004 : 0);
         warmth.push(temperature);
+        off = current.value ? 0 : off + dt;
+        if (!burnt) hottest = Math.max(hottest, temperature);
         if (temperature > HOTTEST && !burnt) {
           burnt = true;
           viz.puff(tail.pos, undefined, { count: 8 });
@@ -96,6 +98,7 @@ export default defineChallenge({
         }
         if (open !== door.pos > 0.5) {
           open = !open;
+          if (!open) lag = off;
           sfx('tap');
         }
 
@@ -124,6 +127,15 @@ export default defineChallenge({
         }
       },
       progress: () => right / ORDER.length,
+      live(n) {
+        n.T = temperature;
+        n.T_room = ROOM;
+        n.tau = COOLING;
+        n.c = (temperature - ROOM) / COOLING;
+        n.on = current.value ? 1 : 0;
+        n.hottest = hottest;
+        n.open = lag;
+      },
       frame() {
         const color = heat((temperature - ROOM) / (HOTTEST - ROOM)), glow = Math.max(0, (temperature - 60) / 110);
         rods[0].set(tail.pos, PULLEY);

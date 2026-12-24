@@ -98,7 +98,7 @@ export default defineChallenge({
     const plain = new Color(0xeadfce), live = new Color(QUANTITY.electric), paint = new Color();
 
     const parked = hold(1);
-    let turn = 0, held = 0, wrong = 0, top = 0, burnt = false;
+    let turn = 0, held = 0, wrong = 0, top = 0, most = 0, burnt = false;
     const areaOf = (side: number) => {
       const { flexvert_xpos: p } = sim.data;
       let area = 0;
@@ -129,6 +129,7 @@ export default defineChallenge({
         }
         top = Math.max(kilovolts[0], kilovolts[1], kilovolts[2], kilovolts[3]);
         if (top > LIMIT) kilovolts.fill(0);
+        else most = Math.max(most, top);
         if (top > LIMIT && !burnt) {
           burnt = true;
           viz.pop('Zap!', disc.pos, 'danger');
@@ -174,6 +175,13 @@ export default defineChallenge({
         }
       },
       progress: () => (turn + 0.95 * held) / TARGETS.length,
+      live(n) {
+        n.V = Math.max(...kilovolts);
+        n.c = PUSH / LIMIT ** 2;
+        n.s = n.c * n.V ** 2;
+        n.kv = most;
+        n.most = n.c * most ** 2;
+      },
       frame() {
         const { flexvert_xpos: p } = sim.data;
         for (let n = 0; n < corners.length; n++) {

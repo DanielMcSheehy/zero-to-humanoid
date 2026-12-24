@@ -128,6 +128,15 @@ export default defineChallenge({
         }
       },
       progress: () => (held = steady(zone.contains(hand.pos))),
+      live(n) {
+        const atHand = (PULLEY / FOREARM) ** 2 / 100, net = Math.max(0, front.force - back.force); // N/m of a muscle to N/cm at the hand
+        n.k_front = stiffness(front.kpa, front.short) * atHand;
+        n.k_back = stiffness(back.kpa, back.short) * atHand;
+        n.k = n.k_front + n.k_back;
+        n.front = front.force;
+        n.back = back.force;
+        n.alone = front.force > 0 ? (n.k_front * net) / front.force : 0; // with just enough air for the same lift
+      },
       frame() {
         zone.fill = held;
         face.mood = held > 0.5 ? 'happy' : falling && !wasIn ? 'dizzy' : 'calm';
