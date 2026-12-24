@@ -45,13 +45,20 @@ export default defineChallenge({
     const count = hud.gauge({ label: 'Steps back', min: 0, max: BUDGET + 5, color: 'signal', goal: [0, BUDGET] });
     const a = v(0, 0, 0), b = v(0, 0, 0);
     ball.place(a.set(robot.trunk.pos.x + X, 0, robot.trunk.pos.z + TOP + BALL));
-    let turn = 0, from = 0, seen = 0, used = 0, best = 0, over = false;
+    let turn = 0, from = 0, seen = 0, used = 0, best = 0, over = false, away = 0, sum = 0, samples = 0;
     discs[1].visible = false;
 
     const lose = (reason: string) => {
       over = true;
       sfx('thud');
       fail(reason);
+    };
+    /** How far the weight is from the line between the two standing feet, which end up in `a` and `b`. 0 with more feet down. */
+    const offLine = () => {
+      let n = 0;
+      for (let i = 0; i < 4; i++) if (!feet[i].swing) (n++ ? b : a).copy(feet[i].pos).setZ(0.008);
+      const dx = b.x - a.x, dy = b.y - a.y;
+      return n === 2 ? Math.abs(dx * (com.y - a.y) - dy * (com.x - a.x)) / Math.hypot(dx, dy) : -1;
     };
     return {
       robot,
@@ -67,6 +74,13 @@ export default defineChallenge({
         if (robot.steps !== seen) {
           seen = robot.steps;
           sfx('tap', 0.4);
+          if (samples > 0) away = sum / samples;
+          sum = samples = 0;
+        }
+        const apart = offLine();
+        if (apart >= 0) {
+          sum += apart;
+          samples++;
         }
         if (over || turn === 2) return;
         if (robot.fallen || ball.pos.z < 0.3) return lose(WRONG[robot.partner]);
@@ -84,18 +98,22 @@ export default defineChallenge({
         tell(`Now back, in ${BUDGET} steps.`);
       },
       progress: () => (turn + Math.min(0.95, turn < 2 ? best : 0)) / 2,
+      live(n) {
+        n.W = robot.mass * 9.81;
+        n.d = away;
+        n.T = n.W * away;
+        n.L = SPEED / controls.tempo.value;
+        n.used = used;
+      },
       frame() {
         face.update();
         if (turn === 2) face.face.mood = 'happy';
         count.set(used);
         good.hide();
         bad.hide();
-        let n = 0;
-        for (let i = 0; i < 4; i++) if (!feet[i].swing) (n++ ? b : a).copy(feet[i].pos).setZ(0.008);
-        const dx = b.x - a.x, dy = b.y - a.y;
-        const off = n === 2 ? Math.abs(dx * (com.y - a.y) - dy * (com.x - a.x)) / Math.hypot(dx, dy) : 0;
+        const off = offLine();
         marker.set(com, 0, off < 0.05);
-        if (n === 2) (off < 0.05 ? good : bad).set(a, b);
+        if (off >= 0) (off < 0.05 ? good : bad).set(a, b);
       },
     };
   },

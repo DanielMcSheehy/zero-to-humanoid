@@ -83,7 +83,7 @@ export default defineChallenge({
     const gauge = hud.gauge({ label: 'Battery', unit: '%', min: 0, max: 100, color: 'electric' });
     const push = hud.plot({ label: 'Weight on each pair', unit: 'N', min: 0, max: 80, lines: [{ label: 'Front', color: 'force' }, { label: 'Middle', color: 'signal' }, { label: 'Rear', color: 'velocity' }], seconds: 5 });
     const a = v(0, 0, 0), f = v(0, 0, 0), arrived = hold(0.6), weights = [0, 0, 0], shown = [0, 0, 0];
-    let height = STAND, shift = 0, battery = 100, pace = 0, blocked = 0, lifted: string = 'none', done = 0, best = START, over = false, told = false;
+    let height = STAND, shift = 0, battery = 100, pace = 0, blocked = 0, lifted: string = 'none', done = 0, best = START, over = false, told = false, rolled = 0, lifts = 0;
 
     const reach = (l: (typeof legs)[number], teleport: boolean) => {
       const down = Math.max(0.05, height - R - l.ground - l.up), d = Math.min(1.98 * BONE, Math.hypot(shift, down));
@@ -107,6 +107,7 @@ export default defineChallenge({
           lifted = pick;
           if (pick !== 'none') {
             battery -= LIFT_COST;
+            lifts++;
             sfx('whoosh', 0.5);
             viz.pop(`-${LIFT_COST} %`, robot.pos, 'electric');
           }
@@ -146,6 +147,7 @@ export default defineChallenge({
         push.push(shown[0], shown[1], shown[2]);
         const { x } = robot.pos;
         pace += (robot.vel.x - pace) * Math.min(1, dt / 0.25); // wheels that push against the step shake the robot
+        rolled += Math.abs(robot.vel.x) * dt;
         battery -= METRE_COST * Math.abs(robot.vel.x) * dt;
         best = Math.max(best, x);
         if (over || done >= 1) return;
@@ -177,6 +179,12 @@ export default defineChallenge({
         }
       },
       progress: () => (done >= 1 ? 1 : Math.max(0, Math.min(0.9, (0.9 * (best - START)) / (GOAL - START)))),
+      live(n) {
+        n.s = rolled;
+        n.n = lifts;
+        n.U = METRE_COST * rolled + LIFT_COST * lifts;
+        n.spare = Math.max(0, Math.floor((100 - n.U) / LIFT_COST));
+      },
       frame() {
         gauge.set(battery);
         face.mood = done >= 1 ? 'happy' : blocked > 0.2 || battery < 20 ? 'worried' : 'calm';
