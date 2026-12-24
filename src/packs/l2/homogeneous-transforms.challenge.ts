@@ -108,9 +108,9 @@ export default defineChallenge({
     const arm = openArm({ sim, viz }, model), gripper = new Gripper(sim), face = viz.face(sim.body('arm_base'), v(...model.face), 0.04);
     arm.handSpeed = 1.3;
     const lids = LIDS.map((name) => sim.body(name)), ball = sim.body('ball'), scout = sim.body('scout'), scoutFace = viz.face(scout, v(0, -0.029, 0.069), 0.034);
-    const names = LIDS.map((name) => viz.label(name)), report = viz.label('').at(v(0.16, 0.45, 0.34)), own = viz.add(needles(0.07)), its = viz.add(needles(STEP)), plate = board(viz, 0.3, 0.272);
+    const names = LIDS.map((name) => viz.label(name)), report = viz.label('').at(v(0.16, 0.45, 0.3)), own = viz.add(needles(0.07)), its = viz.add(needles(STEP)), plate = board(viz, 0.3, 0.272);
     own.position.set(BASE, -0.13, 0.008);
-    plate.mesh.position.set(0.3, 0.45, 0.15);
+    plate.mesh.position.set(0.3, 0.45, 0.137);
     const Z = new Vector3(0, 0, 1), ONE = new Vector3(1, 1, 1), down = aim(v(0, 0, -1)), home = new Vector3(BASE + 0.15, 0.12, 0.4), // out of the way of the eyes
        goal = new Vector3(), at = new Vector3(), quat = new Quaternion(), still = new Quaternion(), pose = new Matrix4();
     const spots = LIDS.map(() => ({ x: 0, y: 0, lid: 0 })); // in the order of WHY

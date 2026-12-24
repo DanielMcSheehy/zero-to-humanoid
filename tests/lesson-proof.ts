@@ -5,7 +5,7 @@ import { parse, symbolsIn, wrongIn } from '../src/lesson/formula.ts';
 import type { Lesson, Numbers, Step } from '../src/lesson/lesson.ts';
 import { numbersOf, reachable, secondsOf, shareOf, valueAt, words } from '../src/lesson/lesson.ts';
 import { Pen } from '../src/lesson/pen.ts';
-import type { Ink } from '../src/lesson/pen.ts';
+import type { Ink, Paint } from '../src/lesson/pen.ts';
 import { ScenePicture, framed } from '../src/lesson/scene.ts';
 import { QUANTITY, css } from '../src/viz/palette.ts';
 
@@ -144,7 +144,7 @@ export function checkLesson(lesson: Lesson, mj: MainModule): string[] {
       if (step.scene && !d.on) wrong.push(`${where}: "${key}" has no \`on\`, so there is no yellow knob in the picture. Fix: name a site of the MJCF that moves with it`);
     }
 
-    const used = new Set<string>(), found = new Set<string>(), pictures = new Set<string>(), touched = new Set<string>();
+    const used = new Set<Paint>(), found = new Set<string>(), pictures = new Set<string>(), touched = new Set<string>();
     const scene = step.scene && new ScenePicture(mj, step.scene);
     try {
       for (const { dragged, few } of drags(step)) for (let k = 0; k < TIMES; k += few ? 5 : 1) {
