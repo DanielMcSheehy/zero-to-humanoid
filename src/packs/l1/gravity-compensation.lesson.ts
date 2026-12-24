@@ -1,7 +1,7 @@
 import { arm, axes, battery, chance, clamp, DEG, defineLesson, ease, face, mix, num, robot, swing, wire } from '@lesson';
 import type { P, Paint, Pen } from '@lesson';
 
-const G = 9.81, BAG = 4; // kg, a bag that is not in the game
+const G = 9.81, BAG = 4; // kg
 const polar = ([x, y]: P, r: number, a: number): [number, number] => [x + r * Math.cos(a), y + r * Math.sin(a)];
 
 /** A bag on a hook at x, y. */
@@ -21,7 +21,7 @@ function post(p: Pen, x: number, y: number, floor: number, mood: 'calm' | 'happy
 
 export default defineLesson({
   symbols: {
-    T: { name: 'bag torque', color: 'torque', unit: 'N·m' },
+    T: { name: 'bag torque', color: 'torque', unit: 'N·m', digits: 1 },
     m: { name: 'mass', color: 'force', unit: 'kg', digits: 1 },
     g: { name: 'gravity', unit: 'N/kg', digits: 1 },
     x: { name: 'sideways', color: 'signal', unit: 'm', digits: 2 },
@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now a light touch is enough, so people can teach a robot by hand. In the game, the motors know the arm, but not the bag!',
+      say: 'Now a light touch is enough, so people can teach a robot by hand. In the game, set the {T:torque} before the brake opens!',
       alt: 'A small robot leads the hand of a big floating arm with one hand. The arm draws a smooth curve and stays when it is let go.',
       seconds: 8, still: 5,
       draw(p, t) {
@@ -139,7 +139,11 @@ export default defineLesson({
   ],
   live: {
     formula: 'T = m * g * x',
-    say: ({ lift, speed, wrong }) => (lift > 1 ? `Your hand still lifts {force:${num(lift)} N}.` : lift < -1 ? `Your hand holds it down with {force:${num(-lift)} N}.` : speed < -0.03 ? 'Sinking: gravity is stronger.' : speed > 0.03 ? 'Rising: the motors are stronger.' : wrong > 0.15 ? 'Only its end stop holds it now.' : 'It floats: motors and gravity cancel out.'),
+    say: ({ kg, x, m, brake, guide, empty, drift }) => (empty ? 'No bag: nothing to carry but the arm itself.'
+      : brake ? `The brake holds {m:${num(kg)} kg} at {x:${num(x, 2)} m}. What must the motor give?`
+      : guide ? 'It floats, and the {T:torque} follows the distance.'
+      : Math.abs(drift) > 0.01 ? `${drift < 0 ? 'Sinking' : 'Rising'}: this {T:torque} is right for {m:${num(m, 1)} kg}, not for {m:${num(kg)} kg}.` : 'The brake is open. Hands off, and watch.'),
   },
-  won: ({ set1, set2, set3 }) => `You let the motors carry {m:${num(set1, 1)}}, {m:${num(set2, 1)}} and {m:${num(set3, 1)} kg}, just what each bag weighs. Then motor and gravity cancel out at every place, and nothing is left to move the arm.`,
+  // After a miss the second bag is not the first one again.
+  won: ({ kg_near, x_near, x_far, T_near, T_far, kg_far, kg_last, x_last, T_last }) => `The {m:${num(kg_near)} kg} bag took {T:${num(T_near, 1)} N·m} at {x:${num(x_near, 1)} m} and ${kg_far === kg_near ? '' : `the {m:${num(kg_far)} kg} bag `}{T:${num(T_far, 1)} N·m} at {x:${num(x_far, 1)} m}: ${kg_far === kg_near ? 'further out, more torque' : 'mass and distance both count'}. {m:${num(kg_last)} kg} at {x:${num(x_last, 1)} m} took {T:${num(T_last, 1)} N·m}. You knew before it moved.`,
 });

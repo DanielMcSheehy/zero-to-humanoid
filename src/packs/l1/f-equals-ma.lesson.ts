@@ -19,8 +19,8 @@ function passenger(p: Pen, x: number, y: number, tipped = 0, mood: 'calm' | 'hap
 }
 /** An arrow to the right that stays an arrow when it is short. */
 const ahead = (p: Pen, x: number, y: number, long: number, color: 'force' | 'velocity' | 'acceleration') => p.arrow(x, y, long, 0, color, { width: Math.min(0.32, long * 0.4) });
-// The game gives a cart 1.55 s for 1.2 m. Its passenger tips above 2.16 m/s². A cart of 5 kg is not in the game.
-const WAY = 1.2, TIME = 1.55, LOAD = 5, TIPS = 2.16;
+// The game gives a cart 1.4 s for 1.2 m. Its passenger tips above 1.96 m/s². A cart of 9 kg is not in the game.
+const WAY = 1.2, TIME = 1.4, LOAD = 9, TIPS = 1.96;
 
 export default defineLesson({
   symbols: {
@@ -75,10 +75,10 @@ export default defineLesson({
       },
     },
     {
-      say: 'Bring this 5 kg cart to the flag before the clock is round. Mind the tall passenger: too much {a:acceleration} tips him.',
+      say: 'Bring this 9 kg cart to the flag before the clock is round. Mind the tall passenger: too much {a:acceleration} tips him.',
       alt: 'A cart with a tall passenger and a clock. A small push is too late at the flag, a big push throws the passenger over, one in between works.',
       seconds: 6, still: 5.4,
-      drag: { F: { label: 'Push', min: 0, max: 16, value: 2, step: 0.5, unit: 'N', digits: 1, at: ({ F }) => [-3.4 + (F / 16) * 6.8, -4.2] } },
+      drag: { F: { label: 'Push', min: 0, max: 24, value: 3, step: 0.5, unit: 'N', digits: 1, at: ({ F }) => [-3.4 + (F / 24) * 6.8, -4.2] } },
       numbers: ({ F }) => ({ m: LOAD, a: F / LOAD }),
       draw(p, t, { F, a }) {
         // Half speed, so that one can see it. Real seconds:
@@ -87,12 +87,12 @@ export default defineLesson({
         p.floor(floor);
         p.line([[-3.4, -4.2], [3.4, -4.2]], '#8fa3bd', { width: 0.2 });
         p.text('0', -4.4, -4.2, { size: 0.5 });
-        p.text('16 N', 4.5, -4.2, { size: 0.5 });
+        p.text('24 N', 4.5, -4.2, { size: 0.5 });
         flag(p, start + 4.4 + 1.45, floor);
         cart(p, x, floor);
         passenger(p, x - 0.9, floor + 1.06, fell ? 88 * DEG * clamp(real / end) ** 2.5 : 0, over ? (fell ? 'dizzy' : inTime ? 'happy' : 'calm') : 'calm');
         if (!over || !fell) {
-          ahead(p, x - 1.45 - F * 0.13, floor + 0.9, F * 0.13, 'force');
+          ahead(p, x - 1.45 - F * 0.09, floor + 0.9, F * 0.09, 'force');
           p.label(`${num(F, 1)} N`, x - 2.1, floor + 1.2, 'force', 'up');
         }
         ahead(p, x + 0.1, floor + 1.8, a * MS2, 'acceleration');
@@ -134,7 +134,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Empty or loaded, a robot should start just as smoothly. In the game the cart changes its {m:mass}. Watch the {a:cyan arrow}!',
+      say: 'Empty or loaded, a robot should start just as smoothly. In the game you set the {F:push} before the cart moves. Look at its {m:mass}!',
       alt: 'Two rovers drive side by side with equal cyan arrows. The empty one needs a short orange arrow, the one with crates on its back a long one.',
       seconds: 6, still: 3.4,
       draw(p, t) {
@@ -154,7 +154,9 @@ export default defineLesson({
       },
     },
   ],
-  // The wheels also have to spin up: together they feel like 0.3 kg more. So this is only roughly equal.
-  live: { formula: 'F ~ m * a', say: () => 'Spinning up the wheels takes a little push too.' },
-  won: ({ F_light, F_heavy, a_light, a_heavy }) => `Your 8 kg cart took {F:${num(F_heavy, 1)} N} to gain {a:${num(a_heavy, 1)} m/s²}. The 2 kg cart got {a:${num(a_light, 1)} m/s²} from only {F:${num(F_light, 1)} N}: every kilogram needs its own share of the push.`,
+  live: {
+    formula: 'F = m * a',
+    say: ({ waiting }) => (waiting ? 'The brake holds. How much {F:push} makes {a:1.5 m/s²}?' : 'One steady {F:push} makes one steady {a:acceleration}.'),
+  },
+  won: ({ F_light, m_light, a_light, F_heavy, m_heavy, a_heavy }) => `The {m:${num(m_heavy)} kg} cart took {F:${num(F_heavy, 1)} N} to gain {a:${num(a_heavy, 1)} m/s²}. The {m:${num(m_light)} kg} cart got {a:${num(a_light, 1)} m/s²} from only {F:${num(F_light, 1)} N}: every kilogram needs its own share of the push.`,
 });

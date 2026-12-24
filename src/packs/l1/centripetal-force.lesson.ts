@@ -28,7 +28,7 @@ export default defineLesson({
   symbols: {
     F: { name: 'rope pull', color: 'force', unit: 'N', digits: 1 },
     m: { name: 'mass', unit: 'kg' },
-    v: { name: 'speed', color: 'velocity', unit: 'm/s', digits: 1 },
+    v: { name: 'speed', color: 'velocity', unit: 'm/s', digits: 2 },
     r: { name: 'radius', color: 'signal', unit: 'm', digits: 2 },
   },
   steps: [
@@ -175,7 +175,8 @@ export default defineLesson({
   ],
   live: {
     formula: 'F = m * v^2 / r',
-    say: ({ pull, r, gate }) => (pull <= 0 ? 'No {F:pull}: it goes straight on.' : gate ? 'Let go, and it follows the {v:blue arrow}.' : `This pull holds a circle of {r:${num(r, 2)} m}. The ring: 0.50 m.`),
+    say: ({ free, r, ring, next, plan, open }) => (plan ? `Last lap above. Now {v:${num(next, 2)} m/s} on {r:${num(ring, 2)} m}.`
+      : free ? 'Last lap above. Now no {F:pull}: it goes straight on.' : open ? 'Let go, and it follows the {v:blue arrow}.' : `This pull makes a circle of {r:${num(r, 2)} m}.`),
   },
-  won: ({ slow, fast }) => `At {v:0.8 m/s} you pulled {F:${num(slow, 1)} N}, at {v:1.6 m/s} {F:${num(fast, 1)} N}: twice the speed, about ${num(fast / slow, 1)} times the pull. And without a pull, nothing bent its way to the gate.`,
+  won: ({ v1, F1, v2, F2 }) => `On the same ring {v:${num(v1, 2)} m/s} took {F:${num(F1, 1)} N} and {v:${num(v2, 2)} m/s} took {F:${num(F2, 1)} N}: ${num(v2 / v1, 1)} times the speed, ${num(F2 / F1, 1)} times the pull. You set it before the lap: that is what the formula is for.`,
 });

@@ -68,6 +68,7 @@ export class FormulaView {
   readonly el: Element;
   private readonly symbols: Symbols;
   private readonly mode: Mode;
+  private most = 0;
   private readonly live: { key: string; text: Text; open: Text | undefined; close: Text | undefined; always: boolean }[] = [];
 
   constructor(node: Node, symbols: Symbols, mode: Mode, split = false) {
@@ -77,19 +78,28 @@ export class FormulaView {
     this.el = sides ? h('span', { class: 'split' }, ...sides.of.map((side, i) => m('math', m('mrow', ...(i > 0 ? [between(RELATIONS[sides.ops[i - 1]])] : []), this.draw(side))))) : m('math', this.draw(node));
     this.el.classList.add('formula', mode);
   }
-  set(n: Numbers): void {
+  /** True when the formula has more letters than ever before, so that it may need a smaller size. */
+  set(n: Numbers): boolean {
+    let letters = 0;
     for (const { key, text, open, close, always } of this.live) {
       const shown = show(n[key], this.symbols[key]), guard = always || shown.startsWith('\u2212');
       text.set(shown);
       open?.set(guard ? '(' : '');
       close?.set(guard ? ')' : '');
+      letters += shown.length + (open && guard ? 2 : 0);
     }
+    if (letters <= this.most) return false;
+    this.most = letters;
+    return true;
   }
 
   /** Gives a long formula smaller letters, so that it stays within `room` pixels. The size is in the CSS as `--fit`. */
   fit(room: number, onlySmaller = false): void {
     const style = (this.el as MathMLElement).style, before = onlySmaller ? Number(style.getPropertyValue('--fit') || 1) : 1;
-    if (!onlySmaller) style.removeProperty('--fit');
+    if (!onlySmaller) {
+      style.removeProperty('--fit');
+      this.el.classList.remove('stacked');
+    }
     const split = this.el.classList.contains('split'), width = () => (split ? this.el : this.el.firstElementChild!).getBoundingClientRect().width;
     let wide = width();
     if (split && room > 0 && (before * room) / wide < LEAST) {
@@ -118,15 +128,23 @@ export class FormulaView {
         if (node.name === 'change') return m('mrow', m('mo', 'Δ'), ...all(node.of));
         if (node.name === 'abs') return fence('bars', isTall(node), all(node.of));
         const inside = node.of.flatMap((x, i) => (i === 0 ? [this.draw(x)] : [m('mo', ','), this.draw(x)]));
-        return m('mrow', m('mi', node.name), fence('round', isTall(node), inside));
+        // The brackets ⌊ ⌋ say nothing to a beginner.
+        const name = node.name === 'floor' ? (this.mode === 'words' ? 'whole steps in ' : 'whole') : node.name;
+        return m('mrow', named(name), fence('round', isTall(node), inside));
       }
       case 'chain': {
         const parts: Element[] = [];
         node.of.forEach((x, i) => {
           const op = node.ops[i - 1];
-          // Numbers side by side would run together: 2 pi f becomes 2 × π × 3.
-          if (i > 0) parts.push(op === '' && this.mode === 'signs' ? m('mspace') : between(op === '*' || op === '' ? TIMES : op === '-' ? '\u2212' : RELATIONS[op] ?? op));
-          parts.push(this.draw(x, i > 0 && !(op in RELATIONS)));
+          const spoken = op === '' && (x.is === 'word' || node.of[i - 1].is === 'word');
+          // Words get a space. Numbers side by side would run together: 2 pi f becomes 2 × π × 3.
+          if (spoken) {
+            const space = m('mspace');
+            space.setAttribute('width', '0.3em');
+            parts.push(space);
+          } else if (i > 0) parts.push(op === '' && this.mode === 'signs' ? m('mspace') : between(op === '*' || op === '' ? TIMES : op === '-' ? '\u2212' : RELATIONS[op] ?? op));
+          // In a - y * b, a negative y needs its brackets because of what stands before the product.
+          parts.push(this.draw(x, i === 0 ? guard : !spoken && !(op in RELATIONS)));
         });
         return m('mrow', ...parts);
       }

@@ -2,10 +2,9 @@ import './lesson.css';
 import { loadMujoco } from '../core/mujoco.ts';
 import { parse } from '../lesson/formula.ts';
 import type { Drag, Lesson, Numbers, Step } from '../lesson/lesson.ts';
-import { numbersOf, secondsOf, shownAs, stillOf } from '../lesson/lesson.ts';
+import { numbersOf, reachable, secondsOf, shownAs, stillOf } from '../lesson/lesson.ts';
 import { Pen } from '../lesson/pen.ts';
 import { ScenePicture } from '../lesson/scene.ts';
-import { clamp } from '../lesson/time.ts';
 import { css } from '../viz/palette.ts';
 import { h, reducedMotion } from './dom.ts';
 import type { Mounted } from './dom.ts';
@@ -60,7 +59,7 @@ class Viewer implements Mounted {
   private playing = true;
   private raf = 0;
   private last = 0;
-  private scene: { picture: ScenePicture; stage: Stage; labels: Labels } | undefined;
+  private scene: { picture: ScenePicture; stage: Stage; labels: Labels; drawn: boolean } | undefined;
   private borrowed = false;
   private closed = false;
 
@@ -76,14 +75,14 @@ class Viewer implements Mounted {
     this.pauseButton = h('button', { type: 'button', class: 'lesson-pause', onclick: () => this.play(!this.playing) });
     this.auto.checked = saves.lessons;
     this.auto.addEventListener('change', () => (saves.lessons = this.auto.checked));
-    this.picture = h('div', { class: 'lesson-picture' }, this.canvas, this.pauseButton);
+    this.picture = h('div', { class: 'lesson-picture' }, this.canvas);
     this.el = h('dialog', { class: 'lesson', 'aria-label': `Lesson: ${host.title}`, style: `--level: ${css(host.color)}` },
       h('header', {}, h('h2', {}, host.title), h('nav', { 'aria-label': 'Steps' }, ...this.dots),
         h('button', { type: 'button', class: 'lesson-skip', onclick: () => this.close() }, h('span', {}, 'Skip'), icon('close'))),
       this.picture,
       h('div', { class: 'lesson-side' }, this.text, this.extra,
         h('label', { class: 'lesson-auto' }, this.auto, 'Show lessons before new games')),
-      h('footer', {}, this.back, this.next));
+      h('footer', {}, this.back, this.pauseButton, this.next));
     document.body.append(this.el);
     this.el.showModal();
     this.el.addEventListener('close', () => this.close(), { signal });
@@ -104,7 +103,7 @@ class Viewer implements Mounted {
         this.t = t;
         this.dragged = dragged;
         this.draw();
-      }, ready: () => this.step.scene === undefined || this.scene !== undefined, steps: lesson.steps.map((s) => ({ seconds: secondsOf(s), still: stillOf(s), drag: s.drag })) } });
+      }, ready: () => this.step.scene === undefined || this.scene?.drawn === true, steps: lesson.steps.map((s) => ({ seconds: secondsOf(s), still: stillOf(s), drag: s.drag })) } });
     }
   }
 
@@ -197,8 +196,7 @@ class Viewer implements Mounted {
     }
   }
   private drag(key: string, value: number): void {
-    const { min, max, step } = this.step.drag![key];
-    this.dragged[key] = clamp(step ? min + Math.round((value - min) / step) * step : value, min, max);
+    this.dragged[key] = reachable(this.step.drag![key], value);
     this.touched = true;
     this.draw();
   }
@@ -236,7 +234,7 @@ class Viewer implements Mounted {
   };
   private draw(): void {
     const { step, pen, ctx, scene } = this, n = numbersOf(step, this.t, this.dragged);
-    for (const f of this.formulas) f.set(n);
+    for (const f of this.formulas) if (f.set(n)) f.fit(this.extra.clientWidth - 28, true);
     for (const { key, input, value } of this.sliders) {
       const drag = step.drag![key], { min, max } = drag, look = shownAs(key, drag, this.lesson.symbols);
       if (document.activeElement !== input || Number(input.value) !== n[key]) input.value = String(n[key]);
@@ -278,7 +276,7 @@ class Viewer implements Mounted {
       if (this.closed || this.step !== step || !stage) return;
       this.borrowed = true;
       const picture = new ScenePicture(mj, step.scene!), labels = new Labels(), { camera, mat } = step.scene!;
-      this.scene = { picture, stage, labels };
+      this.scene = { picture, stage, labels, drawn: false };
       picture.show(this.t, numbersOf(step, this.t, this.dragged));
       stage.show(this.picture, { root: picture.viz.root, camera, mat, levelColor: this.host.color, background: null });
       stage.canvas.setAttribute('role', 'img');
@@ -286,7 +284,9 @@ class Viewer implements Mounted {
       stage.measure(picture.viz.root, []);
       this.picture.append(labels.el);
       await stage.prepare();
-      if (!this.closed) this.draw();
+      if (this.closed || this.scene?.picture !== picture) return;
+      this.draw();
+      this.scene.drawn = true; // before `prepare` is done, the stage draws nothing
     } catch (error) {
       console.warn(error);
       wait.textContent = 'This picture could not be drawn here.';
