@@ -5,6 +5,7 @@ const DEG = Math.PI / 180;
 const EGG = 0.155; // wrist to egg
 const DRUM = 0.018; // radius of the cable drums in the forearm
 const LOOSE = 0.03; // m of slack in the cable at the start
+const BESIDE = 0.028, ABOVE = 0.022; // m, from the middle of the wrist to the holes that the cables pass through
 const HOLD = 2.5, CRACK = 9; // N on the thumb: the post trusts the hand, the egg breaks
 /** Soft rubber on which an egg stays upright: friction against rolling. */
 const CUP = 'condim="6" friction="1 .02 .02" priority="2"';
@@ -121,6 +122,10 @@ export default defineChallenge({
     const squeeze = [viz.arrow('force', { scale: 0.012 }), viz.arrow('force', { scale: 0.012 })];
     const says = viz.label('', 'signal'), wristAt = v(0.22, 0, W + 0.12), at = v(0, 0, 0), dir = v(0, 0, 0), place = v(0, 0, 0), upright = new Quaternion();
     let turn = 0, phase: 'offer' | 'carry' | 'gone' = 'offer', t = 0, wound = 0, force = 0, tension = 0, high = 0, held = 0, landed = 0, letGo = 0, happy = 0;
+    /** For each egg in millimetres: the cable wound in when it was lifted, then what the wrist gave back and how much was wound in since. */
+    const carried = SIDES.map(() => ({ start: 0, back: 0, more: 0 }));
+    /** Millimetres of cable that the bent wrist gives back: how much closer its two holes are. */
+    const givenBack = () => 2000 * (ABOVE - Math.hypot(BESIDE, ABOVE) * Math.sin(Math.max(0, Math.atan2(ABOVE, BESIDE) + hinge.pos / 2)));
 
     const offer = () => { phase = 'offer'; t = high = held = landed = letGo = 0; };
     const lost = (text: string, why: string) => {
@@ -172,7 +177,7 @@ export default defineChallenge({
         if (force > 0.5) letGo = hinge.pos * SIDES[turn];
         if (phase === 'offer') {
           held = both ? held + dt : 0;
-          if (held > 0.5) { phase = 'carry'; t = 0; tell(turn === 0 ? 'Got it. Now bend the wrist to the left nest.' : 'This one goes right.'); }
+          if (held > 0.5) { phase = 'carry'; t = 0; carried[turn].start = 1000 * wound; tell(turn === 0 ? 'Got it. Now bend the wrist to the left nest.' : 'This one goes right.'); }
         }
         if (force > CRACK) return lost('Crack!', Math.abs(hinge.pos) > 0.1 ? 'Bending this way pulled the cable tighter. Let some out as you bend.' : 'Squeezed too hard. Wind in less.');
         const { pos } = egg, side = SIDES[turn];
@@ -191,9 +196,25 @@ export default defineChallenge({
         } else if (pos.z < 0.05 || (t > 0.3 && Math.hypot(pos.x + side * NEST.x, pos.y) < 0.065 && pos.z < NEST.z + 0.05)) {
           lost('Splat!', high > 0.12 && hinge.pos < 0 ? 'Bending left slackened the cable and the fingers opened. Wind in as you bend.' : 'Dropped. Keep hold until the hand is above the green nest.');
         }
-        if (phase === 'carry') high = Math.max(high, Math.abs(hinge.pos));
+        if (phase === 'carry') {
+          high = Math.max(high, Math.abs(hinge.pos));
+          if (both && turn < SIDES.length) {
+            carried[turn].back = givenBack();
+            carried[turn].more = 1000 * wound - carried[turn].start;
+          }
+        }
       },
       progress: () => turn / SIDES.length,
+      live(n) {
+        // Whole millimetres, so that the sum on the screen adds up.
+        n.w = Math.round(1000 * wound);
+        n.x = Math.round(givenBack());
+        n.g = n.w - n.x;
+        n.left = carried[0].back;
+        n.more = carried[0].more;
+        n.right = -carried[1].back;
+        n.less = -carried[1].more;
+      },
       frame() {
         const busy = turn < SIDES.length, egg = eggs[busy ? turn : 1].body;
         zone.visible = busy;
