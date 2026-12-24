@@ -148,7 +148,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots ask this all day: how far can I reach before the {c:motor limit}? In the game, first check if the limit is in the way.',
+      say: 'Robots ask this all day: how far can I reach before the {c:motor limit}? In the game the limit moves, and you move with it.',
       alt: 'A robot arm holds a crate and reaches out. A bar shows the load of its motor. The bar grows up to a red line. Beyond the line the arm sinks, so it pulls back until it is just below.',
       seconds: 8,
       still: 6.8,

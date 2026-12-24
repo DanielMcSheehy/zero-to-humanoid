@@ -8,7 +8,7 @@ const CELLS = [0.3, 0.75, 0.45, 0.6];
 const FIRST = 0.02, PITCH = 0.17, PARK = FIRST - PITCH; // x of the first cell, from cell to cell, and of the unused clip
 const PACK_Y = -0.28, BASE = 0.06, TALL = 0.26; // the pack: depth, floor and height of a full cell
 const CHARGE = 0.16, BLEED = 0.22; // of a cell per second
-const JOULES = 12; // what the pack can lift with, from full to empty
+const JOULES = 13.5; // what the pack can lift with, from full to empty: the climb takes about 70 %
 const FIRE = 1.05; // full is 1
 const HILL = 0.4, FOOT = -0.42, TOP = 0.36, HOME = -0.64, FLAG = 0.58;
 const SLOPE = Math.atan2(HILL, TOP - FOOT), LENGTH = Math.hypot(HILL, TOP - FOOT);

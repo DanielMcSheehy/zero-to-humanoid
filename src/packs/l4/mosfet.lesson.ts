@@ -155,5 +155,5 @@ export default defineLesson({
     formula: 'P = V * I',
     say: ({ G, I, V }) => (G === 0 ? 'Pin off: no {I:current}, no {P:heat}.' : I < 0.05 ? 'The gate is still shut.' : V > 0.5 ? 'Half open: {V:volts} and {I:amps} at once.' : 'Fully open: hardly any {V:volts} left across it.'),
   },
-  won: ({ I_top, V_top, P_top, warmest }) => `Fully open, your MOSFET let {I:${num(I_top, 1)} A} through with only {V:${num(V_top, 2)} V} across it: {P:${num(P_top, 1)} W} of heat. ${warmest > 80 ? `Its ${num(warmest)} °C came from standing half open.` : `So it never got hotter than ${num(warmest)} °C.`}`,
+  won: ({ I_climb, V_climb, P_climb, warmest }) => `Fully open, your MOSFET let {I:${num(I_climb, 1)} A} through with only {V:${num(V_climb, 2)} V} across it: {P:${num(P_climb, 1)} W} of heat. ${warmest > 80 ? `Its ${num(warmest)} °C came from standing half open.` : `So it never got hotter than ${num(warmest)} °C.`}`,
 });

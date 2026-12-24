@@ -123,7 +123,7 @@ export default defineChallenge({
     const distance = pursuit.parameter('lookahead_dist', ahead.value as number, { min: 0.08, max: 0.7, description: 'How far ahead the target point is, in m' });
     const command = pursuit.publisher('/cmd_vel', 'geometry_msgs/msg/Twist');
     const dot = v(ROAD[5].x, ROAD[5].y, 0.02), heading = v(1, 0, 0), turn = new Quaternion();
-    let going = false, near = 0, curve = 0;
+    let going = false, near = 0, curve = 0, away = 0, sideways = 0;
     pursuit.subscribe('/odom', 'nav_msgs/msg/Odometry', ({ pose: { pose: { position: p, orientation: q } } }) => {
       // The nearest path point only moves forward, and never jumps to a neighbouring lane.
       let best = Infinity;
@@ -140,6 +140,8 @@ export default defineChallenge({
       const dx = dot.x - p.x, dy = dot.y - p.y;
       const side = heading.x * dy - heading.y * dx; // how far the point is to the left
       curve = (2 * side) / (dx * dx + dy * dy);
+      away = Math.hypot(dx, dy);
+      sideways = side;
       const { linear, angular } = command.msg;
       linear.x = going && near < END ? ROAD[near].speed : 0;
       angular.z = clamp(linear.x * curve, 9);
@@ -177,6 +179,7 @@ export default defineChallenge({
     const error = hud.plot({ label: 'Off the middle', unit: 'cm', min: -12, max: 12, seconds: 8, lines: [{ label: 'Rover', color: 'signal' }], goal: [-OFF * 100, OFF * 100] });
     const flag = viz.zone('disc', v(LANE, 0, 0.02), v(FINISH.x, FINISH.y, 0.02));
     const low = v(0, 0, 0), a = v(0, 0, 0), b = v(0, 0, 0);
+    const looked = { fast: 0, slow: 0 }, drove = { fast: 0, slow: 0 }; // for the line after a win
     let off = 0, asked = ahead.value as number, done = false, swings = 0, side = 0;
 
     return {
@@ -197,6 +200,9 @@ export default defineChallenge({
         trail.add(low.copy(pos).setZ(0.012), dt);
         error.push(off * 100);
         if (done) return;
+        const part = p.speed === FAST ? 'fast' : 'slow';
+        looked[part] += ahead.value * dt;
+        drove[part] += dt;
         if (p.speed === FAST && Math.abs(off) > 0.03 && Math.sign(off) !== side) {
           side = Math.sign(off);
           if (++swings === 3) tell('It weaves: the dot is too near for this speed.');
@@ -210,6 +216,14 @@ export default defineChallenge({
         }
       },
       progress: () => (done ? 1 : Math.min(0.99, near / END)),
+      live(n) {
+        n.L = away;
+        n.y = sideways;
+        n.c = curve;
+        n.fast = ROAD[near].speed === FAST ? 1 : 0;
+        n.far = looked.fast / Math.max(1e-3, drove.fast);
+        n.near = looked.slow / Math.max(1e-3, drove.slow);
+      },
       frame() {
         const { pos, quat } = rover;
         a.copy(pos).setZ(0.075);

@@ -2,7 +2,7 @@ import { cross, crate, DEG, defineLesson, during, ease, gear, meshed, mix, num, 
 import type { P, Pen } from '@lesson';
 
 // As in the game: two gears with 48 teeth together, 30 cm apart, and a small motor.
-const TEETH = 48, STALL = 7, FREE = 6; // N·m when it stands still, rad/s without a load
+const TEETH = 48, STALL = 7, FREE = 3; // N·m when it stands still, rad/s without a load
 const RPM = 60 / TAU;
 /** Half the torque at half the speed: here the motor gives the most power. */
 const T_BEST = STALL / 2, W_BEST = FREE / 2;
@@ -108,7 +108,7 @@ export default defineLesson({
       formula: 'T_arm = T_motor * N_arm / N_motor',
       twice: 'Twice as many teeth on the arm gear: twice the {T_arm:torque}, half the {velocity:speed}.',
       draw(p, t, { N_motor, N_arm, T_arm }) {
-        const x0 = 0.75, y0 = -3.3, high = 0.4, wide = 1.3, w = (W_BEST * N_motor) / N_arm, m = 0.125;
+        const x0 = 0.75, y0 = -3.3, high = 0.4, wide = 2.6, w = (W_BEST * N_motor) / N_arm, m = 0.125;
         p.mat();
         pair(p, -3.3, -1.7, m, N_motor, (-t * TAU) / 8 * 1);
         p.box(x0 + 2.15, 0.2, 5.4, 9, { fill: 'white', round: 0.25 });

@@ -12,15 +12,15 @@ const TENSE = [5, 60] as const; // N, the least and the most tension
 const STRENGTH = 1.1; // N·m, the motor
 /** Pull in N that the fan needs, by how wide its blades are open. They open and close every few seconds. */
 const OPEN = [[5, 7], [10, 11], [17, 18]] as const;
-const BLOW = 12, COOL = 3.5; // seconds in the green band to win, and of rest after overheating
+const BLOW = 15, COOL = 3.5; // seconds in the green band to win, and of rest after overheating
 const SPIN_UP = 0.3; // seconds that a fan takes to follow
 /** Tension that bearings bear for ever. More heats them, the more the faster. */
-const EASY = 28;
+const EASY = 27;
 const BLOCKS = 96, WIDTH = 0.045, FRONT = -0.06;
 
 export default defineChallenge({
   hook: 'The motor is here, the fan is over there. Only a belt between them.',
-  goal: 'Pull or loosen the belt while it runs. Keep the fan in the green for 12 s.',
+  goal: 'Pull or loosen the belt while it runs. Keep the fan in the green for 15 s.',
   why: 'Belts carry motion quietly to a far joint or a printer head, but only if they are tight enough and not too tight.',
   hints: ['Smoke at the small wheel? The belt slips and gets hot. Pull the tightener down.', 'Nothing slips? Then loosen it a little: a tight belt squeezes the bearings hot.', 'Blades wide open need a tight belt. When they close, let the bearings cool.'],
   simplified: 'The belt is drawn. In the physics it is a friction clutch: it slips when the pull exceeds what the tension can grip.',
@@ -133,10 +133,10 @@ export default defineChallenge({
         if (!done() && (stay -= dt) <= 0) {
           open = open === 2 ? rng.int(2) : 2;
           wish = rng.range(OPEN[open][0], OPEN[open][1]);
-          stay = open === 2 ? rng.range(3.2, 3.8) : rng.range(4.5, 5.5);
+          stay = open === 2 ? rng.range(5, 5.6) : rng.range(7, 8);
           sfx('tap', 0.5);
         }
-        need += Math.max(-6 * dt, Math.min(6 * dt, wish - need));
+        need += Math.max(-4 * dt, Math.min(4 * dt, wish - need));
         where.copy(pos);
         where.z += Math.max(-0.3 * dt, Math.min(0.3 * dt, controls.tight.value.z - pos.z));
         idler.place(where);
@@ -155,7 +155,7 @@ export default defineChallenge({
         // Slipping heats the belt, squeezing heats the bearings. Both cool by themselves.
         const running = cooling <= 0 && now > 1.5;
         hotBelt = Math.max(0, hotBelt + ((running && slipping > 0.5 ? 0.3 : 0) - 0.12 * hotBelt) * dt);
-        hotShafts += ((cooling > 0 ? 0 : 0.1 * (tension / EASY) ** 2) - 0.1 * hotShafts) * dt;
+        hotShafts = Math.max(0, hotShafts + 0.12 * ((cooling > 0 ? 0 : (tension / EASY) ** 2) - 1) * dt);
         if (cooling > 0) cooling -= dt;
         else if (hotBelt >= 1 || hotShafts >= 1) {
           tell(hotBelt >= 1 ? 'The belt smokes from slipping. The motor stops until it is cool.' : 'The bearings are too hot from the tight belt. The motor stops until they are cool.');
@@ -171,7 +171,7 @@ export default defineChallenge({
 const green = Math.abs(speed - FAST) < BAND && slipping === 0 && cooling <= 0;
         out = green || now < 1.5 ? 0 : out + dt;
         if (green) good += dt;
-        else if (out > 0.8) good = Math.max(0, good - 1.5 * dt); // a short slip costs nothing
+        else if (out > 1.5) good = Math.max(0, good - 3 * dt); // a short slip costs nothing, a long one a lot
         most = Math.max(most, need);
         if (!done()) return;
         at.x = WHEEL.x;
