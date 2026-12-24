@@ -71,7 +71,8 @@ export default defineChallenge({
     if (belts) belts.frustumCulled = belts.castShadow = false;
     const m = new Matrix4(), base = new Matrix4(), one = v(1, 1, 1), up = v(0, 1, 0), at = v(0, 0, 0), tilt = new Quaternion();
     const posts = [sim.geom('post-1'), sim.geom('post1')];
-    let deep = 0, held = 0, stuck = 0, before = START;
+    let deep = 0, held = 0, stuck = 0, before = START, carried = 0, area = 0, most = 0, widest = 0;
+    const place = v(0, 0, 0), back = new Quaternion();
 
     return {
       deep: () => deep,
@@ -86,6 +87,18 @@ export default defineChallenge({
           sim.model.dof_damping[dof] = joint.vel > 0 ? 260 : 60; // mud gives way fast and flows back slowly, so ruts stay for a moment
           deep = Math.max(deep, -pos);
         }
+        most = Math.max(most, deep);
+        // What the robot stands on right now: the blocks right under its wheels or belts.
+        carried = area = 0;
+        back.copy(robot.quat).invert();
+        for (let i = 0; i < mud.length; i++) {
+          const { x: bx, y: by } = blocks[i], push = -STIFF * mud[i].joint.pos;
+          place.set(bx, by, robot.pos.z).sub(robot.pos).applyQuaternion(back);
+          if (push < 0.15 || Math.abs(place.x) > gear.rollers[gear.rollers.length - 1] + DX / 2 || Math.abs(Math.abs(place.y) - GAUGE) > gear.half + DY / 2) continue;
+          carried += push;
+          area += AREA;
+        }
+        widest = Math.max(widest, area);
         const p = robot.pos, inside = p.x > X0 && p.x < X1;
         stuck = inside && y > 0.5 && robot.vel.length() < 0.03 ? stuck + dt : 0;
         if (stuck > 1) {
@@ -101,6 +114,16 @@ export default defineChallenge({
         if (held < 1 && (Math.abs(p.y) > 0.62 || Math.abs(p.x) > 1.1)) fail('It drove off the ground.');
       },
       progress: () => (held === 1 ? 1 : 0.9 * Math.max(0, Math.min(1, (robot.pos.x - START) / (END - START))) + 0.09 * held),
+      live(n) {
+        n.F = carried;
+        n.A = area;
+        n.p = area > 0 ? carried / area : 0;
+        n.deep = deep * 100;
+        n.most = most * 100;
+        n.worst = (STIFF * most) / AREA;
+        n.area = widest;
+        return area > 0 ? undefined : { unknown: ['F', 'A', 'p'] };
+      },
       frame() {
         for (let i = 0; i < mud.length; i++) {
           const b = mud[i], shade = Math.round(Math.min(1, (-b.joint.pos * STIFF) / AREA / 1200) * 24);

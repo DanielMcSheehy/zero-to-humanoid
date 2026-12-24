@@ -138,6 +138,17 @@ export default defineChallenge({
         else if (off > EDGE) fail('Off the road. A car needs room to turn, so steer in time.');
       },
       progress: () => (held === 1 ? 1 : 0.9 * Math.min(1, along / (LENGTH - 0.15)) + 0.09 * held),
+      live(n) {
+        const lean = controls.lean.value * DEG, inner = Math.abs(steer);
+        n.bent = inner > 0.12 ? 1 : 0;
+        n.L = BASE;
+        n.d = BASE / Math.tan(Math.max(inner, 1e-3)) + 2 * HALF;
+        n.a = Math.atan(BASE / n.d); // where the outer wheel should stand
+        n.stands = outerAngle(inner, lean);
+        n.lean = controls.lean.value;
+        n.wear = wear;
+        return n.bent ? undefined : { unknown: ['a', 'd'] };
+      },
       frame() {
         const lean = controls.lean.value * DEG, z = 0.045;
         for (let i = 0; i < 2; i++) {
