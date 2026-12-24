@@ -88,9 +88,12 @@ export default defineChallenge({
     other.pos = -SWING * 0.8;
     // `ticks` is what the chip has counted, `offset` what it added when it was told the time.
     let count = 0, last = 0, half = TURN / TICKS, before = fork.pos, rc = 0, ticks = 0, offset = 0, aim = 0;
-    let used: string = controls.clock.value, trim: number = controls.gold.value, streak = 0, judged = true, drift = 0, warm = 0;
+    let used: string = controls.clock.value, trim: number = controls.gold.value, streak = 0, judged = true, drift = 0, warm = 0, since = 0; // `since`: when the robot was last told the time
     for (const g of golds) g.ctrl = trim / 1000;
-    const sync = () => { aim = (sim.time / TURN) * TICKS - ticks; };
+    const sync = () => {
+      aim = (sim.time / TURN) * TICKS - ticks;
+      since = sim.time;
+    };
     return {
       drift: () => drift,
       streak: () => streak,
@@ -147,6 +150,12 @@ export default defineChallenge({
           }
           face.mood = caught ? 'happy' : 'dizzy';
         }
+      },
+      live(n) {
+        n.a = Math.max(0.01, ((sim.time - since) / TURN) * 2 * Math.PI);
+        n.e = (drift * Math.PI) / 180;
+        n.r = n.e / n.a;
+        n.gold = trim;
       },
       progress: () => streak / NEEDED,
       frame() {

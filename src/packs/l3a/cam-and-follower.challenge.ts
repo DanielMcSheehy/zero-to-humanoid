@@ -4,33 +4,38 @@ import type { Sim } from '@kit';
 import { MATERIALS } from '../../viz/palette.ts';
 import { polar, rim } from './l3a-motion-shapes.ts';
 
-const DEG = Math.PI / 180;
-const LEAST = 8, MOST = 22; // centimetres from the axle to the edge that a side can have
-const ROUNDS = [8, 9, 10, 11, 12] as const, LIFTS = [3, 4, 5, 6, 7, 8, 9, 10] as const; // of the round part, and for the gates, in centimetres
-const APART = 4; // the least difference between both lifts in centimetres
-const AXLE = 0.27, ROLLER = 0.02, MIDDLE = 10; // height of the cam's axle and the roller's radius in metres; edge in centimetres under a robot at HOME
-const HOME = 0.63, ROBOT = 0.045, SLACK = 0.009; // height of the robot, half its size, and metres to spare above and below it
-const GAP = 0.2, TURN = 1.4; // metres the gates move for a quarter turn; motor speed in rad/s
-const GATES = [1, 3] as const; // quarter turns until each gate arrives
-const PER_RAD = GAP / (90 * DEG), LAP = (GATES[1] * 90 + 30) * DEG;
-const NEED = 3; // cams to cut
-
-/** Radius of the cam at an angle, for the edge in centimetres on top, right, below and left: flat for 46 degrees at every side, smooth in between. */
-function radius(deg: number, edge: readonly number[]): number {
-  const quarter = (((90 - deg) % 360) + 360) % 360 / 90, i = Math.floor(quarter);
-  const k = Math.min(1, Math.max(0, (quarter - i - 0.26) / 0.48)), t = k * k * (3 - 2 * k);
-  return (edge[i] * (1 - t) + edge[(i + 1) % 4] * t) / 100;
-}
+const DEG = Math.PI / 180, TAU = 2 * Math.PI;
+const ROUND = 0.11, MOST = 0.12; // radius of the uncut cam and the highest lift in metres
+const AXLE = 0.27, ROLLER = 0.02, HOME = 0.63; // height of the cam's axle, the roller's radius, height of the robot at rest
+const ROBOT = 0.045, SLACK = 0.018, FIRM = 0.004; // half the robot's size, metres to spare above and below it, and how much less the hand gets
+const GAP = 0.22, TURN = 0.75; // metres the gates move for a quarter turn; motor speed in rad/s
+const PER_RAD = GAP / (90 * DEG), LAP = 4 * GAP; // the gates come round again after each turn of the cam
+const STEEP = 0.17, FLAT = 0.1; // metres per radian, as a steeper edge would stop the roller; radians to each side that the hand presses level
+const CLIMB = STEEP * TURN; // metres per second that the hand can lift or lower: as fast as an edge can
+const GATES = 3, COPIES = 3; // gates for one turn, with a quarter to rest, and how many turns of them stand in the row
+const LIFTS = [0.03, 0.045, 0.06, 0.075, 0.09, 0.105] as const, APART = 0.04; // where gates can be, and the least step between neighbours
 
 const POINTS = 120, HALF = 0.022, EDGE = 0.008; // corners of the outline; half the cam's thickness and the radius of its rim in metres
 type Outline = [x: number, y: number][];
 
-/** Cuts the outline to another edge, in place. */
-function cut(outline: Outline, edge: readonly number[]): void {
+/** Shapes the outline of an edge, given as a radius in metres every 3 degrees. */
+function shape(outline: Outline, edge: Float64Array): void {
   for (let i = 0; i < POINTS; i++) {
-    const deg = (i * 360) / POINTS, r = radius(deg, edge);
-    outline[i][0] = r * Math.cos(deg * DEG);
-    outline[i][1] = r * Math.sin(deg * DEG);
+    const a = (i * TAU) / POINTS;
+    outline[i][0] = edge[i] * Math.cos(a);
+    outline[i][1] = edge[i] * Math.sin(a);
+  }
+}
+
+/**
+ * Presses the edge into the shape of the roller, which stands at the angle `at` with its lowest point `r` from the axle.
+ * Next to it the edge follows as steeply as a roller can climb, so everything further away stays as it was.
+ */
+function press(edge: Float64Array, at: number, r: number): void {
+  for (let i = 0; i < POINTS; i++) {
+    const turn = (i * TAU) / POINTS - at, away = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))), side = r * away;
+    const slope = STEEP * Math.max(0, away - FLAT), under = side < ROLLER ? r + ROLLER - Math.sqrt(ROLLER * ROLLER - side * side) : Infinity;
+    edge[i] = Math.max(ROUND, r - slope, Math.min(edge[i], r + slope, under));
   }
 }
 
@@ -91,30 +96,23 @@ class Plate {
   }
 }
 
-const slider = (label: string, down: string, up: string) =>
-  ({ type: 'slider', label, min: LEAST, max: MOST, value: MIDDLE, step: 1, unit: 'cm', keys: [down, up] }) as const;
-
 export default defineChallenge({
-  hook: 'A wheel with bumps can remember a dance.',
-  goal: 'Cut both sides of the cam for the two gates, then turn it. Three cams.',
+  hook: 'A wheel with bumps can remember a dance. Teach it one.',
+  goal: 'Lead the robot through the gates, then let go: the cam must do it alone.',
   why: 'A cam repeats one exact motion with a single motor and no computer. Engines time their valves this way.',
-  hints: ['The blue arrow shows the way the cam turns. Which side comes to the top first?', 'The gate says how far the robot must go up. The round part does not lift it.', 'Edge of a side = round part + lift of its gate.'],
+  hints: ['Hold the robot and move it up or down. Watch the edge of the cam below it.', 'Let go: now the edge lifts the robot. It repeats what you showed it.', 'Only one gate is wrong? Hold the robot just there. The rest of the edge stays.'],
   camera: { from: [-0.3, -1.25, 0.76], look: [0.1, 0, 0.47] },
   mat: { size: [1.1, 0.6] },
-  controls: {
-    left: slider('Left side', 'KeyQ', 'KeyA'),
-    right: slider('Right side', 'KeyW', 'KeyD'),
-    turn: { type: 'tap', label: 'Turn the cam', key: 'Space' },
-  },
+  controls: { hand: { type: 'grab', label: 'Lead the robot', bodies: { robot: 'Robot' }, maxForce: 25, plane: 'upright' } },
 
   mjcf() {
     // Compiled as the biggest disc, because the box that MuJoCo keeps around the cam must hold every shape. The boxes
     // it keeps inside that one (the midphase) would be wrong as soon as the rim moves. `start` cuts the real shape.
-    const outline = Array.from({ length: POINTS }, (_, i) => polar(MOST / 100, (i * 360) / POINTS)), hole = ROBOT + SLACK, under = AXLE + MIDDLE / 100 + ROLLER - HOME;
+    const outline = Array.from({ length: POINTS }, (_, i) => polar(ROUND + MOST, (i * 360) / POINTS)), hole = ROBOT + SLACK, under = AXLE + ROUND + ROLLER - HOME;
     return bench(`
     <option><flag midphase="disable"/></option>
     <default><geom contype="0" conaffinity="0"/>
-      <default class="gate"><geom contype="4" conaffinity="4" material="mint" mass=".05"/></default></default>
+      <default class="gate"><geom contype="4" conaffinity="4" condim="1" material="mint" mass=".05"/></default></default>
     <worldbody>
       <geom type="box" size=".2 .06 .012" pos="0 .1 .012" material="graphite"/>
       <geom type="box" size=".03 .015 .275" pos="0 .1 .275" material="shell"/>
@@ -126,144 +124,159 @@ export default defineChallenge({
         ${rim(outline, EDGE, 'contype="2" condim="1" solref=".004 1"')}
       </body>
       <body name="robot" pos="0 0 ${HOME}">
-        <joint name="lift" type="slide" axis="0 0 1" damping="1"/>
-        <geom type="sphere" size="${ROLLER}" pos="0 0 ${under}" mass=".05" material="graphite" conaffinity="2" condim="1"/>
+        <joint name="lift" type="slide" axis="0 0 1" range="0 ${MOST}" damping="1"/>
+        <geom name="roller" type="sphere" size="${ROLLER}" pos="0 0 ${under}" mass=".05" material="graphite" conaffinity="2" condim="1"/>
         <geom type="capsule" size=".008" fromto="0 0 ${under} 0 0 -.04" mass=".05" material="steel"/>
-        <geom type="box" size="${ROBOT} .04 ${ROBOT}" mass=".3" material="shell" contype="4" conaffinity="4"/>
+        <geom type="box" size="${ROBOT} .04 ${ROBOT}" mass=".3" material="player" contype="4" conaffinity="4" condim="1"/>
+        <geom name="firm" type="box" group="3" size="${ROBOT} .04 ${ROBOT + FIRM}" mass="0" contype="4" conaffinity="4" condim="1"/>
       </body>
       <body name="gates" pos="0 0 ${HOME}">
         <joint name="gates" type="slide" axis="-1 0 0"/>
-        ${[-1, 1].map((side) => `<geom type="box" size="${GAP + 0.05} .006 .008" pos="${GAP * 2} ${side * 0.05} -.066" material="steel" mass=".05"/>`).join('')}
-        ${GATES.map((quarters, i) => `<body name="gate${i}" pos="${GAP * quarters} 0 0"><joint name="gate${i}" type="slide" axis="0 0 1"/>
+        ${[-1, 1].map((side) => `<geom type="box" size="${(LAP * COPIES) / 2} .006 .008" pos="${(LAP * COPIES) / 2 - GAP} ${side * 0.05} -.066" material="steel" mass=".05"/>`).join('')}
+        ${Array.from({ length: GATES * COPIES }, (_, i) => `<body name="gate${i}" pos="${GAP * ((i % GATES) + 1) + LAP * Math.floor(i / GATES)} 0 0"><joint name="gate${i}" type="slide" axis="0 0 1"/>
           ${[-1, 1].map((side) => `<geom class="gate" type="box" size=".01 .014 .065" pos="0 ${side * 0.034} ${-hole - 0.065}"/>
             <geom class="gate" type="box" size=".01 .004 ${hole}" pos="0 ${side * 0.06} 0"/>`).join('')}
           <geom class="gate" type="box" size=".01 .064 .02" pos="0 0 ${hole + 0.02}"/></body>`).join('')}
       </body>
     </worldbody>
-    <equality><joint name="along" joint1="gates" joint2="cam" polycoef="0 ${PER_RAD} 0 0 0" solref=".004 1"/></equality>
+    <equality><joint joint1="gates" joint2="cam" polycoef="0 ${PER_RAD} 0 0 0" solref=".004 1"/></equality>
     <actuator><velocity name="motor" joint="cam" kv="4" forcerange="-3 3"/></actuator>`);
   },
 
   start({ sim, controls, rng, viz, tell, sfx }) {
-    const { left, right, turn } = controls, cam = sim.joint('cam'), lift = sim.joint('lift'), slide = sim.joint('gates'), motor = sim.actuator('motor'), along = sim.equality('along');
+    const hand = controls.hand.value, cam = sim.joint('cam'), lift = sim.joint('lift'), slide = sim.joint('gates'), motor = sim.actuator('motor');
     const robot = sim.body('robot'), wheel = sim.body('cam'), first = sim.geom('axle').id + 1, face = viz.face(robot, v(0, -0.041, 0.005), 0.034);
-    const gates = GATES.map((quarters, i) => ({ quarters, body: sim.body(`gate${i}`), joint: sim.joint(`gate${i}`), zone: viz.zone('box', v(0.012, 0.045, ROBOT + SLACK), v(0, 0, HOME)), label: viz.label('', 'goal') }));
-    const arrow = viz.twist('velocity', { full: 1, radius: 0.075 }), way = v(0, 0, 0), front = v(0, -0.05, AXLE), above = v(-0.25, 0, 0.7);
-    const inside = viz.label('', 'signal'), below = v(0, -0.1, 0.03);
-    const plate = new Plate(), outline: Outline = Array.from({ length: POINTS }, () => [0, 0]);
-    const edge = [0, 0, 0, 0], lifts = [0, 0]; // centimetres: on top, right, below and left; for both gates
-    let round = MIDDLE, spin = rng.next() < 0.5 ? 1 : -1; // the round part in centimetres; 1 turns counter-clockwise
-    let done = 0, passed = 0, stuck = 0, rest = 0, fresh = true;
-    let phase: 'choose' | 'turn' | 'over' = 'choose';
+    const gates = Array.from({ length: GATES * COPIES }, (_, i) => ({ body: sim.body(`gate${i}`), joint: sim.joint(`gate${i}`), zone: viz.zone('box', v(0.012, 0.045, ROBOT + SLACK), v(0, 0, HOME)), x: 9 }));
+    const meets = sim.rawModel.geom_conaffinity as Int32Array, touches = sim.rawModel.geom_contype as Int32Array, roller = sim.geom('roller').id, firm = sim.geom('firm').id;
+    const plate = new Plate(), outline: Outline = Array.from({ length: POINTS }, () => [0, 0]), edge = new Float64Array(POINTS).fill(ROUND);
+    const lifts = [0, 0, 0], arrow = viz.twist('velocity', { full: 1, radius: 0.075 }), way = v(0, -0.6, 0), front = v(0, -0.05, AXLE), above = v(-0.25, 0, 0.72), up = v(0, 0, 0.4 * 9.81);
+    const mark = viz.label('', 'signal');
+    let caught = false, taught = false;
+    let alone = 0, stuck = 0, round = 0, moved = -1; // radians without the hand; seconds; dances done; the gate that changes
+    do for (let i = 0; i < GATES; i++) lifts[i] = rng.pick(LIFTS);
+    while (Math.abs(lifts[0] - lifts[1]) < APART || Math.abs(lifts[1] - lifts[2]) < APART);
+    gates.forEach(({ joint }, i) => { joint.pos = lifts[i % GATES]; });
     viz.add(plate.mesh);
-    /** The side that is on top when gate `i` arrives. */
-    const side = (i: number) => ((i === 0) === (spin > 0) ? right : left);
-    /** Another round part, other gates, and a motor that turns the other way. The sides as they are now never fit. */
-    const next = () => {
-      const was = round;
-      spin = -spin;
-      while (round === was) round = rng.pick(ROUNDS);
-      do for (let i = 0; i < 2; i++) lifts[i] = rng.pick(LIFTS);
-      while (Math.abs(lifts[0] - lifts[1]) < APART || (Math.abs(side(0).value - round - lifts[0]) < 3 && Math.abs(side(1).value - round - lifts[1]) < 3));
-      sim.model.eq_data[along.address + 1] = PER_RAD * spin;
-      cam.pos = cam.vel = slide.pos = slide.vel = lift.vel = 0;
-      lift.pos = (round - MIDDLE) / 100;
-      gates.forEach(({ zone, label }, i) => {
-        zone.fill = 0;
-        label.text = `lift ${lifts[i]} cm`;
-      });
-      inside.text = `round part ${round} cm`;
-      passed = stuck = 0;
-      phase = 'choose';
-      fresh = true;
-    };
-    next();
+    shape(outline, edge);
+    moveRim(sim, first, outline);
+    /** The angle on the cam that is on top now. */
+    const top = () => 90 * DEG - cam.pos;
     return {
-      ready: () => phase === 'choose', done: () => done, round: () => round, lifts: () => lifts, leftFirst: () => spin < 0,
-      step(dt) {
-        for (let i = 0; i < 2; i++) {
-          gates[i].joint.pos = (round + lifts[i] - MIDDLE) / 100;
-          gates[i].joint.vel = 0;
-        }
-        left.enabled = right.enabled = turn.enabled = phase === 'choose' && done < NEED;
-        motor.ctrl = phase === 'turn' ? TURN * spin : 0;
-        if (phase === 'choose') {
-          if (fresh || edge[1] !== right.value || edge[3] !== left.value) {
-            edge[0] = edge[2] = round;
-            edge[1] = right.value;
-            edge[3] = left.value;
-            cut(outline, edge);
-            moveRim(sim, first, outline);
-            fresh = false;
+      /** Where the next gate wants the robot, and how far away it is. */
+      ahead: () => {
+        let near = 9, at = 0;
+        for (let i = 0; i < gates.length; i++) {
+          const { x } = gates[i].body.pos;
+          if (x > -0.06 && x < near) {
+            near = x;
+            at = lifts[i % GATES];
           }
-          if (turn.value && done < NEED) phase = 'turn';
-          return;
         }
-        if (phase === 'over') {
-          rest += dt;
-          if (rest > 1.6 && done < NEED) next();
-          return;
-        }
-        const angle = cam.pos * spin;
-        if (passed < 2 && angle > (gates[passed].quarters * 90 + 28) * DEG) {
-          gates[passed].zone.fill = 1;
-          passed++;
-          sfx('ding');
-        }
-        if (angle > LAP) {
-          viz.pop('Through!', above, 'goal');
-          done++;
-          rest = 0;
-          phase = 'over';
-          return;
-        }
-        // A gate that hits the robot stalls the motor.
-        stuck = passed < 2 && cam.vel * spin < 0.1 ? stuck + dt : 0;
-        if (stuck < 0.5) return;
-        const on = side(passed);
-        tell(`Gate ${passed + 1}: the ${on === left ? 'left' : 'right'} side was on top. ${on.value} − ${round} = ${on.value - round} cm of lift, not ${lifts[passed]}.`);
-        sfx('thud');
-        done = Math.max(0, done - 1);
-        rest = -1;
-        phase = 'over';
+        return { x: near, lift: at };
       },
-      progress: () => done / NEED,
+      round: () => round, alone: () => alone, blocked: () => stuck > 0.3, moved: () => moved,
+      step(dt) {
+        const held = hand.body !== null;
+        hand.target.x = hand.point.x;
+        hand.target.y = hand.point.y;
+        for (let i = 0; i < gates.length; i++) {
+          const { joint } = gates[i], to = lifts[i % GATES] - joint.pos;
+          joint.pos += Math.min(0.1 * dt, Math.max(-0.1 * dt, to));
+          joint.vel = 0;
+          const { x } = gates[i].body.pos;
+          if (x < -0.06 && gates[i].x >= -0.06) sfx('tap');
+          gates[i].x = x;
+        }
+        // One turn further everything looks the same, so the row of gates never ends.
+        if (cam.pos > 1.5 * TAU) {
+          cam.pos -= TAU;
+          slide.pos -= LAP;
+        }
+        // Stopped by a gate, the motor waits until the hand has moved the robot to its place.
+        if (stuck > 0.1) caught = true;
+        else if (!held || cam.vel > 0.5) caught = false;
+        motor.ctrl = caught && held ? TURN * Math.max(0, 1 - Math.abs(lift.vel) / 0.05) : TURN;
+        // In the hand the robot does not rest on the edge: it shapes it.
+        meets[roller] = held ? 0 : 2;
+        meets[firm] = touches[firm] = held ? 4 : 0;
+        if (held) {
+          robot.push(up);
+          lift.vel = Math.min(CLIMB, Math.max(-CLIMB, lift.vel));
+          taught = true;
+          press(edge, top(), ROUND + Math.max(0, lift.pos));
+          shape(outline, edge);
+          moveRim(sim, first, outline);
+        }
+        const stop = cam.vel < 0.15;
+        if (stop && !held && stuck >= 0 && stuck + dt > 0.3 && stuck <= 0.3) {
+          sfx('thud');
+          tell(taught ? 'The edge is wrong here. Hold the robot and show it this gate again.' : 'The edge does not lift it far enough. Hold the robot and lead it.');
+        }
+        stuck = stop ? stuck + dt : 0;
+        alone = held || stuck > 0.3 ? 0 : alone + Math.max(0, cam.vel) * dt;
+        if (alone < TAU || round === 2) return;
+        round++;
+        viz.pop('All alone!', above, 'goal');
+        sfx('ding');
+        if (round === 2) return;
+        alone = 0;
+        // Another place for one gate, chosen while it is far away. The rest of the dance stays.
+        let far = -1;
+        for (let i = 0; i < gates.length; i++) if (gates[i].body.pos.x > 0.3 && (far < 0 || gates[i].body.pos.x < gates[far].body.pos.x)) far = i;
+        moved = far % GATES;
+        const was = lifts[moved];
+        do lifts[moved] = rng.pick(LIFTS);
+        while (Math.abs(lifts[moved] - was) < APART);
+        tell('One gate moves. Teach the cam only that part again.');
+      },
+      progress: () => Math.min(1, (round + Math.min(0.95, alone / TAU)) / 2),
       live(n) {
-        n.r_0 = round / 100;
-        n.h = lift.pos + (MIDDLE - round) / 100;
-        n.r = n.r_0 + n.h;
-        n.spin = spin;
-        n.first = side(0).value;
-        n.second = side(1).value;
+        n.r_0 = ROUND;
+        n.h = Math.max(0, lift.pos);
+        n.r = ROUND + n.h;
+        n.held = Number(hand.body !== null);
       },
       frame() {
         plate.draw(outline);
         plate.mesh.position.copy(wheel.pos);
         plate.mesh.quaternion.copy(wheel.quat);
-        for (const { body, zone, label } of gates) {
+        let next = -1;
+        for (let i = 0; i < gates.length; i++) {
+          const { body, zone } = gates[i];
           zone.pos.copy(body.pos);
-          label.at(body.pos, 0.12);
+          zone.fill = body.pos.x < -0.06 ? 1 : 0;
+          if (i % GATES === moved && body.pos.x > -0.06 && (next < 0 || body.pos.x < gates[next].body.pos.x)) next = i;
         }
-        arrow.set(front, way.set(0, -0.6 * spin, 0));
-        inside.at(below, 0);
-        face.mood = done === NEED || passed === 2 ? 'happy' : stuck > 0.2 ? 'dizzy' : 'calm';
+        mark.visible = next >= 0 && round < 2;
+        if (mark.visible) mark.at(gates[next].body.pos, 0.12);
+        mark.text = 'new place';
+        arrow.set(front, way);
+        face.mood = round === 2 || alone > 0.5 ? 'happy' : stuck > 0.3 ? 'dizzy' : 'calm';
       },
     };
   },
 
   *solution(s) {
-    for (const text of ['The arrow says which side comes to the top first.', 'This cam turns the other way, so the sides swap.', 'A new round part: add each lift to it.']) {
-      const before = s.run.done();
-      yield s.until(() => s.run.ready() && s.sim.time > 0.1);
-      s.say(text);
-      yield s.wait(1);
-      const [a, b] = s.run.lifts(), round = s.run.round();
-      yield s.set('left', round + (s.run.leftFirst() ? a : b), 0.8);
-      yield s.set('right', round + (s.run.leftFirst() ? b : a), 0.8);
-      yield s.wait(0.6);
-      yield s.tap('turn');
-      yield s.until(() => s.run.done() > before);
-    }
+    const lead = function* (seconds: number) {
+      for (let t = 0; t < seconds; t += 0.1) {
+        const { x, lift } = s.run.ahead();
+        // Straight to the next gate, once the last one is behind.
+        yield s.drag('hand', 'robot', [0, 0, HOME + (x < 0.2 ? lift : s.sim.joint('lift').pos)], 0.1);
+      }
+    };
+    s.say('The round cam lifts nothing, so the robot bumps into the gate.');
+    yield s.until(() => s.run.blocked());
+    yield s.wait(0.4);
+    s.say('Lead it through one turn. The edge takes the shape you show it.');
+    yield* lead(TAU / TURN + 0.4);
+    yield s.drop('hand');
+    s.say('Hands off: now the edge leads the robot.');
+    yield s.until(() => s.run.round() === 1, 25);
+    s.say('One gate has moved. Show the cam only that part.');
+    yield s.until(() => s.run.blocked(), 20);
+    yield* lead(2);
+    yield s.drop('hand');
+    yield s.until(() => s.run.round() === 2, 40);
     yield s.wait(0.5);
   },
 });

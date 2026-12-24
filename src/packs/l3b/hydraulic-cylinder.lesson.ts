@@ -133,7 +133,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Excavators push with such pistons. In the game, watch the {p:pressure}: the further out a weight hangs, the harder the oil must push.',
+      say: 'Excavators push with such pistons. In the game you have two: a {A:thick} one is strong, but the pump needs longer to fill it.',
       alt: 'An excavator arm moves a weight out and back in. The further out it is, the higher the needle of the pressure gauge climbs towards the red part at 80 bar.',
       seconds: 7,
       still: 3.5,
@@ -158,9 +158,9 @@ export default defineLesson({
   ],
   live: {
     formula: 'F = p * A',
-    say: () => 'The pump stops at {p:80 bar}.',
+    say: () => 'The pump stops at {p:80 bar}, on any piston.',
   },
-  won: ({ most, held }) => `120 kg needed up to {p:${num(most)} bar}. On a piston of 7.1 cm² that is {F:${num(most * 70.7)} N}. Then you let go, and the closed oil held it at {p:${num(held)} bar}, without a pump.`,
+  won: ({ most, quickest }) => `At {p:80 bar} the thin piston, {A:2.3 cm²}, gives {F:1800 N}, the thick one, {A:7.1 cm²}, gives {F:5700 N}. 120 kg took {p:${num(most)} bar} on the thick one. The light one was up in ${num(quickest)} s.`,
 });
 
 /** Width of a round piston in the picture. */

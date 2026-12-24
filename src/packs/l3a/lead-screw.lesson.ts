@@ -1,4 +1,4 @@
-import { TAU, axes, clamp, cross, defineLesson, during, ease, face, head, mix, motor, num, rover, tick, track } from '@lesson';
+import { TAU, axes, clamp, cross, defineLesson, during, ease, face, head, mix, motor, rover, tick, track } from '@lesson';
 import type { P, Pen } from '@lesson';
 
 /** A right-hand screw from the side, from x0 to x1. Turned by `turns`, its ridges travel to the right, one lead for each turn. */
@@ -21,7 +21,7 @@ function crank(p: Pen, x: number, y: number, r: number, turns: number): void {
   p.bar([x, y + up], [x - 0.5, y + up], 0.3, { fill: 'brass' });
 }
 
-const LEAD = 32, COARSE = 12, MEDIUM = 4; // mm: one turn in step 3, one click of a long and of a short lead in step 4
+const LEAD = 32, COARSE = 12, FINE = 1; // mm: one turn in step 3, one click of a long and of a short lead in step 4
 
 export default defineLesson({
   symbols: {
@@ -108,35 +108,35 @@ export default defineLesson({
       },
     },
     {
-      say: 'Many motors turn in clicks. With a long {L:lead}, one click is a big jump, right over the hole. A short lead can stop in it.',
-      alt: 'Two motors click a pin towards a hole. The coarse thread jumps 12 millimetres at a time and misses. The finer one moves 4 at a time and gets in.',
+      say: 'Many motors turn in clicks. A long {L:lead} is fast, but jumps right over the hole. A short one stops in it, but crawls.',
+      alt: 'Two motors click a pin towards a hole. The coarse thread jumps 12 millimetres at a time and misses. The fine one moves 1 at a time, takes much longer and gets in.',
       seconds: 9,
       still: 7,
       draw(p, t) {
         p.mat();
         const scale = 0.12, x0 = -3.9, hole = x0 + 42 * scale;
-        for (const [y, size, last, every] of [[2, COARSE, 4, 0.55], [-2.7, MEDIUM, 10, 0.3]] as const) {
+        for (const [y, size, last, every] of [[2, COARSE, 4, 0.55], [-2.7, FINE, 42, 0.12]] as const) {
           const coarse = size === COARSE, start = 0.4;
           let clicks = Math.min(last, Math.max(0, Math.floor((t - start) / every + 1)));
           if (coarse && t > 4.1) clicks = t > 6.1 ? 4 : 3;
           const jump = coarse ? track(t, [[4.1, 0], [4.2, 1]]) : 1, came = start + (clicks - 1) * every, soft = coarse && t > 4.1 ? 1 : ease(t, came, came + 0.08);
           const at = clicks === 0 ? 0 : clicks - 1 + soft, mm = size * (coarse && t > 4.1 && t < 6.1 ? mix(4, 3, jump) : at), nut = x0 + mm * scale, lead = size * 8;
-          const hit = coarse ? 0.38 * (during(t, 2.7, 3.7, 0.15) + during(t, 4.6, 5.6, 0.15) + during(t, 6.6, 8.6, 0.15)) : 0.95 * ease(t, 3.8, 4.1);
+          const hit = coarse ? 0.38 * (during(t, 2.7, 3.7, 0.15) + during(t, 4.6, 5.6, 0.15) + during(t, 6.6, 8.6, 0.15)) : 0.95 * ease(t, 5.8, 6.1);
           for (const [a, b] of [[x0 - 0.6, hole - 0.5], [hole + 0.5, 5.7]] as const) p.box((a + b) / 2, y - 1.35, b - a, 1, { fill: 'wood', round: 0.05 });
           p.box(hole, y - 1.08, 1, 0.44, { fill: 'goal', thick: 0, round: 0.02 });
           p.bar([nut, y + 0.6], [nut, y - 0.35 - hit], 0.44, { fill: 'steel' });
           screw(p, -4.6, 5.8, y + 1, 0.45, lead * scale, at / 8);
           motor(p, -5.1, y + 1, 0.6, (at / 8) * TAU);
           p.box(nut, y + 1, 1.1, 1.25, { fill: 'brass' });
-          for (let i = 0; i <= Math.floor(66 / size); i++) p.line([[x0 + i * size * scale, y - 2.05], [x0 + i * size * scale, y - 1.93]], 'signal', { width: 0.07 });
+          for (let i = 0; i <= Math.floor(66 / size); i++) p.line([[x0 + i * size * scale, y - 2.05], [x0 + i * size * scale, y - 1.93]], 'signal', { width: coarse ? 0.07 : 0.03 });
           p.label(`one click ${size} mm`, 3.6, y + 1.9, 'signal', 'up');
           if (coarse) cross(p, hole + 1.6, y - 0.3, clamp(t - 2.9), 0.45);
-          else tick(p, hole + 1.6, y - 0.3, t - 4.1, 0.45);
+          else tick(p, hole + 1.6, y - 0.3, t - 6.1, 0.45);
         }
       },
     },
     {
-      say: 'A 3D printer climbs on lead screws, one thin layer after the other. In the game, find out what one turn does.',
+      say: 'A 3D printer climbs on lead screws, one thin layer after the other. In the game, feel what one turn does with each thread.',
       alt: 'A 3D printer with two upright screws. Its nozzle runs left and right and builds a small robot head layer by layer, a little higher each time.',
       seconds: 10,
       still: 9.2,
@@ -163,6 +163,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'x = L * n', say: ({ far }) => `This hole is {x:${num(far)} mm} away.` },
-  won: ({ L, right, far }) => `The last hole was {x:${num(far)} mm} away. ${right} turns of ${num(1000 * L)} mm each brought the pin exactly there, without looking.`,
+  live: { formula: 'x = L * n', say: ({ coarse }) => (coarse ? 'Coarse: far with every turn, in big jumps.' : 'Fine: slow, and exact to a millimetre.') },
+  won: () => 'With a {L:lead} of 96 mm you were close after a few turns, but each click jumped 12 mm. With 8 mm it jumped only 1 mm, so the pin could stop over the hole.',
 });

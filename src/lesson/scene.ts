@@ -11,6 +11,7 @@ export class ScenePicture {
   readonly sim: Sim;
   readonly viz: Viz;
   private readonly pose: (t: number, n: Numbers) => void;
+  private readonly spots = new Map<string, { readonly pos: Vector3 }>();
   private last = 0;
 
   constructor(mj: MainModule, scene: Scene) {
@@ -31,6 +32,15 @@ export class ScenePicture {
     this.viz.tick(Math.min(0.05, Math.max(0, t - this.last)));
     this.last = t;
     this.viz.sync();
+  }
+  /** Where a site or body is now. */
+  spot(name: string): Vector3 {
+    let spot = this.spots.get(name);
+    if (!spot) {
+      const { mj, rawModel } = this.sim, site = mj.mj_name2id(rawModel, mj.mjtObj.mjOBJ_SITE.value, name) >= 0;
+      this.spots.set(name, (spot = site ? this.sim.site(name) : this.sim.body(name)));
+    }
+    return spot.pos;
   }
   dispose(): void {
     this.viz.dispose();
