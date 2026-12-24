@@ -170,10 +170,10 @@ export default defineChallenge({
         tell(turn === 1 ? 'Now the right bell. The lamps hang low!' : 'And back to the left bell.');
       },
       progress: () => (turn + (turn < ORDER.length ? 0.9 * Math.min(1, apex / next().hop) : 0)) / ORDER.length,
-      live(n) {
-        n.E = stored;
-        n.W = pushed;
-        n.A = stored + pushed;
+      live(n) { // whole joules, so that the sum on the strip is right as well
+        n.E = Math.round(stored);
+        n.W = Math.round(pushed);
+        n.A = n.E + n.W;
         n.left = ORDER.length - turn;
         n.need = next().need;
         n.high = 100 * apex;
