@@ -13,7 +13,7 @@ const COUNT = 4, SLIPS = 3, DEG = 180 / Math.PI;
 
 export default defineChallenge({
   hook: 'Two flat pads. They only hold where two flat faces match them.',
-  goal: 'Lift four pieces: lay the pads flat on two parallel faces. Slip twice at most.',
+  goal: 'Lift four pieces: lay the pads flat on two parallel faces. Three slips cost one.',
   why: 'Before a robot closes its jaws, it searches the shape for two parallel faces. That is most of grasp planning.',
   hints: [
     'Leaning faces squeeze the piece out, like a wet pip between your fingers.',
@@ -45,7 +45,7 @@ export default defineChallenge({
       </worldbody>${jaw.sections}
       <actuator><position name="x" joint="x" kp="12000" dampratio="1"/><position name="z" joint="z" kp="12000" dampratio="1"/><position name="tilt" joint="tilt" kp="150" dampratio="1"/></actuator>`);
   },
-  start({ sim, controls, viz, hud, rng, tell, fail, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const servos = { x: sim.actuator('x'), z: sim.actuator('z'), tilt: sim.actuator('tilt'), grip: sim.actuator('grip') }, height = sim.joint('z');
     const pads = [sim.geom('pad_left'), sim.geom('pad_right')], hand = sim.body('hand'), bodies = PIECES.map((p) => sim.body(p.name));
     const face = viz.face(hand, v(0, -0.032, 0.026), 0.034), upright = hand.quat.clone().identity(), away = v(0, -6, 0), here = v(0, 0, 0), up = v(0, 0, 1);
@@ -56,7 +56,7 @@ export default defineChallenge({
     const order = [straight[first], leaning[0], straight[1 - first], leaning[1]];
     const slipped = hud.gauge({ label: 'Slips', min: 0, max: SLIPS, digits: 0, color: 'danger' });
     const flat = hud.gauge({ label: 'Pad against face', unit: '°', min: 0, max: 45, digits: 0, color: 'signal' });
-    let turn = 0, slips = 0, state: 'aim' | 'close' | 'lift' | 'carry' | 'drop' | 'slip' | 'done' = 'aim', t = 0, grip = -10, off = NaN, apart = NaN, from = 0, start = 0, squeeze = 0, askew = 0, firm = 0, worst = 0;
+    let turn = 0, slips = 0, thrown = 0, state: 'aim' | 'close' | 'lift' | 'carry' | 'drop' | 'slip' | 'done' = 'aim', t = 0, grip = -10, off = NaN, apart = NaN, from = 0, start = 0, squeeze = 0, askew = 0, firm = 0, worst = 0;
     const enter = (next: typeof state) => { state = next; t = 0; };
     const put = () => {
       bodies[order[turn]].place(here.set(0, 0, 0.0005), upright);
@@ -74,13 +74,9 @@ export default defineChallenge({
       const why = apart > 8 / DEG ? 'The two faces are not parallel here, so the squeeze pushed the piece out.'
         : off > 8 / DEG ? 'The faces are parallel, but the pads did not lie flat on them, so the piece turned.'
           : 'The pads only caught the end of the parallel faces.';
-      if (slips === SLIPS) {
-        enter('done');
-        fail(why);
-      } else {
-        tell(why);
-        enter('slip');
-      }
+      if (apart > 8 / DEG) thrown++;
+      tell(slips === SLIPS && turn > 0 ? `${why} One piece comes back.` : why);
+      enter('slip');
     };
     return {
       state: () => state, turn: () => turn, order,
@@ -140,6 +136,10 @@ export default defineChallenge({
         } else if (state === 'slip') {
           if (t > 0.5) grip = -10;
           if (t > 1.3) {
+            if (slips === SLIPS) {
+              slips = 0;
+              if (turn > 0) piece.place(away.setX(turn-- * 0.3 - 2), upright);
+            }
             put();
             face.mood = 'calm';
             enter('aim');
@@ -160,7 +160,7 @@ export default defineChallenge({
         n.off = Number.isNaN(off) ? 0 : off;
         n.hold = 2 * FRICTION * squeeze;
         n.need = piece.kg * 9.81;
-        n.slips = slips;
+        n.thrown = thrown; // pieces that leaning faces pushed out
         n.firm = firm; // the squeeze on the last piece that held, and the worst angle of all that did
         n.worst = worst;
       },

@@ -171,5 +171,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'F = c * V^2', say: ({ weight, cloth }) => (weight > 0 ? `This ${['silk', 'cotton', 'denim'][cloth]} weighs ${num(weight, 1)} N.` : '') },
-  won: ({ cotton, denim, release }) => `Denim is five times as heavy as cotton, but {V:${num(denim, 1)} kV} after {V:${num(cotton, 1)} kV} was enough: the pull grows with voltage squared. You waited until only {V:${num(release, 1)} kV} was left.`,
+  won: ({ cotton, denim, release }) => `Denim is five times as heavy as cotton, but {V:${num(denim, 1)} kV} after {V:${num(cotton, 1)} kV} was enough: the pull grows with voltage squared. The plate left when only {V:${num(release, 1)} kV} was left: too little to lift the cloth.`,
 });

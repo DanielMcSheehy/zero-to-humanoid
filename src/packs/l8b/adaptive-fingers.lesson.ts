@@ -61,7 +61,7 @@ export default defineLesson({
       alt: 'A finger with three parts bends around a ball. The first part touches and glows, then the second part bends until it touches, then the last.',
       seconds: 8, still: 5.2,
       draw(p, t) {
-        const ball: Round = [-0.75, 0.15, 1.35], base: P = [0.9, 2.5], cable = 3.6 * track(t, [[0.6, 0], [5.6, 1], [7, 1], [7.8, 0]]), f = wrap(base, 1, cable, [ball], { spread: 0.9 });
+        const ball: Round = [-0.55, 1.3, 1.2], base: P = [0.9, 2.5], cable = 3.6 * track(t, [[0.6, 0], [5.6, 1], [7, 1], [7.8, 0]]), f = wrap(base, 1, cable, [ball], { spread: 0.9 });
         const now = f.spots.findIndex((spot) => !spot), pull = t > 0.4 && t < 6.9 ? 1 : 0;
         p.mat();
         p.disc(ball[0], ball[1], ball[2], { fill: 'rose' });

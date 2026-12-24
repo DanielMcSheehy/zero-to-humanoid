@@ -12,14 +12,14 @@ const WHEELS = [
     ${[1, 2].map((i) => `<body name="handle_${i}"><joint name="handle_${i}" axis="0 0 1" armature=".0001" damping=".02"/><geom name="handle_${i}" type="box" size=".008 .004 ${HALF - 0.002}" pos=".043 0 0" mass=".01" material="shell"/></body>`).join('')}` },
   { kg: 0.39, material: 'steel', geoms: () => [0, 60, 120].map((turn) => plate(`${NUT} ${SIDE}`, turn, 'steel')).join('') },
 ] as const;
-const RACK = 0.2, OFF = 0.01; // m: x of the rack; how far beside the middle a wheel comes down
+const RACK = 0.2, WAIT = -0.2, OFF = 0.01; // m: x of the rack, and of the wheels that wait; how far beside the middle a wheel comes down
 const FAST = 27; // rad/s
 const RING = 0.088; // m, where the player holds a jaw
 const NEAR = 38 * DEG; // two jaws cannot stand closer
 
 export default defineChallenge({
   hook: 'Spin a wheel 1 cm off its centre, and the whole robot shakes.',
-  goal: 'Place the jaws so that they push three wheels to the middle. Spin each one.',
+  goal: 'Place the jaws so that they push three wheels to the middle. A miss costs one.',
   why: 'Three jaws moving together push any round part to the middle, so lathes and robots need no aiming.',
   hints: ['Watch where the wheel goes when the jaws close. No jaw there?', 'Spread them all around: no gap between two jaws may reach half a circle.', 'The nut has six flat sides. Put a jaw on every second one.'],
   camera: { from: [0, -0.42, 0.54], look: [0, -0.005, 0.12] },
@@ -44,7 +44,7 @@ export default defineChallenge({
           </body>
         </body>
         <geom type="box" size=".06 .06 .01" pos="${RACK} 0 .01" material="stone"/>
-        ${WHEELS.map(({ geoms }, i) => `<body name="wheel_${i}" pos="${-0.2} ${0.1 - 0.11 * i} ${HALF}"><freejoint/>
+        ${WHEELS.map(({ geoms }, i) => `<body name="wheel_${i}" pos="${WAIT} ${0.1 - 0.11 * i} ${HALF}"><freejoint/>
           ${geoms().replaceAll('<geom ', '<geom friction=".06" priority="1" solref=".004 1" ')}
           <geom class="look" type="cylinder" size=".015 ${HALF + 0.001}" mass=".001" material="graphite"/>
           <geom class="look" type="cylinder" size=".005 ${HALF + 0.0015}" pos=".026 0 0" mass=".0001" material="shell"/></body>`).join('')}
@@ -62,7 +62,7 @@ export default defineChallenge({
     const steady = hold(1.6), hand = controls.jaw.value;
     /** Where the jaws stand on the chuck, counter-clockwise from the first one, which stays. */
     const at = [0, 180 * DEG, 232 * DEG], first = seats[0];
-    let state: 'place' | 'close' | 'spin' | 'stop' = 'place', t = 0, turn = 0, shake = 0, wrong = 0, meter = 0, error = 0, worst = 0, widest = 0, blocked = false, count = 0, armed = true, gripped = NaN; // gripped: angle between the hand and the jaw it holds
+    let state: 'place' | 'close' | 'spin' | 'stop' = 'place', t = 0, turn = 0, shake = 0, wrong = 0, meter = 0, error = 0, worst = 0, widest = 0, blocked = false, missed = false, armed = true, gripped = NaN; // gripped: angle between the hand and the jaw it holds
     const enter = (next: typeof state) => { state = next; t = 0; };
     const world = (i: number) => spin.pos + first.ctrl + at[i];
     /** Lays the wheel on the chuck, about a centimetre beside the middle. */
@@ -120,11 +120,11 @@ export default defineChallenge({
         if (state === 'spin') {
           wrong = spin.vel > 7 && (shake > 1.2 || held < 3 || error > 2.5) ? wrong + dt : 0;
           if (wrong > 0.3) {
-            count++;
+            missed = true;
             sfx('thud');
-            tell(blocked ? 'A jaw closed on a handle of the wheel. Go around the handles.'
+            tell((blocked ? 'A jaw closed on a handle of the wheel. Go around the handles.'
               : widest > 168 * DEG ? `No jaw on ${Math.round(widest / DEG)}° of the circle: there the wheel slipped away.`
-                : turn === 2 ? 'The jaws met corners. Put each one on a flat side of the nut.' : `It sits ${error.toFixed(0)} mm off centre and pulls the robot around.`);
+                : turn === 2 ? 'The jaws met corners. Put each one on a flat side of the nut.' : `It sits ${error.toFixed(0)} mm off centre and pulls the robot around.`) + (turn > 0 ? ' One wheel comes back.' : ''));
             enter('stop');
           }
         }
@@ -141,6 +141,11 @@ export default defineChallenge({
           enter('stop');
         }
         if (state === 'stop' && Math.abs(spin.vel) < 0.4 && t > 0.3 && slide.pos < 0.002) {
+          if (missed && turn > 0) { // one step back, so that guessing gets nowhere
+            body.place(seat.set(WAIT, 0.1 - 0.11 * turn, HALF + 0.001), quat.identity());
+            turn--;
+          }
+          missed = false;
           // The jaws stay where they are; the next wheel comes with its handles right there.
           if (turn === 1) for (let i = 0; i < 2; i++) stubAt[i] = at[i + 1];
           lay();
@@ -168,7 +173,6 @@ export default defineChallenge({
         n.F = n.m * n.e * n.w * n.w;
         n.gap = gap();
         n.worst = worst / 1000;
-        n.misses = count;
         return on ? undefined : { unknown: ['e', 'F'] };
       },
     };
