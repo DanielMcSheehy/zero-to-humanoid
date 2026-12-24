@@ -113,6 +113,9 @@ export default defineChallenge({
       return least - BODY;
     };
     const from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, best = { speed: 0, turn: 0, score: -Infinity };
+    // For the lesson: the marks of the best try, how much each wish counted on each trip, and the least room to a person on the way back.
+    const last = { goal: 0, speed: 0, room: 0 }, used = TRIPS.map(() => ({ ...share }));
+    let stopped = false, nearest = Infinity;
     /** Drives one pair of speeds ahead in thought. Draws it when asked, and returns the least room on the way. */
     const tryOut = (speed: number, turn: number, bars?: Bars, first = 0) => {
       const { x, y } = rover.pos, piece = AHEAD / PIECES;
@@ -174,8 +177,12 @@ export default defineChallenge({
           tryOut(speedOf[i], turnOf[i], safe[i] ? open : shut, i * PIECES);
           if (!safe[i]) continue;
           const score = share.goal * marks[0].of(i) + share.speed * marks[1].of(i) + share.room * marks[2].of(i);
-          if (score > best.score) Object.assign(best, { speed: speedOf[i], turn: turnOf[i], score });
+          if (score <= best.score) continue;
+          Object.assign(best, { speed: speedOf[i], turn: turnOf[i], score });
+          Object.assign(last, { goal: marks[0].of(i), speed: marks[1].of(i), room: marks[2].of(i) });
         }
+        Object.assign(used[Math.min(trip, TRIPS.length - 1)], share);
+        stopped = best.score === -Infinity;
         if (best.score > -Infinity) tryOut(best.speed, best.turn, chosen);
       }
       linear.x = best.speed;
@@ -216,6 +223,7 @@ export default defineChallenge({
           going = true;
           armed = false; // let go before the next trip
           time = TRIPS[trip].time;
+          nearest = Infinity;
           face.mood = 'calm';
           sfx('whoosh', 0.5);
         }
@@ -234,6 +242,7 @@ export default defineChallenge({
         time = Math.max(0, time - dt);
         for (let i = 0; i < people.length; i++) {
           const { x, y } = people[i].body.pos, far = Math.hypot(rover.pos.x - x, rover.pos.y - y) - WIDE - ROVER;
+          if (trip > 0) nearest = Math.min(nearest, far);
           if (far > (trip === 0 ? 0 : POLITE)) continue;
           faces[i].mood = 'worried';
           return lose('Too close! It took the short way past a person. Give Room more weight.');
@@ -256,6 +265,16 @@ export default defineChallenge({
         tell('Now back, with more time. But people are in the way: stay out of their red rings.');
       },
       progress: () => trip / TRIPS.length,
+      live(n) {
+        if (!won) weigh();
+        Object.assign(n, { a: share.goal, b: share.speed, c: share.room, G: last.goal, V: last.speed, R: last.room });
+        n.S = n.a * n.G + n.b * n.V + n.c * n.R;
+        n.stopped = +stopped;
+        n.speedThere = used[0].speed;
+        n.roomBack = used[1].room;
+        n.nearest = nearest < Infinity ? nearest : 0;
+        if (!going) return { note: 'Your mix', unknown: ['S', 'G', 'V', 'R'] };
+      },
       frame() {
         clock.set(time);
         rings.forEach((ring, i) => {

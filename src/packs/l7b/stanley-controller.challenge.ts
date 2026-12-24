@@ -41,6 +41,7 @@ export default defineChallenge({
     const zone = goalMark(viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03)), 0.085);
     const a = v(0, 0, 0), b = v(0, 0, 0);
     let run = 0, line = new Line(LINES[0]), going = false, won = false, lost = 0, off = 0, error = 0, swings = 0, side = 0;
+    const used = [0, 0]; // for the lesson: the distance correction of each run
     let startX = body.pos.x, startY = body.pos.y, startTurn = 0;
     /** Half the width of the lane here: a funnel first, narrow after that. */
     const lane = (along: number) => {
@@ -111,6 +112,7 @@ export default defineChallenge({
           side = Math.sign(off);
           swings++;
         }
+        used[run] = controls.distance.value;
         if (Math.abs(off) > lane(line.along)) return lose();
         if (line.near < line.end - 3) return;
         sfx('ding');
@@ -126,6 +128,16 @@ export default defineChallenge({
         tell('A new line, 13 cm to the side, and more than twice as fast.');
       },
       progress: () => (won ? 1 : (run + Math.min(0.98, going ? line.near / line.end : 0)) / RUNS.length),
+      live(n) {
+        n.h = controls.heading.value ? error : 0;
+        n.k = controls.distance.value;
+        n.e = -off; // the line is this far to the left
+        n.v = going ? Math.max(0.1, car.speed) : RUNS[Math.min(run, 1)].speed;
+        n.d = n.h + Math.atan((n.k * n.e) / n.v);
+        n.fixed = +controls.heading.value;
+        [n.slow, n.fast] = used;
+        if (!going) return { note: 'At the start' };
+      },
       frame() {
         const here = line.points[line.near];
         a.copy(car.nose).setZ(0.05);

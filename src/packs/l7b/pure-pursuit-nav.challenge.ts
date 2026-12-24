@@ -51,6 +51,7 @@ export default defineChallenge({
     const arc = viz.add(new Bars(16, 'player', 0.007, 0.014)), rod = viz.line('player', { width: 0.004 });
     const zone = goalMark(viz.zone('disc', v(0.085, 0.085, 0.03), v(0, 0, 0.03)), 0.085), low = v(0, 0, 0);
     let trip = 0, line = lines[0], time: number = TIME, going = false, ended = false, won = false, curve = 0, far = 0;
+    let aside = 0, worst = 0, driven = 0, sum = 0; // for the lesson: angle to the dot, most off the line, seconds, and the sum of `far` over them
     const show = () => {
       line = lines[trip];
       middle.path(line.points);
@@ -71,6 +72,7 @@ export default defineChallenge({
     node.subscribe('/odom', 'nav_msgs/msg/Odometry', ({ pose: { pose: { position: p } } }) => {
       const dx = dot.value.x - p.x, dy = dot.value.y - p.y, off = wrap(Math.atan2(dy, dx) - base.heading);
       far = Math.hypot(dx, dy);
+      aside = Math.abs(off);
       curve = far > 0.02 ? (2 * Math.sin(off)) / far : 0;
       const { linear, angular } = command.msg, go = !ended && far > CLOSE;
       linear.x = go && Math.abs(off) < 1.4 ? Math.min(FAST, PACE * far) : 0;
@@ -103,6 +105,9 @@ export default defineChallenge({
         }
         if (!going) return;
         time = Math.max(0, time - dt);
+        driven += dt;
+        sum += far * dt;
+        worst = Math.max(worst, Math.abs(line.off));
         if (sim.touching(rover, shelves)) return lose('It hit the shelf: the dot was too far ahead, so the arc cut the corner.');
         if (Math.abs(line.off) > LANE) return lose(far > 0.25 ? 'Off the lane: with a dot far ahead, the arc cuts the corner.' : 'Off the lane: keep the dot on the line.');
         if (time === 0) return lose('Too late. A dot that is very near makes the rover creep.');
@@ -120,6 +125,15 @@ export default defineChallenge({
         }
       },
       progress: () => (won ? 1 : Math.min(0.99, (trip + line.near / line.end) / lines.length)),
+      live(n) {
+        n.L = far;
+        n.a = Math.max(aside, 0.002); // straight ahead the circle would be endless
+        n.R = far / (2 * Math.sin(n.a));
+        n.speed = base.speed;
+        n.mean = driven > 0 ? sum / driven : 0;
+        n.worst = worst;
+        if (aside > 1.4) return { unknown: ['R'] }; // it turns on the spot
+      },
       frame() {
         clock.set(time);
         gap.set(100 * Math.abs(line.off));
