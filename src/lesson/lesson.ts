@@ -106,15 +106,29 @@ export function shownAs(key: string, drag: Drag, symbols: Symbols): Shown {
   return { unit: drag.unit ?? like?.unit, digits: drag.digits ?? like?.digits, times: drag.times ?? like?.times, text: drag.text ?? like?.text };
 }
 
-/** The nearest value that the player can really reach: inside the range, and on a step. */
+/** The nearest value that the player can really reach: inside the range, and on a step. The end of the range is always one. */
 export function reachable({ min, max, step, log }: Range, value: number): number {
-  return Math.min(max, Math.max(min, log ? Number(value.toPrecision(2)) : step ? min + Math.round((value - min) / step) * step : value));
+  const v = Math.min(max, Math.max(min, value)), near = log ? Math.max(min, Number(v.toPrecision(2))) : step ? min + Math.round((v - min) / step) * step : v;
+  return max - v <= Math.abs(near - v) ? max : near;
 }
 type Range = Pick<Drag, 'min' | 'max' | 'step' | 'log'>;
 /** The value at a share of the way from min to max, 0 to 1, and back. */
 export const valueAt = ({ min, max, log }: Range, share: number) => (log ? min * (max / min) ** share : min + (max - min) * share);
 export const shareOf = ({ min, max, log }: Range, value: number) => (log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min));
 
+/**
+ * The slider of a drag counts whole stops. With `min`, `max` and `step` of its own, a browser leaves out the last stop
+ * when rounding puts it just above `max`. With `log`, a stop is at least 10 % more, which always changes two digits.
+ */
+export function sliderOf(drag: Range): { stops: number; valueAt(stop: number): number; stopAt(value: number): number } {
+  const { min, max, step, log } = drag;
+  if (step && !log) {
+    const stops = Math.max(1, Math.ceil((max - min) / step - 1e-6));
+    return { stops, valueAt: (stop) => stop >= stops ? max : min + stop * step, stopAt: (value) => value >= max ? stops : Math.round((value - min) / step) };
+  }
+  const stops = log ? Math.floor(Math.min(100, Math.log(max / min) / Math.log(1.1))) || 1 : 100;
+  return { stops, valueAt: (stop) => valueAt(drag, stop / stops), stopAt: (value) => Math.round(shareOf(drag, value) * stops) };
+}
 /** The formulas of the strip by name. One alone has the name ''. */
 export const formulasOf = ({ live: { formula } }: Lesson): Readonly<Record<string, string>> => (formula === undefined ? {} : typeof formula === 'string' ? { '': formula } : formula);
 
