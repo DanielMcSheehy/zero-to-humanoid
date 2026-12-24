@@ -5,7 +5,7 @@ const COIL = 14 * 0.037 ** 2; // N·m², the coil of the game: 14 N at 3.7 cm
 const NEAR = 0.037, FAR = 0.087; // metres between the rod and the coil, pulled in and hanging out
 const pull = (gap: number) => COIL / gap ** 2;
 
-/** Way of the rod in the game after the power comes on, in steps of 1 ms: pull against spring, weight and damping. */
+/** Way of a light rod after the power comes on, in steps of 1 ms: pull against spring, weight and damping. */
 const WAY = (() => {
   const way = [0], h = 1e-4, mass = 0.06;
   for (let i = 1, y = 0, v = 0; y < FAR - NEAR; i++) {
@@ -133,7 +133,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pinball kickers and valves live from this snap. In the game you build locks: the longer the bolt, the wider the gap at the start.',
+      say: 'Pinball kickers, valves and locks live from this snap. In the game the rod is a gate for balls, and the gap changes.',
       alt: 'A pinball rolls down a slope. As it touches the kicker, a coil lights up, a rod snaps up and the ball flies away.',
       seconds: 5,
       still: 2.35,
@@ -160,7 +160,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'F = C / g^2',
-    say: ({ testing }) => (testing ? 'The test of this coil. How far does it beat the spring?' : 'Watch the {g:gap} close and the {F:pull} grow.'),
+    say: ({ on }) => (on ? '{electric:On}: watch the gap close.' : '{electric:Off}: switched on here, it would pull this hard.'),
   },
-  won: ({ longest, pull: start, against }) => `Your longest gap was {g:${num(longest * 100, 1)} cm}. Even there the coil pulled {F:${num(start, 1)} N} against a spring of {F:${num(against, 1)} N}. Once the bolt moved, the pull grew and it snapped in.`,
+  won: ({ near, far }) => `Across {g:8.7 cm} the rod was in after ${num(near, 2)} s, across {g:11.9 cm} it took ${num(far, 2)} s. A wider gap leaves less {F:pull} at the start, and you held on for longer.`,
 });

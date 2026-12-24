@@ -2,7 +2,7 @@ import { arm, clamp, defineLesson, ease, elbow, face, mix, motor, num, robot, sw
 import type { P, Pen } from '@lesson';
 import { dial, OIL, tube, weight } from './learn-l3b-push.ts';
 
-const BAR = 1e5, CM2 = 1e-4, PUMP = 80 * BAR; // Pa
+const BAR = 1e5, CM2 = 1e-4, PUMP = 80 * BAR; // Pa; the pump of the game gives up at 80 bar
 const CAR = 10000; // N, a small car
 
 /** A small car from the side. x is its middle, y the ground. */
@@ -133,7 +133,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Excavators push with such pistons: the further out the load, the higher the {p:pressure}. In the game, you choose the {A:piston}.',
+      say: 'Excavators push with such pistons. In the game you have two: a {A:thick} one is strong, but the pump needs longer to fill it.',
       alt: 'An excavator arm moves a weight out and back in. The further out it is, the higher the needle of the pressure gauge climbs towards the red part at 80 bar.',
       seconds: 7,
       still: 3.5,
@@ -158,9 +158,9 @@ export default defineLesson({
   ],
   live: {
     formula: 'F = p * A',
-    say: ({ pump }) => `1 bar is 10 N on every cm². This pump gives {p:${num(pump / BAR)} bar}.`,
+    say: () => 'The pump stops at {p:80 bar}, on any piston.',
   },
-  won: ({ best_A, best_p, best_W }) => `The heaviest block, {F:${num(best_W)} N}, stood on {A:${num(best_A)} cm²}: {p:${num(best_p)} bar} were enough. That is ${num(best_p * 10)} N on every square centimetre.`,
+  won: ({ most, quickest }) => `At {p:80 bar} the thin piston, {A:2.3 cm²}, gives {F:1800 N}, the thick one, {A:7.1 cm²}, gives {F:5700 N}. 120 kg took {p:${num(most)} bar} on the thick one. The light one was up in ${num(quickest)} s.`,
 });
 
 /** Width of a round piston in the picture. */

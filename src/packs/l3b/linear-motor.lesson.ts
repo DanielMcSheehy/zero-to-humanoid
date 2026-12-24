@@ -35,7 +35,7 @@ export default defineLesson({
     F: { name: 'pull', color: 'force', unit: 'N', digits: 1 },
     d: { name: 'lag', color: 'signal', unit: 'mm', times: 1000 },
     m: { name: 'mass', unit: 'kg' },
-    a: { name: 'start', color: 'acceleration', unit: 'm/s²', digits: 1 },
+    a: { name: 'fastest start', color: 'acceleration', unit: 'm/s²', digits: 1 },
   },
   steps: [
     {
@@ -141,7 +141,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Maglev trains and chip machines ride such a wave. In the game, you load the cart: how much can 8 N still pull along?',
+      say: 'Maglev trains and chip machines ride such a wave. In the game, you make the wave: watch how far it gets ahead of the cart.',
       alt: 'A white train floats over a track of coils past hills and trees. A teal wave runs along the track with it.',
       seconds: 8,
       draw(p, t) {
@@ -171,8 +171,8 @@ export default defineLesson({
     },
   ],
   live: {
-    formula: 'F = m * a',
-    say: ({ start }) => `This trip starts with {a:${num(start, 1)} m/s²}. The wave has {F:8 N}.`,
+    formula: 'F_max / m = a',
+    say: ({ F }) => `The wave pulls with {F:${num(Math.abs(F))} N} of 8 N now.`,
   },
-  won: ({ best_m, best_F, best_a }) => `Your heaviest trip: {m:${num(best_m)} kg} at {a:${num(best_a, 1)} m/s²} took {F:${num(best_F, 1)} N} of 8 N. One crate more would have needed {F:${num((best_m + 1) * best_a, 1)} N}, and the wave would have slipped.`,
+  won: ({ took, slips }) => `{F:8 N} on the cart with the big iron, {m:17 kg}, allow a start of only {a:0.5 m/s²}. ${slips > 0 ? 'Whenever your wave was hastier, it slipped away.' : 'Your wave never slipped away.'} You brought it home in ${num(took, 1)} s.`,
 });
