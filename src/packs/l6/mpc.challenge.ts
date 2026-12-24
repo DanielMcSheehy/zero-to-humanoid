@@ -82,7 +82,8 @@ export default defineChallenge({
     };
     const below = slab(), above = slab();
     const arrived = hold(0.12), at = v(0, 0, ROUNDS[0].gap), a = v(0, 0, 0), b = v(0, 0, 0);
-    let turn = 0, t = 0, clock = 0, age = 0, wait = 0, ax = 0, az = 0, drawn = false, inside = 0;
+    let turn = 0, t = 0, clock = 0, age = 0, wait = 0, ax = 0, az = 0, drawn = false, inside = 0, drift = 0;
+    const looks = [0, 0, 0]; // seconds ahead, for each wall that was passed
     let phase: 'ready' | 'fly' | 'after' = 'ready';
 
     const home = () => {
@@ -120,7 +121,8 @@ export default defineChallenge({
         ahead.enabled = fly.enabled = phase === 'ready' && !over;
         clock += dt;
         const goal = round.gap + round.move * Math.sin((2 * Math.PI * clock) / round.seconds);
-        at.z += Math.max(-1.2 * dt, Math.min(1.2 * dt, goal - at.z));
+        drift = Math.max(-1.2, Math.min(1.2, (goal - at.z) / dt)); // m/s
+        at.z += drift * dt;
         wall.place(at);
         plot.push(drone.pos.z, at.z);
         age += dt;
@@ -163,6 +165,7 @@ export default defineChallenge({
         } else if (inside >= 1) {
           viz.pop('Through!', drone.pos, 'goal');
           sfx('ding');
+          looks[turn] = ahead.value as number;
           turn++;
           if (turn < ROUNDS.length) tell(ROUNDS[turn].text);
           phase = 'after';
@@ -173,6 +176,13 @@ export default defineChallenge({
         }
       },
       progress: () => turn / ROUNDS.length,
+      live(n) {
+        n.v = Math.abs(drift);
+        n.t_plan = thinking(ahead.value as number);
+        n.d = n.v * n.t_plan;
+        [n.far, n.near] = looks;
+        n.most = (2 * Math.PI * ROUNDS[1].move * thinking(looks[1])) / ROUNDS[1].seconds;
+      },
       frame() {
         below.scale.z = Math.max(0.001, at.z - GAP);
         above.position.z = at.z + GAP;

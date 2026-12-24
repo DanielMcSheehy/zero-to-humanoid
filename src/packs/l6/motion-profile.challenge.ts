@@ -87,6 +87,7 @@ export default defineChallenge({
     let phase: 'ready' | 'run' | 'judge' | 'back' = 'ready';
     // The plan: ramp up, cruise, ramp down. The area under it is always the length of the way.
     let ramp = 0, top = 0, trip = 0;
+    const pushes = [0, 0, 0]; // m/s² that each load took
 
     const plan = () => {
       const wanted = (knob.z - BOARD.z) / BOARD.perSpeed, slope = wanted / ((knob.x - BOARD.x) / BOARD.perSecond);
@@ -165,6 +166,7 @@ export default defineChallenge({
           viz.pop('Served!', at.copy(cart.pos).setZ(0.45), 'goal');
           sfx('ding');
           put(turn, 0.3 * turn - 0.3, -0.3, 0.001);
+          pushes[turn] = top / ramp;
           turn++;
           if (turn < LOADS.length) tell(turn === 1 ? 'Next: a tall tower. It tips more easily.' : 'Next: loose peas in a flat dish. Very gentle now.');
         }
@@ -173,6 +175,13 @@ export default defineChallenge({
         t = 0;
       },
       progress: () => turn / LOADS.length,
+      live(n) {
+        n.v = top;
+        n.t_ramp = ramp;
+        n.a = top / ramp;
+        n.load = turn;
+        [n.jar, n.tower, n.peas] = pushes;
+      },
       frame() {
         const load = Math.min(turn, LOADS.length - 1), { limit: most } = LOADS[load], late = isLate(load);
         const y = BOARD.y - 0.004;

@@ -67,6 +67,7 @@ export default defineChallenge({
     // The two swings on their own, as small pendulums: angle and angular speed.
     let a1 = 0, w1 = 0, a2 = 0, w2 = 0;
     let phase: 'ready' | 'first' | 'second' | 'back' = 'ready';
+    const waits = [0, 0, 0]; // seconds between the steps of each good trip
     const rope = () => ROPES[Math.min(turn, ROPES.length - 1)];
 
     return {
@@ -112,6 +113,7 @@ export default defineChallenge({
             if (height < CALM) {
               viz.pop('Still!', at.copy(load.pos).setZ(load.pos.z + 0.15), 'goal');
               sfx('ding');
+              waits[turn] = second;
               turn++;
               if (turn < ROPES.length) tell(turn === 1 ? 'Longer rope: a slower swing. Find its half.' : 'Short rope: a quick swing.');
             } else {
@@ -140,6 +142,13 @@ export default defineChallenge({
         }
       },
       progress: () => turn / ROPES.length,
+      live(n) {
+        n.s_1 = a1;
+        n.s_2 = a2;
+        n.s = a1 + a2;
+        n.waiting = phase === 'first' ? 1 : 0;
+        [n.first, n.second, n.third] = waits;
+      },
       frame() {
         gap.set(phase === 'first' ? t : phase === 'second' ? second : 0);
         bay.pos.z = RAIL - rope();
