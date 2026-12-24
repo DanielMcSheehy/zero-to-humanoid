@@ -177,5 +177,5 @@ export default defineLesson({
     every: 0.25,
     say: ({ delay, pace, left }) => (left > 0 ? `Pictures ${num(delay, 1)} s old.${pace > 0 ? ` The part moves at {v:${num(100 * pace)} cm/s}.` : ''}` : 'All parts are in the box.'),
   },
-  won: ({ calm, quick, pace }) => `With pictures half a second old, a gain of ${num(calm, 1)} was calm enough. The last part ran at {v:${num(100 * pace)} cm/s}: a gain of ${num(quick, 1)} kept the hand only {e:${num((100 * pace) / quick, 1)} cm} behind.`,
+  won: ({ calm, quick, run }) => `With pictures half a second old, a gain of ${num(calm, 1)} was calm enough. The fast part ran at {v:${num(100 * run)} cm/s}: a gain of ${num(quick, 1)} kept the hand only {e:${num((100 * run) / quick, 1)} cm} behind.`,
 });

@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
-import { bench, defineChallenge, v } from '@kit';
+import { bench, defineChallenge, QUANTITY, v } from '@kit';
 import { openArm, planarArm } from '../../kits/arm/index.ts';
+import { Lines } from './l6-models-lines.ts';
 import { armGraph, handForce } from './l6-touch-ros.ts';
 
 const HOME = v(0.06, 0, 0.5); // where the hand's spring is anchored
@@ -13,27 +14,35 @@ type Side = 'side' | 'top';
 const GAP = { side: 0.3, top: 0.2 }; // m, between a waiting visitor and the hand
 const AWAY = 4; // m, out of the picture
 const SHELF = v(-0.62, 0.12, 0.271); // where the crate waits
+/** The ellipse shows how far this push moves the hand, whichever way it comes from. Its corner is the player's. */
+const SHOWN = 20; // N
+const STIFFEST = 800, SOFTEST = 55; // N/m
+const ROUND = 40; // pieces of the ellipse
+const FRONT = -0.1; // m, in front of the hand
+const corner = (across: number, up: number) => [HOME.x - SHOWN / across, FRONT, HOME.z + SHOWN / up] as const;
 /** Who leans on the hand, and what pulls at it meanwhile. */
-const TURNS: readonly { from: Side; pull: 'none' | 'crate' | 'tug'; news: string }[] = [
-  { from: 'side', pull: 'none', news: '' },
-  { from: 'top', pull: 'tug', news: 'All turned around: a cart pulls sideways, the visitor comes from above.' },
-  { from: 'side', pull: 'crate', news: 'Now a 1 kg crate pulls down while the visitor comes from the side.' },
-];
+interface Turn { from: Side; pull: 'none' | 'crate' | 'tug'; news: string }
+const FIRST: Turn = { from: 'side', pull: 'none', news: '' };
+const CART: Turn = { from: 'top', pull: 'tug', news: 'A cart pulls sideways, and the visitor comes from above.' };
+const LOADED: Turn = { from: 'side', pull: 'crate', news: 'A 1 kg crate pulls down, and the visitor comes from the side.' };
 const model = planarArm({
   pos: [-0.36, 0, 0], home: [-32.4, 93.5],
   tool: { body: `<geom type="cylinder" size=".012 .02" pos="0 0 .01" mass=".02" material="steel"/><geom name="hand" type="sphere" size="${R}" pos="0 0 .05" mass=".08" material="brass"/>`, tip: [0, 0, 0.05] },
 });
 
 export default defineChallenge({
-  hook: 'Two invisible springs hold this hand. You choose how stiff.',
-  goal: 'Let each visitor push gently. The hand must then settle in the green ball.',
+  hook: 'Invisible springs hold this hand. You shape how it gives way.',
+  goal: 'Be soft to each visitor, but hold the load, and rest in the green ball.',
   why: 'People and robots bump into each other. A springy arm gives way, but it stays stiff in the direction of its job.',
-  hints: ['Soft where the visitor pushes, stiff where the load pulls.', 'Still swinging? Add damping. Too much makes the push hard again.', 'Try 60 N/m towards the visitor, 600 N/m towards the load, and damping 30.'],
+  hints: [
+    'Pull the yellow corner. A wide ellipse is soft sideways, a high one is soft up and down.',
+    'Long towards the visitor, short where the load pulls.',
+    'Still swinging? Add damping, about 30. Too much of it pushes the visitor too.',
+  ],
   camera: { from: [0.08, -2.1, 0.85], look: [0.1, 0, 0.48] },
   mat: { size: [1.4, 0.75] },
   controls: {
-    sideways: { type: 'slider', label: 'Spring sideways', min: 20, max: 800, value: 600, step: 10, unit: 'N/m', keys: ['ArrowLeft', 'ArrowRight'] },
-    upright: { type: 'slider', label: 'Spring up-down', min: 20, max: 800, value: 200, step: 10, unit: 'N/m', keys: ['ArrowDown', 'ArrowUp'] },
+    give: { type: 'handle', label: 'Shape', at: corner(600, 200), x: [HOME.x - SHOWN / SOFTEST, HOME.x - SHOWN / STIFFEST], z: [HOME.z + SHOWN / STIFFEST, HOME.z + SHOWN / SOFTEST] },
     damping: { type: 'slider', label: 'Damping', min: 0, max: 80, value: 2, step: 1, unit: 'N s/m', keys: ['KeyA', 'KeyD'] },
   },
   // Visitors touch only the hand; the crate touches only the floor.
@@ -81,7 +90,7 @@ export default defineChallenge({
       <motor name="tug" joint="tug"/>
     </actuator>`),
 
-  start({ sim, viz, hud, controls, ros, tell, sfx, hold }) {
+  start({ sim, viz, hud, controls, ros, rng, tell, sfx, hold }) {
     const arm = openArm({ sim, viz }, model), hand = sim.geom('hand'), { tip } = arm;
     // Light gears: what calms the hand is the damping the player sets, not the machine.
     for (const { id } of arm.joints) sim.model.dof_damping[sim.model.jnt_dofadr[id]] = 0.05;
@@ -97,9 +106,10 @@ export default defineChallenge({
     const crate = sim.body('crate'), crateHook = sim.equality('crate'), tug = sim.joint('tug'), rod = sim.joint('rod'), tugHook = sim.equality('tug'), tugMotor = sim.actuator('tug');
     const face = viz.face(sim.body('arm_base'), v(...model.face), 0.04);
     const ring = viz.zone('ball', v(OFF + R, 0, 0), HOME), touch = viz.arrow('force', { scale: 0.012, width: 0.012 });
-    const across = viz.spring('steel', { radius: 0.02, turns: 10 }), along = viz.spring('steel', { radius: 0.02, turns: 10 });
+    const ellipse = viz.add(new Lines(ROUND)), wide = viz.line('player', { width: 0.003, shadow: false }), high = viz.line('player', { width: 0.003, shadow: false });
     const gauge = hud.gauge({ label: 'Push felt', unit: 'N', min: 0, max: 40, goal: [0, OUCH], color: 'force' });
-    const plot = hud.plot({ label: 'Hand off its place', unit: 'cm', min: -12, max: 12, seconds: 8, goal: [-100 * OFF, 100 * OFF], lines: [{ label: 'Sideways', color: 'signal' }, { label: 'Up-down', color: 'velocity' }] });
+    const across = () => SHOWN / (HOME.x - controls.give.value.x), upright = () => SHOWN / (controls.give.value.z - HOME.z); // N/m
+    const turns = rng.next() < 0.5 ? [FIRST, CART, LOADED, CART] : [FIRST, LOADED, CART, LOADED];
     const torque = new Float64Array(2), at = new Vector3(), end = new Vector3(), dir = new Vector3(), still = hold(1);
     let turn = 0, phase: 'wait' | 'come' | 'stay' | 'leave' | 'settle' = 'wait', t = 0, felt = 0, calm = 0, hurt = false;
     // For the line after a win: what the visitor felt, and the settings and the sag of the last turn.
@@ -128,21 +138,22 @@ export default defineChallenge({
       sfx('pop');
     };
     return {
+      turns: turns.length,
       turn: () => turn,
+      from: () => turns[Math.min(turn, turns.length - 1)].from,
       step(dt) {
         // Impedance: the force of a spring and a damper, one setting per direction, turned into joint torques.
-        const { sideways, upright, damping } = controls, { pos, vel } = tip;
-        const fx = sideways.value * (HOME.x - pos.x) - damping.value * vel.x, fz = upright.value * (HOME.z - pos.z) - damping.value * vel.z;
+        const { damping } = controls, { pos, vel } = tip;
+        const fx = across() * (HOME.x - pos.x) - damping.value * vel.x, fz = upright() * (HOME.z - pos.z) - damping.value * vel.z;
         arm.toTorques(handForce(arm, fx, fz, torque));
         arm.step();
         wrench.msg.wrench.force.x = fx;
         wrench.msg.wrench.force.z = fz;
-        plot.push(100 * (pos.x - HOME.x), 100 * (pos.z - HOME.z));
         felt += (sim.contactForce(hand) - felt) * Math.min(1, dt / 0.03);
 
         tugMotor.ctrl = tugHook.active ? TUG : 0;
-        if (turn === TURNS.length) return;
-        const { from, pull } = TURNS[turn], { motor, joint } = visitors[from], reach = GAP[from] + LEAN;
+        if (turn === turns.length) return;
+        const { from, pull } = turns[turn], { motor, joint } = visitors[from], reach = GAP[from] + LEAN;
         t += dt;
         calm = 0;
         peak = phase === 'wait' ? 0 : Math.max(peak, felt);
@@ -156,7 +167,7 @@ export default defineChallenge({
             hurt = true;
             viz.pop('Ouch!', visitors[from].body.pos.setZ(HOME.z + 0.3), 'danger');
             sfx('thud');
-            tell(damping.value * PACE > OUCH / 2 ? 'Too hard for the visitor. So much damping pushes back like a stiff spring.' : from === 'side' ? 'Too hard for the visitor. Make the sideways spring softer.' : 'Too hard for the visitor. Make the up-down spring softer.');
+            tell(damping.value * PACE > OUCH / 2 ? 'Too hard for the visitor. So much damping pushes back like a stiff spring.' : from === 'side' ? 'Too hard for the visitor. Pull the ellipse wider.' : 'Too hard for the visitor. Pull the ellipse higher.');
             next('leave');
           }
         } else if (phase === 'leave') {
@@ -168,29 +179,29 @@ export default defineChallenge({
             viz.pop('Gentle, and back in place', HOME, 'goal');
             sfx('ding');
             calm = 0;
-            const across = from === 'side';
+            const side = from === 'side';
             last.peak = peak;
-            last.soft = across ? sideways.value : upright.value;
-            last.stiff = across ? upright.value : sideways.value;
-            last.sag = Math.abs(across ? pos.z - HOME.z : pos.x - HOME.x);
-            if (++turn < TURNS.length) {
-              load(TURNS[turn].pull);
-              tell(TURNS[turn].news);
+            last.soft = side ? across() : upright();
+            last.stiff = side ? upright() : across();
+            last.sag = Math.abs(side ? pos.z - HOME.z : pos.x - HOME.x);
+            if (++turn < turns.length) {
+              load(turns[turn].pull);
+              tell(turns[turn].news);
             }
             next('wait');
           } else if (t > 2.6) {
             still(false);
             const off = pos.distanceTo(HOME);
-            tell(vel.length() > 0.06 ? 'The hand still swings. More damping calms it.' : off > OFF && pull !== 'none' ? 'The load pulls the hand away. Stiffen the spring in that direction.' : 'The hand comes back too slowly. Less damping or a stiffer spring.');
+            tell(vel.length() > 0.06 ? 'The hand still swings. More damping calms it.' : off > OFF && pull !== 'none' ? 'The load pulls the hand away. Make the ellipse shorter that way.' : 'The hand comes back too slowly. Less damping, or a smaller ellipse.');
             next('wait');
           }
         }
       },
-      progress: () => (turn + 0.99 * calm) / TURNS.length,
+      progress: () => (turn + 0.99 * calm) / turns.length,
       live(n) {
-        const { sideways, upright, damping } = controls;
-        const { from, pull } = TURNS[Math.min(turn, TURNS.length - 1)], side = from === 'side', { pos, vel } = tip;
-        n.k = side ? sideways.value : upright.value;
+        const { damping } = controls;
+        const { from, pull } = turns[Math.min(turn, turns.length - 1)], side = from === 'side', { pos, vel } = tip;
+        n.k = side ? across() : upright();
         n.b = damping.value;
         n.x = side ? HOME.x - pos.x : HOME.z - pos.z;
         n.v = side ? -vel.x : -vel.z;
@@ -200,13 +211,22 @@ export default defineChallenge({
         Object.assign(n, last);
       },
       frame() {
-        const { pos } = tip, won = turn === TURNS.length;
+        const { pos } = tip, won = turn === turns.length;
         ring.fill = calm;
         gauge.set(felt);
-        at.set(HOME.x - 0.2, -0.09, HOME.z);
-        across.set(at, end.copy(pos).setY(-0.09));
-        along.set(at.set(HOME.x, -0.09, HOME.z - 0.2), end);
-        const from = won ? 'top' : TURNS[turn].from, side = from === 'side';
+        const { x, z } = controls.give.value, dx = HOME.x - x, dz = z - HOME.z;
+        ellipse.empty();
+        end.set(HOME.x + dx, FRONT, HOME.z);
+        for (let i = 1; i <= ROUND; i++) {
+          const a = (i / ROUND) * 2 * Math.PI;
+          at.copy(end);
+          end.set(HOME.x + dx * Math.cos(a), FRONT, HOME.z + dz * Math.sin(a));
+          ellipse.piece(at, end, 0.003, QUANTITY.signal);
+        }
+        at.set(x, FRONT, z);
+        wide.set(at, end.set(HOME.x, FRONT, z));
+        high.set(at, end.set(x, FRONT, HOME.z));
+        const from = won ? 'top' : turns[turn].from, side = from === 'side';
         // What the hand does to the visitor.
         at.copy(pos).setY(-0.1);
         if (side) at.x += R; else at.z += R;
@@ -218,16 +238,16 @@ export default defineChallenge({
   },
 
   *solution(s) {
-    s.say('Stiff springs: the visitor runs into a wall.');
+    s.say('A short ellipse is stiff: the visitor runs into a wall.');
     yield s.wait(4.5);
-    s.say('A soft spring sideways gives way. Damping stops the swinging.');
-    yield s.all(s.set('sideways', 60, 1), s.set('damping', 30, 1));
-    yield s.until(() => s.run.turn() > 0, 20);
-    s.say('The cart pulls sideways: stiff there, soft towards the visitor above.');
-    yield s.all(s.set('sideways', 600, 1), s.set('upright', 60, 1));
-    yield s.until(() => s.run.turn() > 1, 20);
-    s.say('Now the directions change places, so the springs do too.');
-    yield s.all(s.set('sideways', 60, 1), s.set('upright', 600, 1));
-    yield s.until(() => s.run.turn() > 2, 20);
+    s.say('A wide one gives way sideways. Damping stops the swinging.');
+    yield s.all(s.set('give', corner(60, 200), 1), s.set('damping', 30, 1));
+    for (let turn = 1; turn < s.run.turns; turn++) {
+      yield s.until(() => s.run.turn() >= turn, 20);
+      const above = s.run.from() === 'top';
+      s.say(above ? 'High and narrow: soft to the visitor above, stiff against the cart.' : 'Wide and flat: soft to the visitor, stiff against the crate.');
+      yield s.set('give', above ? corner(600, 60) : corner(60, 600), 1);
+    }
+    yield s.until(() => s.run.turn() >= s.run.turns, 20);
   },
 });

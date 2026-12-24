@@ -1,8 +1,8 @@
 import { axes, clamp, cross, defineLesson, ease, mix, num, robot, TAU, tick, track } from '@lesson';
 import type { P, Paint, Pen } from '@lesson';
 
-const STIFF = 2500; // N/m, how hard the arm of the game holds a height
-const GAIN = 6; // per second: the force controller of the game
+const STIFF = 2500; // N/m, a rather stiff arm that holds a height
+const GAIN = 12; // per second: the force controller of the game
 const WANTED = 8; // N
 
 /** The hand from the side: it comes down from above and presses with its round rubber palm. `y` is the lowest point. */
@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots that sand, wipe or massage hold the {F:push} and let the {h:height} follow. In the game, the back breathes.',
+      say: 'Robots that sand, wipe or massage hold the {F:push} and let the {h:height} follow. In the game, a back breathes.',
       alt: 'A robot wipes along a wavy surface. The line of its height goes up and down like the surface, the line of its push stays flat.',
       seconds: 8,
       still: 6.6,
@@ -164,7 +164,7 @@ export default defineLesson({
   live: {
     formula: 'c = K * (w - F)',
     every: 0.3,
-    say: ({ need, rising }) => (need > 0 ? `This spot needs {w:${num(need)} N}. The back ${rising ? 'rises' : 'sinks'}.` : 'All spots are green.'),
+    say: ({ need, rising }) => (need > 0 ? `This muscle needs {w:${num(need)} N}. The back ${rising ? 'rises' : 'sinks'}.` : 'Both muscles are green.'),
   },
-  won: ({ ride, low, high }) => `On the last spot the hand went {h:${num(100 * ride, 1)} cm} up and down with the back, and the push stayed between {F:${num(low, 1)}} and {F:${num(high, 1)} N}. The height followed, the push held.`,
+  won: ({ ride, mean }) => `On the last muscle the hand went {h:${num(100 * ride, 1)} cm} up and down with the back, and still pushed with {F:${num(mean, 1)} N}. The height followed, the push held.`,
 });
