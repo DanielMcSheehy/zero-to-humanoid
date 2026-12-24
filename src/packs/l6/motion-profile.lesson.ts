@@ -1,5 +1,5 @@
-import { axes, clamp, defineLesson, during, ease, face, mix, num, robot, track, wheel } from '@lesson';
-import type { P, Pen } from '@lesson';
+import { axes, clamp, defineLesson, during, ease, face, mix, num, onAxes, robot, track, wheel } from '@lesson';
+import type { Axes, P, Pen } from '@lesson';
 
 const WAY = 1.3; // metres from table to table, as in the game
 const TIPS = 9.81 * (0.036 / 0.15); // m/s²: the tower of the game tips when it is pushed harder, half its width by half its height
@@ -12,6 +12,9 @@ function driven(t: number, top: number, ramp: number): number {
   return top * (s - ramp / 2);
 }
 const speedAt = (t: number, top: number, ramp: number) => top * Math.max(0, Math.min(1, t / ramp, (WAY / top + ramp - t) / ramp));
+
+/** The graph with the yellow corner. */
+const SPEED: Axes = { x: 0, y: 1.9, w: 11.4, h: 5.8, from: [0, 0], to: [2.4, 1.9], names: ['time, s', 'speed, m/s'], marksX: [1, 2], marksY: [0, 1] };
 
 const DECK = 1.3, TALL = 1.9, WIDE = 0.46;
 /** The waiter cart with its tray; x is its middle, y the ground. */
@@ -70,14 +73,14 @@ export default defineLesson({
       alt: 'A graph of speed over time with a yellow corner. Below, a cart with a tower drives that curve. With a steep ramp the tower falls, with a flat ramp it stays.',
       seconds: 5,
       still: 1.75,
-      drag: { t_ramp: { label: 'Ramp time', min: 0.1, max: 0.9, value: 0.15, step: 0.05, at: ({ t_ramp }) => [-4.85 + 4.25 * t_ramp, 2.94] } },
+      drag: { t_ramp: { label: 'Ramp time', min: 0.1, max: 0.9, value: 0.15, step: 0.05, at: ({ t_ramp }) => onAxes(SPEED)(t_ramp, 1.4) } },
       numbers: ({ t_ramp }) => ({ v: 1.4, a: 1.4 / t_ramp }),
       formula: 'a = v / t_ramp',
       twice: 'Twice the {t_ramp:ramp time}: half the {a:acceleration}, half the push on the load.',
       draw(p, t, { t_ramp: ramp, v, a }) {
         const trip = WAY / v + ramp, s = (t - 0.6) / 1.4;
         p.floor(-4.4);
-        const graph = axes(p, { x: 0, y: 1.9, w: 11.4, h: 5.8, from: [0, 0], to: [2.4, 1.9], names: ['time, s', 'speed, m/s'], marksX: [1, 2], marksY: [0, 1] });
+        const graph = axes(p, SPEED);
         graph.line([[ramp, v], [trip - ramp, v]], 'velocity', { width: 0.17 });
         graph.line([[0, 0], [ramp, v]], 'acceleration', { width: 0.2 });
         graph.line([[trip - ramp, v], [trip, 0]], 'acceleration', { width: 0.2 });

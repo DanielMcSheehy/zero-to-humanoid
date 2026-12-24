@@ -1,5 +1,5 @@
-import { axes, clamp, DEG, defineLesson, during, ease, face, num, robot, TAU } from '@lesson';
-import type { P, Pen } from '@lesson';
+import { axes, clamp, DEG, defineLesson, during, ease, face, num, onAxes, robot, TAU } from '@lesson';
+import type { Axes, P, Pen } from '@lesson';
 
 // The crane of the game: every step is 0.28 m in 0.45 s.
 const G = 9.81, HOP = 0.45, HALF = 0.28, DT = 0.005;
@@ -13,6 +13,9 @@ function swingOf(length: number): (t: number) => number {
   return (t) => angles[Math.round(clamp(t / DT, 0, angles.length - 1))];
 }
 const ROPE = 0.7, swing = swingOf(ROPE), LONG_WAIT = Math.PI * Math.sqrt(ROPE / G);
+
+/** The graph with step 2 on its lower edge. */
+const SWING: Axes = { x: 0, y: -1.95, w: 11.6, h: 5.1, from: [0, -55], to: [5, 55], names: ['time', 'swing, cm'], marksY: [-40, 0, 40] };
 
 interface Hang { rail: number; length: number; angle: number; size?: number; mood?: 'happy' | 'calm' | 'worried' | 'dizzy' }
 /** The trolley on its rail, the rope and the crate. Returns the middle of the crate. */
@@ -69,7 +72,7 @@ export default defineLesson({
       alt: 'A crane makes two steps. A graph shows the blue swing of the first step, the pink swing of the second, and their dark sum. Half a swing apart, the dark line goes flat.',
       seconds: 5,
       still: 4.2,
-      drag: { wait: { label: 'Step 2 comes after', min: 0.2, max: 1.7, value: 0.25, step: 0.05, unit: 's', digits: 2, at: ({ wait }) => [-4.95 + 2.08 * (0.3 + wait), -4.35] } },
+      drag: { wait: { label: 'Step 2 comes after', min: 0.2, max: 1.7, value: 0.25, step: 0.05, unit: 's', digits: 2, at: ({ wait }) => [onAxes(SWING)(0.3 + wait, 0)[0], -4.35] } },
       numbers({ wait }, t) {
         const s_1 = ROPE * swing(t - 0.3), s_2 = ROPE * swing(t - 0.3 - wait);
         return { s_1, s_2, s: s_1 + s_2 };
@@ -80,7 +83,7 @@ export default defineLesson({
         p.floor(-10);
         rail(p, 4.1);
         crane(p, -1.4 + 4.6 * (moved(t - 0.3) + moved(t - 0.3 - wait)), { rail: 4.1, length: 2.9, angle: s / ROPE, size: 0.8 });
-        const graph = axes(p, { x: 0, y: -1.95, w: 11.6, h: 5.1, from: [0, -55], to: [5, 55], names: ['time', 'swing, cm'], marksY: [-40, 0, 40] });
+        const graph = axes(p, SWING);
         graph.curve(one, 'velocity', { width: 0.09 });
         graph.curve(two, 'energy', { width: 0.09 });
         graph.curve((x) => one(x) + two(x), 'signal', { width: 0.19, until: t });
