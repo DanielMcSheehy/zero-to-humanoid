@@ -131,27 +131,29 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots do this sum a thousand times a second. In the game it is yours: first the {a:shoulder} turns, then the {b:elbow}. Where is the hand?',
-      alt: 'A straight arm holds a ball. First the whole arm turns at the shoulder, then only the forearm turns at the elbow. The ball drops straight down from the hand.',
-      seconds: 10, still: 3.2,
+      say: 'Robots do this sum a thousand times a second. So they need not see the hand. In the game it goes behind a curtain. Your joints still know.',
+      alt: 'An arm bends, then a curtain comes down in front of its hand. A dot on the curtain shows where the hand is, and it follows when the elbow unfolds.',
+      seconds: 10, still: 6.2,
       draw(p, t) {
-        const second = t >= 5, s = t % 5, [a1, b1] = second ? [115, 40] : [70, -95], back = 1 - ease(s, 4.4, 5), a = a1 * DEG * ease(s, 0.8, 1.9) * back, b = b1 * DEG * ease(s, 2, 2.9) * back;
-        const base: P = [0, -1.4], u = 9.4, q = joints(base, u, [a, b]), fall = Math.max(0, s - 3.2), y = Math.max(-3.32, q[2][1] - 9 * fall ** 2);
+        const back = 1 - ease(t, 9.2, 10), a1 = 90 - 25 * ease(t, 0.5, 1.7) * back, b1 = -130 + (35 * ease(t, 1.8, 2.9) + 40 * ease(t, 6.4, 8)) * back, a = a1 * DEG, b = b1 * DEG;
+        const base: P = [-3, -1.4], u = 9.4, q = joints(base, u, [a, b]), down = ease(t, 3.4, 4.6) * back, top = 3.6, low = top - 7 * down;
         p.floor(-3.6);
-        p.arc(...base, u * LINKS[0], 0, Math.PI, 'white', { width: 0.06 });
         post(p, base[0], base[1] - 0.2, -3.6);
         arm(p, q, { width: 0.5 });
         p.disc(...q[2], 0.2, { fill: 'rose', thick: 0.05 });
-        if (s > 0.8 && s < 4.4) bend(p, q[0], 0, a, 0.95);
-        if (s > 2 && s < 4.4) bend(p, q[1], a, b, 0.95);
-        if (s < 4.5) p.disc(fall > 0 ? joints(base, u, [a1 * DEG, b1 * DEG])[2][0] : q[2][0], y, 0.28, { fill: 'brass' });
-        if (s < 4.4) {
-          p.label(`shoulder ${num(a1)}°`, base[0], base[1] - 0.4, 'player', 'left');
-          p.label(`elbow ${num(b1)}°`, q[1][0], q[1][1] - (s < 2 ? 0.35 : -0.35), 'signal', s < 2 ? 'down' : 'up');
+        bend(p, q[0], 0, a, 0.95);
+        bend(p, q[1], a, b, 0.95);
+        if (down > 0.02) p.box(1.6, (top + low) / 2, 5, top - low, { fill: 'sky' });
+        p.bar([-1.1, top], [4.3, top], 0.22, { fill: 'wood' });
+        if (t > 5.2 && t < 9.2) {
+          p.disc(...q[2], 0.24, { fill: 'goal' });
+          p.label('the hand is here', q[2][0], q[2][1] - 0.35, 'goal', 'down');
         }
+        p.label(`shoulder ${num(a1)}°`, base[0], base[1] - 0.4, 'player', 'left');
+        p.label(`elbow ${num(b1)}°`, q[1][0], q[1][1] + 0.35, 'signal', 'up');
       },
     },
   ],
-  live: { formula: 'x = L_1 * cos(a) + L_2 * cos(a + b)', say: ({ wait }) => (wait ? 'Now the arm is straight. Turn it in your head.' : 'Shadow of link 1 plus shadow of link 2.') },
-  won: ({ a1, b1, x1, x2, bowl }) => `Shoulder ${num(a1)}°, elbow ${num(b1)}°: the forearm pointed to ${num(a1 + b1)}°. Shadows of ${num(100 * x1)} and ${num(100 * x2)} cm put the hand at {x:${num(100 * (x1 + x2))} cm}. Your bowl stood at ${num(100 * bowl)} cm.`,
+  live: { formula: 'x = L_1 * cos(a) + L_2 * cos(a + b)', say: ({ hidden }) => (hidden ? 'You cannot see the hand. This sum still can.' : 'Shadow of link 1 plus shadow of link 2.') },
+  won: ({ a1, b1, x1, x2 }) => `Shoulder ${num(a1)}°, elbow ${num(b1)}°: the forearm pointed to ${num(a1 + b1)}°. Shadows of ${num(100 * x1)} and ${num(100 * x2)} cm put the hand at {x:${num(100 * (x1 + x2))} cm}. You never saw it, and it found the apple.`,
 });

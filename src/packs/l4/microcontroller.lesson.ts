@@ -44,7 +44,7 @@ function balancer(p: Pen, x: number, y: number, size: number, lean: number, mood
 }
 
 /** Blocks of time in a row, as on the board of the game. */
-const MS = 0.142, X0 = -5.2;
+const MS = 0.2, X0 = -5.2;
 function block(p: Pen, from: number, ms: number, y: number, fill: Paint): void {
   p.box(X0 + (from + ms / 2) * MS, y, Math.max(0.12, ms * MS - 0.08), 1.2, { fill, round: 0.1 });
 }
@@ -132,24 +132,24 @@ export default defineLesson({
     },
     {
       say: 'Every job in the loop adds its own time. The {t_loop:pass} is as long as all of them together, and balancing has to wait.',
-      alt: 'Blocks of time slide into a row: balance 2, radio 8, camera 60 milliseconds. With the camera block the row reaches far past a red line at 25 milliseconds, and the robot below falls.',
+      alt: 'Blocks of time slide into a row: balance 2, radio 20, camera 20 milliseconds. With balance and radio the row ends just before a red line at 25 milliseconds. With the camera block it reaches far past the line, and the robot below falls.',
       seconds: 9,
       still: 6.6,
       numbers: (_, t) => {
-        const t_1 = 0.002, t_2 = t > 1.8 ? 0.008 : 0, t_3 = t > 4.2 ? 0.06 : 0;
+        const t_1 = 0.002, t_2 = t > 1.8 ? 0.02 : 0, t_3 = t > 4.2 ? 0.02 : 0;
         return { t_1, t_2, t_3, t_loop: t_1 + t_2 + t_3 };
       },
       formula: 't_loop = t_1 + t_2 + t_3',
       twice: 'Twice as long a {t_loop:pass}: half as many looks in a second.',
       draw(p, t, { t_loop }) {
-        const radio = ease(t, 1.2, 1.8), log = ease(t, 3.4, 4.2), y = 1.4, ms = t_loop * 1000, fall = t > 4.6 ? -Math.min(82, 3 * Math.exp((t - 4.6) * 2.6)) : 3 * Math.sin(t * 4);
+        const radio = ease(t, 1.2, 1.8), camera = ease(t, 3.4, 4.2), y = 1.4, ms = t_loop * 1000, fall = t > 4.6 ? -Math.min(82, 3 * Math.exp((t - 4.6) * 2.6)) : 3 * Math.sin(t * 4);
         p.mat();
         p.box(0, y, 11.2, 1.9, { fill: 'graphite', round: 0.2 });
         block(p, 0, 2, y, 'mint');
-        block(p, 2, 8, mix(3.7, y, radio), 'sky');
-        block(p, 10, 60, mix(3.7, y, log), 'rose');
-        p.text('camera 60', X0 + 40 * MS, mix(3.7, y, log), { size: 0.5 });
-        p.text('8', X0 + 6 * MS, mix(3.7, y, radio), { size: 0.5 });
+        block(p, 2, 20, mix(3.7, y, radio), 'sky');
+        block(p, 22, 20, mix(3.7, y, camera), 'rose');
+        p.text('radio 20', X0 + 12 * MS, mix(3.7, y, radio), { size: 0.5 });
+        p.text('camera 20', X0 + 33.5 * MS, mix(3.7, y, camera), { size: 0.5 });
         p.line([[X0 + LATE * MS, y - 1.3], [X0 + LATE * MS, y + 1.3]], 'danger', { width: 0.13 });
         p.label('too late', X0 + LATE * MS, y - 1.3, 'danger', 'down');
         balancer(p, 3.6, -4.4, 1.05, fall, fall < -60 ? 'dizzy' : 'happy');

@@ -64,6 +64,8 @@ export default defineChallenge({
 
     const at = v(0, 0, 0), end = v(0, 0, 0), up = v(0, 0, 1), quat = new Quaternion(), hand = controls.lidar.value, before = hand.clone();
     let state: 'aim' | 'shoot' | 'drive' | 'done' = 'aim', round = 0, t = 0, rest = 0, from = 0, to = 0, shot: Shot = beams.shots[0], number = BEAMS, crossed = 0, stopped = false, read = false, shown = 0, path: number[] = [];
+    let far = 0; // metres that the last beam got over the squares
+    const used = [0, 0]; // beams in each round
 
     const begin = (start: number, side: 0 | 1) => {
       from = start;
@@ -123,7 +125,7 @@ export default defineChallenge({
           }
           state = 'shoot';
           t = 0;
-          crossed = shown = 0;
+          crossed = shown = far = 0;
           read = false;
         } else if (state === 'shoot') {
           if (!read) {
@@ -133,6 +135,8 @@ export default defineChallenge({
             const range = ray.value < 0 ? Infinity : ray.value + rng.gauss(0, NOISE);
             crossed = Math.min(shot.length, Math.max(0, Math.floor((range - EDGE) / CELL)));
             stopped = crossed < shot.length;
+            far = stopped ? range - EDGE : shot.length * CELL;
+            used[round]++;
             scan.msg.ranges = [range];
             scan.publish();
             number--;
@@ -199,15 +203,15 @@ export default defineChallenge({
         grey.set(unknown);
       },
       live(n) {
-        n.free = n.full = n.unknown = 0;
-        for (let i = 0; i < map.size; i++) {
-          if (known[i] === UNKNOWN) n.unknown++;
-          else if (known[i] === FREE) n.free++;
-          else n.full++;
-        }
-        n.beams = number;
-        n.crossed = crossed; // by the last beam
-        n.round = Math.min(round, ROUNDS - 1) + 1;
+        n.r = far; // past the edge of the squares, by the last beam
+        n.s = CELL;
+        n.c = crossed;
+        n.shot = number < BEAMS ? 1 : 0;
+        n.stopped = stopped ? 1 : 0;
+        n.unknown = 0;
+        for (let i = 0; i < map.size; i++) if (known[i] === UNKNOWN) n.unknown++;
+        [n.first, n.second] = used;
+        return n.shot ? { note: 'Last beam' } : { unknown: ['r', 'c'] };
       },
     };
   },

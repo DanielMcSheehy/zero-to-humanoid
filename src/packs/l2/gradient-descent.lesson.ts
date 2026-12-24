@@ -153,7 +153,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots learn to walk this way, with thousands of numbers at once. In the game, look at the shape of the valley before you hop.',
+      say: 'Robots learn to walk this way, with thousands of numbers at once. In the game the robot never stops: change its step size on the way.',
       alt: 'Two robots use the same step size. In the wide valley the robot arrives. In the narrow valley it is thrown out over the edge.',
       seconds: 7,
       still: 2.9,
@@ -174,5 +174,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'r * g = hop' },
-  won: ({ wide, steep }) => `The wide valley took a step size of {r:${num(wide, 2)}}, the steep one {r:${num(steep, 2)}}. A steep {g:slope} already makes long hops.`,
+  won: ({ r1, g1, r2, g2 }) => `On gentle ground, slope {g:${num(g1, 2)}}, you hopped with step size {r:${num(r1, 2)}}. Where it was steep, slope {g:${num(g2, 2)}}, with {r:${num(r2, 2)}}. A steep {g:slope} already makes long hops.`,
 });
