@@ -77,7 +77,7 @@ export default defineChallenge({
       viz.add(water);
     }
     const push = v(0, 0, 0), turn = v(0, 0, 0), nose = v(0, 0, 0), up = v(0, 0, 0), at = v(0, 0, 0);
-    let now = 0, air = 0, back = 0, sad = 0, free = 0, high = HOME[1] as number, dipped = false;
+    let open = 0, wide = 0, hold = 0, peak = 0, most = 0, now = 0, air = 0, back = 0, sad = 0, free = 0, high = HOME[1] as number, dipped = false;
     return {
       now: () => now,
       hardest: () => (now < fish.length ? fish[now].press : 0),
@@ -107,18 +107,23 @@ export default defineChallenge({
         if (now === fish.length) return;
         const f = fish[now], { body } = f, held = sim.touching(body, palm);
         free = held ? 0 : free + dt;
-        let most = 0, scared = false;
+        let press = 0, scared = false;
         const lowering = crane.z < high - 0.02 * dt;
+        if (lowering && crane.x < 0) {
+          open = air;
+          hold = 0;
+        } else if (held) hold = Math.max(hold, air);
         high = crane.z;
         const { contacts } = sim;
         for (let k = 0; k < contacts.length; k++) {
           const c = contacts[k], other = body.owns(c.geom1) ? c.geom2 : body.owns(c.geom2) ? c.geom1 : -1;
           if (other < 0 || !palm.owns(other)) continue;
-          most = Math.max(most, c.normalForce);
+          press = Math.max(press, c.normalForce);
           if (!lowering || air > 10 || c.pos.z < body.pos.z + 0.65 * f.r) continue;
           for (let i = 0; i < tips.length; i++) scared ||= tips[i].owns(other);
         }
-        f.press += (most - f.press) * Math.min(1, 12 * dt);
+        f.press += (press - f.press) * Math.min(1, 12 * dt);
+        if (back === 0) peak = Math.max(peak, f.press);
         f.sore = f.press > HURT ? f.sore + dt : 0;
         if (back === 0 && (scared || f.sore > 0.2)) {
           back = 0.001;
@@ -132,6 +137,9 @@ export default defineChallenge({
             viz.pop(`${now + 1} of 3`, zone.pos, 'goal');
             f.mid = CLEAN;
             f.y = f.lane;
+            if (now === 1) wide = open;
+            most = Math.max(most, peak);
+            peak = 0;
             now++;
             if (now < fish.length) {
               const next = fish[now];
@@ -152,7 +160,7 @@ export default defineChallenge({
         if (back > 0.8) {
           body.place(at.set(OLD, 0, SWIM));
           viz.puff(at, undefined, { count: 6 });
-          back = f.press = f.sore = 0;
+          back = f.press = f.sore = peak = 0;
         }
         // Down among the fish and up again with nothing.
         if (held || back > 0 || goal.x > 0) dipped = false;
@@ -161,6 +169,15 @@ export default defineChallenge({
         zone.fill = now / 3;
       },
       progress: () => now / 3,
+      live(n) {
+        n.c = (SOFT.parts * AIR.torque) / AIR.stiffness; // rad for every kPa
+        n.p = air;
+        n.a = n.c * air;
+        n.F = now < fish.length ? fish[now].press : 0;
+        n.open = wide;
+        n.hold = hold;
+        n.most = most;
+      },
       frame() {
         spot.set(now < fish.length ? fish[now].press : 0);
         kPa.set(air);
