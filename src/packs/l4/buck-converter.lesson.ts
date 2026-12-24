@@ -115,7 +115,7 @@ export default defineLesson({
       alt: 'Yellow blocks, 48 volts high, stand on a time line. They melt sideways until they touch, and make one flat level. Wider blocks give a higher level.',
       seconds: 7,
       still: 4.6,
-      drag: { D: { label: 'Share of time on', min: 0.05, max: 1, value: 0.9, step: 0.01, at: ({ D }) => [-4.3 + 3.2 * D, -3.9] } },
+      drag: { D: { label: 'Share of time on', min: 0.05, max: 1, value: 0.15, step: 0.01, at: ({ D }) => [-4.3 + 3.2 * D, -3.9] } },
       numbers: ({ D }) => ({ V_in: BATTERY, V_out: D * BATTERY }),
       formula: 'V_out = D * V_in',
       twice: 'Twice the {D:share}: twice the {V_out:volts}. Always on: the full 48 V.',
