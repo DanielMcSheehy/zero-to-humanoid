@@ -45,7 +45,9 @@ const ROUNDS = [
   const total = sums.x + sums.y + sums.z;
   return { points: points.map((p) => p.applyQuaternion(back)), yaw, tilt, roll, name, first: (100 * sums.x) / total, lost: (100 * sums.z) / total };
 });
-const SLACK = 1.2; // percent of the spread that may be missed
+// Percent of the spread that may be missed. The first direction is locked as soon as it is close, and what it misses cannot be found
+// again by rolling: the second one needs more.
+const SLACK = 1.2, SLACK_2 = 3;
 
 export default defineChallenge({
   hook: 'There is a flat picture inside this cloud of points.',
@@ -54,14 +56,14 @@ export default defineChallenge({
   hints: [
     'First make the shadow as long as you can along the ruler: Turn a bit, Tilt a bit, repeat.',
     'The long direction then stays locked. Roll around it until nothing is lost in the shadow.',
-    'Fish: turn 48, tilt -38, roll -55. Rocket: turn -35, tilt 42, roll 50.',
+    'Try big moves first, then small ones. Every time the number gets worse, go back.',
   ],
   camera: { from: [-0.05, -1.74, 1.7], look: [-0.05, 0.08, 0.22] },
   mat: { size: [1.4, 0.9] },
   controls: {
-    turn: { type: 'slider', label: 'Turn', min: -90, max: 90, value: 0, step: 1, unit: '°', keys: ['ArrowLeft', 'ArrowRight'] },
-    tilt: { type: 'slider', label: 'Tilt', min: -90, max: 90, value: 0, step: 1, unit: '°', keys: ['ArrowDown', 'ArrowUp'] },
-    roll: { type: 'slider', label: 'Roll', min: -90, max: 90, value: 0, step: 1, unit: '°', keys: ['KeyA', 'KeyD'] },
+    turn: { type: 'slider', label: 'Turn', min: -180, max: 180, value: 0, step: 1, unit: '°', keys: ['ArrowLeft', 'ArrowRight'] },
+    tilt: { type: 'slider', label: 'Tilt', min: -180, max: 180, value: 0, step: 1, unit: '°', keys: ['ArrowDown', 'ArrowUp'] },
+    roll: { type: 'slider', label: 'Roll', min: -180, max: 180, value: 0, step: 1, unit: '°', keys: ['KeyA', 'KeyD'] },
   },
   mjcf: bench(`
     <default><geom contype="0" conaffinity="0"/></default>
@@ -138,7 +140,7 @@ export default defineChallenge({
           z2 += w.z * w.z;
         }
         const total = x2 + y2 + z2, now = ROUNDS[round];
-        const ok = rest <= 0 && stage < 2 && (stage === 0 ? (100 * x2) / total > now.first - SLACK : (100 * z2) / total < now.lost + SLACK);
+        const ok = rest <= 0 && stage < 2 && (stage === 0 ? (100 * x2) / total > now.first - SLACK : (100 * z2) / total < now.lost + SLACK_2);
         full = meter(ok);
         if (full === 1) {
           stage++;

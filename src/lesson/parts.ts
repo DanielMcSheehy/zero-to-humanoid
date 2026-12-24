@@ -271,11 +271,15 @@ export interface Axes {
   marksX?: readonly number[];
   marksY?: readonly number[];
 }
+/** From the units of a graph to the picture, without drawing it: for the knob of a drag that sits on its curve. */
+export function onAxes({ x, y, w, h, from, to, names, marksX = [], marksY = [] }: Axes) {
+  const x0 = x - w / 2 + (marksY.length > 0 ? 0.85 : 0.4), x1 = x + w / 2 - 0.35;
+  const y0 = y - h / 2 + (marksX.length > 0 || names?.[0] ? 0.75 : 0.4), y1 = y + h / 2 - (names?.[1] ? 0.72 : 0.35);
+  return (a: number, b: number): [number, number] => [x0 + ((a - from[0]) / (to[0] - from[0])) * (x1 - x0), y0 + ((b - from[1]) / (to[1] - from[1])) * (y1 - y0)];
+}
 /** A graph on a white card. Returns the way to draw in it: every point is in the units of the axes. */
-export function axes(p: Pen, { x, y, w, h, from, to, names, marksX = [], marksY = [] }: Axes) {
-  const left = marksY.length > 0 ? 0.85 : 0.4, low = marksX.length > 0 || names?.[0] ? 0.75 : 0.4, high = names?.[1] ? 0.72 : 0.35;
-  const x0 = x - w / 2 + left, x1 = x + w / 2 - 0.35, y0 = y - h / 2 + low, y1 = y + h / 2 - high;
-  const at = (a: number, b: number): [number, number] => [x0 + ((a - from[0]) / (to[0] - from[0])) * (x1 - x0), y0 + ((b - from[1]) / (to[1] - from[1])) * (y1 - y0)];
+export function axes(p: Pen, graph: Axes) {
+  const { x, y, w, h, from, to, names, marksX = [], marksY = [] } = graph, at = onAxes(graph), [x0, y0] = at(...from), [x1, y1] = at(...to);
   p.box(x, y, w, h, { fill: 'white', round: 0.25 });
   for (const b of marksY) {
     p.line([[x0, at(0, b)[1]], [x1, at(0, b)[1]]], '#dfe5ef', { width: 0.03 });

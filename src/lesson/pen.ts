@@ -12,7 +12,7 @@ import { TAU, clamp } from './time.ts';
 export const WIDTH = 12, HEIGHT = 10;
 export type P = readonly [x: number, y: number];
 /** A material of the game, a quantity, or a colour such as '#8ff3ff'. */
-export type Paint = MaterialName | Quantity | 'ink' | 'white' | (string & {});
+export type Paint = MaterialName | Quantity | 'ink' | 'white' | (string & {}) | number;
 export type Side = 'up' | 'down' | 'left' | 'right';
 
 export interface Solid {
@@ -39,7 +39,10 @@ const FONT = "'Fredoka Variable', system-ui, sans-serif", BODY = "'Atkinson Hype
 const AWAY: Record<Side, P> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const SIDES: Record<Side, readonly Side[]> = { up: ['up', 'down', 'right', 'left'], down: ['down', 'up', 'right', 'left'], left: ['left', 'up', 'down', 'right'], right: ['right', 'up', 'down', 'left'] };
 
+const SPIN_MOST = 5; // radians: more would run through the shaft
+
 export function paint(name: Paint): string {
+  if (typeof name === 'number') return css(name);
   if (name in MATERIALS) return css(MATERIALS[name as MaterialName].color);
   if (name in QUANTITY) return css(QUANTITY[name as Quantity]);
   return name === 'ink' ? INK : name === 'white' ? '#ffffff' : name;
@@ -70,7 +73,7 @@ export class Pen {
   level = LEVEL_COLOR[0] as number;
   readonly chips: Chip[] = [];
   /** Colours of the quantities that this picture shows. The proof compares them with the formula. */
-  readonly used = new Set<string>();
+  readonly used = new Set<Paint>();
   /** Set by the page while the picture moves: labels then slide out of each other's way instead of jumping. */
   glide: { x: number; y: number }[] | undefined;
   /** True inside `bleed` and while the background is drawn: may run off the picture. */
@@ -298,10 +301,30 @@ export class Pen {
     this.fade(alpha, () => this.at(x, y, { turn: Math.atan2(dy, dx) }, () => this.solid(color, 0.05, () => this.outline(points, true))));
   }
   /** A bent arrow around a point: a torque or a turning speed. `sweep` below 0 is clockwise. */
-  twist(x: number, y: number, r: number, from: number, sweep: number, color: Paint = 'torque', { width = 0.2, alpha = 1 }: Stroke = {}): void {
+  twist(x: number, y: number, r: number, from: number, sweep: number, color: Paint = 'torque', how: Stroke = {}): void { this.bent(x, y, r, r, from, sweep, color, how); }
+  /**
+   * The same around an upright shaft that is seen from the side: in front of it, and open behind it. `sweep` above 0 moves
+   * the front to the right. For a shaft that lies, turn it with `at`.
+   */
+  spin(x: number, y: number, r: number, sweep: number, color: Paint = 'torque', how: Stroke = {}): void {
+    const most = clamp(sweep, -SPIN_MOST, SPIN_MOST);
+    this.bent(x, y, r, r * 0.34, -TAU / 4 - most / 2, most, color, how);
+  }
+  private bent(x: number, y: number, rx: number, ry: number, from: number, sweep: number, color: Paint, { width = 0.2, alpha = 1 }: Stroke): void {
     if (Math.abs(sweep) < 0.05) return;
-    const way = Math.sign(sweep), w = Math.min(width, r * Math.abs(sweep) * 0.3) / 2, end = from + sweep, neck = end - way * ((w * 4) / r);
-    const on = (a: number, d: number): P => [x + (r + d) * Math.cos(a), y + (r + d) * Math.sin(a)], n = Math.max(2, Math.ceil(Math.abs(neck - from) * 10));
+    const way = Math.sign(sweep), w = Math.min(width, rx * Math.abs(sweep) * 0.3) / 2, end = from + sweep;
+    // Back from the tip by the length of the head, along the bend.
+    let neck = end;
+    for (let left = w * 4; left > 1e-6;) {
+      const pace = Math.hypot(rx * Math.sin(neck), ry * Math.cos(neck)), step = Math.min(0.02, left / pace);
+      neck -= way * step;
+      left -= pace * step;
+    }
+    const on = (a: number, d: number): P => {
+      const nx = ry * Math.cos(a), ny = rx * Math.sin(a), long = Math.hypot(nx, ny);
+      return [x + rx * Math.cos(a) + (d * nx) / long, y + ry * Math.sin(a) + (d * ny) / long];
+    };
+    const n = Math.max(2, Math.ceil(Math.abs(neck - from) * 10));
     const outer: P[] = [], inner: P[] = [];
     for (let i = 0; i <= n; i++) {
       const a = from + ((neck - from) * i) / n;

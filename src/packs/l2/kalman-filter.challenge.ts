@@ -27,7 +27,7 @@ export default defineChallenge({
   goal: 'Drag the umbrella to where the rover must be, before the rain. Five times.',
   why: 'A Kalman filter does this by itself: it trusts each source by how noisy it is right now.',
   hints: ['A narrow, tall hill is sure of itself. A flat, wide one is only guessing.', 'Start at the wheel count and step towards the GPS: far only if the GPS hill is narrower.', 'Storm: stay by the wheels. Ice: go to the GPS. Two equal hills: halfway.'],
-  simplified: 'You choose the step; a real filter computes it. Both errors are random numbers, about as big as the hills say.',
+  simplified: 'You choose the step; a real filter computes it. The two errors are made to fit the hills, one to each side of the rover.',
   camera: { from: [0, -2.15, 0.85], look: [0, 0, 0.4] },
   mat: { size: [1.9, 0.9] },
   controls: { guess: { type: 'handle', label: 'Umbrella', at: [-0.3, 0, ROOF + 0.07], x: [-0.9, 0.9], geoms: ['shade_l', 'shade_r'] } },
