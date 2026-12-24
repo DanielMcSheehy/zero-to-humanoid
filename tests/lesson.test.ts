@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { compute, parse, wrongIn } from '../src/lesson/formula.ts';
 import type { Lesson } from '../src/lesson/lesson.ts';
-import { defineLesson, numbersOf, reachable, shareOf, shownAs, valueAt, words } from '../src/lesson/lesson.ts';
+import { defineLesson, numbersOf, reachable, shareOf, shownAs, sliderOf, valueAt, words } from '../src/lesson/lesson.ts';
 import { checkLesson } from './lesson-proof.ts';
 import { Pen } from '../src/lesson/pen.ts';
 import type { Ink } from '../src/lesson/pen.ts';
-import { noise, num, track } from '../src/lesson/time.ts';
+import { DEG, noise, num, track } from '../src/lesson/time.ts';
 import { loadMujoco } from '../src/core/mujoco.ts';
 
 const symbols = { F: { name: 'pull', color: 'force' }, r: { name: 'distance', color: 'signal' }, T: { name: 'torque', color: 'torque' } } as const;
@@ -64,7 +64,7 @@ it('what the player drags goes over the start value, and numbers follow', () => 
 it('a drag stops at its steps, also at the end of its range', () => {
   const load = { min: 1, max: 4, step: 1 };
   expect([0, 1.4, 2.5, 9].map((v) => reachable(load, v))).toEqual([1, 1, 3, 4]);
-  expect(reachable({ min: 0, max: 1, step: 0.3 }, 1)).toBeCloseTo(0.9);
+  expect([0.9, 1].map((v) => reachable({ min: 0, max: 1, step: 0.3 }, v))).toEqual([expect.closeTo(0.9), 1]);
   expect(reachable({ min: 0, max: 1 }, 0.123)).toBe(0.123);
 });
 
@@ -75,6 +75,20 @@ it('equal ways of a log drag multiply by the same factor', () => {
   expect([4712, 3, 999999].map((v) => reachable(load, v))).toEqual([4700, 10, 100000]);
 });
 
+it.each([
+  { min: 0, max: 90 * DEG, step: 3 * DEG, stops: 30 },
+  { min: -30 * DEG, max: 30 * DEG, step: DEG, stops: 60 },
+  { min: 0.2, max: 3, step: 0.1, stops: 28 },
+  { min: 0, max: 1, step: 0.3, stops: 4 },
+  { min: 0, max: 0.7, stops: 100 },
+  { min: 10, max: 1240, log: true, stops: 50 },
+])('slider and knob reach both ends of %o', ({ stops, ...drag }) => {
+  const slider = sliderOf(drag), values = Array.from({ length: stops + 1 }, (_, i) => reachable(drag, slider.valueAt(i)));
+  expect(slider.stops).toBe(stops);
+  expect([values[0], values[stops], reachable(drag, valueAt(drag, 1))]).toEqual([drag.min, drag.max, drag.max]);
+  expect(new Set(values).size).toBe(stops + 1);
+  expect(values.map((v) => slider.stopAt(v))).toEqual(values.map((_, i) => i));
+});
 it('a drag is shown like its symbol, unless it has a unit of its own', () => {
   const drag = { label: 'Stretch', min: 0, max: 0.4, value: 0.2 }, centimetres = { x: { name: 'stretch', unit: 'cm', digits: 1, times: 100 } };
   expect(shownAs('x', drag, centimetres)).toEqual({ unit: 'cm', digits: 1, times: 100 });

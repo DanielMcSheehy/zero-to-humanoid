@@ -115,7 +115,7 @@ export default defineChallenge({
 
     const face = viz.face(sim.body('robot'), v(0, -0.052, 0), 0.06);
     const angle = viz.label('', 'signal'), wanted = viz.label('', 'goal'), mark = viz.label('index mark', 'goal');
-    const beams = hud.plot({ label: 'Light through the slots', min: 0, max: 2.5, seconds: 3, lines: [{ label: 'A', color: 'electric' }, { label: 'B', color: 'signal' }] });
+    const beams = hud.plot({ label: 'Light through the slots', min: 0, max: 2.5, numbers: false, seconds: 3, lines: [{ label: 'A', color: 'electric' }, { label: 'B', color: 'signal' }] });
     const gauge = hud.gauge({ label: 'Encoder', unit: '\u00b0', min: 0, max: 360, color: 'signal' });
     const overHub = v(0, 0.02, 0.33), nextTo = v(0.46, 0.3, 0.1), index = v(0, -0.21, 0.27), place = v(0, 0, 0);
     let turn = 0, digging = 0, lowest = 0, sad = 0, from = 0, blinkAfter = Infinity;
