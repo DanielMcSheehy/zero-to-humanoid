@@ -1,92 +1,33 @@
-import { BoxGeometry, CanvasTexture, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { defineChallenge, QUANTITY, v } from '@kit';
-import type { Rng } from '../../core/rng.ts';
 import { scenery } from './l4-drive-circuit.ts';
 
+/** What one pass of the program does, and how many milliseconds each job takes. */
+const JOBS = { balance: 2, radio: 8, log: 60 } as const;
 const LATE = 25; // ms: with a longer pass this robot cannot balance
-const REST = 2; // ms: the loop between two programs, with nothing but balancing
-const FITS = 24, FALLS = 33; // ms: every program takes at most the one, or at least the other, so that nothing is a matter of luck
 const GAINS = { x: 0.515, v: 0.469, lean: 1.616, rate: 0.22 } as const; // N m per m, m/s, rad, rad/s
-const WHEEL = 0.05, START = -0.6, PADS = [-0.36, -0.12, 0.12, 0.36, 0.6] as const, PACE = 0.3; // m, m/s
-const MM = 0.021, LEFT = -0.6, ROW = 0.55, BOARD = 0.2; // the bar of one pass: metres per ms, where it starts, height, y
-const SHEET = { w: 1.36, h: 0.66, z: 0.94, dots: 500 }; // the table of programs: metres, height of its middle, pixels per metre
-const NAMES = ['a', 'b', 'c'] as const;
-type Name = (typeof NAMES)[number];
-type Program = readonly [balance: number, radio: number, camera: number]; // ms
-const sum = (p: Program) => p[0] + p[1] + p[2];
-
-function shuffle<T>(list: T[], rng: Rng): T[] {
-  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
-  return list;
-}
-/** Three programs. `rank` counts how many of them have less camera time than the best one: the longest camera job that fits. */
-function deal(rank: number, rng: Rng): Program[] {
-  const ms = (least: number, most: number) => least + Math.floor(rng.next() * (most - least + 1));
-  for (;;) {
-    const list: Program[] = NAMES.map(() => [ms(2, 6), ms(2, 14), ms(5, 21)]);
-    const cameras = list.map((p) => p[2]).sort((a, b) => a - b), fits = list.filter((p) => sum(p) <= FITS);
-    if (list.some((p) => sum(p) > FITS && sum(p) < FALLS) || cameras[1] - cameras[0] < 2 || cameras[2] - cameras[1] < 2 || fits.length === 0) continue;
-    if (cameras.indexOf(Math.max(...fits.map((p) => p[2]))) === rank) return list;
-  }
-}
-
-/** The table of programs, drawn on the board: labels would cover each other on a phone. Without a page there is nothing to draw on. */
-function table() {
-  const canvas = typeof document === 'undefined' ? undefined : document.createElement('canvas'), pen = canvas?.getContext('2d'), texture = canvas && new CanvasTexture(canvas);
-  if (canvas && texture) {
-    canvas.width = SHEET.w * SHEET.dots;
-    canvas.height = SHEET.h * SHEET.dots;
-    texture.colorSpace = SRGBColorSpace;
-    texture.anisotropy = 8;
-  }
-  return {
-    mesh: new Mesh(new PlaneGeometry(SHEET.w, SHEET.h), new MeshBasicMaterial({ map: texture ?? null, transparent: true, toneMapped: false })),
-    /** `running` is the line that runs, the others fade. */
-    draw(list: readonly Program[], running: number): void {
-      if (!canvas || !pen || !texture) return;
-      const { width, height } = canvas, row = height / 4, columns = [0.09, 0.32, 0.58, 0.84].map((k) => k * width);
-      pen.clearRect(0, 0, width, height);
-      pen.textAlign = 'center';
-      pen.textBaseline = 'middle';
-      pen.fillStyle = '#c3cbe0';
-      pen.font = "600 46px 'Fredoka Variable', system-ui, sans-serif";
-      ['', 'balance', 'radio', 'camera'].forEach((name, i) => pen.fillText(name, columns[i], row * 0.5));
-      list.forEach((program, i) => {
-        const y = row * (i + 1.5);
-        pen.globalAlpha = running < 0 || running === i ? 1 : 0.25;
-        pen.fillStyle = 'rgb(255 255 255 / 0.1)';
-        pen.fillRect(0, y - row * 0.44, width, row * 0.88);
-        pen.font = "600 76px 'Fredoka Variable', system-ui, sans-serif";
-        pen.fillStyle = '#ffc21a';
-        pen.fillText(NAMES[i].toUpperCase(), columns[0], y + 4);
-        program.forEach((ms, k) => {
-          pen.fillStyle = ['#a9d8c8', '#a8c8e8', '#e8b4b8'][k];
-          pen.fillText(String(ms), columns[k + 1], y + 4);
-          if (k > 0) pen.fillText('+', (columns[k] + columns[k + 1]) / 2, y);
-        });
-        pen.globalAlpha = 1;
-      });
-      texture.needsUpdate = true;
-    },
-  };
-}
+const WHEEL = 0.05, START = -0.6, GATE = 0.27, BOOM = 0.2;
+const PADS = [-0.1, 0.62] as const;
+const MM = 0.0185, LEFT = -0.63, ROW = 0.68, SHELF = 0.86, BOARD = 0.2; // the program: metres per ms, where it starts, heights, y
 
 export default defineChallenge({
-  hook: 'A sharper camera picture takes longer. Too long, and the robot falls.',
-  goal: 'Run the longest camera job whose whole line still beats 25 ms.',
+  hook: 'This robot falls while its brain is busy writing a diary.',
+  goal: 'Keep every pass of the loop short. Balance on both green pads.',
   why: 'A robot’s microcontroller repeats read, think, act, often 1000 times a second. One slow job and it falls.',
-  hints: ['One pass is balance + radio + camera. The chip sees the lean once per pass.', 'Add up each line, and cross out what takes longer than 25 ms.', 'Of the programs that are left, take the longest camera job.'],
+  hints: ['The long bar is one pass. The chip sees the lean only once per pass.', 'Printing the log takes 60 ms. Switch it off before you drive.', 'The gate opens by radio. That job is short enough to keep.'],
   simplified: 'Each job takes a fixed time, chosen for this game. The balancing itself is real: late answers make it fall.',
-  camera: { from: [0, -2.5, 1], look: [0, 0, 0.55] },
-  mat: { size: [1.6, 0.6] },
+  camera: { from: [-0.12, -2.35, 0.95], look: [-0.12, 0, 0.5] },
+  mat: { size: [1.7, 0.8] },
   controls: {
-    program: { type: 'choice', label: 'Program', options: { a: 'A', b: 'B', c: 'C' }, value: 'a' },
-    run: { type: 'tap', label: 'Run', key: 'Space' },
+    drive: { type: 'slider', label: 'Drive', min: -1, max: 1, value: 0, spring: true, keys: ['ArrowLeft', 'ArrowRight'] },
+    log: { type: 'toggle', label: 'Print log', key: 'KeyL', value: true },
+    radio: { type: 'toggle', label: 'Radio', key: 'KeyO' },
   },
   mjcf: scenery('friction="1"', `
     <worldbody>
-      <geom type="box" size=".7 .008 .4" pos="0 ${BOARD + 0.02} .885" material="graphite"/>
-      <geom type="box" size=".67 .004 .045" pos="0 ${BOARD + 0.009} ${ROW}" material="iron"/>
+      <geom type="box" size=".68 .008 .2" pos="0.02 ${BOARD + 0.02} ${(ROW + SHELF) / 2 - 0.01}" material="graphite"/>
+      <geom type="box" size=".66 .004 .05" pos="0.02 ${BOARD + 0.009} ${ROW}" material="iron"/>
+      ${Object.entries(JOBS).map(([name, ms]) => `<body name="${name}" mocap="true" pos="0 ${BOARD} ${SHELF}">
+        <geom name="${name}" type="box" size="${(ms * MM) / 2 - 0.003} .012 .035" material="${name === 'balance' ? 'mint' : name === 'radio' ? 'sky' : 'rose'}"/></body>`).join('')}
       <body name="robot" pos="${START} 0 ${WHEEL}">
         <joint name="x" type="slide" axis="1 0 0"/><joint name="z" type="slide" axis="0 0 1"/><joint name="lean" axis="0 1 0"/>
         <geom type="box" size=".02 .02 .06" pos="0 0 .05" mass=".1" material="steel"/>
@@ -98,126 +39,112 @@ export default defineChallenge({
             <geom type="box" size=".035 .009 .006" pos="0 ${y} 0" mass=".001" material="steel"/>`).join('')}</body>
       </body>
       <body name="stand" mocap="true" pos="${START} 0 0">
-        ${[-1, 1].map((s) => `<geom type="box" size=".008 .03 .11" pos="${s * 0.056} 0 .11" material="stone"/>`).join('')}</body>
+        ${[-1, 1].map((s) => `<geom type="box" size=".008 .03 .11" pos="${s * 0.056} 0 .11" material="player"/>`).join('')}</body>
+      <geom type="cylinder" size=".016 .11" pos="${GATE} .17 .11" material="steel"/>
+      <body name="boom" pos="${GATE} .17 ${BOOM}"><joint name="boom" axis="-1 0 0" range="0 80" armature=".01"/>
+        <geom name="boom" class="solid" type="capsule" size=".013" fromto="0 0 0 0 -.33 0" mass=".1" material="rose"/></body>
     </worldbody>
     <equality><weld name="stand" body1="robot"/></equality>
-    <actuator><motor name="wheels" joint="wheels" ctrlrange="-1.2 1.2" ctrllimited="true"/></actuator>`),
-  start({ sim, controls, viz, rng, tell, fail, sfx, hold }) {
-    // No letter is right more than twice, so that one answer for all rounds never gets through.
-    const letters = shuffle<Name>([...NAMES, ...NAMES], rng);
-    const rounds = shuffle([0, 1, 1, 2, 2], rng).map((rank, i) => {
-      const list = deal(rank, rng), k = list.indexOf(list.reduce((a, b) => (sum(b) <= FITS && (sum(a) > FITS || b[2] > a[2]) ? b : a))), at = NAMES.indexOf(letters[i]);
-      [list[k], list[at]] = [list[at], list[k]];
-      return { list, best: letters[i] };
-    });
-    const robot = sim.body('robot'), slide = sim.joint('x'), lean = sim.joint('lean'), motor = sim.actuator('wheels'), weld = sim.equality('stand'), stand = sim.body('stand');
-    const face = viz.face(robot, v(0, -0.062, 0.2), 0.045), zone = viz.zone('box', v(0.08, 0.12, 0.16), v(PADS[0], 0, 0.165));
+    <actuator><motor name="wheels" joint="wheels" ctrlrange="-1.2 1.2" ctrllimited="true"/><position name="boom" joint="boom" kp="8" dampratio="1"/></actuator>`),
+  start({ sim, controls, viz, hud, tell, fail, sfx, hold }) {
+    const robot = sim.body('robot'), slide = sim.joint('x'), lean = sim.joint('lean'), motor = sim.actuator('wheels'), boom = sim.actuator('boom');
+    const weld = sim.equality('stand'), stand = sim.body('stand'), chest = sim.geom('chest'), bar = sim.geom('boom');
+    const face = viz.face(robot, v(0, -0.062, 0.2), 0.045), zone = viz.zone('box', v(0.09, 0.12, 0.16), v(PADS[0], 0, 0.165));
+    const plot = hud.plot({ label: 'Lean', unit: '°', min: -30, max: 30, seconds: 3, lines: [{ label: 'Real', color: 'signal' }, { label: 'Chip sees', color: 'electric' }] });
+    const gauge = hud.gauge({ label: 'One pass', unit: 'ms', min: 0, max: 80, color: 'signal', goal: [0, LATE] });
     const limit = viz.line('danger', { width: 0.006 }), limitX = LEFT + LATE * MM;
-    limit.set(v(limitX, BOARD - 0.02, ROW - 0.06), v(limitX, BOARD - 0.02, ROW + 0.06));
-    viz.label(`${LATE} ms`, 'danger').at(v(limitX, BOARD, ROW), -0.1).visible = true;
-    const sheet = table(), total = viz.label('', 'signal'), totalAt = v(LEFT, BOARD, ROW);
-    // One block for each job of the running program, as long as its time.
-    const blocks = [0xa9d8c8, 0xa8c8e8, 0xe8b4b8].map((color) => viz.add(new Mesh(new BoxGeometry(1, 0.02, 0.066), new MeshStandardMaterial({ color, roughness: 0.45 }))));
-    viz.add(sheet.mesh).position.set(0, BOARD + 0.008, SHEET.z);
-    sheet.mesh.rotation.x = Math.PI / 2;
-    let drawn = '';
-    const back = v(START, 0, 0), ran: Program[] = [], rest: Program = [REST, 0, 0];
-    let round = 0, state: 'plan' | 'run' = 'plan', program: Program = rest, chosen: Name = 'a', t = 0, goal = START, clock = 0, next = 0, free = false, over = false, blink = false, share = 0, steady = hold(0.5);
-    const current = () => rounds[Math.min(round, rounds.length - 1)];
+    limit.set(v(limitX, BOARD - 0.02, ROW - 0.07), v(limitX, BOARD - 0.02, ROW + 0.07));
+    viz.label('Too late', 'danger').at(v(limitX, BOARD, ROW + 0.095));
+    const blocks = [
+      { ms: JOBS.balance, on: () => true, body: sim.body('balance'), at: v(LEFT, BOARD, ROW), shelf: LEFT, tag: viz.label('Balance 2 ms', 'signal'), up: -0.12 },
+      { ms: JOBS.radio, on: () => controls.radio.value, body: sim.body('radio'), at: v(LEFT, BOARD, SHELF), shelf: LEFT, tag: viz.label('Radio 8 ms', 'signal'), up: 0 },
+      { ms: JOBS.log, on: () => controls.log.value, body: sim.body('log'), at: v(LEFT, BOARD, SHELF), shelf: LEFT + 0.2, tag: viz.label('Print log 60 ms', 'signal'), up: 0 },
+    ];
+    const back = v(START, 0, 0);
+    let parked = hold(1.5), pad = 0, share = 0, goal = START, speed = 0, pass = 0, clock = 0, next = 0, seen = 0, free = false, over = false, told = false, blink = false, first = true;
     return {
-      round: () => round,
-      ready: () => state === 'plan' && round < rounds.length,
-      current,
+      pad: () => pad,
       step(dt) {
-        const x = START + slide.pos, pass = sum(program);
-        controls.program.enabled = controls.run.enabled = state === 'plan' && round < rounds.length;
-        if (state === 'plan' && round < rounds.length && controls.run.value) {
-          chosen = controls.program.value;
-          program = current().list[NAMES.indexOf(chosen)];
-          state = 'run';
-          t = 0;
-          clock = 0;
-          if (!free) { free = true; weld.active = false; }
-          sfx('pop');
+        const x = START + slide.pos;
+        // The jobs in the loop stand in a row; the others wait on the shelf.
+        pass = 0;
+        for (const { ms, on, body, at, shelf } of blocks) {
+          const run = on(), toX = (run ? LEFT + pass * MM : shelf) + (ms * MM) / 2, toZ = run ? ROW : SHELF, k = first ? 1 : Math.min(1, 12 * dt);
+          at.x += (toX - at.x) * k;
+          at.z += (toZ - at.z) * k;
+          body.place(at);
+          if (run) pass += ms;
         }
-        t += dt;
+        first = false;
+        if (!free && Math.abs(controls.drive.value) > 0.05) { free = true; weld.active = false; sfx('pop'); }
         if (free && back.y < 0.3) { back.y += 0.8 * dt; stand.place(back); }
-        const to = state === 'run' ? PADS[round] : goal, speed = over ? 0 : Math.max(-PACE, Math.min(PACE, 5 * (to - goal)));
-        goal += speed * dt;
+        speed += Math.max(-0.8 * dt, Math.min(0.8 * dt, controls.drive.value * 0.35 - speed));
         // One pass: look at the start, answer at the end. In between the motors keep the old answer.
         if ((clock += dt * 1000) >= pass) {
           clock = 0;
           motor.ctrl = free && !over ? next : 0;
+          seen = lean.pos;
           next = GAINS.x * (x - goal) + GAINS.v * (slide.vel - speed) + GAINS.lean * lean.pos + GAINS.rate * lean.vel;
           blink = !blink;
         }
-        if (over || round === rounds.length || Math.abs(lean.pos) < 0.9) return;
-        over = true;
-        sfx('thud');
-        fail(`${program.join(' + ')} = ${pass} ms: it fell before the chip looked again.`);
+        plot.push(lean.pos * 57.3, seen * 57.3);
+        boom.ctrl = controls.radio.value ? 1.35 : 0;
+        if (!free || over) return;
+        goal = Math.max(-0.75, Math.min(0.75, goal + speed * dt));
+        goal = Math.max(x - 0.15, Math.min(x + 0.15, goal));
+        if (!told && sim.touching(chest, bar)) { told = true; tell('The gate opens by radio. Is that job in the loop?'); }
+        if (Math.abs(lean.pos) > 0.9) {
+          over = true;
+          sfx('thud');
+          if (pad < PADS.length) fail(pass > LATE ? `One pass took ${pass} ms. It fell before the chip looked again.` : 'It tipped over. Drive more gently.');
+        }
       },
       progress() {
-        if (round === rounds.length) return 1;
-        zone.fill = share = steady(state === 'run' && !over && t > 1.4 && Math.abs(robot.pos.x - PADS[round]) < 0.08 && Math.abs(slide.vel) < 0.15);
-        if (share < 1) return (round + share * 0.95) / rounds.length;
-        const { best, list } = current();
-        if (chosen !== best) {
-          fail(`Steady, but not the sharpest: ${best.toUpperCase()} takes ${sum(list[NAMES.indexOf(best)])} ms, with ${list[NAMES.indexOf(best)][2]} for the camera.`);
-          return round / rounds.length;
-        }
-        viz.pop('Sharp and steady!', robot.pos, 'goal');
+        if (pad === PADS.length) return 1;
+        zone.fill = share = parked(free && !over && Math.abs(robot.pos.x - PADS[pad]) < 0.08 && Math.abs(slide.vel) < 0.08);
+        if (share < 1) return (pad + share * 0.95) / PADS.length;
+        viz.pop('Steady!', robot.pos, 'goal');
         sfx('ding');
-        ran.push(program);
-        program = rest;
-        state = 'plan';
-        steady = hold(0.5);
+        pad++;
+        parked = hold(1.5);
         share = 0;
-        if (++round === 1) tell('Three new programs.');
-        return round / rounds.length;
+        if (pad === 1) tell('Next pad: behind the gate. The gate listens to the radio.');
+        return pad / PADS.length;
       },
       live(n) {
-        [n.t_1, n.t_2, n.t_3] = program.map((ms) => ms / 1000);
+        n.t_1 = JOBS.balance / 1000;
+        n.t_2 = controls.radio.value ? JOBS.radio / 1000 : 0;
+        n.t_3 = controls.log.value ? JOBS.log / 1000 : 0;
         n.t_loop = n.t_1 + n.t_2 + n.t_3;
-        n.plan = state === 'plan' ? 1 : 0;
-        n.over = round === rounds.length ? 1 : 0;
-        n.longest = Math.max(0, ...ran.map(sum));
-        n.camera = Math.max(0, ...ran.map((p) => p[2]));
+        n.gone = controls.log.value ? 0 : JOBS.log;
       },
       frame() {
-        zone.pos.x = PADS[Math.min(round, PADS.length - 1)];
-        zone.visible = round < rounds.length;
-        const grown = state === 'run' ? Math.min(1, t / 0.5) : 1, now = `${round} ${state}`;
-        if (now !== drawn) {
-          drawn = now;
-          sheet.draw(current().list, state === 'run' ? NAMES.indexOf(chosen) : -1);
-        }
-        let from = LEFT;
-        blocks.forEach((block, i) => {
-          const long = Math.max(0.0001, program[i] * MM * grown);
-          block.visible = program[i] > 0;
-          block.scale.x = Math.max(0.0001, long - 0.004);
-          block.position.set(from + long / 2, BOARD - 0.004, ROW);
-          from += long;
-        });
-        total.text = `${sum(program)} ms`;
-        total.visible = state === 'run' && grown === 1;
-        totalAt.x = from + 0.07;
-        total.at(totalAt, 0);
+        zone.pos.x = PADS[Math.min(pad, 1)];
+        zone.visible = pad < PADS.length;
+        gauge.set(pass);
+        for (const { at, tag, up } of blocks) tag.at(at, up);
         viz.tint('lamp', blink ? QUANTITY.electric : 0x8d93a3, blink ? 0.8 : 0);
-        face.mood = over ? 'dizzy' : round === rounds.length || share > 0.1 ? 'happy' : sum(program) > LATE ? 'worried' : 'calm';
+        viz.tint('boom', controls.radio.value ? QUANTITY.goal : QUANTITY.danger);
+        face.mood = over ? 'dizzy' : pad === 2 || share > 0.1 ? 'happy' : pass > LATE ? 'worried' : 'calm';
       },
     };
   },
   *solution(s) {
-    for (let i = 0; i < PADS.length; i++) {
-      yield s.until(() => s.run.ready());
-      const { list, best } = s.run.current(), sums = list.map((p, k) => `${NAMES[k].toUpperCase()} ${sum(p)}`).join(', ');
-      s.say(`${sums} ms. Of those under ${LATE}, ${best.toUpperCase()} has the longest camera job.`);
-      yield s.wait(0.6);
-      yield s.set('program', best);
-      yield s.wait(1);
-      yield s.tap('run');
-      yield s.until(() => s.run.round() > i);
-    }
+    const robot = s.sim.body('robot'), at = (x: number) => () => robot.pos.x > x;
+    s.say('Printing takes 60 ms. The robot would fall in between, so out with it.');
+    yield s.set('log', false);
+    yield s.wait(1);
+    s.say('Now the chip looks 500 times a second. Drive.');
+    yield s.set('drive', 0.8, 0.3);
+    yield s.until(at(PADS[0] - 0.1));
+    yield s.set('drive', 0, 0.3);
+    yield s.until(() => s.run.pad() === 1);
+    s.say('The gate needs the radio: 8 ms more is still quick enough.');
+    yield s.set('radio', true);
+    yield s.wait(0.8);
+    yield s.set('drive', 0.8, 0.3);
+    yield s.until(at(PADS[1] - 0.1));
+    yield s.set('drive', 0, 0.3);
+    yield s.wait(4);
   },
 });

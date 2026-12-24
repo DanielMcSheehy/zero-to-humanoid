@@ -1,8 +1,8 @@
 import { axes, battery, chance, chip, clamp, defineLesson, during, ease, mix, num, robot, track, wire } from '@lesson';
 import type { P, Pen } from '@lesson';
-import { burst, fan, flash, glow, mosfet, ran, warmth } from './learn-l4-drive.ts';
+import { fan, glow, mosfet, ran, warmth } from './learn-l4-drive.ts';
 
-// A MOSFET that a 3.3 V pin can open, with a fan that takes 5 A from 12 V.
+// The MOSFET of the game, with a fan that takes 5 A from 12 V.
 const CELL = 12, FAN = 2.4, OPEN_OHMS = 0.01, THRESHOLD = 1.4, GAIN = 8;
 /** What flows, and the volts that are left across the MOSFET, for a voltage at its gate. */
 function flows(gate: number): { I: number; V: number } {
@@ -59,12 +59,12 @@ export default defineLesson({
       },
     },
     {
-      say: 'Cut it open. The {signal:gate} is a plate behind glass. Its volts pull {I:electrons} into a bridge. Too few volts: no bridge. Too many {danger:break} the glass.',
-      alt: 'A cut through a MOSFET. Two islands full of dots stand left and right. As the voltage of the metal plate above rises, dots gather below the glass, join the islands, and run across. Far too many volts crack the glass.',
+      say: 'Cut it open. The {signal:gate} is a plate behind glass. Its volts pull {I:electrons} together under the glass, until they form a bridge.',
+      alt: 'A cut through a MOSFET. Two islands full of dots stand left and right. As the voltage of the metal plate above rises, dots gather below the glass, join the islands, and run across.',
       seconds: 9,
       still: 6.5,
       draw(p, t) {
-        const gate = track(t, [[0.8, 0], [4.4, 2.8], [6.4, 2.8], [7.2, 9]]), broken = t > 7.2, k = clamp((gate - 0.7) / 1.6), open = gate > THRESHOLD + 0.1, shift = ran((s) => 1.6 * ease(s, 3.2, 4.6) * (1 - ease(s, 7.1, 7.2)), t);
+        const gate = track(t, [[0.8, 0], [4.6, 2.8], [7.6, 2.8], [8.6, 0]]), k = clamp((gate - 0.7) / 1.6), open = gate > THRESHOLD + 0.1, shift = ran((s) => 1.6 * ease(s, 3.2, 4.6) * (1 - ease(s, 7.6, 8)), t);
         p.mat();
         p.box(0, -1.9, 11, 4, { fill: 'stone', round: 0.25 });
         for (const s of [-1, 1]) {
@@ -80,17 +80,13 @@ export default defineLesson({
         p.box(0, 0.28, 4.8, 0.36, { fill: 'glass', round: 0.05, thick: 0 });
         p.box(0, 0.85, 4.6, 0.74, { fill: 'steel', round: 0.1 });
         p.bar([0, 1.2], [0, 3.2], 0.24, { fill: 'brass' });
-        const plus = Math.min(8, Math.round(gate * 2.5));
+        const plus = Math.round(gate * 2.5);
         for (let i = 0; i < plus; i++) p.text('+', (i - (plus - 1) / 2) * 0.58, 0.84, { size: 0.6, color: 'ink' });
-        p.label(broken ? '9 V: broken' : `gate ${num(gate, 1)} V`, 0, 3.4, broken ? 'danger' : 'signal', 'up');
+        p.label(`gate ${num(gate, 1)} V`, 0, 3.4, 'signal', 'up');
         p.label('from battery \u2212', -4, 3.4, 'electric', 'up');
         p.label('to the fan', 4.2, 3.4, 'electric', 'up');
         p.label('glass', -2.4, 0.3, 'signal', 'left');
-        if (broken) {
-          flash(p, [0.5, 0.7], [0.1, -1.4], t, 0.2);
-          burst(p, 0.3, 0, 2.2, (t - 7.2) / 0.9);
-        }
-        if (open && !broken) p.arrow(-1.6, -1.5, 3.2, 0, 'electric', { width: 0.28 });
+        if (open) p.arrow(-1.6, -1.5, 3.2, 0, 'electric', { width: 0.28 });
       },
     },
     {
@@ -136,7 +132,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Behind every joint motor of a humanoid sit six of these. In the game, every chip has another {signal:pin voltage}. Which gate suits it?',
+      say: 'Behind every joint motor of a humanoid sit six of these. In the game, keep an eye on both: {I:amps} through, {V:volts} across.',
       alt: 'A humanoid robot moves its arms. Lines lead from its shoulder to a board with six MOSFETs that switch on and off in turn.',
       seconds: 6,
       still: 2,
@@ -157,7 +153,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'P = V * I',
-    say: ({ G, I, V, pin, over }) => (over ? 'All eggs are down.' : G === 0 ? `The pin will give {signal:${pin} V}. Which gate suits it?` : I < 0.05 ? 'The gate is still shut.' : V > 0.5 ? 'Half open: {V:volts} and {I:amps} at once.' : 'Fully open: hardly any {V:volts} left across it.'),
+    say: ({ G, I, V }) => (G === 0 ? 'Pin off: no {I:current}, no {P:heat}.' : I < 0.05 ? 'The gate is still shut.' : V > 0.5 ? 'Half open: {V:volts} and {I:amps} at once.' : 'Fully open: hardly any {V:volts} left across it.'),
   },
-  won: ({ I_top, V_top, P_top, least, most }) => `Your pins gave ${num(least, 1)} to ${num(most)} V, and each opened its MOSFET fully: {I:${num(I_top, 1)} A} through, only {V:${num(V_top, 2)} V} across, {P:${num(P_top, 1)} W} of heat. Half open would have burnt.`,
+  won: ({ I_top, V_top, P_top, warmest }) => `Fully open, your MOSFET let {I:${num(I_top, 1)} A} through with only {V:${num(V_top, 2)} V} across it: {P:${num(P_top, 1)} W} of heat. ${warmest > 80 ? `Its ${num(warmest)} °C came from standing half open.` : `So it never got hotter than ${num(warmest)} °C.`}`,
 });

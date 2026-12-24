@@ -1,48 +1,40 @@
-import { defineChallenge, v } from '@kit';
-import type { Rng } from '../../core/rng.ts';
+import { defineChallenge, heat, v } from '@kit';
 import { battery, Flow, scenery, wire } from './l4-drive-circuit.ts';
 
-const G = 9.81, KT = 20, TRAY = 2; // newtons per amp of the winch, kg of the empty tray
-const MOST = 20, HISS = 0.003; // the driver's limit in amps, volts of noise on the wires
-const SHUNTS = [5, 10, 20] as const; // mΩ, from thick to thin
-const SORTS = { light: 2, middle: 4, heavy: 8 } as const; // amps for the crate together with the tray
-type Sort = keyof typeof SORTS;
-/** Every crate on every shunt that gives 20, 40 or 80 mV: each of these readings can mean two or three things. */
-const CASES = (Object.keys(SORTS) as Sort[]).flatMap((sort) => SHUNTS.map((mohm) => ({ sort, mohm }))).filter(({ sort, mohm }) => [20, 40, 80].includes(SORTS[sort] * mohm));
+const CELL = 12, OHMS = 0.6, KE = 20; // volts, motor winding, volts per (m/s) of the lift (also newtons per amp)
+const SHUNTS = { tiny: 0.001, small: 0.02, big: 2 } as const; // ohms
+const NOISE = 0.015, MOST = 0.15; // volts: hiss on the wires, the most the chip can read
+const LIGHT = [3.4, 4.4] as const, HEAVY = [7.4, 8.4] as const; // kg
 const N = 5, BOX = 0.055, UP = 0.3, FLOOR = 0.045; // crates, half size, travel, height of the tray when down
 const BACK = 0.17, TOP = 0.98, LOW = 0.74, CELL_X = -0.42, LEG = 0.36;
 const LOOP = [[CELL_X, LOW], [CELL_X, TOP], [LEG, TOP], [LEG, LOW], [CELL_X, LOW]] as const;
-const TILT = 0.55; // rad
-function shuffle<T>(list: T[], rng: Rng): T[] {
-  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
-  return list;
-}
-/** What a crate weighs follows from the amps that it asks for, together with the tray. */
-const weight = (amps: number) => (amps * KT) / G - TRAY;
 const each = (part: (i: number) => string) => Array.from({ length: N }, (_, i) => part(i)).join('');
+const queue = (i: number) => ({ x: -0.32 + i * 0.16, y: 0.34, z: BOX + 0.001 });
 
 export default defineChallenge({
-  hook: 'The chip reads millivolts. But the crates are sorted by amps.',
-  goal: 'Read the voltage and the shunt, work out the amps, and sort 5 crates.',
+  hook: 'Five sealed crates look the same. Only the motor feels the weight.',
+  goal: 'Lift each crate, read the current, send heavy right and light left.',
   why: 'A shunt tells a robot how hard each motor works, so it can feel a load, a jam or a collision.',
-  hints: ['The same millivolts mean fewer amps on a shunt with more ohms.', 'Amps = millivolts divided by milliohms.', '60 mV on 20 mΩ would be 60 / 20 = 3 A.'],
-  simplified: 'Motor current and noise come from a small model. MuJoCo weighs the crates. The robot changes the shunt so that you see every size.',
-  camera: { from: [0, -2.75, 1.25], look: [0, -0.06, 0.45] },
-  mat: { size: [1.8, 1.5] },
+  hints: ['A bigger shunt gives a bigger signal, but it also takes voltage from the motor.', 'Fit 20 mΩ, lift, and wait until the crate hangs still.', 'In the green band at the top: heavy. Around 60 mV: light.'],
+  simplified: 'Motor current, noise and heat come from a small model. MuJoCo weighs the crates.',
+  camera: { from: [0, -2.45, 1], look: [-0.02, 0, 0.47] },
+  mat: { size: [1.8, 1] },
   controls: {
-    light: { type: 'tap', label: 'Light: 2 A', key: 'ArrowLeft' },
-    middle: { type: 'tap', label: 'Middle: 4 A', key: 'ArrowDown' },
-    heavy: { type: 'tap', label: 'Heavy: 8 A', key: 'ArrowRight' },
+    lift: { type: 'toggle', label: 'Lift', key: 'Space' },
+    left: { type: 'tap', label: 'Light', key: 'ArrowLeft' },
+    right: { type: 'tap', label: 'Heavy', key: 'ArrowRight' },
+    shunt: { type: 'choice', label: 'Shunt', options: { tiny: '1 mΩ', small: '20 mΩ', big: '2 Ω' }, value: 'tiny' },
   },
   mjcf: (_controls, rng) => {
-    const sorts = shuffle([...CASES], rng);
+    // Two or three heavy ones, in any order.
+    const heavy = Array.from({ length: N }, (_, i) => i < 2 || (i === 2 && rng.next() < 0.5));
+    for (let i = N - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [heavy[i], heavy[j]] = [heavy[j], heavy[i]]; }
     return scenery('friction=".25" priority="1" solref=".006 1"', `
     <worldbody>
       ${battery(CELL_X, BACK, (TOP + LOW) / 2)}
       ${wire([...LOOP.slice(0, 2), [-0.12, TOP]], BACK)}${wire([[0.12, TOP], ...LOOP.slice(2)], BACK)}
-      ${SHUNTS.map((mohm, i) => `<body name="shunt${i}" mocap="true" pos="0 ${BACK} ${TOP}">
-        <geom type="box" size=".12 .012 ${0.2 / mohm}" material="steel"/>
-        ${[-0.12, 0.12].map((x) => `<geom type="box" size=".025 .022 .045" pos="${x} 0 0" material="brass"/>`).join('')}</body>`).join('')}
+      <geom name="shunt" type="box" size=".12 .012 .022" pos="0 ${BACK} ${TOP}" material="steel"/>
+      ${[-0.12, 0.12].map((x) => `<geom type="box" size=".025 .022 .032" pos="${x} ${BACK} ${TOP}" material="brass"/>`).join('')}
       <geom type="cylinder" size=".055 .05" pos="0 ${BACK - 0.03} ${LOW}" euler="90 0 0" material="graphite"/>
       <body name="drum" pos="0 .06 ${LOW}"><joint name="drum" axis="0 1 0" armature=".0005"/>
         <geom type="cylinder" size=".04 .035" euler="90 0 0" mass=".05" material="wood"/>
@@ -52,136 +44,131 @@ export default defineChallenge({
         <geom type="box" size=".008 .06 .07" pos="${s * 0.33} 0 .07" material="stone"/>
         <geom type="box" size=".26 .14 .004" pos="${s * 0.62} 0 .004" material="${s < 0 ? 'sky' : 'rose'}"/>
         <geom class="solid" type="box" size=".008 .14 .05" pos="${s * 0.88} 0 .05" material="stone"/>`).join('')}
-      <geom class="solid" type="box" size=".075 .14 .006" pos="0 -.235 .2" euler="30 0 0" material="stone"/>
-      <geom type="box" size=".06 .008 .07" pos="0 -.33 .07" material="stone"/>
-      <geom type="box" size=".14 .17 .004" pos="0 -.53 .004" material="mint"/>
-      <geom class="solid" type="box" size=".14 .008 .05" pos="0 -.7 .05" material="stone"/>
       <body name="lift" pos="0 0 ${FLOOR}"><joint name="lift" type="slide" axis="0 0 1" range="-.01 .4"/>
-        <geom type="box" size=".03 .012 .02" pos="0 .08 -.01" mass="${TRAY / 2}" material="graphite"/>
+        <geom type="box" size=".03 .012 .02" pos="0 .08 -.01" mass="1" material="graphite"/>
         <site name="hook" pos="0 .075 .02"/>
-        <body name="tray"><joint name="side" axis="0 1 0" range="-40 40" armature=".02"/><joint name="front" axis="1 0 0" range="-5 40" armature=".02"/>
-          <geom name="tray" class="solid" type="box" size=".08 .07 .008" mass="${TRAY / 2}" material="shell"/></body></body>
+        <body name="tray"><joint name="tray" axis="0 1 0" range="-40 40" armature=".02"/>
+          <geom name="tray" class="solid" type="box" size=".08 .07 .008" mass="1" material="shell"/></body></body>
       <site name="drum" pos="0 .075 ${LOW}"/>
-      ${each((i) => `<body name="crate${i}" pos="${-0.32 + i * 0.16} .36 ${BOX + 0.001}"><freejoint/><geom class="solid" type="box" size="${BOX} ${BOX} ${BOX}" mass="${weight(SORTS[sorts[i].sort] * rng.range(0.98, 1.02))}" material="card"/>
-          <geom type="box" size=".012 ${BOX + 0.001} ${BOX + 0.001}" mass="0" material="wood"/></body>`)}
+      ${each((i) => {
+        const { x, y, z } = queue(i), [least, most] = heavy[i] ? HEAVY : LIGHT, kg = rng.range(least, most);
+        return `<body name="crate${i}" pos="${x} ${y} ${z}"><freejoint/><geom class="solid" type="box" size="${BOX} ${BOX} ${BOX}" mass="${kg}" material="card"/>
+          <geom type="box" size=".012 ${BOX + 0.001} ${BOX + 0.001}" mass="0" material="wood"/></body>`;
+      })}
     </worldbody>
     <tendon><spatial width=".004" material="graphite"><site site="drum"/><site site="hook"/></spatial></tendon>
     <equality><joint joint1="drum" joint2="lift" polycoef="0 25 0 0 0"/></equality>
-    <actuator><motor name="winch" joint="lift"/><position name="side" joint="side" kp="90" dampratio="1"/><position name="front" joint="front" kp="90" dampratio="1"/></actuator>`);
+    <actuator><motor name="winch" joint="lift"/><position name="tray" joint="tray" kp="60" dampratio="1"/></actuator>`);
   },
-  start({ sim, controls, viz, rng, tell, fail, sfx }) {
-    const lift = sim.joint('lift'), winch = sim.actuator('winch'), side = sim.actuator('side'), front = sim.actuator('front'), trayGeom = sim.geom('tray');
-    const crates = Array.from({ length: N }, (_, i) => sim.body(`crate${i}`)), shunts = SHUNTS.map((_, i) => sim.body(`shunt${i}`));
-    // The scale tells the kind of each crate. Two crates of a kind never hang on the same shunt.
-    const rest = shuffle([...CASES], rng), names = Object.keys(SORTS) as Sort[];
-    const jobs = crates.map(({ mass }) => {
-      const sort = names.find((name) => Math.abs(mass / weight(SORTS[name]) - 1) < 0.2)!;
-      return rest.splice(rest.findIndex((job) => job.sort === sort), 1)[0];
-    });
-
-    const flow = new Flow(viz, LOOP, BACK - 0.03), meter = viz.label('', 'signal'), size = viz.label('', 'signal'), over = v(0, BACK, TOP), mark = viz.label('?', 'signal');
+  start({ sim, controls, viz, hud, rng, tell, fail, sfx }) {
+    const lift = sim.joint('lift'), winch = sim.actuator('winch'), tray = sim.actuator('tray'), trayGeom = sim.geom('tray');
+    const crates = Array.from({ length: N }, (_, i) => sim.body(`crate${i}`));
+    const flow = new Flow(viz, LOOP, BACK - 0.03), meter = viz.label('', 'electric'), over = v(0, BACK, TOP), mark = viz.label('?', 'signal');
+    const plot = hud.plot({ label: 'Shunt', unit: 'mV', min: -40, max: 150, seconds: 6, lines: [{ label: 'Reading', color: 'electric' }], goal: [80, 120] });
     const face = viz.face(sim.body('lift'), v(0, -0.074, 0.001), 0.022);
-    for (const [text, x, y] of [['2 A', -0.62, -0.16], ['4 A', 0.2, -0.55], ['8 A', 0.62, -0.16]] as const) viz.label(text, 'electric').at(v(x, y, 0.02)).visible = true;
-    const seat = v(0, 0, 0), spare = v(0, 0, 0);
-    const done: { mV: number; mohm: number; amps: number }[] = [];
-    let turn = 0, state: 'load' | 'ride' | 'send' = 'load', aim = 0, sort: Sort = 'light', amps = 0, shown = 0, wait = 0, still = 0, timer = 0;
-
-    /** Puts the shunt of this turn into the wire. The others lie behind the queue. */
-    const fit = () => {
-      const { mohm } = jobs[Math.min(turn, N - 1)];
-      shunts.forEach((body, i) => body.place(SHUNTS[i] === mohm ? over : spare.set(0.5 + 0.13 * i, 0.62, 0.05)));
-    };
-    fit();
+    const light = viz.label('Light', 'signal').at(v(-0.62, -0.1, 0.02)), heavy = viz.label('Heavy', 'signal').at(v(0.62, -0.1, 0.02));
+    const seat = v(0, 0, 0);
+    let turn = 0, state: 'load' | 'ride' | 'send' = 'load', side = 0, amps = 0, reading = 0, shown = 0, wait = 0, warmth = 0, timer = 0, slow = 0, told = '';
+    const sent = { light: 0, heavy: 0 }; // the measured amps of the last crate of each kind, for the line after a win
+    light.visible = heavy.visible = true;
     return {
       turn: () => turn,
-      ready: () => state === 'ride' && still > 0.5,
+      state: () => state,
       reading: () => shown,
-      mohm: () => jobs[Math.min(turn, N - 1)].mohm,
+      still: () => lift.pos > UP - 0.03 && Math.abs(lift.vel) < 0.005,
       step(dt) {
-        // The driver moves every crate in the same way. Only the current tells how heavy it is.
-        const to = state === 'load' ? 0 : UP, way = Math.max(-0.35 * dt, Math.min(0.35 * dt, to - aim));
-        aim += way;
-        amps = Math.max(-MOST, Math.min(MOST, (TRAY * G + 20000 * (aim - lift.pos) + 420 * (way / dt - lift.vel)) / KT));
-        winch.ctrl = KT * amps;
-        const job = jobs[Math.min(turn, N - 1)];
+        const ohms = SHUNTS[controls.shunt.value], up = controls.lift.value && state === 'ride';
+        // Released, the driver joins the motor's two wires: it brakes, and the load sinks slowly.
+        const high = lift.pos > UP - 0.03;
+        const drive = up || state === 'send' ? Math.min(CELL, Math.max(0, 300 * (UP - lift.pos)))
+          : state === 'load' ? Math.max(-8, -300 * lift.pos) : 0; // the empty tray is driven down
+        amps = (drive - KE * lift.vel) / (OHMS + ohms);
+        winch.ctrl = KE * amps;
+        warmth += (amps * amps * ohms - warmth / 5) * dt;
+        if (warmth > 90 && state !== 'load' && turn < N) return fail('Too many ohms: the shunt eats the power and burns.');
+        // The chip looks 50 times a second and always hears some noise.
         if ((timer += dt) >= 0.02) {
           timer = 0;
-          shown += (amps * job.mohm + 1000 * rng.range(-HISS, HISS) - shown) * 0.12;
+          reading = Math.min(MOST, amps * ohms + rng.range(-NOISE, NOISE)) * 1000;
+          shown += (reading - shown) * 0.12;
         }
-        still = state === 'ride' && aim === UP && Math.abs(lift.vel) < 0.004 ? still + dt : 0;
-        const ready = turn < N && still > 0.4;
-        for (const name of ['light', 'middle', 'heavy'] as const) controls[name].enabled = ready;
+        plot.push(reading);
+        slow = up && !high && Math.abs(lift.vel) < 0.02 ? slow + dt : 0;
+        if (slow > 0.7) { slow = -4; tell('Stalled: a big shunt takes the voltage the motor needs.'); }
+        controls.left.enabled = controls.right.enabled = state === 'ride' && high;
         if (turn === N) return;
-
         const crate = crates[turn];
         if (state === 'load') {
           if (lift.pos > 0.004 || (wait += dt) < 0.3) return;
+          // Which one comes next depends on the player's timing: nobody can learn the order by failing.
+          if (turn > 0) {
+            const other = turn + (Math.round(sim.time / dt) % (N - turn));
+            crates[turn] = crates[other];
+            crates[other] = crate;
+          }
           seat.z = FLOOR + lift.pos + 0.01 + BOX;
-          crate.place(seat);
+          crates[turn].place(seat);
           sfx('pop');
           state = 'ride';
         } else if (state === 'ride') {
-          const pick = controls.light.value ? 'light' : controls.middle.value ? 'middle' : controls.heavy.value ? 'heavy' : undefined;
-          if (!ready || !pick) return;
-          sort = pick;
-          done.push({ mV: shown, mohm: job.mohm, amps: SORTS[job.sort] });
+          if (high && controls.shunt.value !== 'small' && told !== controls.shunt.value) {
+            told = controls.shunt.value;
+            tell(told === 'tiny' ? '1 mΩ gives a tiny signal. It drowns in the noise.' : '2 Ω gives far more than the 150 mV this chip can read.');
+          }
+          if (!controls.left.value && !controls.right.value) return;
+          side = controls.right.value ? 1 : -1;
+          sent[side > 0 ? 'heavy' : 'light'] = shown / 1000 / ohms;
           state = 'send';
           wait = 0;
           sfx('whoosh');
         } else {
-          side.ctrl = sort === 'light' ? -TILT : sort === 'heavy' ? TILT : 0;
-          front.ctrl = sort === 'middle' ? TILT : 0;
+          tray.ctrl = side * 0.55;
           wait += dt;
-          if (wait < 0.3 || sim.touching(crate, trayGeom) || Math.max(Math.abs(crate.pos.x), -crate.pos.y) < 0.36) return;
-          const { mV, mohm, amps: right } = done[done.length - 1];
-          if (sort !== job.sort) return fail(`Wrong pile: ${mV.toFixed(0)} mV on ${mohm} mΩ is ${right} A, not ${SORTS[sort]} A.`);
-          viz.pop(`${right} A, ${crate.mass.toFixed(0)} kg`, crate.pos, 'goal');
+          if (wait < 0.3 || sim.touching(crate, trayGeom) || Math.abs(crate.pos.x) < 0.36) return;
+          const kg = crate.mass;
+          if ((kg > 6 ? 1 : -1) !== side) return fail(`That one weighs ${kg.toFixed(1)} kg: ${kg > 6 ? 'heavy' : 'light'}. Look at the shunt first.`);
+          viz.pop(`${kg.toFixed(1)} kg`, crate.pos, 'goal');
           sfx('ding');
-          side.ctrl = front.ctrl = 0;
+          tray.ctrl = 0;
           wait = 0;
           state = 'load';
-          if (++turn === N) return;
-          fit();
-          if (turn === 1) tell('Look: another shunt.');
+          turn++;
         }
       },
       progress: () => turn / N,
       live(n) {
-        // The strip works out the last crate. The one that hangs there now is for the player.
-        const last = done[done.length - 1];
-        n.V = last ? last.mV / 1000 : 0;
-        n.R = (last ?? jobs[0]).mohm / 1000;
+        n.V = shown / 1000;
+        n.R = SHUNTS[controls.shunt.value];
         n.I = n.V / n.R;
-        n.mV = shown;
-        n.mohm = jobs[Math.min(turn, N - 1)].mohm;
-        n.state = turn === N ? 3 : state === 'send' ? 2 : still > 0.4 ? 1 : 0;
-        // Two crates with the same reading on different shunts: there are always some among five.
-        const [a, b] = done.flatMap((x, i) => done.slice(i + 1).filter((y) => x.mohm !== y.mohm && Math.abs(x.mV - y.mV) < 6).map((y) => [x, y]))[0] ?? [done[0], done[0]];
-        if (!a) return;
-        n.same = a.mV;
-        n.mohm_a = a.mohm;
-        n.amps_a = a.amps;
-        n.mohm_b = b.mohm;
-        n.amps_b = b.amps;
+        n.hangs = state === 'ride' && lift.pos > 0.01 ? 1 : 0;
+        n.still = Math.abs(lift.vel) < 0.01 ? 1 : 0;
+        n.full = shown > 1000 * MOST - 20 ? 1 : 0;
+        n.wild = controls.shunt.value === 'tiny' ? 1 : 0;
+        n.light = sent.light;
+        n.heavy = sent.heavy;
       },
       frame() {
-        const sent = state === 'send' || turn === N;
-        flow.run(sent ? amps * 0.06 : 0, sim.time); // nobody can look into a wire
-        meter.number(shown, 'mV').at(over, 0.12);
-        size.number(jobs[Math.min(turn, N - 1)].mohm, 'mΩ').at(over, -0.13);
-        mark.visible = turn < N && state === 'ride';
-        if (turn < N) mark.at(crates[turn].pos, 0);
-        face.mood = turn === N ? 'happy' : 'calm';
+        flow.run(amps * 0.06, sim.time);
+        meter.number(shown, 'mV').at(over, 0.09);
+        mark.visible = turn < N && state !== 'load';
+        if (turn < N) mark.at(crates[turn].pos, 0.0);
+        viz.tint('shunt', heat(warmth / 90), warmth > 20 ? 0.5 : 0);
+        face.mood = turn === N ? 'happy' : slow > 0.2 || warmth > 40 ? 'worried' : 'calm';
       },
     };
   },
   *solution(s) {
+    s.say('1 mΩ is too small to read, 2 Ω starves the motor. 20 mΩ fits.');
+    yield s.set('shunt', 'small');
     for (let i = 0; i < N; i++) {
-      yield s.until(() => s.run.ready());
-      const mV = s.run.reading(), mohm = s.run.mohm(), amps = Math.round(mV / mohm);
-      s.say(`${mV.toFixed(0)} mV on ${mohm} mΩ: ${mV.toFixed(0)} / ${mohm} is about ${amps} A.`);
-      yield s.wait(1.2);
-      yield s.tap(amps < 3 ? 'light' : amps < 6 ? 'middle' : 'heavy');
+      yield s.until(() => s.run.state() === 'ride');
+      yield s.set('lift', true);
+      if (i === 1) s.say('Speeding up costs extra current. Wait until it hangs still.');
+      yield s.until(() => s.run.still());
+      yield s.wait(1);
+      const heavy = s.run.reading() > 80;
+      if (i === 0) s.say(heavy ? 'High voltage, high current: this one is heavy.' : 'Low voltage, low current: this one is light.');
+      yield s.tap(heavy ? 'right' : 'left');
       yield s.until(() => s.run.turn() > i);
     }
   },

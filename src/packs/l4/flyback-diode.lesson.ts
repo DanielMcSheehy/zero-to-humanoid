@@ -2,8 +2,8 @@ import { along, axes, battery, clamp, coil, cross, defineLesson, ease, mix, moto
 import type { P, Paint, Pen } from '@lesson';
 import { burst, flash, lever } from './learn-l4-drive.ts';
 
-// The magnet of the game: 12 V through 4 Ω make 3 A. Its current fades with L / R = 0.5 s.
-const FULL = 3, FADE = 0.5, L = 2, LIMIT = 60;
+// The magnet of the game: 12 V through 4 Ω make 3 A. Its current fades with L / R = 0.45 s.
+const FULL = 3, FADE = 0.45, L = 1.8, LIMIT = 60;
 
 const LEFT = -4.4, RIGHT = 4.4, HIGH = 1.7, LOW = -3.6, ROUND = 4.2, NEAR = 2.3; // the circuit, and the way round the coil
 /** Battery, coil and switch: plus on top. */
@@ -34,7 +34,7 @@ function circuit(p: Pen, closed: number, on: number, dead = false): void {
 export default defineLesson({
   symbols: {
     V: { name: 'voltage', color: 'danger', unit: 'V' },
-    L: { name: 'size of the coil', unit: 'H' },
+    L: { name: 'size of the coil', unit: 'H', digits: 1 },
     I: { name: 'current', color: 'electric', unit: 'A', digits: 1 },
     t: { name: 'time to stop', color: 'signal', unit: 's', digits: 2 },
   },
@@ -84,8 +84,8 @@ export default defineLesson({
         graph.under(falls, 'electric', 0.2);
         graph.line([[0, FULL], [start, FULL], [start + t, 0], [0.6, 0]], 'electric', { width: 0.16 });
         graph.dot(k, falls(k), 'electric', 0.22);
-        // One scale for every voltage: a column as high as the picture is 600 V.
-        const x = 4.1, low = -3.9, high = (volts: number) => (7.4 * volts) / 600;
+        // One scale for every voltage: a column as high as the picture is 540 V.
+        const x = 4.1, low = -3.9, high = (volts: number) => (7.4 * volts) / 540;
         p.box(x, low + 3.9, 2.4, 8.4, { fill: 'white', round: 0.25 });
         p.box(x, low + high(V) / 2, 1.1, Math.max(0.06, high(V)), { fill: V > LIMIT ? 'danger' : 'goal', round: 0.05 });
         p.line([[x - 1.1, low + high(LIMIT)], [x + 1.1, low + high(LIMIT)]], 'signal', { width: 0.07, dash: true });
@@ -141,12 +141,12 @@ export default defineLesson({
       },
     },
     {
-      say: 'The magnet lets go late. A resistor in line with the diode makes it {t:quicker}, for more {V:volts}. In the game: how quick may it be?',
+      say: 'Relays, brakes, motors: all are coils, and all need the way round. In the game, a magnet lets go late. Watch its {I:current} fade!',
       alt: 'A magnet on a trolley holds a steel puck. The switch opens, the current bar shrinks, and only when it is half empty the puck falls, a good way further on.',
       seconds: 6,
       still: 3.1,
       draw(p, t) {
-        // It holds four times the weight, so it lets go at half the current: 0.35 s, here five times slower.
+        // It holds four times the weight, so it lets go at half the current: 0.31 s, here five times slower.
         const off = 1.6, slow = 5, I = t < off ? 1 : Math.exp(-(t - off) / (FADE * slow)), drop = off + FADE * slow * Math.LN2, x = mix(-3.3, 3.6, clamp(t / 5.4)), at = mix(-3.3, 3.6, drop / 5.4), offAt = mix(-3.3, 3.6, off / 5.4);
         const fall = Math.max(0, t - drop), y = Math.max(-3.55, -0.15 - 3.2 * fall * fall), free = t > drop, px = free ? Math.min(at + fall * 1.28, at + 1.3) : x;
         p.floor(-4);
@@ -157,7 +157,7 @@ export default defineLesson({
         p.box(px, y, 1.7, 0.7, { fill: 'iron', round: 0.12 });
         p.line([[offAt, 2.9], [offAt, -3.9]], 'signal', { width: 0.07, dash: true, alpha: t > off ? 1 : 0 });
         if (t > off) p.label('off', offAt, -3, 'signal', 'left');
-        if (free) p.label('0.35 s late', at, -1.6, 'goal', at > 1 ? 'left' : 'right');
+        if (free) p.label('lets go', at, -1.6, 'goal', at > 1 ? 'left' : 'right');
         p.box(-4.9, 0.4, 0.8, 4.4, { fill: 'white', round: 0.15 });
         p.box(-4.9, -1.7 + 2.1 * I, 0.56, 4.2 * I, { fill: 'electric', round: 0.08, thick: 0 });
         p.label(`${num(FULL * I, 1)} A`, -4.9, -1.8, 'electric', 'down');
@@ -166,7 +166,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'V = L * I / t',
-    say: ({ state, amps, limit }) => (state === 3 ? 'All five in the cup.' : state === 2 ? 'Off! The {I:current} runs round and fades.' : state === 1 ? 'Soon the switch opens.' : `Now {I:${num(amps)} A}, and a switch for {V:${num(limit)} V}. How quick?`),
+    say: ({ path, on, I }) => (path === 2 ? '{V:The diode lets the battery current straight through.}' : I < 0.05 ? 'No {I:current} in the coil, nothing to stop.' : path === 1 ? (on ? 'If you open the switch now: a slow stop.' : 'It runs round through the diode and fades.') : 'If you open the switch now: no way round!'),
   },
-  won: ({ I_slow, V_slow, limit_slow, I_quick, V_quick, limit_quick }) => `{I:${num(I_slow)} A} behind a ${num(limit_slow)} V switch had to stop slowly, with {V:${num(V_slow)} V}. {I:${num(I_quick)} A} behind ${num(limit_quick)} V could stop in {t:0.05 s}, with {V:${num(V_quick)} V}. Both switches live.`,
+  won: ({ hold, amps }) => `You switched off at {I:${num(amps, 1)} A}. The diode gave this current a way round, so the switch saw 13 V, not 400. It faded slowly, and the magnet held on for another {t:${num(hold, 2)} s}.`,
 });

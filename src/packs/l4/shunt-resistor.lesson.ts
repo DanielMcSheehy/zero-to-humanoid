@@ -129,7 +129,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'An arm that touches something feels it: the {I:current} jumps. In the game, find the amps of each crate: look at the {V:reading} and at the shunt.',
+      say: 'An arm that touches something feels it: the {I:current} jumps. In the game, let the crate hang still first: speeding up takes current too.',
       alt: 'A robot arm swings down until it touches a robot. In the graph below, the current jumps at the moment of contact and the arm backs off.',
       seconds: 7,
       still: 3.4,
@@ -153,7 +153,8 @@ export default defineLesson({
   ],
   live: {
     formula: 'I = V / R',
-    say: ({ state, mV, mohm }) => (state === 3 ? 'All five sorted.' : state === 2 ? 'Now look into the wire: that is the {I:current}.' : state === 1 ? `This one: {V:${num(mV)} mV} on {R:${num(mohm)} mΩ}. How many {I:amps}?` : 'It moves. Wait until the crate hangs still.'),
+    every: 0.4,
+    say: ({ hangs, still, full, wild }) => (!hangs ? 'Nothing hangs on the motor yet.' : full ? 'The chip reads 150 mV at most: this is not the truth.' : wild ? 'The numbers jump: more hiss than signal.' : still ? 'It hangs still: the {I:current} only carries the weight.' : 'It moves: speeding up takes {I:current} too.'),
   },
-  won: ({ same, mohm_a, amps_a, mohm_b, amps_b }) => `Twice the chip read about {V:${num(same)} mV}. On {R:${num(mohm_a)} mΩ} that was {I:${num(amps_a)} A}, on {R:${num(mohm_b)} mΩ} it was {I:${num(amps_b)} A}. You divided, so you knew.`,
+  won: ({ light, heavy, R }) => `Your light crates took about {I:${num(light, 1)} A}, the heavy ones {I:${num(heavy, 1)} A}. Across {R:${num(R * 1000)} mΩ} that is {V:${num(light * R * 1000)} mV} or {V:${num(heavy * R * 1000)} mV}: the shunt weighed them for you.`,
 });
