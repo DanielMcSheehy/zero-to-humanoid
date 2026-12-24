@@ -70,7 +70,7 @@ export default defineChallenge({
     const a = v(0, 0, 0), b = v(0, 0, 0), f = v(0, 0, 0), ringAt = v(0, 0, ZERO - 0.06), shelfAt = v(0, 0.03, ZERO - 0.14);
     const set = [0, 0, 0, 0]; // m, where the ring was in every round that was won
     let hung = ROUNDS[0] as (typeof ROUNDS)[number]; // the springs that hang there: they change after the round is won
-    let round = 0, newtons = 0, answer = 0, t = 0, rest = 0, aim = 0;
+    let round = 0, missed = false, newtons = 0, answer = 0, t = 0, rest = 0, aim = 0;
     let phase: 'aim' | 'fall' | 'after' | 'lift' = 'aim';
 
     /** A new load for this round. The spring and the weight change; the weight is what the player reads. */
@@ -128,13 +128,18 @@ export default defineChallenge({
             face.mood = 'happy';
             set[round] = aim;
             round++;
+            missed = false;
             return;
           }
           sfx('thud', 0.6);
           face.mood = 'worried';
           const high = load.pos < aim;
           viz.pop(high ? 'Stopped above' : 'Sank past it', ringAt, 'danger');
-          tell(`${high ? 'It stopped above the ring.' : 'It sank past the ring.'} ${hung.why}`);
+          // A lone miss is free. Two in a row cost a round, so guessing leads nowhere.
+          const back = missed && round > 0;
+          missed = !missed;
+          if (back) round--;
+          tell(`${high ? 'It stopped above the ring.' : 'It sank past the ring.'} ${back ? 'Second miss in a row: one load more to go.' : hung.why}`);
         } else if (phase === 'after') {
           if (t > 1.3) phase = 'lift';
         } else {

@@ -58,6 +58,7 @@ export default defineChallenge({
     const high = hud.gauge({ label: 'Top of this throw', unit: 'm', min: 0, max: 0.9, digits: 2, color: 'signal' });
     const roof = new Vector3(0, 0, PARTS[0].bar), at = new Vector3(), throwing = { far: 0, top: 0 };
     const flying = balls.map(() => false), age = balls.map(() => 0), touched = balls.map(() => false);
+    const tilt = balls.map(() => 0), room = balls.map(() => 0); // of each throw: degrees, and metres that its top stayed below the bars
     const angles = PARTS.map(() => 0); // of the last good ball in each part, for the lesson
     let part = 0, hits = 0, wait = 1, next = 0, clock = 0, sore = 0, under = 0, from = 0, told = 0, moving = false;
 
@@ -86,6 +87,8 @@ export default defineChallenge({
           flying[next] = true;
           age[next] = 0;
           touched[next] = false;
+          tilt[next] = a / RAD;
+          room[next] = bar() - BAR - BALL - flight(tilt[next], throwing).top;
           next = (next + 1) % BALLS;
           sfx('tap', 0.2);
         }
@@ -94,6 +97,7 @@ export default defineChallenge({
           const { pos } = balls[i];
           if (!touched[i] && (sim.touching(balls[i], ceiling) || (pos.z > roof.z && pos.x < 0.35))) {
             touched[i] = true;
+            if (room[i] > 0) continue; // it was thrown low enough, then the bars came down on it: not the player's mistake
             sore = 0.5;
             hits = Math.max(0, hits - 1);
             sfx('fail', 0.25);
@@ -116,8 +120,8 @@ export default defineChallenge({
           }
           hits++;
           sfx('pop', 0.35);
-          angles[part] = controls.angle.value;
-          if (part === 3) under = bar() - BAR - BALL - flight(controls.angle.value, throwing).top;
+          angles[part] = tilt[i];
+          if (part === 3) under = Math.max(0, room[i]);
           if (hits < NEED) continue;
           hits = 0;
           viz.pop('Full!', at.set(strip.pos.x, 0, 0.2), 'goal');

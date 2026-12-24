@@ -117,7 +117,8 @@ export default defineChallenge({
         off = level ? 0 : off + dt;
         if (off > 0.6 && t - warned > 6) {
           warned = t;
-          tell(shoulder.pos < 0 ? `It sinks. ${x > bag.way[0] + 0.05 ? 'Further out, the bag needs more torque.' : 'More torque!'}` : `It rises. ${leg > 1 ? 'Closer in, the bag needs less torque.' : 'Less torque!'}`);
+          const moved = x - bag.way[leg - 1]; // since the last turn of the trolley: above 0 it went out
+          tell(shoulder.pos < 0 ? `It sinks. ${moved > 0.03 ? 'Further out, the bag needs more torque.' : 'More torque!'}` : `It rises. ${moved < -0.03 ? 'Closer in, the bag needs less torque.' : 'Less torque!'}`);
         }
         if (!level) return;
         if (turn === 0) {

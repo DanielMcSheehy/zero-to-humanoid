@@ -159,9 +159,12 @@ export default defineChallenge({
           return;
         }
         const { to, mid } = rounds[turn], wide = wideOf(to);
-        if (Math.abs(mean - mid) > MID_OFF) return miss(`The middle is too far ${mean < mid ? 'left' : 'right'}. A pile lands under its spout.`);
-        if (spread > wide * TOO_WIDE) return miss('Too wide. The width shrinks slowly: take away a lot more rows.');
-        if (spread < wide * TOO_NARROW) return miss('Too narrow. The width grows slowly: it takes a lot more rows.');
+        const off = Math.abs(mean - mid) > MID_OFF, tooWide = spread > wide * TOO_WIDE;
+        if (off || tooWide || spread < wide * TOO_NARROW) {
+          if (rows === to && Math.abs(x0 - mid) < DX / 2) return miss('Right rows, right middle, unlucky balls: 50 are few. Pour once more.');
+          if (off) return miss(`The middle is too far ${mean < mid ? 'left' : 'right'}. A pile lands under its spout.`);
+          return miss(tooWide ? 'Too wide. The width shrinks slowly: take away a lot more rows.' : 'Too narrow. The width grows slowly: it takes a lot more rows.');
+        }
         piles[turn] = { rows, wide: spread };
         turn++;
         viz.pop('It fits!', tag.set(mean, -0.05, 0.36), 'goal');

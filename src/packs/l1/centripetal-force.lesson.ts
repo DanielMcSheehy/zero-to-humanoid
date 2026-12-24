@@ -178,5 +178,5 @@ export default defineLesson({
     say: ({ free, ring, open }) => (free ? 'Last lap above. Now no {F:pull}: it goes straight on.'
       : open ? 'Let go, and it follows the {v:blue arrow}.' : `The circle that this {F:pull} makes. The ring: {r:${num(ring, 2)} m}.`),
   },
-  won: ({ v1, F1, v2, F2 }) => `On the same ring {v:${num(v1, 2)} m/s} took {F:${num(F1, 1)} N} and {v:${num(v2, 2)} m/s} took {F:${num(F2, 1)} N}: ${num(v2 / v1, 1)} times the speed, ${num(F2 / F1, 1)} times the pull. In the turn, speed counts twice.`,
+  won: ({ v1, F1, v2, F2 }) => `On the same ring, {v:${num(v1, 2)} m/s} needed {F:${num(F1, 1)} N} and {v:${num(v2, 2)} m/s} needed {F:${num(F2, 1)} N}: ${num(v2 / v1, 1)} times the speed, ${num(F2 / F1, 1)} times the pull. In the turn, speed counts twice.`,
 });
