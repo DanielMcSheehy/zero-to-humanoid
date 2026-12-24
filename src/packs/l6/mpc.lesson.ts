@@ -28,7 +28,7 @@ function look(brain: Futures, s: Fan['next'], gap: number, horizon: number, age:
 function until(path: P[], gap: number): P[] {
   const hits = ([x, y]: P) => Math.abs(x) < (HALF + 0.03) * K && Math.abs(y - at(0, gap)[1]) > (GAP - 0.05) * K;
   const end = path.findIndex((point) => hits(point) || !inside(point));
-  return end < 0 ? path : path.slice(0, end + (hits(path[end]) ? 1 : 0));
+  return end < 0 ? path : path.slice(0, end + (hits(path[end]) && inside(path[end]) ? 1 : 0));
 }
 const inside = ([x, y]: P) => Math.abs(x) < 5.9 && y > GROUND + 0.05 && y < 4.8;
 
@@ -158,7 +158,7 @@ export default defineLesson({
       draw(p, t, { v, t_plan: wait, d }) {
         // Slowed down three times, so that a short thought can be seen at all.
         const quick = t < 4, s = quick ? t : t - 4, think = wait * 3, past = clamp((s - 0.7) / think), old = 0.5, z = old + d * past;
-        const go = ease(s, 0.7 + think, 0.7 + think + 1.1), crash = !quick && go >= 0.62, k = crash ? 0.62 : go;
+        const go = ease(s, 0.7 + think, 0.7 + think + 1.1), crash = !quick && go >= 0.4, k = crash ? 0.4 : go;
         p.floor(GROUND);
         wall(p, z);
         const [, y0] = at(0, old), [, y1] = at(0, z);
@@ -168,7 +168,7 @@ export default defineLesson({
         if (s > 0.7 && past < 1) p.label('thinking...', -3.9, y0 + 0.8, 'signal', 'up');
         if (past > 0.05) {
           if (d * past > 0.12) p.line([[1.3, y0], [1.3, y1]], 'danger', { width: 0.12 });
-          p.label(`${num(d * past, 2)} m`, 1.3, (y0 + y1) / 2, 'danger', 'right');
+          if (!quick || go < 0.4) p.label(`${num(d * past, 2)} m`, 1.3, (y0 + y1) / 2, 'danger', 'right');
         }
         p.label(quick ? 'short thought' : 'long thought', -3.8, 4.4, quick ? 'goal' : 'danger', 'down');
         if (quick) tick(p, 3.4, 1.4, s - 2.4, 0.5);
@@ -181,16 +181,16 @@ export default defineLesson({
       still: 4.6,
       draw(p, t) {
         p.floor(-3.9);
-        const step = 1.4, n = Math.floor(t / 1), k = ease(t - n, 0.35, 1), x = -4.3 + step * (n * 0.75 + 0.75 * k);
+        const step = 1.28, n = Math.floor(t / 1), k = ease(t - n, 0.35, 1), x = -3.9 + step * (n * 0.75 + 0.75 * k);
         const block = t > 2 ? 1.7 : 99;
         const height = (at_: number) => (Math.abs(at_ - block) < 0.75 ? 0.95 : 0);
         if (t > 2) { const drop = ease(t, 2, 2.5); p.bleed(() => p.box(1.7, mix(5.5, -3.45, drop * drop), 1.4, 0.9, { fill: 'stone', round: 0.1 })); }
         for (let i = 1; i <= 4; i++) {
-          const fx = -4.3 + step * 0.75 * (n + i);
+          const fx = -3.9 + step * 0.75 * (n + i);
           if (fx < 5.4) p.fade(1 - 0.17 * i, () => p.box(fx, -3.8 + height(fx), 0.75, 0.2, { fill: 'goal', round: 0.1 }));
         }
         const lift = height(x) || 0, hop = Math.sin(Math.PI * k) * 0.35;
-        robot(p, x, -3.9 + mix(height(-4.3 + step * 0.75 * n), height(-4.3 + step * 0.75 * (n + 1)), k) + hop * (lift ? 1.2 : 0.6), { size: 5.6, mood: 'calm', look: 0.7, lean: -0.05 });
+        robot(p, x, -3.9 + mix(height(-3.9 + step * 0.75 * n), height(-3.9 + step * 0.75 * (n + 1)), k) + hop * (lift ? 1.2 : 0.6), { size: 5, mood: 'calm', look: 0.7, lean: -0.05 });
         p.label(t > 2.2 && t < 4 ? 'something new: new plan' : 'plan 4 steps, take 1', 0, 4.2, t > 2.2 && t < 4 ? 'danger' : 'goal', 'down');
       },
     },

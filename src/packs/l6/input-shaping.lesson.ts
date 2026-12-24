@@ -1,12 +1,12 @@
 import { axes, clamp, DEG, defineLesson, during, ease, face, num, robot, TAU } from '@lesson';
 import type { P, Pen } from '@lesson';
 
-// The crane of the game: every hop is 0.28 m in 0.45 s.
+// The crane of the game: every step is 0.28 m in 0.45 s.
 const G = 9.81, HOP = 0.45, HALF = 0.28, DT = 0.005;
 const moved = (t: number) => { const k = clamp(t / HOP); return HALF * k * k * (3 - 2 * k); };
 const push = (t: number) => (t <= 0 || t >= HOP ? 0 : ((6 - (12 * t) / HOP) / HOP ** 2) * HALF);
 
-/** The swing after one hop, in radians, for a rope of `length` metres. Forwards is positive. */
+/** The swing after one step, in radians, for a rope of `length` metres. Forwards is positive. */
 function swingOf(length: number): (t: number) => number {
   const angles = [0];
   for (let i = 1, a = 0, w = 0; i < 2400; i++) angles.push((a += (w += ((-G * a - push(i * DT)) / length) * DT) * DT));
@@ -41,8 +41,8 @@ function printed(length: number, ripple: number): P[] {
 
 export default defineLesson({
   symbols: {
-    s_1: { name: 'swing of hop 1', color: 'velocity', unit: '°', times: 1 / DEG },
-    s_2: { name: 'swing of hop 2', color: 'energy', unit: '°', times: 1 / DEG },
+    s_1: { name: 'swing of step 1', color: 'velocity', unit: '°', times: 1 / DEG },
+    s_2: { name: 'swing of step 2', color: 'energy', unit: '°', times: 1 / DEG },
     s: { name: 'swing you see', color: 'signal', unit: '°', times: 1 / DEG },
     t_wait: { name: 'half a swing', color: 'goal', unit: 's', digits: 2 },
     L: { name: 'rope length', color: 'signal', unit: 'm', digits: 2 },
@@ -65,11 +65,11 @@ export default defineLesson({
       },
     },
     {
-      say: 'Cut the move into two hops. Each hop starts {s_1:its own} {s_2:swing}, and they add up. Shift hop 2 until little is left!',
-      alt: 'A crane makes two hops. A graph shows the blue swing of the first hop, the pink swing of the second, and their dark sum. Half a swing apart, the dark line goes flat.',
+      say: 'Cut the move into two steps. Each step starts {s_1:its own} {s_2:swing}, and they add up. Shift step 2 until little is left!',
+      alt: 'A crane makes two steps. A graph shows the blue swing of the first step, the pink swing of the second, and their dark sum. Half a swing apart, the dark line goes flat.',
       seconds: 5,
       still: 4.2,
-      drag: { wait: { label: 'Hop 2 comes after', min: 0.2, max: 1.7, value: 0.25, step: 0.05, unit: 's', digits: 2, at: ({ wait }) => [-4.95 + 2.08 * (0.3 + wait), -4.35] } },
+      drag: { wait: { label: 'Step 2 comes after', min: 0.2, max: 1.7, value: 0.25, step: 0.05, unit: 's', digits: 2, at: ({ wait }) => [-4.95 + 2.08 * (0.3 + wait), -4.35] } },
       numbers({ wait }, t) {
         const s_1 = swing(t - 0.3), s_2 = swing(t - 0.3 - wait);
         return { s_1, s_2, s: s_1 + s_2 };
@@ -91,8 +91,8 @@ export default defineLesson({
       },
     },
     {
-      say: 'Slow motion. Half a swing after hop 1, the load runs ahead. The crane hops after it: both stop together.',
-      alt: 'In slow motion, the crane hops, the load lags behind and then swings ahead. The crane hops again, comes to rest right above the load, and the load hangs still.',
+      say: 'Slow motion. Half a swing after step 1, the load runs ahead. The crane steps after it: both stop together.',
+      alt: 'In slow motion, the crane steps, the load lags behind and then swings ahead. The crane steps again, comes to rest right above the load, and the load hangs still.',
       seconds: 9,
       still: 4.9,
       draw(p, t) {
@@ -107,9 +107,9 @@ export default defineLesson({
         }
         const [lx, ly] = crane(p, x, { rail: 4, length: 5.4, angle, size: 1.1, mood: done ? 'happy' : 'calm' });
         const now = (from: number, to: number) => during(t, from, to, 0.2), start = 0.8 + 4.2 * LONG_WAIT;
-        p.fade(now(0.8, 2.6), () => { p.label('hop 1', x, 3.4, 'velocity', 'right'); p.label('load lags behind', lx, ly - 1, 'signal', 'down'); });
+        p.fade(now(0.8, 2.6), () => { p.label('step 1', x, 3.4, 'velocity', 'right'); p.label('load lags behind', lx, ly - 1, 'signal', 'down'); });
         p.fade(now(3.1, start), () => p.label('load runs ahead', lx, ly - 1, 'signal', 'down'));
-        p.fade(now(start, start + 1.7), () => p.label('hop 2', x, 3.4, 'energy', 'left'));
+        p.fade(now(start, start + 1.7), () => p.label('step 2', x, 3.4, 'energy', 'left'));
         if (done) p.label('both still', lx, ly - 1, 'goal', 'down');
       },
     },
@@ -148,7 +148,7 @@ export default defineLesson({
       },
     },
     {
-      say: '3D printers hop like this as well, to print sharp corners. In the game the {L:rope} changes: watch the load, it is your clock.',
+      say: '3D printers step like this too, to print sharp corners. In the game the {L:rope} changes: watch the load, it is your clock.',
       alt: 'Two print heads each draw a line round two corners. The left one shakes after every corner and leaves ripples. The right one leaves a clean line.',
       seconds: 8,
       still: 6.6,
@@ -164,7 +164,7 @@ export default defineLesson({
             p.box(hx, hy + 0.25, 0.9, 1, { fill: 'shell', round: 0.14 });
             p.disc(hx, hy, 0.2, { fill: 'brass' });
           });
-          p.label(ripple ? 'one jerk: ripples' : 'two small hops: clean', x, -2.7, ripple ? 'danger' : 'goal', 'down');
+          p.label(ripple ? 'one jerk: ripples' : 'two small steps: clean', x, -2.7, ripple ? 'danger' : 'goal', 'down');
         }
       },
     },
@@ -173,5 +173,5 @@ export default defineLesson({
     formula: 's_1 + s_2 = s',
     say: ({ waiting }) => (waiting > 0.5 ? 'Which way does the load swing now?' : 'Two swings that point against each other cancel.'),
   },
-  won: ({ first, second, third }) => `You waited {t_wait:${num(first, 2)} s}, on the long rope {t_wait:${num(second, 2)} s}, on the short one {t_wait:${num(third, 2)} s}: half a swing each time. So hop 2 cancelled hop 1.`,
+  won: ({ first, second, third }) => `You waited {t_wait:${num(first, 2)} s}, on the long rope {t_wait:${num(second, 2)} s}, on the short one {t_wait:${num(third, 2)} s}: half a swing each time. So step 2 cancelled step 1.`,
 });
