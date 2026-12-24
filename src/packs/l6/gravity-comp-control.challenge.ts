@@ -78,6 +78,7 @@ export default defineChallenge({
 
     const at = new Vector3(), dir = new Vector3(), floats = hold(FLOAT), smoke = { count: 10, size: 0.03, spread: 0.3 };
     let test = 0, pose = 0, set = degToRad(TESTS[0][0]), torque = 0, holding = true, rest = 0.6, held = 0, left = LIVES, touched = false, opened = 0;
+    const missed = [0, 0]; // metres from the mark to the ball, for each parcel that floated
     shoulder.pos = set;
 
     return {
@@ -141,6 +142,7 @@ export default defineChallenge({
           return;
         }
         pose = 0;
+        missed[test] = Math.hypot(mark.pos.x - ball.pos.x, mark.pos.z - ball.pos.z);
         test++;
         opened = 1.6;
       },
@@ -149,7 +151,9 @@ export default defineChallenge({
         n.r = mark.pos.x - arm.pos.x;
         n.T = n.F * n.r;
         n.need = WEIGHT * (ball.pos.x - arm.pos.x);
-        n.off = Math.hypot(mark.pos.x - ball.pos.x, mark.pos.z - ball.pos.z);
+        n.moving = !holding && Math.abs(shoulder.vel) > STILL ? 1 : 0;
+        n.first = missed[0];
+        n.second = missed[1];
       },
       progress: () => (test === TESTS.length ? (opened <= 0.8 ? 1 : 0.99) : (3 * test + pose + 0.9 * held) / 6),
       frame() {

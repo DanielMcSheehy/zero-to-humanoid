@@ -157,6 +157,8 @@ It checks that texts and controls are complete, that 20 s of doing nothing and 3
 - `The simulation blew up`, `BADQ...`: the model is unstable, see the pitfalls.
 - Text limits in characters: hook 70, goal 80, why 130, simplified 160, each hint 90, labels 24.
 
+**Blind play.** `npm run blind -- l1/lever` tries to win without looking, in one to three minutes and without a browser. It makes its strategies from your controls: hands off, everything held, every setting on a coarse grid, steady rhythms, and random input at three paces. A run lasts 90 s and tries again after a fail, each time with other random numbers. The table shows the wins, the furthest progress and which strategies won. It judges nothing and CI does not run it: a win of a constant setting or a rhythm usually means that the game does not ask for its idea, a rare win of random input is luck. It cannot look at the scene, so a player who reacts without understanding is still yours to try. `--seeds 10` gives surer numbers, `--seconds 30 --seeds 1` a quick look.
+
 ## What makes it good
 
 1. **Failure first.** The obvious try fails in a way that explains itself: the ball is too low, the robot tips over. Say why in one line with `tell` or `fail`.

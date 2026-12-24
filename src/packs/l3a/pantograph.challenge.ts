@@ -8,10 +8,11 @@ const BAR = 0.4; // m, the two long bars
 const POST = { x: -0.42, z: 0.2 }; // the only fixed pin
 const CENTRE = { x: 0.17, z: 0.38 }; // of the big star
 const SHORT = 0.22; // m, the short bars at the start
-const PAD = 0.037; // m, how far the hand can go from the middle of its pad
+const PAD = 0.041; // m, how far the hand can go from the middle of its pad
+const TREMBLE = 0.0058; // m at the end of the hand's spring: about SHAKE is left at the yellow end
 const SHAKE = 0.004, PACE = 0.25; // m that the hand trembles, and its top speed in m/s
 /** Outer points, and how close the pen has to stay to each point of the star, in m. The big star needs reach, the tiny one a calm pen. */
-const STARS = [{ name: 'Big', r: 0.138, near: 0.022 }, { name: 'Tiny', r: 0.056, near: 0.0085 }, { name: 'Middle', r: 0.092, near: 0.0135 }] as const;
+const STARS = [{ name: 'Big', r: 0.138, near: 0.026 }, { name: 'Tiny', r: 0.056, near: 0.009 }, { name: 'Middle', r: 0.092, near: 0.0135 }] as const;
 const STAY = 0.35; // seconds at a point
 
 const POINTS = STARS.map(({ r }) => Array.from({ length: 11 }, (_, i): P2 => {
@@ -25,6 +26,8 @@ const E = elbow(CENTRE, POST, BAR, BAR); // the top joint
 const times = (a: P2, k: number): P2 => ({ x: a.x * k, z: a.z * k });
 const UP = times(minus(E, POST), 1 / BAR), OUT = times(minus(CENTRE, E), 1 / BAR); // ways along the two long bars
 const HAND = along(SHORT); // the middle of the pad
+/** No joint opens or closes further than this: from one straight line, the bars could snap to the wrong side. */
+const LIMIT = 'range="-68 68" solreflimit=".004 1"';
 const CORNERS = [[-1, 1], [1, 1], [1, -1], [-1, -1]] as const;
 const axis = (a: P2) => `${a.x} 0 ${a.z}`;
 
@@ -54,16 +57,16 @@ export default defineChallenge({
         <joint axis="0 1 0" damping=".02" armature=".002"/>
         ${rod(ZERO, minus(E, POST), 0.012, 'steel', 0.1)}${pin(ZERO, 0, 0.04, 'graphite', 0.018)}
         <body name="fore" pos="${axis(minus(E, POST))}" gravcomp="1">
-          <joint axis="0 1 0" damping=".02" armature=".001"/>
+          <joint axis="0 1 0" ${LIMIT} damping=".02" armature=".001"/>
           ${rod(ZERO, minus(CENTRE, E), -0.012, 'steel', 0.1)}${pin(ZERO, 0, 0.03)}
           ${pin(minus(CENTRE, E), 0.01, 0.035, 'graphite', 0.013)}
           <site name="big" pos="${axis(minus(CENTRE, E))}"/>
         </body>
         <body name="link" pos="${axis(times(UP, SHORT))}" gravcomp="1">
-          <joint name="on_arm" type="slide" axis="${axis(UP)}" armature=".05"/><joint axis="0 1 0" damping=".02" armature=".001"/>
+          <joint name="on_arm" type="slide" axis="${axis(UP)}" armature=".05"/><joint axis="0 1 0" ${LIMIT} damping=".02" armature=".001"/>
           ${pin(ZERO, 0, 0.03)}
           <body name="tracer" pos="${axis(times(OUT, SHORT))}" gravcomp="1">
-            <joint name="on_link" type="slide" axis="${axis(OUT)}" armature=".05"/><joint axis="0 1 0" damping=".02" armature=".001"/>
+            <joint name="on_link" type="slide" axis="${axis(OUT)}" armature=".05"/><joint axis="0 1 0" ${LIMIT} damping=".02" armature=".001"/>
             ${pin(ZERO, 0.01, 0.035, 'graphite', 0.013)}
             <geom type="sphere" size=".012" mass=".08" group="3"/><site name="small"/>
           </body>
@@ -149,8 +152,8 @@ export default defineChallenge({
         pull.x += dx * part;
         pull.z += dz * part;
         const tip = tips[0];
-        force.x = 1200 * (pull.x + SHAKE * (0.6 * Math.sin(33 * t) + 0.4 * Math.sin(47 * t + 1)) - tip.pos.x) - 46 * tip.vel.x;
-        force.z = 1200 * (pull.z + SHAKE * (0.6 * Math.cos(33 * t) + 0.4 * Math.sin(53 * t + 2)) - tip.pos.z) - 46 * tip.vel.z;
+        force.x = 1200 * (pull.x + TREMBLE * (0.6 * Math.sin(33 * t) + 0.4 * Math.sin(47 * t + 1)) - tip.pos.x) - 46 * tip.vel.x;
+        force.z = 1200 * (pull.z + TREMBLE * (0.6 * Math.cos(33 * t) + 0.4 * Math.sin(53 * t + 2)) - tip.pos.z) - 46 * tip.vel.z;
         bodies[0].push(force, tip.pos);
         trails[0].add(tips[0].pos, dt);
         trails[1].add(tips[1].pos, dt);
