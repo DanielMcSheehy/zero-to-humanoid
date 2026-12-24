@@ -34,6 +34,8 @@ export interface Drag {
   digits?: number;
   times?: number;
   at?(n: Numbers): readonly [x: number, y: number];
+  /** In a 3D picture: the site or body of the MJCF that carries the knob. */
+  on?: string;
 }
 
 /** A 3D picture on the game's own stage, for ideas that need depth. Joints are posed, not simulated. */
