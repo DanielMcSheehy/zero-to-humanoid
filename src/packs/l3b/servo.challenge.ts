@@ -10,9 +10,8 @@ const GEAR = 4; // turns of the little motor gear for one turn of the shaft
 const PACE = MathUtils.degToRad(260); // rad/s, the fastest the servo turns
 const EVERY = 2.6; // seconds between two balls
 const CUPS = [-0.35, -0.17, 0, 0.17, 0.35] as const;
-/** The cup each ball must go to. The weight is hung on the pipe after the third hit. */
-const ORDER = [3, 0, 4, 1, 4, 0] as const;
-const LOADED = 3;
+const ASIDE = [0, 1, 3, 4]; // the cups that a straight pipe misses
+const HITS = 6, LOADED = 3; // the weight is hung on the pipe after the third hit
 const SPARE = 8; // balls in the scene, used in turn
 
 const teeth = (n: number, r: number, size: number) => around(n, (i, a) =>
@@ -91,26 +90,30 @@ export default defineChallenge({
       <connect name="hung" site1="eye" site2="arm" active="false"/>
     </equality>
     <actuator><position name="servo" joint="shaft" kp="110" kv="4" forcerange="-4 4"/></actuator>`),
-  start({ sim, controls, viz, hud, tell, sfx }) {
+  start({ sim, controls, rng, viz, hud, tell, sfx }) {
+    // The cup each ball must go to: always another one.
+    const order: number[] = [];
+    while (order.length < HITS) { const cup = rng.pick(ASIDE); if (cup !== order.at(-1)) order.push(cup); }
     const shaft = sim.joint('shaft'), servo = sim.actuator('servo');
     const weight = sim.body('weight'), hung = sim.equality('hung'), arm = sim.site('arm');
     const balls = Array.from({ length: SPARE }, (_, i) => sim.body(`ball_${i}`));
     const face = viz.face(sim.body('robot'), v(0, -0.046, 0), 0.05);
-    const zone = viz.zone('box', v(0.068, 0.065, 0.045), v(CUPS[ORDER[0]], 0, 0.055));
+    const zone = viz.zone('box', v(0.068, 0.065, 0.045), v(CUPS[order[0]], 0, 0.055));
     const wanted = viz.line('player', { width: 0.007 }), twist = viz.twist('torque', { full: 1.5, radius: 0.13 });
     const plot = hud.plot({ label: 'Angle', unit: '°', min: -50, max: 50, seconds: 6, lines: [{ label: 'Sent', color: 'player' }, { label: 'Measured', color: 'signal' }] });
     const effort = hud.gauge({ label: 'Motor torque', unit: 'N m', min: -1.5, max: 1.5, digits: 1, color: 'torque' });
     const feed = v(0, 0, PIVOT + 0.17), hub = v(0, -0.045, PIVOT), tip = new Vector3(), axis = v(0, 0, 0);
-    let hits = 0, next = 0, flying = -1, wait = EVERY + 0.6, sad = 0;
+    let hits = 0, next = 0, flying = -1, wait = EVERY + 0.6, sad = 0, hardest = 0;
     return {
       hits: () => hits,
+      cup: () => CUPS[order[hits]],
       waiting: () => wait > 0.3 && flying < 0,
       step(dt) {
         const angle = MathUtils.degToRad((controls.pulse.value - 1.5) * 2 * SWING);
         servo.ctrl += Math.max(-PACE * dt, Math.min(PACE * dt, angle - servo.ctrl));
         plot.push(MathUtils.radToDeg(angle), MathUtils.radToDeg(shaft.pos));
         sad -= dt;
-        if (hits === ORDER.length) return;
+        if (hits === HITS) return;
         const ball = balls[next % SPARE];
         wait -= dt;
         if (flying < 0 && wait > 0) {
@@ -122,9 +125,10 @@ export default defineChallenge({
           flying += dt;
           const { x, z } = ball.pos;
           if (z > 0.05 && flying < 1.8) return;
-          const cup = CUPS[ORDER[hits]];
+          const cup = CUPS[order[hits]];
           if (z < 0.05 && Math.abs(x - cup) < 0.073) {
-            viz.pop(`${hits + 1} of ${ORDER.length}`, ball.pos, 'goal');
+            if (hits >= LOADED) hardest = Math.max(hardest, Math.abs(servo.force));
+            viz.pop(`${hits + 1} of ${HITS}`, ball.pos, 'goal');
             sfx('ding');
             if (++hits === LOADED) {
               weight.place(arm.pos);
@@ -132,8 +136,10 @@ export default defineChallenge({
               sfx('thud');
               tell('A weight pulls on the pipe now. Same pulses: the servo pushes back.');
             }
-            if (hits < ORDER.length) zone.pos.x = CUPS[ORDER[hits]];
+            if (hits < HITS) zone.pos.x = CUPS[order[hits]];
           } else {
+            hits = Math.max(0, hits - 1);
+            zone.pos.x = CUPS[order[hits]];
             sad = 1.5;
             tell(x < cup ? 'Too far left. A longer pulse turns it right.' : 'Too far right. A shorter pulse turns it left.');
           }
@@ -142,7 +148,15 @@ export default defineChallenge({
           wait = EVERY;
         }
       },
-      progress: () => hits / ORDER.length,
+      progress: () => hits / HITS,
+      live(n) {
+        n.k = 2 * SWING;
+        n.p_mid = 1.5;
+        n.p = controls.pulse.value;
+        n.a = n.k * (n.p - n.p_mid);
+        n.measured = MathUtils.radToDeg(shaft.pos);
+        n.T = hardest;
+      },
       frame() {
         const a = MathUtils.degToRad((controls.pulse.value - 1.5) * 2 * SWING);
         tip.set(0.3 * Math.sin(a), -0.045, PIVOT - 0.3 * Math.cos(a));
@@ -150,17 +164,17 @@ export default defineChallenge({
         axis.y = -servo.force;
         twist.set(hub, axis);
         effort.set(servo.force);
-        zone.visible = hits < ORDER.length;
-        face.mood = hits === ORDER.length ? 'happy' : sad > 0 ? 'worried' : 'calm';
+        zone.visible = hits < HITS;
+        face.mood = hits === HITS ? 'happy' : sad > 0 ? 'worried' : 'calm';
       },
     };
   },
   *solution(s) {
-    const pulses = [1.75, 1.05, 1.95, 1.25, 1.95, 1.05];
     s.say('Pulse length means angle. Turning there is the servo\'s own job.');
-    for (let i = 0; i < pulses.length; i++) {
+    for (let i = 0; i < HITS; i++) {
       if (i === LOADED) s.say('More load, more torque. The same pulse still gives the same angle.');
-      yield s.set('pulse', pulses[i], 0.5);
+      const x = s.run.cup();
+      yield s.set('pulse', 1.5 + Math.sign(x) * (Math.abs(x) > 0.3 ? 0.45 : 0.25), 0.5);
       yield s.until(() => s.run.hits() > i, 9);
     }
   },

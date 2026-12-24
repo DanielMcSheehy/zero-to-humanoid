@@ -45,7 +45,9 @@ const ROUNDS = [
   const total = sums.x + sums.y + sums.z;
   return { points: points.map((p) => p.applyQuaternion(back)), yaw, tilt, roll, name, first: (100 * sums.x) / total, lost: (100 * sums.z) / total };
 });
-const SLACK = 1.2; // percent of the spread that may be missed
+// Percent of the spread that may be missed. The first direction is locked as soon as it is close, and what it misses cannot be found
+// again by rolling: the second one needs more.
+const SLACK = 1.2, SLACK_2 = 3;
 
 export default defineChallenge({
   hook: 'There is a flat picture inside this cloud of points.',
@@ -54,14 +56,14 @@ export default defineChallenge({
   hints: [
     'First make the shadow as long as you can along the ruler: Turn a bit, Tilt a bit, repeat.',
     'The long direction then stays locked. Roll around it until nothing is lost in the shadow.',
-    'Fish: turn 48, tilt -38, roll -55. Rocket: turn -35, tilt 42, roll 50.',
+    'Try big moves first, then small ones. Every time the number gets worse, go back.',
   ],
-  camera: { from: [-0.05, -1.62, 1.6], look: [-0.05, 0.08, 0.22] },
+  camera: { from: [-0.05, -1.74, 1.7], look: [-0.05, 0.08, 0.22] },
   mat: { size: [1.4, 0.9] },
   controls: {
-    turn: { type: 'slider', label: 'Turn', min: -90, max: 90, value: 0, step: 1, unit: '°', keys: ['ArrowLeft', 'ArrowRight'] },
-    tilt: { type: 'slider', label: 'Tilt', min: -90, max: 90, value: 0, step: 1, unit: '°', keys: ['ArrowDown', 'ArrowUp'] },
-    roll: { type: 'slider', label: 'Roll', min: -90, max: 90, value: 0, step: 1, unit: '°', keys: ['KeyA', 'KeyD'] },
+    turn: { type: 'slider', label: 'Turn', min: -180, max: 180, value: 0, step: 1, unit: '°', keys: ['ArrowLeft', 'ArrowRight'] },
+    tilt: { type: 'slider', label: 'Tilt', min: -180, max: 180, value: 0, step: 1, unit: '°', keys: ['ArrowDown', 'ArrowUp'] },
+    roll: { type: 'slider', label: 'Roll', min: -180, max: 180, value: 0, step: 1, unit: '°', keys: ['KeyA', 'KeyD'] },
   },
   mjcf: bench(`
     <default><geom contype="0" conaffinity="0"/></default>
@@ -102,6 +104,7 @@ export default defineChallenge({
     const lost = hud.gauge({ label: 'Lost in the shadow', unit: '%', min: 0, max: 100, color: 'danger', digits: 0 });
     const m = new Matrix4(), p = new Vector3(), q = new Quaternion(), a = v(0, 0, 0), b = v(0, 0, 0), spot = v(0, Y, 0.27);
     const meter = hold(1.2), world = Array.from({ length: COUNT }, () => new Vector3());
+    const kept = [0, 0]; // share of the spread that each picture kept, for the lesson
     let round = 0, stage = 0, rest = 0, full = 0, x2 = 0, y2 = 0, z2 = 0, blend = 1, drawn = false;
     controls.roll.enabled = false;
     return {
@@ -137,7 +140,7 @@ export default defineChallenge({
           z2 += w.z * w.z;
         }
         const total = x2 + y2 + z2, now = ROUNDS[round];
-        const ok = rest <= 0 && stage < 2 && (stage === 0 ? (100 * x2) / total > now.first - SLACK : (100 * z2) / total < now.lost + SLACK);
+        const ok = rest <= 0 && stage < 2 && (stage === 0 ? (100 * x2) / total > now.first - SLACK : (100 * z2) / total < now.lost + SLACK_2);
         full = meter(ok);
         if (full === 1) {
           stage++;
@@ -148,6 +151,7 @@ export default defineChallenge({
             tell('That direction is locked. Now roll around it to find the second one.');
           } else {
             drawn = true;
+            kept[round] = 1 - z2 / total;
             viz.pop(now.name, spot, 'goal');
             if (round === 0) {
               round = 1;
@@ -161,6 +165,16 @@ export default defineChallenge({
         controls.turn.enabled = controls.tilt.enabled = stage === 0 && rest <= 0;
         controls.roll.enabled = stage === 1;
         face.mood = drawn ? 'happy' : ok ? 'happy' : 'calm';
+      },
+      live(n) {
+        const total = x2 + y2 + z2 || 1;
+        n.a = x2 / total;
+        n.b = y2 / total;
+        n.c = z2 / total;
+        n.all = n.a + n.b + n.c;
+        n.stage = stage;
+        n.fish = kept[0];
+        n.rocket = kept[1];
       },
       progress: () => (2 * round + stage + (rest > 0 ? 0 : full)) / 4,
       frame() {

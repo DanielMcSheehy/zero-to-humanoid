@@ -111,7 +111,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Same speed, same brakes, but a load keeps going for longer. In the game, work out its {p:momentum} before you go.',
+      say: 'Same speed, same brakes, but a load keeps going for longer. In the game, meet each runaway with as much {p:momentum}.',
       alt: 'Two rovers brake with the same force. The empty one stops early. The loaded one has three times the momentum and stops just in front of a row of cups.',
       seconds: 7,
       still: 5.6,
@@ -142,6 +142,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'm * v = p' }, // yours; working out what the runaway brings is the game
-  won: ({ m, v, p, kg, speed, need }) => `Your ${m} kg at {v:${num(v, 2)} m/s} brought {p:${num(p, 1)} kg·m/s}, against {p:${num(need, 1)}} from ${kg} kg at {v:${num(speed, 1)} m/s}. Opposite ways, they add up to about zero: nothing is left to roll.`,
+  live: { formula: 'm * v = p', say: ({ kg, speed }) => `Yours. The runaway: ${num(kg)} kg at {v:${num(speed, 2)} m/s}.` },
+  won: ({ m, v, p, kg, speed, need }) => `Your ${m} kg at {v:${num(v, 2)} m/s} brought {p:${num(p, 1)} kg·m/s}, against {p:${num(need, 1)}} from ${kg} kg at {v:${num(speed, 2)} m/s}. Opposite ways, they add up to about zero: nothing is left to roll.`,
 });

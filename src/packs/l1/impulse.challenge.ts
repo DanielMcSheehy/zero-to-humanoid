@@ -1,7 +1,7 @@
 import { bench, defineChallenge, v } from '@kit';
 
 /** Eggs in the order they come: the lowest height (m) of the tube that drops them, and how much `rng` may add. */
-const EGGS = [1, 1.13, 1.27] as const, MORE = 0.04;
+const EGGS = [1.08, 1.165, 1.25] as const, MORE = 0.02;
 const KG = 0.3, LIMIT = 9; // mass of an egg, and the force (N) that breaks it
 const LOW = 0.2, HIGH = 0.8; // reach of the tray
 const TRAY_SPEED = 2.2; // m/s
@@ -14,7 +14,7 @@ export default defineChallenge({
   hook: 'Hold the tray still and the egg breaks. Can you catch it softly?',
   goal: 'Catch three eggs, each from higher up. Never press harder than 9 N.',
   why: 'A robot bends its knees when it lands: the same stop, spread over more time, needs less force.',
-  hints: ['Start high. Move the tray down together with the egg.', 'Slow down bit by bit. A sudden stop is a big force.', 'Start down just before the egg arrives, half as fast as the egg. Slow motion helps.'],
+  hints: ['Start high. Move the tray down together with the egg.', 'Slow down bit by bit. A sudden stop is a big force.', 'Start down just before the egg arrives, nearly as fast as the egg. Slow motion helps.'],
   simplified: 'The egg does not really shatter: it counts as broken as soon as the force passes 9 N.',
   camera: { from: [0, -2.1, 0.9], look: [0, 0, 0.62] },
   mat: { size: [1.6, 1] },
@@ -40,7 +40,7 @@ export default defineChallenge({
       </body>
       <body name="lift" pos="0 0 0" gravcomp="1">
         <joint name="tray" type="slide" axis="0 0 1" armature="4"/>
-        <geom name="tray" type="box" size=".13 .1 .008" pos="0 0 -.008" mass=".5" material="player" solref=".05 1" priority="1"/>
+        <geom name="tray" type="box" size=".13 .1 .008" pos="0 0 -.008" mass=".5" material="player" solref=".06 1" priority="1"/>
         <geom name="rim_l" type="box" size=".006 .1 .02" pos="-.13 0 .012" mass=".02" material="player"/>
         <geom name="rim_r" type="box" size=".006 .1 .02" pos=".13 0 .012" mass=".02" material="player"/>
       </body>
@@ -57,14 +57,14 @@ export default defineChallenge({
     const face = viz.face(robot, v(0, -0.058, 0.082), 0.062);
     const push = viz.arrow('force', { scale: 0.03 }), speed = viz.arrow('velocity', { scale: 0.15 });
     const plot = hud.plot({ label: 'Force on the egg', unit: 'N', min: 0, max: 20, seconds: 3, lines: [{ label: 'Force', color: 'force' }], goal: [0, LIMIT] });
-    const impulse = hud.gauge({ label: 'Impulse', unit: 'N·s', min: 0, max: 1, digits: 2, color: 'signal' });
+    const impulse = hud.gauge({ label: 'Impulse', unit: 'N·s', min: 0, max: 1.5, digits: 2, color: 'signal' });
     const count = viz.label('');
     const arms = [-1, 1].map((side) => ({ side, upper: viz.line('signal', { width: 0.012 }), fore: viz.line('signal', { width: 0.012 }) }));
     const a = v(0, 0, 0), b = v(0, 0, 0), c = v(0, 0, 0), up = v(0, 0, 0), at = v(0, 0, 0), tubeAt = v(0, 0, EGGS[0]);
-    const eggs = EGGS.map((low) => low + rng.range(0, MORE)); // so far apart that each needs its own moment
+    const eggs = EGGS.map((low) => low + rng.range(0, MORE)); // each lands faster than the last one
     const zero = EGGS[0] + 0.07; // height of the egg when its joint reads 0
-    let turn = 0, t = 0, force = 0, given = 0, calm = 0, caught = false, peak = 0, landed = 0;
-    let stopping = 0, took = 0; // seconds and N·s until the egg stood still, for the lesson
+    let turn = 0, t = 0, force = 0, calm = 0, caught = false, peak = 0, landed = 0, from = 0;
+    let stopping = 0, took = 0, stopped = false; // seconds and N·s until the egg stood still, broken or not
     let phase: 'ready' | 'count' | 'fall' | 'broken' | 'saved' = 'ready';
 
     servo.ctrl = trayJoint.pos = knob.value.z;
@@ -84,6 +84,12 @@ export default defineChallenge({
         tube.place(tubeAt);
         drop.enabled = phase === 'ready' && tubeAt.z === top;
         t += dt;
+        if (caught) peak = Math.max(peak, force);
+        if (caught && !stopped) {
+          stopping += dt;
+          took += force * dt;
+          stopped = force > 0 && Math.abs(egg.vel) < 0.04;
+        }
         if (phase === 'ready' || phase === 'count') {
           egg.pos = tubeAt.z + 0.07 - zero;
           egg.vel = 0;
@@ -92,25 +98,21 @@ export default defineChallenge({
             phase = 'count';
             face.mood = 'worried';
             t = 0;
-            given = calm = peak = stopping = took = 0;
-            caught = false;
+            calm = peak = stopping = took = 0;
+            caught = stopped = false;
           } else if (t > DELAY) {
             phase = 'fall';
+            from = trayJoint.pos;
             sfx('pop', 0.5);
           }
           return;
         }
         if (phase === 'fall') {
-          given += force * dt;
-          peak = Math.max(peak, force);
           if (force > 0 && !caught) {
             caught = true;
             landed = t;
+            peak = force; // it may break at once
             sfx('tap');
-          }
-          if (caught && calm === 0) {
-            stopping += dt;
-            took = given;
           }
           if (force > LIMIT || eggBody.pos.z < 0.07) {
             phase = 'broken';
@@ -123,7 +125,8 @@ export default defineChallenge({
             face.mood = 'dizzy';
             tell(trayJoint.pos < LOW + 0.04 ? 'The tray was already down: nowhere left to give way. Start later.'
               : Math.abs(trayJoint.vel) < 0.15 ? 'The tray stood still: all the stopping happened in one moment.'
-                : t - landed < 0.1 ? 'The tray was still too slow when the egg landed. Start a bit earlier.' : 'Stopped too suddenly. Give way for longer.');
+                : t - landed >= 0.1 ? 'Stopped too suddenly. Give way for longer.'
+                  : from - trayJoint.pos < 0.15 ? 'The tray had hardly started when the egg landed. Start a bit earlier.' : 'The egg was much faster than the tray. Move down faster.');
             return;
           }
           calm = caught && force > 0 && Math.abs(egg.vel) < 0.04 ? calm + dt : 0;
@@ -148,6 +151,7 @@ export default defineChallenge({
         n.J = took;
         n.F = stopping > 0 ? took / stopping : 0;
         n.peak = peak;
+        return stopping > 0 ? undefined : { unknown: ['F', 't', 'J'] }; // nothing has been caught yet
       },
       frame() {
         const { pos, vel } = eggBody;

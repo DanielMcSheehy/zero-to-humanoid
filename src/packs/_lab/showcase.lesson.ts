@@ -1,5 +1,8 @@
-import { arm, axes, battery, beam, bench, bolt, chip, coil, crate, cross, DEG, defineLesson, flag, gear, gripper, head, meshed, motor, num, resistor, rings, robot, rover, spring, sweat, swing, TAU, tick, wheel, wire } from '@lesson';
-import type { P } from '@lesson';
+import { arm, axes, battery, beam, bench, bolt, chip, coil, crate, cross, DEG, defineLesson, flag, gear, gripper, head, heat, meshed, motor, num, onAxes, resistor, rings, robot, rover, spring, sweat, swing, TAU, tick, wheel, wire } from '@lesson';
+import type { Axes, P } from '@lesson';
+
+const GRAPH: Axes = { x: 0, y: 1.7, w: 11, h: 5.4, from: [0, -1.5], to: [6, 1.5], names: ['time, s', 'm/s'], marksX: [0, 2, 4], marksY: [-1, 0, 1] };
+const wave = (x: number) => Math.sin(x * 2);
 
 /** Every part of the drawing kit, and a 3D picture. Copy from here; a real lesson needs far less. */
 export default defineLesson({
@@ -30,7 +33,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Machines: `gear` with `meshed`, `spring`, `motor`, `bolt`, `wheel`, `gripper`. Arrows, `twist` and `measure` show quantities.',
+      say: 'Machines: `gear` with `meshed`, `spring`, `motor`, `bolt`, `wheel`, `gripper`. Arrows, `twist`, `spin` and `measure` show quantities.',
       alt: 'Two gears turn against each other, a spring stretches under a force, a motor, a bolt and a wheel turn.',
       draw(p, t) {
         const a = t * (TAU / 6), k = swing(t, 3);
@@ -42,6 +45,8 @@ export default defineLesson({
         p.arrow(-2.8 + k, -1.2, 0.4 + k, 0, 'force');
         p.measure([-5.2, -1.2], [-2.8 + k, -1.2], `${num(24 + 10 * k)} cm`, 'signal', { off: -0.7, side: 'down' });
         motor(p, 0.6, -2.9, 0.9, a);
+        p.bar([-4, -4.6], [-4, -2.8], 0.4, { fill: heat(t / 6) });
+        p.spin(-4, -3.6, 1.1, 4, 'velocity');
         bolt(p, 3, -2.9, 0.6, a);
         wheel(p, 4.9, -2.9, 0.8, -a);
         gripper(p, 3.4, 0.2 - 0.6, 0, k);
@@ -64,16 +69,19 @@ export default defineLesson({
       },
     },
     {
-      say: 'Graphs: `axes` gives `curve`, `under`, `band`, `dot` and `now`. `beam` and `rings` are for sensors.',
+      say: 'Graphs: `axes` gives `curve`, `under`, `band`, `dot` and `now`. `onAxes` puts a knob on a curve. `beam` and `rings` are for sensors.',
       alt: 'A wave is drawn in a graph while time runs. Below, a rover sends out rings.',
+      drag: { a: { label: 'Place on the curve', min: 0, max: 6, value: 4, digits: 1, unit: 's', at: ({ a }) => onAxes(GRAPH)(a, wave(a)) } },
       rule: 'Use {v:colours} with their meaning, and the same ones in the text.',
-      draw(p, t) {
-        const graph = axes(p, { x: 0, y: 1.7, w: 11, h: 5.4, from: [0, -1.5], to: [6, 1.5], names: ['time, s', 'm/s'], marksX: [0, 2, 4], marksY: [-1, 0, 1] }), f = (x: number) => Math.sin(x * 2);
+      draw(p, t, { a }) {
+        const graph = axes(p, GRAPH);
         p.floor(-4);
         graph.band(-0.5, 0.5);
-        graph.under((x) => Math.max(0, f(x)), 'velocity', 0.2, 0, t);
-        graph.curve(f, 'velocity', { until: t });
-        graph.dot(t, f(t), 'velocity');
+        graph.under((x) => Math.max(0, wave(x)), 'velocity', 0.2, 0, t);
+        graph.curve(wave, 'velocity', { until: t });
+        graph.curve(wave, 'velocity', { width: 0.03 });
+        p.label(`${num(wave(a), 1)} m/s`, ...graph.at(a, wave(a)), 'velocity', 'up');
+        graph.dot(t, wave(t), 'velocity');
         graph.now(t);
         rover(p, -3.5, -4);
         beam(p, -2.4, -2.8, 0, 4, 0.4);
@@ -81,9 +89,9 @@ export default defineLesson({
       },
     },
     {
-      say: 'A 3D picture uses the MJCF and the arrows of a challenge. Drag to look around, move the slider to turn the arm.',
+      say: 'A 3D picture uses the MJCF and the arrows of a challenge. Drag the knob to turn the arm, and beside it to look around.',
       alt: 'An arm on the game mat, with a blue arrow for the speed of its tip.',
-      drag: { a: { label: 'Joint angle', min: 0, max: 1.5, value: 0.6, step: 0.01 } },
+      drag: { a: { label: 'Joint angle', min: 0, max: 1.5, value: 0.6, step: 0.01, on: 'tip' } },
       numbers: ({ a }) => ({ a, L: 0.5, h: 0.5 * Math.sin(a), w: 2, v: 1 }),
       formula: 'h = L * sin(a)',
       twice: 'Twice the {L:length}: twice the {h:height}.',

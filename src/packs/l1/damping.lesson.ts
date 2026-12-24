@@ -68,14 +68,14 @@ const piston = (t: number) => track(t, [[0.4, -4.5], [4, -0.7], [5, -0.7], [5.9,
 
 export default defineLesson({
   symbols: {
-    T: { name: 'brake', color: 'force', unit: 'N·m', digits: 1 },
+    T: { name: 'brake', color: 'torque', unit: 'N·m', digits: 1 },
     c: { name: 'damping', unit: 'N·m·s', digits: 1 },
     w: { name: 'turning speed', color: 'velocity', unit: 'rad/s', digits: 1, sign: 'ω' },
   },
 
   steps: [
     {
-      say: 'One bump. On springs alone the rover bobs on and on. With {T:dampers} it is calm again.',
+      say: 'One bump. On springs alone the rover bobs on and on. With {force:dampers} it is calm again.',
       alt: 'Two rovers drive over the same bump. The path of the one with springs only stays wavy. The path of the one with dampers is soon flat.',
       seconds: 8,
       still: 7,
@@ -96,7 +96,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A damper, cut open. Oil must squeeze through small holes. {w:Slow} is easy. {w:Fast} meets a strong {T:brake}.',
+      say: 'A damper, cut open. Oil must squeeze through small holes. {w:Slow} is easy. {w:Fast} meets a strong {force:brake}.',
       alt: 'A piston with two holes moves in a tube of oil. When it moves slowly the orange arrow against it is short. When it moves fast the arrow is long. At rest there is none.',
       seconds: 7,
       still: 5.45,
@@ -150,8 +150,8 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {T:brake} always points against the {w:motion}, and grows with it. At rest there is no {T:brake} at all.',
-      alt: 'An arm swings to and fro. A blue bent arrow shows its turning speed, an orange one the brake the other way. With twice the damping the orange arrow is twice as long.',
+      say: 'In a joint the {T:brake} is a torque. It turns against the {w:motion} and grows with it. At rest there is none.',
+      alt: 'An arm swings to and fro. A blue bent arrow shows its turning speed, a violet one the brake the other way. With twice the damping the violet arrow is twice as long.',
       seconds: 8,
       still: 5,
       formula: 'T = c * w',
@@ -164,14 +164,14 @@ export default defineLesson({
         const { a, w: turning } = sway(t), pivot: P = [0, -3.1], up = 90 * DEG + a, way = Math.sign(turning);
         p.mat();
         p.box(pivot[0], pivot[1], 2.4, 2.4, { fill: 'mint', round: 0.4 });
-        p.disc(...pivot, 1, { fill: 'force' });
+        p.disc(...pivot, 1, { fill: 'torque' });
         camera(p, pivot, -a, 6.1, 1.35);
         p.twist(...pivot, 4.4, up + way * 0.09, turning * 0.42, 'velocity', { width: 0.36 });
-        p.twist(...pivot, 2.6, up - way * 0.14, -way * T * 0.42, 'force', { width: 0.36 });
+        p.twist(...pivot, 2.6, up - way * 0.14, -way * T * 0.42, 'torque', { width: 0.36 });
         const end = (r: number, sweep: number): P => [pivot[0] + r * Math.cos(up + sweep), pivot[1] + r * Math.sin(up + sweep)];
         if (w > 0.35) {
           p.label('speed', ...end(4.75, turning * 0.42), 'velocity', way > 0 ? 'left' : 'right');
-          p.label('brake', ...end(2.6, -way * (T * 0.42 + 0.2)), 'force', way > 0 ? 'right' : 'left');
+          p.label('brake', ...end(2.6, -way * (T * 0.42 + 0.2)), 'torque', way > 0 ? 'right' : 'left');
         }
         p.label(c > 1 ? 'damping 2' : 'damping 1', pivot[0] + 1.3, pivot[1] - 0.6, 'signal', 'right');
       },

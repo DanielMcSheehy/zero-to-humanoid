@@ -4,21 +4,23 @@ import { bevelGear, follow } from './l3a-gears-parts.ts';
 
 const R = 0.1, TEETH = 20, Z = 0.42; // the three equal gears, and the height where their axes cross
 const DEG = Math.PI / 180;
-/** What the head should do: nod and turn in degrees. */
-const POSES = [
-  { ask: 'Are you a robot? Yes: down...', nod: 25, turn: 0, hold: 0.5 },
-  { ask: '...and up.', nod: -20, turn: 0, hold: 0.5 },
-  { ask: 'Are you a toaster? No: this way...', nod: 0, turn: 40, hold: 0.5 },
-  { ask: '...and that way.', nod: 0, turn: -40, hold: 0.5 },
-  { ask: 'Look down at the ball!', nod: 30, turn: 50, hold: 1 },
+/** Balloons in the order they come: where they start and how they drift, in degrees and degrees per second of nod and turn. `flip` may mirror them. */
+const BALLOONS = [
+  { nod: 14, turn: 0, up: 2.5, side: 0 },
+  { nod: 0, turn: 22, up: 0, side: 3.5 },
+  { nod: 12, turn: 20, up: 2.5, side: 2.5 },
+  { nod: -20, turn: 44, up: 0, side: -3 },
+  { nod: 25, turn: 45, up: -2.5, side: -2.5 },
 ] as const;
-const NEAR = 5 * DEG;
+const FAST = 2.5; // rad/s
+const NEAR = 12, LOOK = 1, STAY = 8; // degrees around the balloon, seconds of looking that pop it, seconds until it is gone
+const FAR = 0.45; // metres from the neck
 
 export default defineChallenge({
   hook: 'Both motors lie flat. The neck stands upright between them.',
-  goal: 'Match the green head: nod yes, shake no, then look at the ball.',
+  goal: 'Steer the head with both motors. Keep looking at each balloon until it pops.',
   why: 'Bevel gears send motion around a corner. In robot wrists and necks, two motors share both movements this way.',
-  hints: ['Move one motor alone and look what the head does.', 'Same way: the head nods. Opposite ways: the top gear spins and the head turns.', 'For the ball: left motor 80, right motor -20.'],
+  hints: ['Move one motor alone and watch what the head does.', 'Same way: the head nods. Opposite ways: the top gear spins and the head turns.', 'A balloon that drifts up or down needs both motors, one that drifts askew only one.'],
   simplified: 'The teeth are drawn. The physics links the three gears with exact ratios, without play or friction.',
   camera: { from: [0.38, -1.75, 1.06], look: [0.04, 0, 0.45] },
   mat: { size: [1.1, 0.95] },
@@ -57,9 +59,10 @@ export default defineChallenge({
           <geom type="sphere" size=".014" pos="0 0 .39" mass=".005" material="rose"/>
         </body>
       </body>
-      <geom type="cylinder" size=".045 .012" pos=".383 -.4 .012" material="graphite"/>
-      <geom type="cylinder" size=".014 .21" pos=".383 -.4 .22" material="graphite"/>
-      <geom type="sphere" size=".04" pos=".383 -.4 .47" material="rose"/>
+      <body name="balloon" mocap="true" pos="0 -.45 .67">
+        <geom type="sphere" size=".035" material="rose"/>
+        <geom type="capsule" size=".002" fromto="0 0 -.035 .01 0 -.17" material="graphite"/>
+      </body>
     </worldbody>
     <tendon>
       <fixed name="left"><joint joint="left" coef="1"/><joint joint="nod" coef="-1"/><joint joint="turn" coef="-1"/></fixed>
@@ -73,7 +76,7 @@ export default defineChallenge({
       <position name="left" joint="left" kp="60" dampratio="1"/>
       <position name="right" joint="right" kp="60" dampratio="1"/>
     </actuator>`),
-  start({ sim, controls, viz, hud, tell, sfx }) {
+  start({ sim, controls, viz, rng, tell, sfx }) {
     const nod = sim.joint('nod'), turn = sim.joint('turn'), head = sim.body('head');
     const sides = (['left', 'right'] as const).map((name, i) => {
       const sign = i === 0 ? 1 : -1, gear = viz.add(bevelGear(TEETH, R, R, 'player', 5));
@@ -84,36 +87,41 @@ export default defineChallenge({
     const top = viz.add(bevelGear(TEETH, R, R, 'brass', 5));
     top.geometry.rotateX(Math.PI).translate(0, 0, R);
     const face = viz.face(head, v(0, -0.09, 0.25), 0.09);
-    const ghost = viz.ghost(head), ask = viz.label('', 'goal'), headSpin = viz.twist('velocity', { full: 1.5, radius: 0.13 });
-    const nodGauge = hud.gauge({ label: 'Nod', unit: '°', min: -90, max: 90, digits: 0, color: 'signal' });
-    const turnGauge = hud.gauge({ label: 'Turn', unit: '°', min: -90, max: 90, digits: 0, color: 'signal' });
-    const X = new Vector3(1, 0, 0), UP = new Vector3(0, 0, 1), yaw = new Quaternion(), at = new Vector3(), collar = new Vector3(), askAt = v(0, 0, Z + 0.45);
-    let step = 0, held = 0, alone = 0;
+    const gaze = viz.line('signal', { width: 0.006 }), ring = viz.zone('ball', v(0.06, 0, 0), v(0, 0, 0)), headSpin = viz.twist('velocity', { full: 1.5, radius: 0.13 });
+    const balloon = sim.body('balloon'), X = new Vector3(1, 0, 0), UP = new Vector3(0, 0, 1), way = new Quaternion(), yaw = new Quaternion(), at = new Vector3(), eye = new Vector3(), collar = new Vector3();
+    const aim = { nod: 0, turn: 0 };
+    let popped = 0, looking = 0, age = 0, flip = 1;
 
-    function show(): void {
-      const { nod: p, turn: y, ask: text } = POSES[step];
-      ghost.quaternion.setFromAxisAngle(X, p * DEG).multiply(yaw.setFromAxisAngle(UP, y * DEG));
-      ask.text = text;
+    /** Where somebody looks at who nods and turns like this. */
+    const ahead = (out: Vector3, far: number) => out.set(0, -far, 0.25).applyQuaternion(way).setZ(out.z + Z);
+    function next(): void {
+      age = looking = 0;
+      flip = rng.pick([-1, 1]);
     }
-    show();
+    next();
     return {
+      aim: () => (popped < BALLOONS.length ? aim : undefined),
       step(dt) {
-        for (const { control, motor } of sides) motor.ctrl += Math.max(-2.5 * dt, Math.min(2.5 * dt, control.value * DEG - motor.ctrl));
-        const one = Math.abs(sides[0].motor.ctrl) > 0.4 !== Math.abs(sides[1].motor.ctrl) > 0.4;
-        if (alone >= 0 && one && step === 0 && (alone += dt) > 1) {
-          alone = -1;
-          tell('One motor alone does half a nod and half a turn.');
+        for (const { control, motor } of sides) motor.ctrl += Math.max(-FAST * dt, Math.min(FAST * dt, control.value * DEG - motor.ctrl));
+        if (popped === BALLOONS.length) return;
+        const { nod: n0, turn: t0, up, side } = BALLOONS[popped];
+        age += dt;
+        aim.nod = n0 + up * age;
+        aim.turn = flip * (t0 + side * age);
+        way.setFromAxisAngle(X, aim.nod * DEG).multiply(yaw.setFromAxisAngle(UP, aim.turn * DEG));
+        balloon.place(ahead(at, FAR));
+        const seen = Math.hypot(nod.pos / DEG - aim.nod, turn.pos / DEG - aim.turn) < NEAR;
+        looking = Math.max(0, looking + (seen ? dt : -dt));
+        if (looking > LOOK) {
+          viz.pop('Pop!', at, 'goal');
+          sfx(++popped === BALLOONS.length ? 'ding' : 'pop');
+          next();
+        } else if (age > STAY) {
+          tell('It drifted away. Here comes another one.');
+          next();
         }
-        if (step === POSES.length) return;
-        const pose = POSES[step], near = Math.abs(nod.pos - pose.nod * DEG) < NEAR && Math.abs(turn.pos - pose.turn * DEG) < NEAR;
-        held = near ? held + dt : 0;
-        if (held < pose.hold) return;
-        held = 0;
-        viz.pop(['Yes!', 'Yes!', 'No!', 'No!', 'Found it!'][step], at.set(0, -0.1, Z + 0.42), 'goal');
-        sfx(++step === 2 || step === 4 ? 'ding' : 'pop');
-        if (step < POSES.length) show();
       },
-      progress: () => step / POSES.length,
+      progress: () => popped / BALLOONS.length,
       live(m) {
         m.left = sides[0].joint.pos / DEG;
         m.right = sides[1].joint.pos / DEG;
@@ -126,24 +134,23 @@ export default defineChallenge({
           spin.set(where, at.set(joint.vel, 0, 0));
         }
         follow(top, head);
-        ghost.visible = ask.visible = step < POSES.length;
-        ghost.position.copy(head.pos);
-        ask.at(askAt);
+        ring.visible = popped < BALLOONS.length;
+        ring.pos.copy(balloon.pos);
+        ring.fill = looking / LOOK;
+        way.copy(head.quat);
+        gaze.set(ahead(eye, 0.1), ahead(at, FAR));
         at.copy(UP).applyQuaternion(head.quat);
         headSpin.set(collar.copy(at).multiplyScalar(0.15).add(head.pos), at.multiplyScalar(turn.vel));
-        nodGauge.set(nod.pos / DEG);
-        turnGauge.set(turn.pos / DEG);
-        face.mood = step === POSES.length || held > 0 ? 'happy' : 'calm';
+        face.mood = popped === BALLOONS.length || looking > 0.1 ? 'happy' : 'calm';
       },
     };
   },
   *solution(s) {
-    const texts = ['Both motors the same way: the top gear cannot spin, so the head nods.', '', 'Opposite ways: the top gear spins, and the motion turns a corner.', '', 'Nod and turn together: add for one motor, subtract for the other.'];
-    for (const [i, { nod, turn, hold }] of POSES.entries()) {
-      if (texts[i]) s.say(texts[i]);
-      yield s.wait(0.4);
-      yield s.all(s.set('left', nod + turn, 1), s.set('right', nod - turn, 1));
-      yield s.wait(hold + 0.6);
+    const texts = ['It sinks: both motors the same way, and the head nods.', 'It drifts sideways: opposite ways, and the top gear spins.', 'Askew: nod and turn at once, and one motor nearly rests.'];
+    while (s.run.progress() < 1) {
+      const { run } = s, { nod, turn } = run.aim()!, count = Math.round(run.progress() * BALLOONS.length);
+      s.say(texts[Math.min(count, 2)]);
+      yield s.all(s.set('left', nod + turn, 0.5), s.set('right', nod - turn, 0.5));
     }
   },
 });

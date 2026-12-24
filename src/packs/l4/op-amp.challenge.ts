@@ -8,7 +8,8 @@ const ITEMS = [
   { name: 'bottle', label: 'Water bottle', x: 0.06, kg: 0.5, want: 20, crush: 26 },
 ] as const;
 const SENSOR = 0.001; // volts for each newton
-const RAIL = 3.3, HISS = 0.5, STEP = 0.1; // volts: the most the amplifier can give, the noise below which the chip hears nothing, its step
+const RAIL = 3.3, HISS = 0.5; // volts: the most the amplifier can give, the noise below which the chip hears nothing
+const NEAR = 0.15, STEADY = 1; // how far off a grip may be, as a share of the right one, and s to keep it there
 const GRIP = 0.14, HIGH = 0.3; // height of the pads while gripping, and up
 const AMP = 0.42, TUBE = 0.56, FOOT = 0.06, TALL = 0.3; // x of the amplifier and its output tube, tube bottom and height
 const OPEN = 0.03; // m that each finger can open from the middle position
@@ -19,19 +20,19 @@ const stand = (x: number, top: number, neck: number) => `<geom type="cylinder" s
 
 export default defineChallenge({
   hook: 'The fingertip sensor whispers: one thousandth of a volt per newton.',
-  goal: 'Set the gain so that the robot lifts all three without crushing them.',
+  goal: 'Squeeze until the signal reaches the ring. Lift all three, crush none.',
   why: 'Strain gauges give millivolts. An amplifier must fill the range of the ADC without hitting the supply rail.',
   hints: [
-    'The green ring is the signal the chip waits for. It must be inside the tube.',
-    'Ring in the dark noise at the bottom: lost. Ring above the tube: it never gets there.',
-    'Cup about 54 dB, raspberry about 74 dB, bottle about 36 dB.',
+    'You feel only what the tube shows. The ring is the right grip: get it inside the tube.',
+    'Ring in the dark noise: more gain. Ring above the tube: less gain.',
+    'A raspberry whispers far more softly than a bottle. So each one needs its own gain.',
   ],
   simplified: 'The amplifier is a formula: output = gain x sensor, never above 3.3 V. The grip and the friction are real physics.',
   camera: { from: [0, -1.75, 0.75], look: [0, 0, 0.29] },
   mat: { size: [1.6, 0.9] },
   controls: {
     gain: { type: 'slider', label: 'Gain', min: 0, max: 80, value: 0, step: 2, unit: 'dB', keys: ['ArrowLeft', 'ArrowRight'] },
-    grip: { type: 'tap', label: 'Grip', key: 'Space' },
+    grip: { type: 'hold', label: 'Squeeze', key: 'Space' },
   },
   mjcf: bench(`
     <default><geom solref=".006 1"/><default class="ghost"><geom contype="0" conaffinity="0"/></default></default>
@@ -74,7 +75,7 @@ export default defineChallenge({
       <motor name="left" joint="left"/><motor name="right" joint="right"/>
     </actuator>`),
 
-  start({ sim, controls, viz, hud, tell, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const hand = sim.body('hand'), face = viz.face(hand, v(0, -0.012, 0.115), 0.046);
     const slideX = sim.actuator('x'), slideZ = sim.actuator('z'), lift = sim.joint('z');
     const fingers = [sim.actuator('left'), sim.actuator('right')], pads = [sim.geom('left'), sim.geom('right')];
@@ -93,85 +94,105 @@ export default defineChallenge({
     wireIn.set(v(0.24, 0, 0.2), v(AMP - 0.08, 0, 0.2));
     wireOut.set(v(AMP + 0.06, 0, 0.2), v(TUBE - 0.034, 0, 0.2));
     const plot = hud.plot({ label: 'Amplifier output', unit: 'V', min: 0, max: 3.5, lines: [{ label: 'Output', color: 'electric' }] });
-    const grip = hud.gauge({ label: 'Real grip', unit: 'N', min: 0, max: 26, digits: 2, color: 'force' });
     const times = viz.label('', 'player').at(amp.position, 0.15), out = viz.label('', 'electric'), whisper = viz.label('', 'electric').at(v(0.29, 0, 0.2), -0.13);
     const squeeze = [viz.arrow('force', { scale: 0.006 }), viz.arrow('force', { scale: 0.006 })], arrow = v(0, 0, 0);
-    let turn = 0, on = 0, phase: 'wait' | 'down' | 'close' | 'lift' | 'hold' | 'lower' | 'open' = 'wait', clock = 0, felt = 0, command = 0, seen = 0, volts = 0, gain = 1, idle = 0;
+    const used = ITEMS.map(() => 1); // the gain that worked, for the line after the win
+    let good = 0, on = 0, phase: 'down' | 'close' | 'lift' | 'hold' | 'lower' | 'open' | 'over' = 'open', clock = 0, felt = 0, command = 0, volts = 0, gain = 1, steady = 0, pace = rng.range(0.3, 0.5);
     slideX.ctrl = items[0].x;
     sim.joint('x').pos = items[0].x;
     sim.joint('left').pos = sim.joint('right').pos = OPEN;
     const next = (p: typeof phase) => { phase = p; clock = 0; };
     return {
-      turn: () => turn,
-      ready: () => phase === 'wait' && clock > 0.7,
+      good: () => good,
+      /** The hand is around the thing, and the player squeezes. */
+      ready: () => phase === 'close' && clock > 0.3,
+      /** The grip now and the right one, in volts at the output. */
+      volts: () => volts,
+      aim: () => items[on].want * SENSOR * gain,
       step(dt) {
         clock += dt;
+        const before = gain;
         gain = 10 ** (controls.gain.value / 20);
+        if (gain !== before) steady = 0; // a signal that still moves tells nothing
         const item = items[on];
-        const force = Math.min(sim.contactForce(pads[0], item.body), sim.contactForce(pads[1], item.body));
-        felt += (force - felt) * Math.min(1, dt / 0.03);
+        felt += (Math.min(sim.contactForce(pads[0], item.body), sim.contactForce(pads[1], item.body)) - felt) * Math.min(1, dt / 0.03);
         volts = Math.min(RAIL, felt * SENSOR * gain);
-        seen = volts < HISS ? 0 : Math.floor(volts / STEP + 1e-6) * STEP;
         plot.push(volts);
-        const aim = item.want * SENSOR * gain, enough = seen >= Math.floor(aim / STEP) * STEP && aim >= HISS && aim <= RAIL;
-        controls.grip.enabled = phase === 'wait' && clock > 0.6 && turn < items.length;
+        const aim = item.want * SENSOR * gain, seen = aim * (1 - NEAR) >= HISS && aim <= RAIL;
+        controls.grip.enabled = phase === 'close';
 
-        // The chip closes gently until it touches. Then it squeezes more and more until it sees enough signal.
+        // The player squeezes, and a loose hand slowly eases off. Once the chip knows the grip, it keeps it.
         const holding = phase === 'close' || phase === 'lift' || phase === 'hold' || phase === 'lower';
         if (!holding) command = 0;
-        else if (force > 0 && !enough && phase !== 'lower') command += 0.8 * item.want * dt;
+        else if (phase === 'close') command = Math.max(0, command + (controls.grip.value ? pace : -0.1) * item.want * dt);
         const pull = holding ? -Math.max(0.12, command) : 0.8;
         for (let i = 0; i < 2; i++) fingers[i].ctrl = pull;
         const height = phase === 'down' || phase === 'close' || phase === 'lower' || phase === 'open' && clock < 0.35 ? GRIP - HIGH : 0;
-        slideZ.ctrl += Math.max(-0.4 * dt, Math.min(0.4 * dt, height - slideZ.ctrl));
+        slideZ.ctrl += Math.max(-0.5 * dt, Math.min(0.5 * dt, height - slideZ.ctrl));
         slideX.ctrl += Math.max(-0.5 * dt, Math.min(0.5 * dt, item.x - slideX.ctrl));
 
-        if (holding && felt > item.crush) {
+        if (phase === 'close' && felt > item.crush) {
           viz.puff(item.body.pos, undefined, { count: 14, size: 0.03, spread: 0.5 });
           viz.pop('Crushed!', item.body.pos, 'danger');
           sfx('thud');
-          tell(aim > RAIL ? 'The output hit the 3.3 V rail, so the chip kept squeezing.' : 'The signal was lost in the noise, so the chip kept squeezing.');
+          tell(aim > RAIL ? 'The output sat at the 3.3 V rail long before, so nobody saw the grip grow.' : seen ? 'The signal climbed past the ring.' : 'The signal was still lost in the noise, so nobody saw the grip grow.');
           face.mood = 'dizzy';
           item.body.place(item.home);
           next('open');
-        } else if (phase === 'wait') {
-          if (controls.grip.value) { next('down'); face.mood = 'calm'; sfx('tap'); }
         } else if (phase === 'down') {
           if (lift.pos < GRIP - HIGH + 0.004) next('close');
         } else if (phase === 'close') {
-          idle = enough ? idle + dt : 0;
-          if (idle > 0.4) next('lift');
+          steady = seen && Math.abs(felt / item.want - 1) < NEAR ? steady + dt : 0;
+          if (steady > STEADY) {
+            command = item.want;
+            used[on] = gain;
+            face.mood = 'happy';
+            sfx('pop');
+            next('lift');
+          }
         } else if (phase === 'lift') {
           if (lift.pos > -0.01) next('hold');
         } else if (phase === 'hold') {
-          if (clock > 1 && item.body.pos.z > GRIP + 0.1) {
+          if (clock > 0.4 && item.body.pos.z > GRIP + 0.1) {
             sfx('ding');
             viz.pop('Safe!', item.body.pos, 'goal');
-            face.mood = 'happy';
-            turn++;
+            good++;
             next('lower');
           }
         } else if (phase === 'lower') {
           if (lift.pos < GRIP - HIGH + 0.004) next('open');
-        } else if (clock > 0.7) {
-          on = Math.min(turn, items.length - 1);
-          next('wait');
+        } else if (phase === 'open' && clock > 0.7) {
+          on = Math.min(good, items.length - 1);
+          if (good === items.length) next('over');
+          else if (Math.abs(slideX.ctrl - items[on].x) < 0.005) {
+            pace = rng.range(0.3, 0.5);
+            steady = 0;
+            face.mood = 'calm';
+            next('down');
+          }
         }
       },
-      progress: () => turn / items.length,
+      live(n) {
+        n.V_in = felt * SENSOR;
+        n.G = gain;
+        n.U = RAIL;
+        n.V_out = volts;
+        n.want = items[on].want * SENSOR * 1000;
+        [n.G1, n.G2, n.G3] = used;
+      },
+      progress: () => good / items.length,
       frame() {
         const item = items[on], aim = item.want * SENSOR * gain, k = TALL / RAIL;
         fill.scale.z = Math.max(0.001, volts * k);
         fill.position.set(TUBE, 0, FOOT + fill.scale.z / 2);
         ring.position.set(TUBE, 0, FOOT + Math.min(aim * k, TALL + 0.09));
-        ring.material.color.setHex(aim > RAIL || aim < HISS ? QUANTITY.danger : QUANTITY.goal);
+        ring.material.color.setHex(aim > RAIL || aim * (1 - NEAR) < HISS ? QUANTITY.danger : QUANTITY.goal);
         ring.material.emissive.copy(ring.material.color);
-        ring.visible = turn < items.length;
+        ring.visible = good < items.length;
         viz.tint('rail', volts >= RAIL ? QUANTITY.danger : 0xb9c1cf, volts >= RAIL ? 0.8 : 0);
         times.text = `x ${Math.round(gain)}`;
-        whisper.number(felt * SENSOR * 1000, 'mV', 1);
+        whisper.number(felt * SENSOR * 1000, 'mV', 2);
         out.number(volts, 'V', 1).at(ring.position, 0).pos.z = FOOT - 0.02;
-        grip.set(felt);
         for (let i = 0; i < items.length; i++) items[i].tag.visible = i === on;
         for (let i = 0; i < 2; i++) {
           arrow.x = i === 0 ? felt : -felt;
@@ -185,18 +206,13 @@ export default defineChallenge({
   },
 
   *solution(s) {
-    s.say('No gain: the chip feels nothing and squeezes on.');
-    yield s.until(s.run.ready);
-    yield s.tap('grip');
-    yield s.wait(2);
-    yield s.until(s.run.ready);
-    const plan = [[54, 'Now the wanted grip sits in the middle of the tube.'], [74, 'A soft raspberry needs a tiny grip, so more gain.'], [36, 'A firm grip at this gain would hit the rail. Turn it down.']] as const;
+    const plan = [[56, 'Enough gain to lift the ring out of the noise. Now squeeze up to it.'], [76, 'The raspberry whispers far more softly: more gain.'], [38, 'The bottle is loud. With this gain it would hit the rail: turn it down.']] as const;
     for (let i = 0; i < plan.length; i++) {
       s.say(plan[i][1]);
       yield s.until(s.run.ready);
       yield s.set('gain', plan[i][0], 0.8);
-      yield s.tap('grip');
-      yield s.until(() => s.run.turn() > i);
+      yield s.hold('grip', () => s.run.volts() > 0.97 * s.run.aim());
+      yield s.until(() => s.run.good() > i);
     }
   },
 });

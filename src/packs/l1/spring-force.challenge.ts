@@ -10,7 +10,6 @@ const ROUNDS = [
   { springs: 1, k: 50, cm: [18, 40], why: 'A soft spring stretches further to pull just as hard.' },
   { springs: 2, k: 200, cm: [8, 22], why: 'Two stiff springs: add up what both pull for each centimetre.' },
 ] as const;
-const MISSES = 3; // this many end the attempt
 const APART = 6; // cm between two answers in a row, so that the last one never helps
 const NEAR = 0.022; // m, how far off the ring may be
 const BEAM = 1.24, ZERO = 0.93; // heights of the beam, and of the robot's belt on a relaxed spring
@@ -26,7 +25,7 @@ const inCm = (k: number) => `${k / 100} N/cm`;
 
 export default defineChallenge({
   hook: 'Let go, and the spring decides where the robot stops. Can you tell?',
-  goal: 'Set the yellow ring where the robot will stop. Four loads, two misses at most.',
+  goal: 'Set the yellow ring where the robot will stop. Four loads!',
   why: 'Many robot joints hide a spring: its stretch tells the robot how hard it is pushing.',
   hints: ['It stops where the springs pull up as hard as the weight pulls down.', '1 N/cm means: 1 newton for every centimetre. Two springs pull together.', 'Stretch = weight ÷ stiffness. Two springs of 1 N/cm make 2 N/cm.'],
   camera: { from: [0, -2.15, 0.95], look: [0, 0, 0.7] },
@@ -58,7 +57,7 @@ export default defineChallenge({
         <geom type="capsule" size=".005" fromto="-.15 0 0 -.235 0 0" material="player"/>
       </body>
     </worldbody>`),
-  start({ sim, controls, viz, hud, rng, tell, fail, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const load = sim.joint('robot'), robot = sim.body('robot'), ring = sim.body('ring'), shelf = sim.body('shelf');
     const { ring: knob, drop } = controls, dof = sim.model.jnt_dofadr[load.id];
     const face = viz.face(robot, v(0, -0.052, 0.055), 0.055);
@@ -68,18 +67,20 @@ export default defineChallenge({
     const pull = viz.arrow('force', { scale: 0.0035, unit: 'N' });
     const weight = viz.label('', 'force'), each = [viz.label(''), viz.label('')], chosen = viz.label('', 'signal');
     const gauge = hud.gauge({ label: 'Spring force', unit: 'N', min: 0, max: 100, color: 'force' });
-    const missed = hud.gauge({ label: 'Misses', min: 0, max: MISSES, digits: 0, color: 'danger' });
     const a = v(0, 0, 0), b = v(0, 0, 0), f = v(0, 0, 0), ringAt = v(0, 0, ZERO - 0.06), shelfAt = v(0, 0.03, ZERO - 0.14);
     const set = [0, 0, 0, 0]; // m, where the ring was in every round that was won
     let hung = ROUNDS[0] as (typeof ROUNDS)[number]; // the springs that hang there: they change after the round is won
-    let round = 0, misses = 0, newtons = 0, answer = 0, t = 0, rest = 0, aim = 0;
+    let round = 0, newtons = 0, answer = 0, t = 0, rest = 0, aim = 0;
     let phase: 'aim' | 'fall' | 'after' | 'lift' = 'aim';
 
     /** A new load for this round. The spring and the weight change; the weight is what the player reads. */
     const deal = () => {
       hung = ROUNDS[round];
       const { springs, k, cm: [from, to] } = hung, last = answer;
-      do answer = from + rng.int(to - from + 1); while (Math.abs(answer - last) < APART || (answer * k * springs) % 100 !== 0);
+      // The place where the ring hangs now never fits, and if possible the last answer was another one.
+      const open = Array.from({ length: to - from + 1 }, (_, i) => from + i).filter((cm) => (cm * k * springs) % 100 === 0 && Math.abs(cm - 100 * aim) >= APART);
+      const other = open.filter((cm) => Math.abs(cm - last) >= APART);
+      answer = rng.pick(other.length > 0 ? other : open);
       newtons = (answer * k * springs) / 100;
       const mass = newtons / G;
       sim.model.body_mass[robot.id] = mass;
@@ -129,15 +130,13 @@ export default defineChallenge({
             round++;
             return;
           }
-          misses++;
           sfx('thud', 0.6);
           face.mood = 'worried';
           const high = load.pos < aim;
           viz.pop(high ? 'Stopped above' : 'Sank past it', ringAt, 'danger');
-          if (misses === MISSES) return fail('Third miss. Work out the stretch first: weight divided by stiffness.');
           tell(`${high ? 'It stopped above the ring.' : 'It sank past the ring.'} ${hung.why}`);
         } else if (phase === 'after') {
-          if (t > 1.3 && misses < MISSES) phase = 'lift';
+          if (t > 1.3) phase = 'lift';
         } else {
           load.vel = 0;
           load.pos = Math.max(0, load.pos - 0.9 * dt);
@@ -170,7 +169,6 @@ export default defineChallenge({
         }
         const force = Math.max(0, load.pos) * k * springs;
         gauge.set(force);
-        missed.set(misses);
         f.z = phase === 'aim' ? 0 : force;
         pull.set(a.set(0.1, -0.03, z), f);
         weight.at(a.set(-0.15, -0.03, z + 0.07));

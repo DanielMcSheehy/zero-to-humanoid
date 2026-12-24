@@ -76,7 +76,7 @@ Meshes: `files: { 'hand.stl': () => import('./hand.stl?inline') }`; text files u
 - **Rebuild**: a control with `rebuild: true` changed. The same as a reset, but the controls keep their values. Give such a slider a `step`: each new value compiles the model (about 10 ms).
 - `step` and `frame` go on after a pass or a fail, so `balls[turn]` must not run past the end.
 - Create nothing in `step` and `frame`: no `new`, `v()`, arrays or closures. Reuse vectors made in `start`. Use `rng`: the proof rejects `Math.random()`. The first attempt and the solution always get the same random numbers, and every new try gets others. Draw orders, places and weights from `rng`, so that nobody wins by learning them by heart, and try your solution with a few other values of `seed`.
-- Also in the context: `tell(text)` shows a line for a few seconds (in `start`: once the challenge is on screen), `fail(reason)` ends the attempt, `hold(seconds)` makes a meter that fills while its argument is true and empties when it is not (call it once per step), `sfx('tap' | 'pop' | 'thud' | 'ding' | 'whoosh')`. The page plays the win and fail sounds.
+- Also in the context: `tell(text)` shows a line for a few seconds (in `start`: once the challenge is on screen), `fail(reason)` ends the attempt, `hold(seconds)` makes a meter that fills while its argument is true and empties when it is not (call it once per step; it stays full while the argument is true, and `hold(1, { again: true })` starts again from zero for the next round), `sfx('tap' | 'pop' | 'thud' | 'ding' | 'whoosh')`. The page plays the win and fail sounds.
 - `camera: { ..., follow: 'torso' }` slides the view along with that body, for a robot that walks or drives away. Frame its start place, and make the mat as long as its way.
 
 ## Controls
@@ -114,7 +114,7 @@ Getters return the same vector each time. Write `pos.clone()` in `start` or `min
 
 ## What the player sees
 
-Colours have one meaning in the whole game. Pass them by name: `force` orange, `torque` violet, `velocity` blue, `acceleration` cyan, `energy` pink, `electric` teal, `signal` dark blue (position, angle, distance, plain data), `goal` green (go here, good), `danger` red, `player` yellow (the player can move it).
+Colours have one meaning in the whole game. Pass them by name: `force` orange, `torque` violet, `velocity` blue, `acceleration` cyan, `energy` pink, `electric` teal, `pressure` olive (what it pushes with is a `force`), `signal` dark blue (position, angle, distance, plain data), `goal` green (go here, good), `danger` red, `player` yellow (the player can move it).
 Everything else uses quiet materials, `material="steel"` in the MJCF: `shell graphite steel brass rubber wood card stone iron mint sky rose glass`, plus `player` and `goal` with the meanings above. No material means `shell`. Sites and geoms in group 3 or higher are not drawn; spatial tendons and soft bodies are.
 
 | Create in `start` | Use |

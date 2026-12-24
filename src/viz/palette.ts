@@ -11,6 +11,8 @@ export const QUANTITY = {
   acceleration: 0x19b5d8,
   energy: 0xf0479a,
   electric: 0x00a896,
+  /** Of a gas or a liquid. What it pushes with is a force. */
+  pressure: 0x8b8f00,
   /** Positions, angles, distances, plain signals. */
   signal: 0x27304f,
   goal: 0x1fae63,

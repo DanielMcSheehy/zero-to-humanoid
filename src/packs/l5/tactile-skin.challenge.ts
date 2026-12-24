@@ -118,6 +118,7 @@ export default defineChallenge({
     viz.label('The skin feels', 'signal').at(v(0.17, 0.39, 0.47));
     const total = hud.gauge({ label: 'Total push', unit: 'N', min: 0, max: 20, digits: 1, color: 'force' });
     const feeling = hud.gauge({ label: 'Feelers that touch', min: 0, max: N * N, color: 'signal' });
+    let presses = 0, wasLow = false, most = 0; // for the lesson: how often the hand went down, and the hardest push on one feeler
     let turn = 0, wrong = 0, sum = 0, touching = 0, taking = 0, sad = 0;
     let held: Thing | null = null, felt: Thing | null = null;
     const lifted = v(0, 0, 0);
@@ -130,6 +131,8 @@ export default defineChallenge({
         const { hand: to, press, take } = controls;
         press.enabled = take.enabled = taking === 0 && turn < WANTED.length;
         const low = press.value && taking === 0;
+        if (low && !wasLow) presses++;
+        wasLow = low;
         // Pressed feelers would scrape along the things, so the hand moves only while it is up.
         if (hand.pos.z > REST - 0.012 && !held) {
           servos[0].ctrl += MathUtils.clamp(to.value.x - servos[0].ctrl, -0.9 * dt, 0.9 * dt);
@@ -143,6 +146,7 @@ export default defineChallenge({
           pushes[i] = STIFF * Math.max(0, skin[i].pos - 0.0008);
           sum += pushes[i];
           if (pushes[i] > 0.05) touching++;
+          most = Math.max(most, pushes[i]);
         }
         let under: Thing | null = null;
         for (const t of things) if (!t.out && Math.hypot(t.at.x - hand.pos.x, t.at.y - hand.pos.y) < 0.06) under = t;
@@ -183,6 +187,16 @@ export default defineChallenge({
         held = null;
       },
       progress: () => turn / WANTED.length,
+      live(n) {
+        n.k = STIFF;
+        n.F = 0;
+        for (let i = 0; i < pushes.length; i++) n.F = Math.max(n.F, pushes[i]);
+        n.x = n.F / STIFF;
+        n.on = touching;
+        n.presses = presses;
+        n.wrong = wrong;
+        n.most = most;
+      },
       frame() {
         for (let i = 0; i < pushes.length; i++) {
           const level = Math.min(20, Math.round((20 * pushes[i]) / FULL));

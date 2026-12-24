@@ -50,7 +50,7 @@ export default defineChallenge({
   why: 'Robots learn this way: measure the slope of the error, step downhill, repeat. The step size makes or breaks it.',
   hints: ['A steep slope makes long hops by itself. A gentle one needs a big step size.', 'The strip tells how long the first hop will be. One square on the mat is 10 cm.', 'About 1.9 in the wide valley, 0.75 in the middle one, 0.3 in the steep one.'],
   simplified: 'The robot stays upright by itself, and each hop gets the take-off speed that a formula finds. Flight and landing are simulated.',
-  camera: { from: [0, -1.4, 1.15], look: [0, 0, 0.17] },
+  camera: { from: [0, -1.51, 1.35], look: [0, 0, 0.29] },
   mat: { size: [1.25, 0.85] },
   controls: {
     rate: { type: 'slider', label: 'Step size', min: 0.1, max: 2.2, value: 1, step: 0.05, unit: 'm', keys: ['ArrowLeft', 'ArrowRight'] },
@@ -87,7 +87,8 @@ export default defineChallenge({
     const deal = (not = -1) => {
       const left = FIELDS.map((_, i) => i).filter((i) => i !== not && (done.length >= FIELDS.length || !done.includes(i)));
       now = rng.pick(left);
-      const { at, turn } = field(), far = rng.range(0.33, 0.41) * (rng.next() < 0.5 ? -1 : 1);
+      // Near or far: no single length of hop fits both.
+      const { at, turn } = field(), far = (rng.next() < 0.5 ? rng.range(0.15, 0.19) : rng.range(0.35, 0.41)) * (rng.next() < 0.5 ? -1 : 1);
       start.set(at.x + far * Math.cos(turn), at.y + far * Math.sin(turn), 0);
       goal.pos.set(at.x, at.y, BASE + 0.008);
       for (const line of path) line.hide();
