@@ -68,7 +68,7 @@ export default defineChallenge({
     const dock = viz.zone('box', v(0.1, 0.1, 0.03), DOCK), parked = hold(0.6);
     const count = hud.gauge({ label: 'Crumbs left', min: 0, max: CRUMBS.length, digits: 0, color: 'signal' });
     const there = CRUMBS.map(() => true), at = v(0, 0, 0), arrow = v(0, 0, 0);
-    let left = CRUMBS.length, held = 0, bumped = 0, told = false;
+    let left = CRUMBS.length, held = 0, bumped = 0, told = false, wayL = 0, wayR = 0;
 
     return {
       left: () => left,
@@ -84,6 +84,11 @@ export default defineChallenge({
         }
         const rolledL = joints[0].vel * R, rolledR = joints[1].vel * R;
         graph.count((rolledL + rolledR) / 2, 0, (rolledR - rolledL) / TRACK, dt);
+
+        if (held < 1) {
+          wayL += rolledL * dt;
+          wayR += rolledR * dt;
+        }
 
         const { x, y } = robot.pos;
         for (let i = 0; i < CRUMBS.length; i++) {
@@ -107,6 +112,16 @@ export default defineChallenge({
         held = parked(home && left === 0);
       },
       progress: () => (held === 1 ? 1 : 0.9 * (1 - left / CRUMBS.length) + 0.09 * held),
+      live(n) {
+        n.v_l = controls.left.value;
+        n.v_r = controls.right.value;
+        n.b = TRACK;
+        n.w = (n.v_r - n.v_l) / TRACK;
+        n.straight = Math.abs(n.w) < 1e-3 ? 1 : 0;
+        n.away = n.straight ? 0 : (n.v_l + n.v_r) / 2 / n.w;
+        n.left = wayL;
+        n.right = wayR;
+      },
       frame() {
         const p = robot.pos, yaw = yawOf(robot.quat), cos = Math.cos(yaw), sin = Math.sin(yaw);
         const l = controls.left.value, r = controls.right.value, ahead = (l + r) / 2, turn = (r - l) / TRACK;

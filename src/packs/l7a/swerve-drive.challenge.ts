@@ -53,7 +53,8 @@ export default defineChallenge({
     const film = hud.gauge({ label: 'Film left', unit: 's', min: 0, max: FILM, digits: 0, color: 'signal' });
     const off = hud.gauge({ label: 'Star off centre', unit: '°', min: 0, max: 40, digits: 0, color: 'signal', goal: [0, VIEW / DEG] });
     const shot = hold(0.4), at = v(0, 0, 0), arrow = v(0, 0, 0);
-    let next = 0, held = 0, left = FILM, lost = 0, facing = 0, miss = 0, rolling = false;
+    let next = 0, held = 0, left = FILM, lost = 0, facing = 0, miss = 0, rolling = false, spin = 0, way = 0, turned = 0;
+    const wheels = [0, 0, 0, 0], split = [0, 0]; // how fast each wheel rolls now, and the slowest and fastest at the moment when they differed most
 
     return {
       next: () => next,
@@ -80,16 +81,22 @@ export default defineChallenge({
           }
           const error = m.servo.ctrl - now, ahead = vx * Math.cos(m.servo.ctrl) + vy * Math.sin(m.servo.ctrl);
           m.motor.ctrl = (ahead * Math.max(0, Math.cos(error)) ** 3) / R;
+          wheels[i] = Math.hypot(vx, vy);
           const real = m.roll.vel * R, rx = real * Math.cos(now), ry = real * Math.sin(now);
           forward += rx / 4;
           side += ry / 4;
           turn += (m.x * ry - m.y * rx) / (8 * ARM * ARM);
         }
         graph.count(forward, side, turn, dt);
+        spin = wish?.angular.z ?? 0;
 
         if (next === SPOTS.length) return;
         rolling ||= x !== 0 || y !== 0;
         if (rolling) left -= dt;
+        way += Math.hypot(forward, side) * dt;
+        turned += Math.abs(turn) * dt;
+        const slow = Math.min(...wheels), fast = Math.max(...wheels);
+        if (fast - slow > split[1] - split[0]) [split[0], split[1]] = [slow, fast];
         const p = robot.pos;
         miss = Math.abs(wrap(Math.atan2(STAR.y - p.y, STAR.x - p.x) - yaw));
         const seen = miss < VIEW;
@@ -105,6 +112,16 @@ export default defineChallenge({
         else if (left <= 0) fail('Out of film. Move and turn at the same time.');
       },
       progress: () => (next + held * 0.9) / SPOTS.length,
+      live(n) {
+        n.w = spin;
+        n.r = ARM * Math.SQRT2;
+        n.u = n.w * n.r;
+        n.slow = Math.min(...wheels);
+        n.fast = Math.max(...wheels);
+        n.way = way;
+        n.turned = turned / DEG;
+        [n.near, n.far] = split;
+      },
       frame() {
         const p = robot.pos, yaw = yawOf(robot.quat);
         for (const m of modules) {
