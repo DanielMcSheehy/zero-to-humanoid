@@ -1,79 +1,75 @@
-import { arm } from '@lesson';
-import type { P, Pen } from '@lesson';
+import { BufferAttribute, BufferGeometry, DoubleSide, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial } from 'three';
+import { arm, clamp } from '@lesson';
+import type { P, Pen, Scene } from '@lesson';
+import { QUANTITY } from '../../viz/palette.ts';
 
-/** A factory socket seen from the side. `tilt` is 0 when it opens straight up. */
-export function socket(p: Pen, x: number, y: number, tilt: number, open = true): void {
-  p.at(x, y, { turn: tilt }, () => {
-    p.box(0, 0.15, 1.7, 1.5, { fill: open ? 'mint' : 'graphite', round: 0.12 });
-    p.box(0, 0.55, 0.7, 1.15, { fill: '#1b2036', round: 0.08, thick: 0 });
-  });
+type Viz = Parameters<Scene['start']>[0]['viz'];
+
+/** Where the elbow of two links is, on the way from `a` to `b`. `side` 1 is left of that way. The links must reach. */
+export function elbowOf(a: P, b: P, l1: number, l2: number, side = 1): P {
+  const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy);
+  const way = Math.atan2(dy, dx) + side * Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+  return [a[0] + l1 * Math.cos(way), a[1] + l1 * Math.sin(way)];
 }
 
-/** Probe: a stick with a brass ball, pointing along `tilt` from straight up. */
-export function probe(p: Pen, x: number, y: number, tilt: number, length = 1.7): void {
-  const tip: P = [x + length * Math.sin(tilt), y + length * Math.cos(tilt)];
-  p.bar([x, y], tip, 0.16, { fill: 'steel' });
-  p.disc(...tip, 0.22, { fill: 'brass' });
+export interface SixPose { shoulder: P; elbow: P; wrist: P; tip: P; a: number; b: number; c: number }
+/**
+ * The six-axis arm of the game from the side: 30 and 26 cm links, 20 cm from the wrist to the tip. `u` units are one metre.
+ * Angles lean to the right from straight up, so a tool with `lean` 180 degrees points down. a, b, c: bend of shoulder, elbow, wrist.
+ */
+export function sixPose(shoulder: P, u: number, tip: P, lean: number, tool = 0.2): SixPose {
+  const wrist: P = [tip[0] - u * tool * Math.sin(lean), tip[1] - u * tool * Math.cos(lean)];
+  const elbow = elbowOf(shoulder, wrist, 0.3 * u, 0.26 * u);
+  const a = Math.atan2(elbow[0] - shoulder[0], elbow[1] - shoulder[1]), ab = Math.atan2(wrist[0] - elbow[0], wrist[1] - elbow[1]);
+  return { shoulder, elbow, wrist, tip, a, b: ab - a, c: lean - ab };
+}
+export function sixArm(p: Pen, { shoulder, elbow, wrist, tip }: SixPose, floor: number): void {
+  p.box(shoulder[0], floor + 0.15, 2.1, 0.3, { fill: 'graphite' });
+  p.box(shoulder[0], (shoulder[1] + floor) / 2, 1.1, shoulder[1] - floor, { fill: 'mint', round: 0.2 });
+  p.bar(wrist, tip, 0.17, { fill: 'steel' });
+  p.bar(wrist, [wrist[0] + 0.4 * (tip[0] - wrist[0]), wrist[1] + 0.4 * (tip[1] - wrist[1])], 0.4, { fill: 'shell' });
+  p.disc(...tip, 0.2, { fill: 'brass', thick: 0.04 });
+  arm(p, [shoulder, elbow, wrist], { width: 0.6 });
+  p.disc(...wrist, 0.3, { fill: 'graphite' });
+  p.disc(...wrist, 0.13, { fill: 'steel', thick: 0 });
 }
 
-/** Six-axis arm from the side: base, shoulder, elbow, wrist, probe. Returns the probe tip. */
-export function sixArm(p: Pen, base: P, a: number, b: number, c: number, wrist: number): P {
-  return sixPose(p, base, a, b, c, wrist).tip;
-}
-
-export function sixPose(p: Pen, base: P, a: number, b: number, c: number, wrist: number): { joints: P[]; tip: P } {
-  const u = 7.2, L = [0.3, 0.26, 0.12];
-  const q: P[] = [base];
-  let sum = a;
-  q.push([base[0] + u * L[0] * Math.cos(sum), base[1] + u * L[0] * Math.sin(sum)]);
-  sum += b;
-  q.push([q[1][0] + u * L[1] * Math.cos(sum), q[1][1] + u * L[1] * Math.sin(sum)]);
-  sum += c;
-  const mount: P = [q[2][0] + u * L[2] * Math.cos(sum), q[2][1] + u * L[2] * Math.sin(sum)];
-  q.push(mount);
-  p.box(base[0], base[1] - 1.15, 1.15, 2.1, { fill: 'mint', round: 0.18 });
-  arm(p, q, { width: 0.42 });
-  probe(p, mount[0], mount[1], wrist, 1.35);
-  return { joints: q, tip: [mount[0] + 1.35 * Math.sin(wrist), mount[1] + 1.35 * Math.cos(wrist)] };
-}
-
-/** SCARA from above: two flat links. Returns the hand. */
-export function scaraTop(p: Pen, base: P, a: number, b: number, L1 = 2.7, L2 = 2.4): P {
-  const elbow: P = [base[0] + L1 * Math.cos(a), base[1] + L1 * Math.sin(a)];
-  const hand: P = [elbow[0] + L2 * Math.cos(a + b), elbow[1] + L2 * Math.sin(a + b)];
-  p.disc(...base, 0.72, { fill: 'mint' });
-  p.disc(...base, 0.38, { fill: 'graphite' });
-  arm(p, [base, elbow, hand], { width: 0.4, fill: 'sky' });
-  p.disc(...hand, 0.28, { fill: 'brass' });
-  return hand;
-}
-
-/** Cylindrical arm from above: post, boom, fork. */
-export function cylTop(p: Pen, turn: number, reach: number): P {
-  const post: P = [0, -0.2], fork: P = [post[0] + reach * Math.cos(turn), post[1] + reach * Math.sin(turn)];
-  p.disc(...post, 0.7, { fill: 'mint' });
-  p.disc(...post, 0.32, { fill: 'graphite' });
-  p.bar(post, fork, 0.28, { fill: 'sky' });
-  p.box(fork[0], fork[1], 0.85, 0.28, { fill: 'steel', turn, round: 0.06 });
-  return fork;
-}
-
-/** Polar arm from the side: turret, tilt, boom. */
-export function polarSide(p: Pen, pivot: P, tilt: number, reach: number): P {
-  const tip: P = [pivot[0] + reach * Math.cos(tilt), pivot[1] + reach * Math.sin(tilt)];
-  p.box(pivot[0], pivot[1] - 1.7, 1.5, 2.4, { fill: 'shell', round: 0.2 });
-  p.disc(...pivot, 0.42, { fill: 'graphite' });
-  p.bar(pivot, tip, 0.28, { fill: 'steel' });
-  p.disc(...tip, 0.26, { fill: 'brass' });
-  return tip;
-}
-
-/** Cartesian gantry from the front: two posts, a bridge, a bit. */
-export function gantry(p: Pen, x: number, z: number): void {
-  p.box(-4.4, -0.4, 0.28, 6.4, { fill: 'graphite', round: 0.08 });
-  p.box(4.4, -0.4, 0.28, 6.4, { fill: 'graphite', round: 0.08 });
-  p.box(0, 2.7, 9.1, 0.32, { fill: 'mint', round: 0.08 });
-  p.box(x, 2.7, 0.7, 0.7, { fill: 'shell', round: 0.1 });
-  p.bar([x, 2.4], [x, z], 0.16, { fill: 'steel' });
-  p.disc(x, z, 0.16, { fill: 'brass' });
+/** The part of a volume that three motors can reach, as a see-through body. */
+export interface Reach { set(map: (i: number, j: number, k: number, out: number[]) => void): void }
+/** `map` turns three shares from 0 to 1, one per motor, into a point. Its box of shares becomes the body. */
+export function reachBody(viz: Viz, opacity = 0.13): Reach {
+  const n = 24, side = n + 1, index: number[] = [], shares: number[] = [];
+  for (let face = 0; face < 6; face++) {
+    const axis = face >> 1, start = face * side * side;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+      const s = [0, 0, 0];
+      s[axis] = face & 1; s[(axis + 1) % 3] = i / n; s[(axis + 2) % 3] = j / n;
+      shares.push(...s);
+      if (i === n || j === n) continue;
+      const at = start + i * side + j;
+      index.push(at, at + 1, at + side, at + 1, at + side + 1, at + side);
+    }
+  }
+  // Its twelve edges, as points of the same grid.
+  const edges: number[] = [];
+  for (let face = 0; face < 6; face++) for (let i = 0; i < n; i++) {
+    const start = face * side * side;
+    edges.push(start + i, start + i + 1, start + i * side, start + (i + 1) * side);
+    if (face & 1) edges.push(start + n * side + i, start + n * side + i + 1, start + i * side + n, start + (i + 1) * side + n);
+  }
+  const place = new BufferAttribute(new Float32Array(shares.length), 3), geometry = new BufferGeometry();
+  geometry.setAttribute('position', place).setIndex(index);
+  const look = new MeshBasicMaterial({ color: QUANTITY.player, transparent: true, opacity, side: DoubleSide, depthWrite: false });
+  const mesh = viz.add(new Mesh(geometry, look)), out = [0, 0, 0];
+  const rim = viz.add(new LineSegments(new BufferGeometry().setAttribute('position', place).setIndex(edges), new LineBasicMaterial({ color: QUANTITY.player })));
+  mesh.frustumCulled = rim.frustumCulled = false; // they change their shape
+  return {
+    set(map) {
+      for (let i = 0; i < shares.length; i += 3) {
+        map(shares[i], shares[i + 1], shares[i + 2], out);
+        place.setXYZ(i / 3, out[0], out[1], out[2]);
+      }
+      place.needsUpdate = true;
+    },
+  };
 }

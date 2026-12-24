@@ -127,10 +127,10 @@ export default defineChallenge({
       },
       progress: () => done / CELLS.length,
       live(n) {
-        n.s = axes[0].joint.pos;
-        n.x = n.s;
+        n.x = axes[0].joint.pos;
         n.y = axes[1].joint.pos;
-        n.z = axes[2].joint.pos;
+        n.down = axes[2].joint.pos < -0.002 ? 1 : 0;
+        n.runs = (Math.abs(axes[0].joint.vel) > 0.02 ? 1 : 0) + (Math.abs(axes[1].joint.vel) > 0.02 ? 2 : 0);
         n.bad = bad;
       },
       frame() {

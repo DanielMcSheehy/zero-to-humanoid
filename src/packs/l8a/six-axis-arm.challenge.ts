@@ -80,6 +80,7 @@ export default defineChallenge({
     };
     const settled = hold(0.4), matched = hold(0.4);
     let six = false, tilt = 0, turn = 0, plugged = 0, share = 0, angle = 0, far = 0, wrong = 0, near = goals[0], reach = 0, close = 0;
+    let turned = 0, used = 0, wanted = 0, missed = 0; // for the lesson: joints turned by hand, as bits and counted, and the last socket
     return {
       plugged: () => plugged,
       byHand: () => six,
@@ -92,6 +93,7 @@ export default defineChallenge({
         hand.enabled = six;
         if (!six) {
           const i = Number(joint.value[1]) - 1, { min, max, pos: is } = arm.joints[i];
+          if (stick.value.x !== 0 && !(turned & (1 << i))) { turned |= 1 << i; used++; }
           want[i] = Math.min(max, is + 0.15, Math.max(min, is - 0.15, want[i] + stick.value.x * TURN * dt));
           arm.toJoints(want);
           arm.step();
@@ -140,6 +142,8 @@ export default defineChallenge({
         share = settled(!near.done && far < 0.008 && angle < 25);
         if (share === 1) {
           near.done = true;
+          wanted = near.tilt;
+          missed = angle;
           plugged++;
           share = 0;
           sfx('ding');
@@ -163,13 +167,13 @@ export default defineChallenge({
       },
       progress: () => ((six ? 1 : 0) + plugged + share) / 4,
       live(n) {
-        n.n = 6;
-        n.p = 3;
-        n.k = 3;
-        n.d = angle;
         n.six = six ? 1 : 0;
-        n.tilt = tilt;
-        n.a = 0;
+        n.left = SOCKETS.length - plugged;
+        n.far = far === Infinity ? 0 : far * 100;
+        n.d = angle;
+        n.used = used;
+        n.tilt = wanted;
+        n.off = missed;
       },
       frame() {
         arm.frame();
