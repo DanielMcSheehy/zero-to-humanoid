@@ -2,7 +2,7 @@ import { axes, crate, DEG, defineLesson, during, ease, head, mix, num, TAU } fro
 import type { Pen } from '@lesson';
 import { clock, coilRing, pointer } from './learn-l3b-electric.ts';
 
-const PEAK = 0.75, GRIP = 0.4; // the motor of the game: it pulls hardest, 0.75 N·m, at 0.4 turns a second of slip
+const PEAK = 0.6, GRIP = 0.6; // the motor of the game: it pulls hardest, 0.6 N·m, at 0.6 turns a second of slip
 const pull = (slip: number) => (slip > 1e-6 ? (2 * PEAK) / (slip / GRIP + GRIP / slip) : 0);
 
 /** The motor of the game from above: six coils, and a cage of twelve copper bars that glow with their current. */
@@ -12,7 +12,7 @@ function cage(p: Pen, x: number, y: number, r: number, field: number, rotor: num
   coilRing(p, x, y, r * 0.82, 6, r * 0.3, (_, a) => Math.abs(Math.cos(field - a)));
   p.disc(x, y, r * 0.56, { fill: 'iron', thick: 0.06 });
   for (let i = 0; i < 12; i++) {
-    const a = rotor + (i * TAU) / 12, at = clock(r * 0.47, a, x, y), glow = Math.min(1, slip / GRIP) * Math.abs(Math.cos(field - a));
+    const a = rotor + (i * TAU) / 12, at = clock(r * 0.47, a, x, y), glow = Math.min(1, (2 * slip) / GRIP) * Math.abs(Math.cos(field - a));
     p.disc(...at, r * 0.075, { fill: '#c9783a', thick: 0.02 });
     p.fade(glow, () => p.disc(...at, r * 0.075, { fill: 'electric', thick: 0 }));
   }
@@ -76,10 +76,10 @@ export default defineLesson({
     },
     {
       say: 'Now six coils make the {n_f:field} run round a copper cage. The cage must lag: that is {s:slip}. Try how much is good.',
-      alt: 'The motor from above over a graph of pull against slip. The pull climbs steeply, is largest at 0.4 turns a second, and sinks slowly after that.',
+      alt: 'The motor from above over a graph of pull against slip. The pull climbs steeply, is largest at 0.6 turns a second, and sinks slowly after that.',
       seconds: 5,
       still: 1,
-      drag: { s: { label: 'Slip', min: 0, max: 1.2, value: 1, step: 0.05, at: ({ s }) => [-4.85 + 7.55 * s, -4 + 2.51 * pull(s)] } },
+      drag: { s: { label: 'Slip', min: 0, max: 1.6, value: 1.4, step: 0.05, at: ({ s }) => [-4.85 + 5.67 * s, -4 + 3.04 * pull(s)] } },
       draw(p, t, { s }) {
         const n = 0.6, field = (n + s) * TAU * t, rotor = n * TAU * t, x = -2.2, y = 1.75, T = pull(s);
         p.mat();
@@ -87,27 +87,27 @@ export default defineLesson({
         pointer(p, x, y, 1.75, field, 'electric', 0.3);
         pointer(p, x, y, 1.15, rotor, 'signal', 0.26);
         p.twist(x, y, 2.85, 130 * DEG, -(T / PEAK) * 120 * DEG, 'torque', { width: 0.34 });
-        const graph = axes(p, { x: 0, y: -2.95, w: 11.4, h: 3.6, from: [0, 0], to: [1.35, 0.85], names: ['slip, turns/s', 'pull, N·m'], marksX: [0, 0.4, 0.8], marksY: [0.75] });
+        const graph = axes(p, { x: 0, y: -2.95, w: 11.4, h: 3.6, from: [0, 0], to: [1.8, 0.7], names: ['slip, turns/s', 'pull, N·m'], marksX: [0, 0.6, 1.2], marksY: [0.6] });
         graph.curve(pull, 'torque');
         p.label(`${num(T, 2)} N·m`, 3.3, 3.6, 'torque', 'up');
-        p.label(s < 0.02 ? 'no slip: no pull' : s <= 0.45 ? 'more slip, more pull' : 'too much: it lets go', 3.3, 2.1, s < 0.02 || s > 0.45 ? 'danger' : 'goal', 'up');
+        p.label(s < 0.02 ? 'no slip: no pull' : s <= 0.65 ? 'more slip, more pull' : 'too much: it lets go', 3.3, 2.1, s < 0.02 || s > 0.65 ? 'danger' : 'goal', 'up');
       },
     },
     {
-      say: '{s:Slip} is how much slower the rotor turns than the field. Load the motor, and the slip grows until the pull is enough.',
-      alt: 'Two bars show the speed of the field and of the rotor. A brake shoe presses on the rotor, its bar gets shorter, and the gap between the bars doubles.',
+      say: '{s:Slip} is how much slower the rotor turns than the field. Load the motor more, and it slips more, until the pull is enough.',
+      alt: 'Two bars show the speed of the field and of the rotor. A brake shoe presses harder on the rotor, its bar gets shorter, and the gap between the bars doubles.',
       seconds: 9,
       still: 7,
       formula: 's = n_f - n_r',
-      twice: 'Twice the load: about twice the {s:slip}, as long as the motor does not lose its grip.',
+      twice: 'Twice the load: about twice the {s:slip}. This motor slips 0.05 turns/s for every 0.1 N·m.',
       numbers(_, t) {
-        const s = mix(0.08, 0.17, ease(t, 3, 4.6)), n_f = 0.9;
+        const s = mix(0.05, 0.1, ease(t, 3, 4.6)), n_f = 0.9;
         return { n_f, s, n_r: n_f - s };
       },
       draw(p, t, { n_f, n_r, s }) {
         // Half speed, so that the eye can follow both arrows. The angle that the rotor lost to the brake is its slip, added up.
         const k = Math.min(1, Math.max(0, (t - 3) / 1.6)), grown = 1.6 * (k ** 3 - k ** 4 / 2) + Math.max(0, t - 4.6);
-        const field = 0.5 * n_f * TAU * t, rotor = field - 0.5 * TAU * (0.08 * t + 0.09 * grown);
+        const field = 0.5 * n_f * TAU * t, rotor = field - 0.5 * TAU * (0.05 * t + 0.05 * grown);
         const x = -2.35, y = 1.75, braked = ease(t, 2.6, 3.2);
         p.mat();
         cage(p, x, y, 2.9, field, rotor, s);
@@ -116,9 +116,9 @@ export default defineLesson({
         // The shaft turns a drum on the right, where the brake rubs.
         p.disc(3.4, y, 1.35, { fill: 'steel' });
         p.line([clock(0.3, rotor, 3.4, y), clock(1.1, rotor, 3.4, y)], 'graphite', { width: 0.16 });
-        p.box(3.4, y + 2.35 - 0.7 * braked, 1.5, 0.6, { fill: 'rubber', round: 0.1 });
-        if (braked > 0.1) p.arrow(3.4, y + 3.1, 0, -0.75 * braked, 'force', { width: 0.34 });
-        p.label(braked > 0.5 ? 'brake on' : 'free', 3.4, y - 1.4, braked > 0.5 ? 'force' : 'signal', 'down');
+        p.box(3.4, y + 1.65, 1.5, 0.6, { fill: 'rubber', round: 0.1 });
+        p.arrow(3.4, y + 2.5 + 0.55 * braked, 0, -0.55 * (1 + braked), 'force', { width: 0.34 });
+        p.label(`load ${braked > 0.5 ? 0.2 : 0.1} N·m`, 3.4, y - 1.4, 'force', 'down');
         const from = -4.4, scale = 9.4;
         p.box(0, -3.15, 11.4, 2.9, { fill: 'white', round: 0.25 });
         p.box(from + (n_f * scale) / 2, -2.5, n_f * scale, 0.62, { fill: 'electric', round: 0.1, thick: 0.05 });
@@ -130,7 +130,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Factories run on this motor, and some cars: no magnets, no brushes. In the game, turn the {n_f:field} so that the {n_r:rotor} is right.',
+      say: 'Factories run on this motor, and some cars: no magnets, no brushes. In the game, the {n_r:rotor} must hit a speed. What about the {n_f:field}?',
       alt: 'A motor with cooling ribs drives a conveyor belt with crates. Its rotor stays a little behind the turning field, and a robot looks on.',
       seconds: 8,
       still: 5,
@@ -159,7 +159,7 @@ export default defineLesson({
   ],
   live: {
     formula: 's = n_f - n_r',
-    say: ({ pull: T }) => `This {s:slip} pulls with {torque:${num(T, 2)} N·m}.`,
+    say: () => 'Every 0.1 N·m of load: 0.05 turns/s of {s:slip}.',
   },
-  won: ({ slip_1, slip_2, n_f }) => `Free, the rotor lagged {s:${num(slip_1, 2)} turns/s} behind. The brake asked for more pull, so it lagged {s:${num(slip_2, 2)}}: with the {n_f:field} at ${num(n_f, 2)} the chairs still flew.`,
+  won: ({ load, last_f, last_r }) => `The last load of ${num(load, 1)} N·m held the rotor {s:${num(last_f - last_r, 2)} turns/s} behind. You turned the {n_f:field} at ${num(last_f, 2)}, so the chairs flew at ${num(last_r, 2)}.`,
 });
