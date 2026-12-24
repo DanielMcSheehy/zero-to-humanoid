@@ -3,8 +3,8 @@ import { SHOW } from './l7a-wheels-parts.ts';
 
 const KG = 1, PARCEL = 0.06, G = 9.81;
 const ARM = 0.15, DEEP = 0.1; // metres from the middle to a rotor, along x and y
-const IDLE = 0.96, BOOST = 1; // share of its own weight that it carries by itself, N more from a boosted pair
-const LEVEL = 0.45, STEADY = 0.13; // flight computer: N·m per rad of tilt, N·m·s. One faster side holds a lean of 19 degrees
+const IDLE = 0.92, BOOST = 1; // share of its own weight that it carries by itself, N more from a boosted pair
+const LEVEL = 0.9, STEADY = 0.25; // flight computer: N·m per rad of tilt, N·m·s. One faster side holds a lean of 10 degrees: calm enough for one mouse and a reaction of 0.3 s
 const DOWN = 0.9; // seconds on the ground after a crash
 const DRAG = 3.2, LAG = 0.05; // air: N per m/s; seconds until a rotor follows
 const LEG = 0.1; // from the middle to the ground when it stands
@@ -77,7 +77,7 @@ export default defineChallenge({
         up.set(Math.sin(a), 0, Math.cos(a));
         sum = 0;
         // All together climb. One side alone only tilts it: the other side slows down as much.
-        const l = Number(controls.left.value), lean = l - Number(controls.right.value), rise = controls.all.value || (l && !lean) ? 0.5 : 0;
+        const l = Number(controls.left.value), lean = l - Number(controls.right.value), rise = controls.all.value || (l && !lean) ? 0.6 : 0;
         for (const r of rotors) {
           const boost = BOOST * (rise - 0.25 * r.sx * lean);
           const want = flying * Math.max(0, (IDLE * KG * G) / 4 + boost - r.sx * fix);
