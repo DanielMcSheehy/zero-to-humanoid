@@ -92,6 +92,7 @@ export default defineChallenge({
     const gauge = hud.gauge({ label: 'Press force', unit: 'N', min: 0, max: 400, color: 'force', goal: [250, 400] });
     const seat = v(0, 0, 0), down = v(0, 0, 0), from = v(0, 0, 0), kick = v(0, 0, 0);
     let turn = 0, loaded = false, force = 0, over = 0, idle = 0.4, stuck = 0, burst = 0;
+    let met = 0, crackAt = 0, crackForce = 0; // angles of the links when the ram met the nut, when it cracked
 
     return {
       turn: () => turn,
@@ -126,6 +127,8 @@ export default defineChallenge({
           viz.puff(seat, undefined, { count: 6 });
         }
         force = loaded ? sim.contactForce(ram, left) + sim.contactForce(ram, right) : 0;
+        if (loaded && force > 5 && met === 0) met = BEND * DEG - knee.pos;
+        if (hand.body === null) met = 0;
         over = force > crack ? over + dt : 0;
         if (over > 0.04) {
           shell.active = false;
@@ -138,6 +141,8 @@ export default defineChallenge({
           viz.pop(`Crack! ${Math.round(force)} N`, v(-0.15, 0, LOW + 0.05), 'goal');
           sfx('pop');
           sfx('ding');
+          crackAt = BEND * DEG - knee.pos;
+          crackForce = force;
           loaded = false;
           over = force = stuck = 0;
           turn++;
@@ -154,6 +159,15 @@ export default defineChallenge({
         }
       },
       progress: () => turn / nuts.length,
+      live(n) {
+        n.a = Math.max(BEND * DEG - knee.pos, DEG); // at the straight line itself the formula has no end
+        n.F = HAND;
+        n.P = n.F / (2 * Math.tan(n.a));
+        n.need = turn < NUTS.length ? NUTS[turn].crack : 0;
+        n.met = met;
+        n.at = crackAt;
+        n.force = crackForce;
+      },
       frame() {
         gauge.set(force);
         down.z = -force;

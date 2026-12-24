@@ -64,7 +64,7 @@ export default defineChallenge({
     </actuator>`),
 
   start({ sim, controls, viz, hud, tell, sfx }) {
-    const crank = sim.joint('crank'), foot = sim.site('foot');
+    const crank = sim.joint('crank'), foot = sim.site('foot'), crankPin = sim.body('coupler'), pin = sim.body('pin');
     const servoX = sim.actuator('pin_x'), servoZ = sim.actuator('pin_z');
     const face = viz.face(sim.body('robot'), v(0, -0.058, 0.18), 0.055);
     const trail = viz.trail('velocity', { beads: 62, every: 0.02, size: 0.007 });
@@ -73,6 +73,7 @@ export default defineChallenge({
     const distance = hud.gauge({ label: 'Motor to pin', unit: 'cm', min: 0, max: 40, color: 'signal', digits: 1 });
     const last = [-99, -99, -99]; // the crank angle at which the foot was last in each ring
     sim.actuator('motor').ctrl = SPEED;
+    const gaps = [0, 0], tips = [0, 0]; // from the motor to the pin when each step was right: metres, and radians above level
     let round = 0, since = 0;
 
     return {
@@ -96,6 +97,8 @@ export default defineChallenge({
         if (angle - since < TURN) return; // every ring, and then all of them once more
         viz.pop(STEPS[round].text, rings[1].pos, 'goal');
         sfx('ding');
+        gaps[round] = hip.distanceTo(knob);
+        tips[round] = Math.atan2(knob.z - hip.z, knob.x - hip.x);
         round++;
         since = angle;
         last.fill(-99);
@@ -104,6 +107,15 @@ export default defineChallenge({
         tell('Same motor, same rods. Now find the pin for a high step.');
       },
       progress: () => round === STEPS.length ? 1 : (round + 0.95 * Math.max(0, Math.min(1, (crank.pos - since) / TURN))) / STEPS.length,
+      live(n) {
+        n.a = crankPin.pos.distanceTo(pin.pos);
+        n.b = foot.pos.distanceTo(pin.pos);
+        n.c = 2 * ROD;
+        n.gap = hip.distanceTo(knob);
+        n.gap1 = gaps[0];
+        n.gap2 = gaps[1];
+        n.tip = tips[1] - tips[0];
+      },
       frame() {
         let hits = 0;
         for (let i = 0; i < rings.length; i++) {
