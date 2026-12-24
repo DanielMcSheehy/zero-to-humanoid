@@ -4,7 +4,7 @@ import { ART, Flow, wire } from './l4-power-parts.ts';
 import type { Path } from './l4-power-parts.ts';
 
 const VOLTS = 12, RISE = 0.3; // battery, and metres from the ground to the beam
-/** Three hoists. Every try gives their motors other currents: `work` amperes to lift, and `jam` times as much when stuck.
+/** Three jobs. Every try gives their motors other currents: `work` amperes to lift, and `jam` times as much when stuck.
  * `rotor` is the inertia of the motor, seen from the rope, in kg: it takes about 0.25 s and extra current to get up to speed. */
 const HOISTS = [
   { x: -0.5, kg: 2, half: 0.07, rotor: 65, work: [0.5, 0.8] },
@@ -13,7 +13,7 @@ const HOISTS = [
 ] as const;
 const JAM = [3.2, 4] as const;
 const FUSE_Y = -0.36, FUSE_Z = 0.1, SLOW = 1.5; // seconds a fuse wire takes to warm up
-const BURN = 1.4; // seconds a stuck motor survives
+const BURN = 1.4, REPAIR = 2; // seconds a stuck motor survives, and seconds until a new one is there
 const FLOOR = 0.012, DRUM = 0.68;
 const paths = HOISTS.map(({ x }): Path => {
   const side = Math.sign(x) || 1, out = x + side * 0.235;
@@ -22,14 +22,14 @@ const paths = HOISTS.map(({ x }): Path => {
 
 export default defineChallenge({
   hook: 'One of these parts costs a penny. Make sure that one dies.',
-  goal: 'Fit a fuse, then hold Lift into the beam. Only the fuse may burn, three times.',
+  goal: 'Lift five times into the beam. Only the fuse may burn, never the motor.',
   why: 'A stuck robot joint draws many times its normal current. The fuse opens before motor, wires or battery burn.',
-  hints: ['The hoist shows two currents: while it lifts, and when it is stuck.', 'Four times the heat melts a wire fast. A little too much takes too long.', 'About twice the lifting current holds the lift and still blows in time.'],
+  hints: ['Lift a little, let go, and see how warm the wire got. Then swap the fuse.', 'It should get warm while lifting, and melt fast when the box is stuck.', 'Glows on the way up: thicker. Stays cool at the beam: thinner.'],
   simplified: 'The heat in the fuse and in the motor is a small model. Loads, speed and the jam are MuJoCo.',
   camera: { from: [0, -2.4, 1], look: [0, 0, 0.4] },
   mat: { size: [1.7, 1.1] },
   controls: {
-    fuse: { type: 'slider', label: 'Fuse', min: 0.2, max: 6, value: 0.2, step: 0.1, unit: 'A', keys: ['KeyA', 'KeyD'] },
+    fuse: { type: 'slider', label: 'Fuse', min: 0.2, max: 9, value: 0.4, step: 0.1, unit: 'A', keys: ['KeyA', 'KeyD'] },
     lift: { type: 'hold', label: 'Lift', key: 'Space' },
   },
   mjcf: bench(`${ART}
@@ -57,22 +57,24 @@ export default defineChallenge({
     <tendon>${HOISTS.map((_, i) => `<spatial width=".004" material="graphite"><site site="rope${i}"/><site site="hook${i}"/></spatial>`).join('')}</tendon>
     <equality>${HOISTS.map((_, i) => `<joint joint1="drum${i}" joint2="load${i}" polycoef="0 33 0 0 0"/>`).join('')}</equality>`),
 
-  start({ sim, controls, viz, hud, tell, fail, sfx, rng }) {
+  start({ sim, controls, viz, hud, tell, sfx, rng }) {
     const { fuse, lift } = controls;
-    const hoists = HOISTS.map(({ x, kg, half, work: range }, i) => {
-      // The motor follows from its two currents. grip: newtons per ampere, and also volts per m/s, as in every DC motor.
-      const work = Math.round(rng.range(range[0], range[1]) * 10) / 10, jam = Math.round(work * rng.range(JAM[0], JAM[1]) * 10) / 10;
-      return {
-        work, jam, half, ohm: VOLTS / jam, grip: (kg * 9.81) / work, warm: 0, size: 0, motor: `motor${i}`, joint: sim.joint(`load${i}`), body: sim.body(`load${i}`), flow: new Flow(viz, paths[i]),
-        face: viz.face(sim.body(`load${i}`), v(0, -0.072, 0.01), half * 0.62), top: v(x, -0.05, DRUM),
-      };
-    });
-    // Nobody knows which hoist comes next.
-    for (let i = hoists.length - 1; i > 0; i--) {
+    const machines = HOISTS.map(({ x, half }, i) => ({
+      warm: 0, motor: `motor${i}`, joint: sim.joint(`load${i}`), body: sim.body(`load${i}`), flow: new Flow(viz, paths[i]),
+      face: viz.face(sim.body(`load${i}`), v(0, -0.072, 0.01), half * 0.62), top: v(x, -0.05, DRUM),
+    }));
+    // Every hoist once, then two of them again with other motors. Nobody knows the order.
+    const order = [0, 1, 2];
+    for (let i = 2; i > 0; i--) {
       const k = rng.int(i + 1);
-      [hoists[i], hoists[k]] = [hoists[k], hoists[i]];
+      [order[i], order[k]] = [order[k], order[i]];
     }
-    const last = hoists.length - 1;
+    const jobs = [...order, order[rng.int(2)], order[2]].map((i) => {
+      // The motor follows from its two currents. grip: newtons per ampere, and also volts per m/s, as in every DC motor.
+      const { kg, work: range } = HOISTS[i], work = Math.round(rng.range(range[0], range[1]) * 10) / 10, jam = Math.round(work * rng.range(JAM[0], JAM[1]) * 10) / 10;
+      return { machine: machines[i], work, jam, ohm: VOLTS / jam, grip: (kg * 9.81) / work, size: 0, felt: 0, known: 0 }; // felt and known: the currents that the player has seen
+    });
+    const last = jobs.length - 1;
     // The wire in the fuse: two stubs, and the middle part that melts.
     const metal = new MeshStandardMaterial({ color: 0xb9c1cf, roughness: 0.4 });
     const pieces = [-0.07, 0, 0.07].map((x) => {
@@ -83,32 +85,33 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Current', unit: 'A', min: 0, max: 11, seconds: 6, lines: [{ label: 'Motor', color: 'electric' }, { label: 'Fuse size', color: 'player' }] });
     const temp = hud.gauge({ label: 'Motor heat', unit: '%', min: 0, max: 100, color: 'danger' });
     const middle = v(0, FUSE_Y, FUSE_Z), price = viz.label('', 'player'), lifting = viz.label('', 'electric'), stalled = viz.label('', 'danger'), spark = { count: 12, size: 0.025, spread: 0.6 }, smoke = { count: 1, size: 0.04, spread: 0.2 }, up = v(0, 0, 0.7);
-    let turn = 0, melt = 0, whole = true, stuck = 0, amps = 0, over = false, burned = false, puffIn = 0;
+    let turn = 0, melt = 0, whole = true, stuck = 0, amps = 0, broken = 0, puffIn = 0;
     return {
       turn: () => turn,
-      /** What the player can read on the hoist. */
-      sign: () => ({ work: hoists[Math.min(turn, last)].work, jam: hoists[Math.min(turn, last)].jam }),
+      sign: () => ({ work: jobs[Math.min(turn, last)].work, jam: jobs[Math.min(turn, last)].jam }),
       step(dt) {
-        const busy = lift.value && whole && !over && turn < hoists.length;
-        fuse.enabled = !lift.value && !over; // nobody swaps a fuse under load
+        const busy = lift.value && whole && broken <= 0 && turn < jobs.length;
+        fuse.enabled = !lift.value && broken <= 0; // nobody swaps a fuse under load
         const before = stuck;
         amps = 0;
-        for (let i = 0; i < hoists.length; i++) {
-          const h = hoists[i], on = busy && i === turn;
-          if (on) amps = Math.max(0, (VOLTS - h.grip * h.joint.vel) / h.ohm);
-          const force = on ? h.grip * amps : -120 * h.joint.vel; // without power a brake lets the load down gently
-          h.joint.push(force);
+        const h = jobs[Math.min(turn, last)], { joint, top } = h.machine;
+        for (const m of machines) {
+          const on = busy && m === h.machine;
+          if (on) amps = Math.max(0, (VOLTS - h.grip * joint.vel) / h.ohm);
+          m.joint.push(on ? h.grip * amps : -120 * m.joint.vel); // without power a brake lets the load down gently
           const share = on ? amps / h.jam : 0;
-          h.warm = Math.max(0, h.warm + (share * share / BURN - 0.25 * h.warm * (on ? 0 : 1)) * dt);
-          h.flow.move(on ? Math.min(amps, 6) * dt * 0.2 : 0);
+          m.warm = Math.max(0, m.warm + (share * share / BURN - 0.25 * m.warm * (on ? 0 : 1)) * dt);
+          m.flow.move(on ? Math.min(amps, 6) * dt * 0.2 : 0);
         }
         plot.push(amps, fuse.value);
-        const h = hoists[Math.min(turn, last)];
-        stuck = busy && h.joint.pos > RISE - 0.01 && h.joint.vel < 0.03 ? stuck + dt : 0;
+        stuck = busy && joint.pos > RISE - 0.01 && joint.vel < 0.03 ? stuck + dt : 0;
         if (stuck > 0 && stuck <= dt) sfx('thud');
+        // The two currents of a motor are written on its hoist once the player has seen them.
+        if (busy && !stuck && joint.pos > 0.04) h.felt = h.work;
+        if (stuck > 0.15) h.known = h.jam;
 
         if (whole) melt += ((amps / fuse.value) ** 2 - melt) * dt / SLOW;
-        else if (!lift.value && !over) {
+        else if (!lift.value) {
           whole = true;
           melt = 0;
           sfx('tap');
@@ -119,32 +122,31 @@ export default defineChallenge({
           viz.puff(middle, undefined, spark);
           sfx('pop');
           if (stuck > 0) {
-            viz.pop('Motor saved!', h.top, 'goal');
+            viz.pop('Motor saved!', top, 'goal');
             sfx('ding');
             h.size = fuse.value;
             stuck = 0;
-            if (++turn < hoists.length) tell('Saved. The next hoist has another motor: read its two currents.');
+            if (++turn < jobs.length) tell('Saved. The next hoist has another motor: try how much it pulls.');
           } else {
-            over = true;
-            fail(fuse.value > h.work ? 'Blown on the way up. A motor that starts takes extra current for a moment.' : `Blown on the way up: lifting takes ${h.work.toFixed(1)} A, more than this fuse can carry.`);
+            // The first blow shows what this motor pulls. After that, the number is on the hoist.
+            tell(h.felt > 0 ? `Too thin: this motor pulls ${h.felt.toFixed(1)} A for lifting, and more to get going.${turn > 0 ? ' One hoist back.' : ''}` : 'Too thin: the wire melted while the motor only worked.');
+            if (h.felt > 0 && turn > 0) turn--;
+            h.felt = h.work;
           }
         }
-        if (h.warm >= 1 && !over) {
-          over = burned = true;
-          fail(`The motor burned. Stuck, it took ${h.jam.toFixed(1)} A, and this fuse melted too slowly or not at all.`);
-        } else if (before > 0.2 && !busy && whole && !over) {
-          // Let go while the box was stuck. Would the fuse have been in time?
-          const hot = (h.jam / fuse.value) ** 2, needs = hot > 1 ? SLOW * Math.log((hot - melt) / (hot - 1)) : Infinity;
-          if (needs < (1 - h.warm) * BURN) tell('Hold on until something burns.');
-          else {
-            over = true;
-            fail('You saved the motor yourself, the fuse was too slow. On a real robot nobody is there to let go.');
-          }
-        }
+        if (broken > 0 && (broken -= dt) <= 0) {
+          h.machine.warm = 0;
+          if (turn > 0) turn--;
+          tell(jobs[turn] === h ? 'A new motor. Try another fuse.' : 'A new motor is in. One hoist back.');
+        } else if (h.machine.warm >= 1 && broken <= 0) {
+          broken = REPAIR;
+          tell('The motor burned, and the wire was still whole: too thick.');
+          sfx('pop');
+        } else if (before > 0.2 && !busy && whole && broken <= 0) tell('Hold on: the fuse has to do this without you.');
         puffIn -= dt;
-        if ((burned || h.warm > 0.75) && puffIn <= 0) {
+        if ((broken > 0 || h.machine.warm > 0.75) && puffIn <= 0) {
           puffIn = 0.12;
-          viz.puff(h.top, up, smoke);
+          viz.puff(top, up, smoke);
         }
       },
       live(n) {
@@ -152,15 +154,15 @@ export default defineChallenge({
         n.F = fuse.value;
         n.h = (amps / fuse.value) ** 2;
         n.melt = whole ? Math.min(1, melt) : 1;
-        const h = hoists[Math.min(turn, last)];
-        n.work = h.work;
-        n.jam = h.jam;
+        const h = jobs[Math.min(turn, last)];
+        n.work = h.felt;
+        n.jam = h.known;
         n.size = h.size;
-        n.left = hoists.length - turn;
+        n.left = jobs.length - turn;
       },
-      progress: () => (turn === hoists.length ? 1 : (turn + Math.min(0.9, 3 * hoists[turn].joint.pos)) / hoists.length),
+      progress: () => (turn === jobs.length ? 1 : (turn + Math.min(0.9, 3 * jobs[turn].machine.joint.pos)) / jobs.length),
       frame() {
-        const r = 0.004 + 0.004 * fuse.value, hot = whole ? Math.min(1, melt) : 0;
+        const r = 0.004 + 0.003 * fuse.value, hot = whole ? Math.min(1, melt) : 0;
         for (const piece of pieces) piece.scale.set(1, r, r);
         pieces[1].visible = whole;
         metal.color.setHex(hot > 0.1 ? heat(0.4 + 0.6 * hot) : 0xb9c1cf);
@@ -169,27 +171,31 @@ export default defineChallenge({
         price.text = whole ? `${fuse.value.toFixed(1)} A fuse` : 'Blown';
         price.color = whole ? 'player' : 'danger';
         price.at(middle, -0.11);
-        temp.set(Math.min(100, hoists[Math.min(turn, last)].warm * 100));
-        const { work, jam, top } = hoists[Math.min(turn, last)];
-        lifting.visible = stalled.visible = turn < hoists.length && !over;
-        lifting.at(top, 0.2).text = `lifting ${work.toFixed(1)} A`;
-        stalled.at(top, 0.11).text = `stuck ${jam.toFixed(1)} A`;
-        for (let i = 0; i < hoists.length; i++) {
-          const { warm, motor, face, flow } = hoists[i];
-          viz.tint(motor, warm > 0.1 ? heat(0.4 + 0.6 * warm) : 0xb9c1cf, Math.min(1, warm));
-          face.mood = turn > i ? 'happy' : i === turn && burned ? 'dizzy' : i === turn && stuck > 0 ? 'worried' : 'calm';
-          flow.draw();
+        temp.set(Math.min(100, jobs[Math.min(turn, last)].machine.warm * 100));
+        const { felt, known, machine } = jobs[Math.min(turn, last)];
+        lifting.visible = turn < jobs.length && felt > 0;
+        stalled.visible = turn < jobs.length && known > 0;
+        lifting.at(machine.top, 0.2).text = `lifting ${felt.toFixed(1)} A`;
+        stalled.at(machine.top, 0.11).text = `stuck ${known.toFixed(1)} A`;
+        for (const m of machines) {
+          viz.tint(m.motor, m.warm > 0.1 ? heat(0.4 + 0.6 * m.warm) : 0xb9c1cf, Math.min(1, m.warm));
+          const mine = turn < jobs.length && m === machine;
+          m.face.mood = mine && broken > 0 ? 'dizzy' : mine && stuck > 0 ? 'worried' : mine ? 'calm' : 'happy';
+          m.flow.draw();
         }
       },
     };
   },
   *solution(s) {
     const { sign, turn } = s.run;
-    for (const text of ['It must carry the lift, but melt fast when the box is stuck.', 'Another motor, other currents: another fuse.', 'About twice the lifting current, well below the stuck one.']) {
-      const { work } = sign(), now = turn();
+    s.say('A thin wire glows and melts while the motor only works.');
+    yield s.hold('lift', 0.8);
+    yield s.wait(1);
+    for (const text of ['Thicker: it gets warm on the way up, and melts when the box is stuck.', 'Another motor pulls another current. Try a little, then swap.', 'Warm while it works, gone when it is stuck.', 'Same hoist, new motor: feel it again.', 'Bigger is not safer.']) {
+      const now = turn();
       s.say(text);
-      yield s.set('fuse', 1.8 * work, 1);
-      yield s.wait(0.4);
+      yield s.set('fuse', 1.8 * sign().work, 1);
+      yield s.wait(0.3);
       yield s.hold('lift', () => turn() > now);
       yield s.wait(1);
     }

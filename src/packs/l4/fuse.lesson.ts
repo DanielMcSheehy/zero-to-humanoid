@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A robot has a fuse right behind its battery. In the game, compare two currents: when the motor lifts, and when it is stuck.',
+      say: 'A robot has a fuse right behind its battery. In the game, feel two currents: when the motor lifts, and when it is stuck.',
       alt: 'A robot with a battery and a fuse in the wire to its arm. Something heavy falls on the arm, the current jumps and the fuse blows. A new fuse slides in, and the robot waves again.',
       seconds: 8,
       still: 3.6,
@@ -163,7 +163,7 @@ export default defineLesson({
 
   live: {
     formula: 'h = (I / F)^2',
-    say: ({ left, work, jam }) => (left ? `Lifting takes {I:${num(work, 1)} A}, stuck {I:${num(jam, 1)} A}.` : 'All three motors are saved.'),
+    say: ({ left, work, jam }) => (!left ? 'All motors are saved.' : !work ? 'Lift a little: how warm does the wire get?' : `Lifting takes {I:${num(work, 1)} A}${jam ? `, stuck {I:${num(jam, 1)} A}` : ''}.`),
   },
   won: ({ work, jam, size }) => `Your last fuse, {F:${num(size, 1)} A}, carried {I:${num(work, 1)} A} on the way up. Stuck, {I:${num(jam, 1)} A} made {h:${num((jam / work) ** 2)} times} the heat, and it melted before the motor could burn.`,
 });

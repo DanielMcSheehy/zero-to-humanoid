@@ -109,7 +109,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Real gulps last less than a millionth of a second: even {d:centimetres} count. In the game, compare: how big is the gulp, how long the wire?',
+      say: 'Real gulps last less than a millionth of a second: even {d:centimetres} count. In the game, watch which line of volts starts to sag.',
       alt: 'A circuit board from above. A processor and two smaller chips each have a ring of tiny capacitors close around them. When a chip gulps, its own capacitors light up.',
       seconds: 6,
       still: 3.3,
@@ -140,7 +140,8 @@ export default defineLesson({
 
   live: {
     formula: 'V_lost = I * r * d',
-    say: ({ shown, left }) => (left ? `${['Top', 'Middle', 'Bottom'][shown]} chip, no tank. It can spare {danger:0.7 V}.` : 'Nobody forgot anything.'),
+    every: 0.4,
+    say: () => 'The chip that sags most. It can spare {danger:0.7 V}.',
   },
-  won: ({ gulp, wire, spare }) => `The last chip that you left without a tank gulped {I:${num(gulp, 1)} A} over {d:${num(100 * wire)} cm}. That lost {V_lost:${num(spare, 2)} V}, less than the 0.7 V it can spare. The other two would have lost more.`,
+  won: ({ gulp, wire, bare }) => `Your tank was there in time. The last big gulp, {I:${num(gulp, 1)} A}, would have lost {V_lost:${num(4 * gulp * wire, 1)} V} on ${num(100 * wire)} cm of wire. With only {d:${num(100 * bare)} cm} bare it lost {V_lost:${num(4 * gulp * bare, 1)} V}.`,
 });

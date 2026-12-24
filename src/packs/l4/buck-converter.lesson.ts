@@ -26,6 +26,7 @@ export default defineLesson({
     D: { name: 'share of time on', color: 'player', unit: '%', times: 100 },
     V_in: { name: 'battery', unit: 'V' },
     V_out: { name: 'volts out', color: 'electric', unit: 'V' },
+    V_mix: { name: 'your rhythm gives', color: 'electric', unit: 'V', sign: 'V_out' },
   },
 
   steps: [
@@ -134,7 +135,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One battery feeds them all, each with its own rhythm, 100,000 times a second. In the game, set the {D:share} before you see the lift move.',
+      say: 'One battery feeds them all, each with its own rhythm, 100,000 times a second. In the game, your finger is the {D:switch}. The coil answers late!',
       alt: 'A 48 volt battery feeds two converters. One is on half of the time and drives a gripper with 24 volts. The other is on for short moments and feeds a sensor with 5 volts.',
       seconds: 6,
       still: 3.4,
@@ -164,8 +165,9 @@ export default defineLesson({
   ],
 
   live: {
-    formula: 'D * V_in = V_out', // of the last run, or an example before the first one: the next one is the game
-    say: ({ left, running, battery, want }) => (!left ? 'The lift hit all three zones.' : running ? `The lift wants {goal:${num(want)} V}.` : `Next: ${num(battery)} V battery, the lift wants {goal:${num(want)} V}.`),
+    formula: 'D * V_in = V_mix',
+    every: 0.3,
+    say: ({ volts, next }) => (next ? `The lift has {V_out:${num(volts)} V} and wants {goal:${num(next)} V}.` : 'Both floors reached.'),
   },
-  won: ({ D, V_in, V_out, heat }) => `In your last run the switch was on {D:${num(D * 100)} %} of the time, so ${num(V_in)} V became {V_out:${num(V_out)} V}. The coil kept the current going in the pauses, and only about ${num(heat)} W became heat.`,
+  won: ({ first, second, heat }) => `Your switch was on {D:${num(first * 100)} %} of the time for 12 V and {D:${num(second * 100)} %} for 30 V. Coil and tank made it smooth, and only about ${num(heat)} W became heat.`,
 });
