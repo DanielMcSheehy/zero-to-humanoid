@@ -1,5 +1,7 @@
-import { BoxGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion } from 'three';
+import { BoxGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion } from 'three';
 import { bench, defineChallenge, heat, v } from '@kit';
+import { MATERIALS } from '../../viz/palette.ts';
+import { softBox } from '../../viz/shapes.ts';
 import { SHOW, towards, wrap, yawOf } from './l7a-wheels-parts.ts';
 
 const R = 0.042, LINK = 0.008, SPEED = 0.22, KG = 4, TORQUE = 0.36; // metres: radius of the tracks and thickness of the belt (part of it); top speed, mass, motor torque on each side
@@ -15,6 +17,7 @@ const START = -0.72, END = -0.72, WALL = 0.03;
 const HOT = 5.5, FAN = 0.5; // seconds of pulling with all force on the spot until the motors are too hot; cooling at top speed, compared with that heat
 const blocks = [-LANE, LANE].flatMap((lane, side) => Array.from({ length: NX * NY }, (_, i) => ({ name: `mud${side}_${i}`, x: X0 + ((i % NX) + 0.5) * DX, y: lane - WIDE + (Math.floor(i / NX) + 0.5) * DY })));
 
+const BLOCK = [DX / 2 - 0.0005, DY / 2 - 0.0005, DEPTH / 2] as const;
 const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, more: string) =>
   `<geom type="box" size="${(x1 - x0) / 2} ${(y1 - y0) / 2} ${(z1 - z0) / 2}" pos="${(x0 + x1) / 2} ${(y0 + y1) / 2} ${(z0 + z1) / 2}" ${more}/>`;
 const EDGE = LANE + WIDE, FAR = 0.97, HIGH = DEPTH + 0.055, SLICK = 'friction=".1 .005 .0001" priority="1" contype="1" conaffinity="1" material="wood"';
@@ -44,7 +47,7 @@ export default defineChallenge({
       ${box(-FAR, X1 + 0.06, -WALL, WALL, DEPTH, HIGH, SLICK)}
       ${[-1, 1].map((s) => box(-FAR, FAR, s < 0 ? -EDGE - 0.03 : EDGE, s < 0 ? -EDGE : EDGE + 0.03, 0, HIGH, SLICK) + box(s < 0 ? -FAR - 0.03 : FAR, s < 0 ? -FAR : FAR + 0.03, -EDGE - 0.03, EDGE + 0.03, 0, HIGH, SLICK)).join('')}
       ${blocks.map(({ name, x, y }) => `<body name="${name}" pos="${x} ${y} ${DEPTH / 2}" gravcomp="1"><joint name="${name}" type="slide" axis="0 0 1" range="-.075 .004" limited="true" damping="22"/>
-        <geom name="${name}" type="box" size="${DX / 2 - 0.0005} ${DY / 2 - 0.0005} ${DEPTH / 2}" mass=".08" contype="0" conaffinity="2" friction=".9 .005 .0001" material="card"/></body>`).join('')}
+        <geom name="${name}" type="box" size="${BLOCK.join(' ')}" mass=".08" contype="0" conaffinity="2" friction=".9 .005 .0001" group="3"/></body>`).join('')}
       <body name="robot" pos="${START} ${-LANE} ${DEPTH + R}"><freejoint/>
         <geom type="box" size=".085 .06 .02" pos="0 0 .02" mass="${KG - 1}" contype="3" conaffinity="0" friction=".1 .005 .0001" priority="1" material="shell"/>
         <geom class="show" type="box" size=".05 .05 .025" pos="-.03 0 .065" material="mint"/>
@@ -64,7 +67,7 @@ export default defineChallenge({
     const sides = SIDES.map((s) => ({ motor: sim.actuator(`drive${s}`), joint: sim.joint(`r${s}_0`) }));
     const arms = SIDES.flatMap((s) => ENDS.map((e) => ({ s, e, body: sim.body(`arm${s}_${e}`), servo: sim.actuator(`arm${s}_${e}`), joint: sim.joint(`arm${s}_${e}`) })));
     for (const { joint } of arms) joint.pos = UP;
-    const mud = blocks.map(({ name }) => ({ name, joint: sim.joint(name), dof: sim.model.jnt_dofadr[sim.joint(name).id], shade: -1 }));
+    const mud = blocks.map(({ name }) => ({ joint: sim.joint(name), dof: sim.model.jnt_dofadr[sim.joint(name).id], shade: -1 }));
 
     const face = viz.face(sim.body('head'), v(0, -0.032, 0), 0.024);
     const zone = viz.zone('box', v(0.1, 0.2, 0.06), v(END, LANE, DEPTH + 0.06)), arrived = hold(0.6);
@@ -97,6 +100,11 @@ export default defineChallenge({
       mesh.instanceMatrix.needsUpdate = true;
     };
 
+    // The mud in one draw call: block by block it cost more than the rest of the game.
+    const mire = viz.add(new InstancedMesh(softBox(...BLOCK), new MeshStandardMaterial({ ...MATERIALS.card, color: 0xffffff }), blocks.length)), tint = new Color();
+    mire.instanceMatrix.setUsage(DynamicDrawUsage);
+    mire.castShadow = mire.receiveShadow = true;
+    mire.frustumCulled = false;
     const place = v(0, 0, 0), back = new Quaternion();
     let lift = UP, deep = 0, held = 0, stuck = 0, scraping = 0, yaw = 0, turned = 0, best = 0, carried = 0, area = 0, most = 0, rode = 0, felt = 0, left = 0, right = 0, hot = 0;
 
@@ -175,10 +183,13 @@ export default defineChallenge({
       frame() {
         for (let i = 0; i < mud.length; i++) {
           const b = mud[i], shade = Math.round(Math.min(1, (-b.joint.pos * STIFF) / AREA / 1600) * 24);
+          mire.setMatrixAt(i, m.makeTranslation(blocks[i].x, blocks[i].y, DEPTH / 2 + b.joint.pos));
           if (shade === b.shade) continue;
           b.shade = shade;
-          viz.tint(b.name, shade < 1 ? 0x8a6d55 : heat(0.5 + (0.5 * shade) / 24));
+          mire.setColorAt(i, tint.setHex(shade < 1 ? 0x8a6d55 : heat(0.5 + (0.5 * shade) / 24)));
+          mire.instanceColor!.needsUpdate = true;
         }
+        mire.instanceMatrix.needsUpdate = true;
         for (let s = 0; s < 2; s++) wind(mainBelts, s * LINKS, robot, 0, SIDES[s] * MAIN.y, MAIN.front, sides[s].joint.pos * R);
         for (let i = 0; i < 4; i++) wind(armBelts, i * LINKS, arms[i].body, (arms[i].e * ARM.long) / 2, 0, ARM.long / 2, sides[i >> 1].joint.pos * R);
         warm.set(Math.min(100, (100 * hot) / HOT));

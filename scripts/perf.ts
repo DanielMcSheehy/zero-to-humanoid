@@ -2,6 +2,7 @@
  * Measures what every challenge costs in Chrome, worst first.
  *
  *   npm run perf -- [challenge id | pack ...] [--out file.json] [--seconds 4] [--throttle 4] [--mouse] [--port 5233]
+ *   npm run perf -- --lessons [challenge id | pack ...]     every step of the lessons instead, on a desk and on a phone
  *
  * It plays the solution fast to find its most expensive seconds, then plays those in real time.
  * Times are CPU time of the main thread at full speed, multiplied by `throttle`: a laptop so many times slower.
@@ -12,19 +13,28 @@
  * A challenge that costs too much is measured three times and keeps its cheapest result.
  * All challenges run in one page, so whatever one of them leaves behind adds up in the last columns.
  * Graphics cards differ too much to time: judge them by draw calls and triangles (shadows included) and by pixel ratio.
+ *
+ * A step of a lesson is tried at many moments, with its knobs at the start, min, middle and max; the most expensive two
+ * seconds are then played in real time. With --mouse its knob is dragged meanwhile. Here "per frame" is everything the
+ * main thread does for one picture, "draw" is the part in our own code, and "gpu" is Chrome's graphics process, which
+ * works at the same time and has a frame of its own.
  */
-import { readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { Browser, CDPSession, Page } from 'puppeteer-core';
 import { build, preview } from 'vite';
+import { reachable, valueAt } from '../src/lesson/lesson.ts';
+import type { Drag } from '../src/lesson/lesson.ts';
 import { launch } from './chrome.ts';
 
 const FRAME_MS = 1000 / 60;
 /** A laptop with a 1920x1080 screen at 125 %. */
 const SCREEN = { width: 1536, height: 864, deviceScaleFactor: 1.25 };
+const SIZES = { desk: SCREEN, phone: { width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true } };
+type Size = keyof typeof SIZES;
 const LONGEST_S = 180, BUCKET_S = 0.5, AFTER_PASS_S = 1;
 
 interface Renderer {
@@ -33,8 +43,14 @@ interface Renderer {
 }
 interface Session { step(): void; frame(): void; state: string; solving: boolean; sim: { dt: number } }
 interface Stage { render(): void; renderer: Renderer }
+interface Lessons {
+  steps: { seconds: number; drag?: Record<string, Drag> }[];
+  show(step: number, t: number, dragged?: Record<string, number>): void;
+  ready(): boolean;
+}
 declare const window: {
   zth?: { session: Session; stage: Stage };
+  zthLesson?: Lessons;
   perf: {
     wasm?: WebAssembly.Memory;
     stage?: Stage;
@@ -54,13 +70,15 @@ interface Row extends Cost {
   id: string; pack: string; from: number; calls: number; triangles: number; ratio: number; openMs: number; slowed?: number;
   state: string; errors: string[]; left: Left;
 }
+interface StepCost { frame: number; p95: number; draw: number; gpu: number }
+interface StepRow extends StepCost { id: string; pack: string; size: Size; step: number; from: number; dragged: Record<string, number>; openMs: number; errors: string[] }
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { out: { type: 'string' }, seconds: { type: 'string', default: '4' }, throttle: { type: 'string', default: '4' }, mouse: { type: 'boolean' }, port: { type: 'string', default: '5233' } },
+  options: { out: { type: 'string' }, lessons: { type: 'boolean' }, seconds: { type: 'string' }, throttle: { type: 'string', default: '4' }, mouse: { type: 'boolean' }, port: { type: 'string', default: '5233' } },
 });
-const seconds = Number(values.seconds), throttle = Number(values.throttle);
+const seconds = Number(values.seconds ?? (values.lessons ? 2 : 4)), throttle = Number(values.throttle);
 
 const all = readdirSync(join(root, 'src/packs'), { recursive: true, encoding: 'utf8' })
   .filter((file) => /^[^_].*\.challenge\.ts$/.test(file))
@@ -165,7 +183,7 @@ function scan(seconds: number, longest: number, bucket: number, afterPass: numbe
   return { from, calls, triangles, state: session.state };
 }
 
-interface TraceEvent { name: string; ph: string; pid: number; tid: number; tts?: number; tdur?: number; ts: number }
+interface TraceEvent { name: string; ph: string; pid: number; tid: number; tts?: number; tdur?: number; ts: number; dur?: number; args?: { name?: string } }
 
 /** Splits the marks of `instrument` into the cost of each sixtieth of a second. */
 function costOf(trace: TraceEvent[], dt: number, slowdown: number): Cost {
@@ -198,14 +216,41 @@ function costOf(trace: TraceEvent[], dt: number, slowdown: number): Cost {
   };
 }
 
+/** All work of the main thread from one picture of a lesson to the next. */
+function costOfPictures(trace: TraceEvent[], slowdown: number): StepCost {
+  const marks = trace.filter((e) => e.name.startsWith('zth-') && e.tts !== undefined).sort((a, b) => a.ts - b.ts);
+  if (marks.length < 20) throw new Error(`Only ${marks.length / 2} pictures were drawn`);
+  const tasksOf = (pid: number, tid: number) => trace.filter((e) => e.ph === 'X' && e.pid === pid && e.tid === tid && e.name.endsWith('RunTask')).sort((a, b) => a.ts - b.ts);
+  const ms = (e: TraceEvent) => ((e.tdur ?? 0) / 1000) * slowdown, pictures: { all: number; draw: number }[] = [];
+  let next = 0;
+  for (const task of tasksOf(marks[0].pid, marks[0].tid)) {
+    let draw = 0, began = false;
+    for (; next < marks.length && marks[next].ts <= task.ts + (task.dur ?? 0); next++) {
+      const { name, tts } = marks[next];
+      if (name === 'zth-start') began = true;
+      draw += ((name === 'zth-start' ? -tts! : tts!) / 1000) * slowdown;
+    }
+    if (began) pictures.push({ all: 0, draw: 0 });
+    const now = pictures.at(-1);
+    if (now) { now.all += ms(task); now.draw += draw; }
+  }
+  pictures.pop(); // cut short
+  const gpu = trace.find((e) => e.name === 'thread_name' && e.args?.name === 'CrGpuMain');
+  const middle = (of: (picture: (typeof pictures)[0]) => number, share = 0.5) => pictures.map(of).sort((a, b) => a - b)[Math.floor((pictures.length - 1) * share)];
+  return {
+    frame: middle((f) => f.all), p95: middle((f) => f.all, 0.95), draw: middle((f) => f.draw),
+    gpu: gpu ? tasksOf(gpu.pid, gpu.tid).reduce((sum, e) => sum + ms(e), 0) / pictures.length : NaN,
+  };
+}
+
 interface Game { page: Page; cdp: CDPSession; errors: string[] }
 
 /** The menu in a fresh browser profile. */
-async function start(browser: Browser, base: string): Promise<Game> {
+async function start(browser: Browser, base: string, size: Size = 'desk'): Promise<Game> {
   const page = await (await browser.createBrowserContext()).newPage(), errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error instanceof Error ? error.message : String(error)));
   page.on('console', (message) => { if (['error', 'warn'].includes(message.type())) errors.push(message.text()); });
-  await page.setViewport(SCREEN);
+  await page.setViewport(SIZES[size]);
   const cdp = await page.createCDPSession();
   await cdp.send('Performance.enable');
   await page.evaluateOnNewDocument(instrument);
@@ -272,15 +317,98 @@ async function leave(page: Page, cdp: CDPSession): Promise<Left> {
   return { ...graphics, heapMB: metric('JSHeapUsedSize') / 2 ** 20, nodes: metric('Nodes'), listeners: metric('JSEventListeners') };
 }
 
+/** Runs in the page. Finds when, and with which values of its knobs, a step costs most. */
+function scanStep(step: number, length: number, choices: Record<string, number>[]) {
+  const lesson = window.zthLesson!, EVERY = 0.1, n = Math.max(1, Math.round(Math.min(length, lesson.steps[step].seconds) / EVERY));
+  let worst = -1, from = 0, dragged = choices[0];
+  for (const choice of choices) {
+    const costs = Array.from({ length: Math.round(lesson.steps[step].seconds / EVERY) }, () => Infinity);
+    for (let round = 0; round < 3; round++) { // the cheapest: other programs disturb
+      for (let i = 0; i < costs.length; i++) {
+        const start = performance.now();
+        lesson.show(step, i * EVERY, choice);
+        costs[i] = Math.min(costs[i], performance.now() - start);
+      }
+    }
+    for (let i = 0; i + n <= costs.length; i++) {
+      const sum = costs.slice(i, i + n).reduce((a, b) => a + b, 0);
+      if (sum > worst) { worst = sum; from = i * EVERY; dragged = choice; }
+    }
+  }
+  return { from, dragged };
+}
+
+/** Plays one step of the open lesson in real time. */
+async function playStep(page: Page, step: number, from: number, dragged: Record<string, number>): Promise<StepCost> {
+  await page.evaluate((...at) => {
+    window.zthLesson!.show(...at);
+    document.querySelector<HTMLElement>('.lesson-pause')!.click();
+  }, step, Math.max(0.001, from), dragged);
+  const box = (await (await page.$('.lesson-picture'))!.boundingBox())!;
+  const way = (i: number) => [box.x + box.width * (0.5 + 0.3 * Math.cos(i / 20)), box.y + box.height * (0.5 + 0.3 * Math.sin(i / 13))] as const;
+  if (values.mouse) { await page.mouse.move(...way(0)); await page.mouse.down(); }
+  // The graphics process still draws what the search asked for; until it is done, no new pictures come.
+  await page.evaluate(async () => { for (let i = 0; i < 12; i++) await new Promise((done) => requestAnimationFrame(done)); });
+  await page.tracing.start({ categories: ['blink.user_timing', 'toplevel'] });
+  await page.evaluate(() => { window.perf.marking = true; });
+  const end = performance.now() + seconds * 1000;
+  for (let i = 0; performance.now() < end; i++) {
+    if (values.mouse) await page.mouse.move(...way(i));
+    await new Promise((done) => setTimeout(done, values.mouse ? 15 : seconds * 1000));
+  }
+  await page.evaluate(() => { window.perf.marking = false; performance.clearMarks(); });
+  const trace = new TextDecoder().decode(await page.tracing.stop());
+  if (values.mouse) await page.mouse.up();
+  return costOfPictures((JSON.parse(trace) as { traceEvents: TraceEvent[] }).traceEvents, throttle);
+}
+
+async function measureLesson({ page, errors }: Game, pack: string, id: string, size: Size): Promise<StepRow[]> {
+  errors.length = 0;
+  await page.emulateCPUThrottling(throttle);
+  const openMs = await page.evaluate(async (id) => {
+    const start = performance.now();
+    location.hash = `#/learn/${id}`;
+    while (!window.zthLesson && performance.now() - start < 60_000) await new Promise((done) => setTimeout(done, 5));
+    return performance.now() - start;
+  }, id);
+  await page.emulateCPUThrottling(1);
+  await page.waitForFunction(() => window.zthLesson && document.documentElement.dataset.ready === 'play', { timeout: 60_000 });
+  const steps = await page.evaluate(() => window.zthLesson!.steps), rows: StepRow[] = [];
+  for (const [step, { drag }] of steps.entries()) {
+    const places = [0, 0.5, 1].map((share) => Object.fromEntries(Object.entries(drag ?? {}).map(([key, d]) => [key, reachable(d, valueAt(d, share))])));
+    await page.evaluate((step) => window.zthLesson!.show(step, 0.001), step);
+    await page.waitForFunction(() => window.zthLesson!.ready(), { timeout: 60_000 });
+    const { from, dragged } = await page.evaluate(scanStep, step, seconds, drag ? [{}, ...places] : [{}]);
+    let cost = await playStep(page, step, from, dragged);
+    for (let i = 0; i < 2 && cost.p95 > FRAME_MS; i++) {
+      const again = await playStep(page, step, from, dragged);
+      if (again.p95 < cost.p95) cost = again;
+    }
+    rows.push({ id, pack, size, step: step + 1, from, dragged, ...cost, openMs, errors: [...new Set(errors)] });
+  }
+  await page.evaluate(() => { location.hash = '#/nothing-here'; });
+  await page.waitForFunction(() => document.documentElement.dataset.ready === 'notice' && !window.zthLesson);
+  return rows;
+}
+
+const table = (rows: (string | number)[][]) => rows.map((cells) => `| ${cells.join(' | ')} |`).join('\n');
+
+function reportLessons(rows: StepRow[]): string {
+  const head = ['lesson', 'size', 'step', 'frame ms', 'p95', 'draw', 'gpu', 'from s', 'knobs', 'open ms', 'problems'];
+  return table([head, head.map(() => '---'), ...[...rows].sort((a, b) => b.p95 - a.p95).map((r) => [
+    `${r.pack}/${r.id}`, r.size, r.step, ...[r.frame, r.p95, r.draw, r.gpu, r.from].map((x) => x.toFixed(1)),
+    Object.entries(r.dragged).map(([key, v]) => `${key}=${+v.toPrecision(3)}`).join(' '), Math.round(r.openMs), r.errors.join('; ').replaceAll('|', '/').slice(0, 200),
+  ])]);
+}
+
 function report(rows: Row[]): string {
   const head = ['challenge', 'frame ms', 'p95', 'step', 'sync', 'render', 'other', 'slowed', 'calls', 'triangles', 'ratio', 'open ms', 'left: geometries', 'textures', 'programs', 'WASM MB', 'heap MB', 'nodes', 'problems'];
-  const line = (cells: (string | number)[]) => `| ${cells.join(' | ')} |`;
-  return [line(head), line(head.map(() => '---')), ...[...rows].sort((a, b) => b.frame - a.frame).map((r) => line([
+  return table([head, head.map(() => '---'), ...[...rows].sort((a, b) => b.frame - a.frame).map((r) => [
     `${r.pack}/${r.id}`, ...[r.frame, r.p95, r.step, r.sync, r.render, r.other, r.slowed].map((x) => x?.toFixed(1) ?? ''),
     r.calls, `${Math.round(r.triangles / 1000)}k`, r.ratio.toFixed(2), Math.round(r.openMs),
     r.left.geometries, r.left.textures, r.left.programs, r.left.wasmMB.toFixed(1), r.left.heapMB.toFixed(1), r.left.nodes,
     [...(r.state === 'passed' ? [] : [`solution ${r.state}`]), ...r.errors].join('; ').replaceAll('|', '/').slice(0, 200),
-  ]))].join('\n');
+  ])]);
 }
 
 const outDir = join(tmpdir(), `zero-to-humanoid-perf-${process.pid}`);
@@ -288,23 +416,35 @@ await build({ root, logLevel: 'error', build: { outDir, emptyOutDir: true } });
 // Isolated pages get a clock of 5 microseconds instead of 100.
 const headers = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
 const server = await preview({ root, logLevel: 'error', build: { outDir }, preview: { port: Number(values.port), strictPort: true, headers, open: false } });
-const browser = await launch(), base = server.resolvedUrls!.local[0], rows: Row[] = [];
-let failed = false, game: Game | undefined;
-for (const { pack, id } of chosen) {
-  try {
-    game ??= await start(browser, base);
-    const row = await measure(game, pack, id);
-    rows.push(row);
-    console.log(`${rows.length}/${chosen.length} ${pack}/${id}: ${row.frame.toFixed(1)} ms, p95 ${row.p95.toFixed(1)}, opens in ${Math.round(row.openMs)} ms${row.state === 'passed' ? '' : `, solution ${row.state}`}${row.errors.length > 0 ? `, ${row.errors.length} problems` : ''}`);
-    if (values.out) writeFileSync(values.out, JSON.stringify(rows, null, 1));
-  } catch (error) {
-    failed = true;
-    console.error(`${pack}/${id}: ${error instanceof Error ? error.message : error}`);
-    await game?.page.browserContext().close();
-    game = undefined;
+const browser = await launch(), base = server.resolvedUrls!.local[0], rows: Row[] = [], stepRows: StepRow[] = [];
+let failed = false;
+for (const size of values.lessons ? (['desk', 'phone'] as const) : (['desk'] as const)) {
+  let game: Game | undefined, n = 0;
+  for (const { pack, id } of chosen) {
+    if (values.lessons && !existsSync(join(root, 'src/packs', pack, `${id}.lesson.ts`))) continue;
+    const name = `${++n}/${chosen.length} ${pack}/${id}`;
+    try {
+      game ??= await start(browser, base, size);
+      if (values.lessons) {
+        const steps = await measureLesson(game, pack, id, size);
+        stepRows.push(...steps);
+        console.log(`${name} ${size}: p95 ${steps.map((r) => r.p95.toFixed(1)).join(', ')} ms, opens in ${Math.round(steps[0].openMs)} ms${steps.at(-1)!.errors.length > 0 ? ', problems' : ''}`);
+      } else {
+        const row = await measure(game, pack, id);
+        rows.push(row);
+        console.log(`${name}: ${row.frame.toFixed(1)} ms, p95 ${row.p95.toFixed(1)}, opens in ${Math.round(row.openMs)} ms${row.state === 'passed' ? '' : `, solution ${row.state}`}${row.errors.length > 0 ? `, ${row.errors.length} problems` : ''}`);
+      }
+      if (values.out) writeFileSync(values.out, JSON.stringify(values.lessons ? stepRows : rows, null, 1));
+    } catch (error) {
+      failed = true;
+      console.error(`${name}: ${error instanceof Error ? error.message : error}`);
+      await game?.page.browserContext().close();
+      game = undefined;
+    }
   }
+  await game?.page.browserContext().close();
 }
 await browser.close();
 await server.close();
-console.log(`\n${report(rows)}`);
+console.log(`\n${values.lessons ? reportLessons(stepRows) : report(rows)}`);
 process.exit(failed ? 1 : 0);

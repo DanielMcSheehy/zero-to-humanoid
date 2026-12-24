@@ -158,6 +158,7 @@ npm run lessons -- torque --out /tmp/sheets     # torque-desk.png and torque-pho
 npm run lessons -- torque --step 2 --at 1,2.5,4 # one step, chosen moments
 npm run lessons -- torque --step 2 --drag r=0.05,0.12   # chosen values of a knob; once per knob
 npm run lessons -- torque --step 2 --frames 8          # a film strip: 8 pictures of the step in motion
+npm run perf -- --lessons torque                 # what each step costs on a slow laptop: p95 below 16.7 ms
 npm run proof -- -t l1/torque                   # also with a lesson: limits, sums, edges, overlaps, live numbers
 npm run proof -- -t 'l1/torque.*every moment'   # does the picture stop or lose a part, if only for one frame? `-t 'every moment'`: all lessons
 npm run shot -- torque --solution --at 5,end    # the strip and the line after the win

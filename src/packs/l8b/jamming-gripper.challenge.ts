@@ -1,5 +1,7 @@
 import { bench, defineChallenge, v } from '@kit';
-import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial } from 'three';
+import { MATERIALS } from '../../viz/palette.ts';
+import { ellipsoid } from '../../viz/shapes.ts';
 import { HAND_SETUP, hoist, Hoist } from './l8b-fingers-hands.ts';
 
 const n = (x: number) => String(Math.round(x * 1e5) / 1e5);
@@ -12,6 +14,7 @@ const COLUMNS = RINGS.flatMap(([count, r, up], ring) => Array.from({ length: cou
 }));
 const GRAIN = 0.0088, LOW = -0.112; // m: radius of a column, and its lowest tip below the flange
 const LOOSE = { stiffness: 14, damping: 0.8 }, LOCKED = { stiffness: 2600, damping: 14 }; // N/m and Ns/m of a column
+const BEAN = [0.0068, 0.006, 0.0092] as const; // m: half sizes of the three grains drawn in each column
 const PRESS = 110; // N/m: outside air presses a column towards its neighbours that were pushed up by a thing
 /** For each column: the columns next to it, and the direction to them. */
 const NEAR = COLUMNS.map((a) => COLUMNS.flatMap((b, i) => {
@@ -58,7 +61,7 @@ export default defineChallenge({
         <body name="grain_${i}" pos="${n(x)} ${n(y)} ${n(LOW + up + GRAIN)}" gravcomp="1">
           ${(['x', 'y', 'z'] as const).map((axis) => `<joint name="${axis}_${i}" type="slide" axis="${axis === 'x' ? '1 0 0' : axis === 'y' ? '0 1 0' : '0 0 1'}" range="${axis === 'z' ? '-.012 .055' : '-.016 .016'}" stiffness="${LOOSE.stiffness}" damping="${LOOSE.damping}" armature=".02"/>`).join('')}
           <geom name="grain_${i}" class="pad" type="capsule" size="${GRAIN}" fromto="0 0 0 0 0 .045" mass=".004" group="3" contype="2" conaffinity="1"/>
-          ${[0, 1, 2].map((k) => `<geom class="look" type="ellipsoid" size=".0068 .006 .0092" euler="${(i * 67 + k * 40) % 180} ${(i * 31 + k * 73) % 180} 0" pos="${n(0.002 * Math.cos(i + 2 * k))} ${n(0.002 * Math.sin(i + 2 * k))} ${n(0.002 + 0.016 * k)}" mass=".0003" material="card"/>`).join('')}
+          ${[0, 1, 2].map((k) => `<geom name="bean_${i}_${k}" class="look" group="3" type="ellipsoid" size="${BEAN.join(' ')}" euler="${(i * 67 + k * 40) % 180} ${(i * 31 + k * 73) % 180} 0" pos="${n(0.002 * Math.cos(i + 2 * k))} ${n(0.002 * Math.sin(i + 2 * k))} ${n(0.002 + 0.016 * k)}" mass=".0003"/>`).join('')}
         </body>`).join('')}`,
       sections: '',
     };
@@ -83,6 +86,12 @@ export default defineChallenge({
     const vacuum = hud.gauge({ label: 'Air pumped out', unit: '%', min: 0, max: 100, color: 'signal' });
     const touch = hud.gauge({ label: 'Grains touching', min: 0, max: 40, digits: 0, color: 'force' });
     const zone = viz.zone('disc', v(0.083, 0, 0.022), v(TO, 0, TABLE + 0.022));
+    // All grains in one draw call: one by one they cost more than the rest of the scene.
+    const beans = COLUMNS.flatMap((_, i) => [0, 1, 2].map((k) => sim.geom(`bean_${i}_${k}`)));
+    const coffee = viz.add(new InstancedMesh(ellipsoid(...BEAN), new MeshStandardMaterial(MATERIALS.card), beans.length)), pose = new Matrix4(), one = v(1, 1, 1);
+    coffee.instanceMatrix.setUsage(DynamicDrawUsage);
+    coffee.castShadow = coffee.receiveShadow = true;
+    coffee.frustumCulled = false;
     const skin = new Skin();
     viz.add(skin.mesh);
     const at = v(0, 0, 0);
@@ -201,6 +210,8 @@ export default defineChallenge({
       frame() {
         vacuum.set(100 * air);
         touch.set(spots);
+        for (let i = 0; i < beans.length; i++) coffee.setMatrixAt(i, pose.compose(beans[i].pos, beans[i].quat, one));
+        coffee.instanceMatrix.needsUpdate = true;
         skin.update(hand, grains, air);
         face.mood = turn === 2 ? 'happy' : sad > 0 ? 'worried' : 'calm';
       },

@@ -7,6 +7,7 @@ const BEND = 48, SWING = 220; // degrees that the head turns at full stick, degr
 const EVEN = 1.2; // how much the head gives way to a body that curls to one side: a press that is a little too long must not turn the snake round
 const HEAD = -0.28; // x of the head at the start
 const LANE = 0.12, MOUTH = 0.24, END = 0.78, WIDE = 0.1; // the dead end: how far beside the start, where it begins and ends, half its width
+const FEEL = 4; // steps between two looks at the forces: only the arrows use them
 const HOME = v(0.06, 0, 0.03), NEAR = 0.15; // the green spot in front of it, and how close is close enough
 const BITE = 0.058; // from the middle of the head to the ball in its mouth
 const DEG = 180 / Math.PI;
@@ -65,6 +66,23 @@ export default defineChallenge({
     let now = 0, head = 0, side = 0, same = 0, told = 0, speed = 0, home = 0, carries = false, stuck = 0, wavy = false;
     let wave = LINK / DELAY, crawl = 0, fast = 0, back = 0; // m/s: the wave down the body, the body the other way, and its fastest ways forwards and backwards
     before.copy(top.com);
+    /** How the floor pushes each link, smoothed over the `dt` seconds since the last look. */
+    const feel = (dt: number) => {
+      for (const l of links) l.nx = l.ny = 0;
+      const { contacts } = sim;
+      for (let i = 0; i < contacts.length; i++) {
+        const c = contacts[i], onto = c.geom1 === floor ? c.geom2 : c.geom2 === floor ? c.geom1 : -1;
+        if (onto < 0 || owner[onto] < 0) continue;
+        const sign = c.geom1 === floor ? 1 : -1, l = links[owner[onto]], { x, y } = c.force;
+        l.nx += sign * x;
+        l.ny += sign * y;
+      }
+      const k = Math.min(1, dt / 0.05);
+      for (const l of links) {
+        l.fx += (l.nx - l.fx) * k;
+        l.fy += (l.ny - l.fy) * k;
+      }
+    };
     /** Straight again: at the start, or in the dead end with the ball. */
     const again = () => {
       const [x, y, yaw] = root;
@@ -108,19 +126,7 @@ export default defineChallenge({
         }
         before.copy(top.com);
         trail.add(top.com, dt);
-        for (const l of links) l.nx = l.ny = 0;
-        const { contacts } = sim;
-        for (let i = 0; i < contacts.length; i++) {
-          const c = contacts[i], onto = c.geom1 === floor ? c.geom2 : c.geom2 === floor ? c.geom1 : -1;
-          if (onto < 0 || owner[onto] < 0) continue;
-          const sign = c.geom1 === floor ? 1 : -1, l = links[owner[onto]];
-          l.nx += sign * c.force.x;
-          l.ny += sign * c.force.y;
-        }
-        for (const l of links) {
-          l.fx += (l.nx - l.fx) * Math.min(1, dt / 0.05);
-          l.fy += (l.ny - l.fy) * Math.min(1, dt / 0.05);
-        }
+        if (now % FEEL === 0) feel(FEEL * dt);
 
         if (home === 2) return;
         if (wish !== 0 && wish !== side) {

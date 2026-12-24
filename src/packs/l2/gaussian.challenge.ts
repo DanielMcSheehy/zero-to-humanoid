@@ -1,5 +1,7 @@
-import { Vector3 } from 'three';
+import { InstancedMesh, Matrix4, MeshStandardMaterial, Vector3 } from 'three';
 import { bench, defineChallenge, v } from '@kit';
+import { MATERIALS } from '../../viz/palette.ts';
+import { capsule } from '../../viz/shapes.ts';
 import { bell } from './l2-estimate-parts.ts';
 
 const DX = 0.06, DZ = 0.055, ROWS = 10; // peg spacing in metres
@@ -16,6 +18,8 @@ const MID_OFF = 0.04, TOO_WIDE = 1.25, TOO_NARROW = 0.8; // metres, and shares o
 
 const xs = (n: number) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * DX);
 const each = (n: number, part: (i: number) => string) => Array.from({ length: n }, (_, i) => part(i)).join('');
+const PEG = [0.0125, 0.022] as const; // radius and half length
+const PEGS = Array.from({ length: ROWS }, (_, row) => xs(row % 2 ? BINS : BINS - 1).map((x) => [x, LOW + row * DZ] as const)).flat();
 /** The pegs of the row that a ball meets first: it always starts right above one of them. */
 function overPeg(x: number, rows: number): number {
   const shift = rows % 2 ? DX / 2 : 0;
@@ -45,7 +49,7 @@ export default defineChallenge({
     <geom type="box" size=".012 .03 .52" pos="-.428 .008 .52" material="wood"/><geom type="box" size=".012 .03 .52" pos=".428 .008 .52" material="wood"/>
     <geom type="box" size=".44 .035 .01" pos="0 .008 .01" material="wood"/>
     ${xs(BINS + 1).map((x) => `<geom type="box" size=".0018 .02 ${BIN / 2}" pos="${x} 0 ${BIN / 2 + 0.02}" material="glass"/>`).join('')}
-    ${each(ROWS, (row) => xs(row % 2 ? BINS : BINS - 1).map((x) => `<geom type="capsule" size=".0125 .022" euler="90 0 0" pos="${x} .008 ${LOW + row * DZ}" material="steel"/>`).join(''))}
+    ${PEGS.map(([x, z]) => `<geom type="capsule" size="${PEG.join(' ')}" euler="90 0 0" pos="${x} .008 ${z}" group="3"/>`).join('')}
     <body name="robot" mocap="true" pos="0 -.06 ${dropHeight(6)}">
       <geom name="spout" type="box" size=".05 .02 .035" pos="0 0 .075" material="player" contype="0" conaffinity="0"/>
       <geom type="cylinder" size=".018 .02" pos="0 .01 .028" material="graphite" contype="0" conaffinity="0"/>
@@ -57,6 +61,10 @@ export default defineChallenge({
   start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const robot = sim.body('robot'), face = viz.face(robot, v(0, -0.022, 0.075), 0.04);
     const x = Array.from({ length: BALLS }, (_, i) => sim.joint(`x_${i}`)), z = Array.from({ length: BALLS }, (_, i) => sim.joint(`z_${i}`));
+    // All pegs in one draw call: one by one they cost more than the balls.
+    const pegs = viz.add(new InstancedMesh(capsule(...PEG).rotateX(Math.PI / 2), new MeshStandardMaterial(MATERIALS.steel), PEGS.length)), spot = new Matrix4();
+    PEGS.forEach(([x, z], i) => pegs.setMatrixAt(i, spot.makeTranslation(x, 0.008, z)));
+    pegs.castShadow = pegs.receiveShadow = true;
     const target = viz.add(bell('goal', 0.5)), known = viz.add(bell('signal', 0.3)), mine = viz.add(bell('signal', 0.35));
     target.position.set(0, 0.029, 0.02);
     known.position.set(0, 0.027, 0.02);
