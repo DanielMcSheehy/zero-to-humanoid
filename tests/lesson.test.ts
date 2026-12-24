@@ -18,6 +18,8 @@ describe('formulas', () => {
     ['a - b - c', { a: 9, b: 3, c: 2 }, 4],
     ['1 / (2 pi) * sqrt(k / m)', { k: 100, m: 1 }, 10 / (2 * Math.PI)],
     ['-x^2', { x: 3 }, -9],
+    ['floor(a / b)', { a: 65, b: 30 }, 2],
+    ['floor(a / b)', { a: 0.1 * 3, b: 0.1 }, 3],
     ['a / b / c', { a: 12, b: 3, c: 2 }, 2],
     ['atan2(y, x)', { x: 0, y: 1 }, Math.PI / 2],
   ])('%s', (source, n, result) => expect(value(source, n)).toBeCloseTo(result, 9));

@@ -64,7 +64,7 @@ export default defineChallenge({
     const target = viz.label('', 'goal'), rule = viz.label('', 'signal');
     const position = hud.gauge({ label: 'Robot at', unit: 'cm', min: -40, max: 40, digits: 0, color: 'signal' });
     const at = v(0, 0, DROP), from = v(0, -0.2, 0.012), to = v(0, -0.2, 0.012), ruleAt = new Vector3();
-    let caught = 0, size = 0, x = 0, wait = 0, falling = false, rest = 0, lit = 0;
+    let caught = 0, size = 0, x = 0, wait = 0, falling = false, rest = 0, lit = 0, last = 0;
 
     function next(): void {
       const before = x;
@@ -114,6 +114,7 @@ export default defineChallenge({
         rest = inside ? rest + dt : 0;
         if (rest > 0.1) {
           caught++;
+          last = x;
           viz.pop('Caught!', ball.pos, 'goal');
           sfx('pop');
           if (caught === EACH) {
@@ -130,6 +131,15 @@ export default defineChallenge({
         }
       },
       progress: () => caught / (2 * EACH),
+      live(m) {
+        m.C = PINIONS[size].turn;
+        m.r = m.C / TAU;
+        m.x = robot.pos.x;
+        m.n = m.x / m.C;
+        m.ball = x;
+        m.left = 2 * EACH - caught;
+        m.last = last;
+      },
       frame() {
         const { turn } = PINIONS[size], r = turn / TAU;
         for (let i = 0; i < gears.length; i++) gears[i].visible = i === size;

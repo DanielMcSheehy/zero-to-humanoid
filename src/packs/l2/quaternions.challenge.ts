@@ -1,116 +1,196 @@
-import { DoubleSide, Mesh, MeshStandardMaterial, Quaternion, TorusGeometry, Vector3 } from 'three';
-import { bench, defineChallenge, QUANTITY, v } from '@kit';
+import { CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3 } from 'three';
+import { bench, defineChallenge, v } from '@kit';
 import { Digits } from './l2-signals-digits.ts';
 
-const MIDDLE = 0.44, DOME = 0.48; // height of the robot, how far away the drone flies
-const RATE = 0.9; // rad/s at full stick
-const SPEED = 0.36; // rad/s of the drone
-const WIDTH = 0.1; // how far the beam may miss the drone, in metres on the dome
-const PATIENCE = 1.1; // seconds that the drone flies without power
+const MIDDLE = 0.44, DOME = 0.42; // height of the eye, how far away the lamps are
+const EYE = [0.5, -1.72, 1.1] as const, LOOK = [0, 0, 0.42] as const;
+const ROUNDS = 4; // right ones in a row
+const RATE = 1.7; // rad/s of the one big turn
 const STIFF = 3, DAMP = 0.22; // the motors: N·m per rad and per rad/s
 const RAD = Math.PI / 180;
-const side = (elevation: number, sign: number) => new Vector3(sign * Math.cos(elevation * RAD), 0, Math.sin(elevation * RAD));
-/** Directions the drone flies through: up the front, over the top to the back, round to the right, back over the top to the left. */
-const ROUTE = [new Vector3(0, -Math.cos(0.45), Math.sin(0.45)), new Vector3(0, -0.02, 1).normalize(), new Vector3(0.15, 0.7, 0.75).normalize(), side(40, 1), new Vector3(0, 0, 1), side(35, -1)];
-const LEGS = ROUTE.slice(1).map((to, i) => to.angleTo(ROUTE[i]));
-const LENGTH = LEGS.reduce((a, b) => a + b);
+const LAMPS = ['A', 'B', 'C', 'D', 'E'] as const;
+const AXES = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)] as const;
+const COLORS = ['.85 .52 .55 1', '.45 .74 .61 1', '.48 .66 .86 1'] as const, TONES = [0xd9858c, 0x74bd9b, 0x7ba9dc] as const; // x, y, z as in the arm kit
+
+/** Turns to read, per round, and the rods for them: upright, lying, and then turns that are no quarter and no half. */
+const TURNS = [[90, -90], [90, -90, 180, -180], [60, -60, 120, -120], [60, -60, 120, -120]] as const;
+const RODS = [[2], [0, 1], [0, 1], [2]] as const;
+
+/** Strokes of w, x, y and z in half letter sizes. */
+const STROKES = [
+  ['-1 1 -.5 -1', '-.5 -1 0 .3', '0 .3 .5 -1', '.5 -1 1 1'], ['-1 1 1 -1', '-1 -1 1 1'], ['-1 1 0 -.1', '1 1 0 -.1', '0 -.1 0 -1'], ['-1 1 1 1', '1 1 -1 -1', '-1 -1 1 -1'],
+];
+const letter = (i: number, x: number, y: number, z: number, size: number) => STROKES[i].map((stroke) => {
+  const [a, b, c, d] = stroke.split(' ').map((n) => Number(n) * size);
+  return `<geom type="capsule" size="${size * 0.25}" fromto="${x + a * 0.75} ${y} ${z + b} ${x + c * 0.75} ${y} ${z + d}" rgba="${i ? COLORS[i - 1] : '.15 .19 .31 1'}"/>`;
+}).join('');
+const CELLS = [-0.375, -0.125, 0.125, 0.375];
+
+/** What to say when a lamp was wrong, by the mistake that leads to it. The first is for lamps that no mistake explains. */
+const WHY = [
+  'Not there. First find the rod that turns, then how far it turns.',
+  'Too short. w is the cosine of HALF the turn: 0.71 is 90°, 0.5 is 120°, 0 is 180°.',
+  'The other way round. Look at the sign, and at the curved arrow of that rod.',
+  'Another rod. The number that is not 0 says which one turns: x red, y green, z blue.',
+  'The right rod, another angle. w = 0.87 is 60°, 0.71 is 90°, 0.5 is 120°, 0 is 180°.',
+];
 
 export default defineChallenge({
-  hook: 'Three angles can point anywhere. Until you look straight up.',
-  goal: 'Keep the beam on the drone: over the top, round the back, and over again.',
+  hook: 'Four numbers hold one whole turn. Where will the eye look?',
+  goal: 'Read the four numbers. Tap the lamp that the beam will hit. Four in a row.',
   why: 'Drones, phones and humanoids store their tilt as a quaternion, so no direction makes them lose their way.',
   hints: [
-    'The yellow arrows show where the stick can move the beam. Watch them at the top.',
-    'Straight up, two rings turn around the same line: one direction is gone.',
-    'Switch to the 4 numbers before the drone is at the top.',
+    'x red, y green, z blue: the number that is not 0 names the rod that turns.',
+    'w tells how far: 0.87 is 60°, 0.71 is 90°, 0.5 is 120° and 0 is 180°.',
+    'Curved arrows show the way round. With a minus sign it goes against them.',
   ],
-  simplified: 'With 3 angles the robot tilts to straight up and no further, like a real pan and tilt head.',
-  camera: { from: [0, -2.3, 1], look: [0, 0, 0.47] },
-  mat: { size: [1.6, 1] },
+  camera: { from: EYE, look: LOOK },
+  mat: { size: [1.2, 0.95] },
   controls: {
-    steer: { type: 'pad', label: 'Steer the beam', keys: 'arrows' },
-    mode: { type: 'choice', label: 'The robot thinks in', options: { angles: '3 angles', quaternion: '4 numbers' }, value: 'angles' },
+    lamp: { type: 'grab', label: 'Tap', bodies: Object.fromEntries(LAMPS.map((name) => [name, `Lamp ${name}`])), tap: true, maxForce: 0.02, arrowScale: 0.001 },
   },
   mjcf: bench(`
     <default><geom contype="0" conaffinity="0"/></default>
     <worldbody>
-      <geom type="cylinder" size=".13 .012" pos="0 .05 .012" material="graphite"/>
-      <geom type="cylinder" size=".022 .15" pos="0 0 .17" material="steel"/>
-      <geom type="cylinder" size=".05 .012" pos="0 0 ${MIDDLE - 0.105}" material="graphite"/>
-      <geom type="box" size=".42 .012 .06" pos="0 -.22 .075" material="shell"/>
+      <geom type="cylinder" size=".1 .012" pos="0 0 .012" material="graphite"/>
+      <geom type="cylinder" size=".02 .15" pos="0 0 .17" material="steel"/>
+      <geom type="box" size=".5 .012 .055" pos="0 -.42 .062" material="shell"/>
+      ${CELLS.map((x, i) => letter(i, x, -0.42, 0.155, 0.026)).join('')}
+      ${letter(1, 0.3, 0, MIDDLE, 0.016)}${letter(2, 0, 0.3, MIDDLE, 0.016)}${letter(3, 0, 0, MIDDLE + 0.3, 0.016)}
       <body name="robot" pos="0 0 ${MIDDLE}">
         <joint name="ball" type="ball" damping=".002"/>
-        <geom type="sphere" size=".095" mass="1" material="sky"/>
-        <geom type="cylinder" size=".03 .03" pos="0 -.1 .0" euler="90 0 0" mass=".05" material="graphite"/>
-        <geom type="cylinder" size=".03 .03" pos="0 .1 .0" euler="90 0 0" mass=".05" material="graphite"/>
-        <geom type="cylinder" size=".016 .014" pos="0 0 .1" mass=".02" material="rose"/><geom type="cylinder" size=".016 .014" pos="0 0 -.1" mass=".02" material="graphite"/>
-        <site name="lens" pos="0 -.13 0"/>
+        <geom type="sphere" size=".085" mass="1" material="sky"/>
+        <geom type="cylinder" size=".028 .028" pos="0 -.09 0" euler="90 0 0" mass=".05" material="graphite"/>
+        <geom type="cylinder" size=".028 .028" pos="0 .09 0" euler="90 0 0" mass=".05" material="graphite"/>
+        <geom type="cylinder" size=".015 .013" pos="0 0 .09" mass=".02" material="rose"/><geom type="cylinder" size=".015 .013" pos="0 0 -.09" mass=".02" material="graphite"/>
+        <site name="lens" pos="0 -.118 0"/>
       </body>
-      <body name="drone" mocap="true">
-        <geom type="box" size=".035 .03 .014" material="shell"/>
-        ${[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, y]) => `<geom type="capsule" size=".004" fromto="0 0 .005 ${x * 0.05} ${y * 0.05} .012" material="graphite"/>
-          <geom type="cylinder" size=".03 .002" pos="${x * 0.05} ${y * 0.05} .018" material="glass"/>`).join('')}
-      </body>
+      ${LAMPS.map((name, i) => `<body name="${name}" mocap="true" pos="${0.1 * i - 0.2} .3 .5"><geom name="${name}" type="sphere" size=".03" material="player"/></body>`).join('')}
     </worldbody>
     <actuator>${['x', 'y', 'z'].map((a, i) => `<motor name="${a}" joint="ball" gear="${[0, 1, 2].map((k) => (k === i ? 1 : 0)).join(' ')} 0 0 0" ctrlrange="-3 3"/>`).join('')}</actuator>`),
 
-  start({ sim, controls, viz, hud, fail, tell, sfx }) {
-    const robot = sim.body('robot'), drone = sim.body('drone'), lens = sim.site('lens');
-    const motors = ['x', 'y', 'z'].map((name) => sim.actuator(name));
-    const center = new Vector3(0, 0, MIDDLE);
-    const face = viz.face(robot, v(0, -0.082, 0.045), 0.045);
-    const zone = viz.zone('ball', v(WIDTH, 0, 0), v(0, 0, 0));
-    const beams = [viz.line('energy', { width: 0.008, shadow: false }), viz.line('signal', { width: 0.004, shadow: false })];
-    const reach = [viz.arrow('player', { scale: 0.2, width: 0.01 }), viz.arrow('player', { scale: 0.2, width: 0.01 })];
-    const axis = viz.arrow('signal', { scale: 0.23, width: 0.007 }), turn = viz.twist('signal', { full: 2 * Math.PI, radius: 0.15 });
-    const cells = [-0.3, -0.1, 0.1, 0.3].map((x) => ({ x: x + 0.012, z: 0.075 }));
-    const digits = viz.add(new Digits(cells, -0.235, 0.053));
-    const title = viz.label('', 'signal').at(v(0, -0.22, 0.2));
-    const power = hud.gauge({ label: 'Drone battery', unit: '%', min: 0, max: 100, color: 'energy', digits: 0 });
-    // Three rings, one per angle: left-right, up-down and roll. Each hangs in the one before.
-    const steel = new MeshStandardMaterial({ color: 0x8d93a3, metalness: 0.5, roughness: 0.35, side: DoubleSide });
-    const rings = [0.205, 0.18, 0.155].map((r) => viz.add(new Mesh(new TorusGeometry(r, 0.0055, 10, 72), steel)));
-    for (const ring of rings) ring.position.copy(center);
+  start({ sim, controls, viz, tell, sfx, rng }) {
+    const robot = sim.body('robot'), lens = sim.site('lens'), motors = ['x', 'y', 'z'].map((name) => sim.actuator(name)), lamps = LAMPS.map((name) => sim.body(name));
+    const center = new Vector3(0, 0, MIDDLE), face = viz.face(robot, v(0, -0.074, 0.042), 0.042), names = LAMPS.map((name) => viz.label(name));
+    const beam = viz.line('energy', { width: 0.008, shadow: false }), hit = viz.zone('ball', v(0.05, 0, 0), v(0, 0, 0));
+    const digits = viz.add(new Digits(CELLS.map((x) => ({ x: x + 0.012, z: 0.062 })), -0.434, 0.064));
+    // Rods for x, y and z, each with a circle that the beam follows when that rod turns.
+    AXES.forEach((axis, i) => {
+      const paint = new MeshBasicMaterial({ color: TONES[i] }), pale = new MeshBasicMaterial({ color: TONES[i], transparent: true, opacity: 0.5 }), group = viz.add(new Group());
+      group.position.copy(center);
+      group.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), axis);
+      group.add(new Mesh(new CylinderGeometry(0.005, 0.005, 0.5, 10), paint), new Mesh(new CylinderGeometry(0, 0.014, 0.035, 14).translate(0, 0.262, 0), paint));
+      const ring = viz.add(new Mesh(new TorusGeometry(DOME, 0.0022, 6, 96, i === 2 ? 2 * Math.PI : Math.PI), pale));
+      ring.position.copy(center);
+      if (i < 2) ring.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(AXES[1 - i], AXES[2], axis.clone().multiplyScalar(i ? -1 : 1)));
+      const way = viz.twist('signal', { full: 2 * Math.PI, radius: 0.045 });
+      way.set(axis.clone().multiplyScalar(0.21).add(center), axis.clone().multiplyScalar(1.5 * Math.PI));
+    });
+    const about = new Quaternion(), start = new Quaternion(), want = new Quaternion(), now = new Quaternion(), from = new Quaternion(), error = new Quaternion(), turn = new Quaternion();
+    const spin = new Vector3(), at = new Vector3(), dir = new Vector3(), front = new Vector3(0, -1, 0), view = new Vector3(...EYE).sub(new Vector3(...LOOK)).normalize();
+    const spots = LAMPS.map(() => ({ dir: new Vector3(), lamp: 0, why: 0 })); // the right one first
+    const set = LAMPS.map(() => false); // which of them have a place already
+    const task = { axis: 2, a: 90 }, won = { axis: 2, a: 90 };
+    let good = 0, phase: 'home' | 'ask' | 'turn' | 'show' = 'home', clock = 0, gone = 0, chosen = 0, homing = 1, sense = 1;
 
-    const want = new Quaternion(), about = new Quaternion(), now = new Quaternion(), error = new Quaternion();
-    const Z = new Vector3(0, 0, 1), X = new Vector3(1, 0, 0);
-    const forward = new Vector3(), dir = new Vector3(), at = new Vector3(), spot = new Vector3(), arrow = new Vector3(), spin = new Vector3();
-    let yaw = 0, pitch = 0.1, gone = 0, unlit = 0, lit = false, touched = false, before = 'angles', warned = false, power01 = 1;
-
-    /** The route is a chain of arcs on the dome. */
-    const locate = (s: number, out: Vector3) => {
-      let i = 0;
-      while (i < LEGS.length - 1 && s > LEGS[i]) s -= LEGS[i++];
-      const k = Math.min(1, s / LEGS[i]) * LEGS[i], sin = Math.sin(LEGS[i]);
-      return out.copy(ROUTE[i]).multiplyScalar(Math.sin(LEGS[i] - k) / sin).addScaledVector(ROUTE[i + 1], Math.sin(k) / sin);
-    };
-    const aim = { x: 0, y: 0 };
-    return {
-      gone: () => gone / LENGTH,
-      /** Where the drone is, seen by the robot: what a player reads from the beam and the drone. */
-      aim() {
-        arrow.copy(dir).applyQuaternion(about.copy(robot.quat).invert());
-        const k = 7;
-        aim.x = arrow.x * k;
-        aim.y = arrow.z * k;
-        return aim;
-      },
-      step(dt) {
-        const { steer, mode } = controls;
-        if (mode.value !== before) {
-          before = mode.value;
-          sfx('pop');
-          forward.set(0, -1, 0).applyQuaternion(want);
-          yaw = Math.atan2(forward.x, -forward.y);
-          pitch = Math.asin(Math.max(-1, Math.min(1, forward.z)));
+    const swing = (axis: number, a: number, out: Vector3) => out.copy(front).applyQuaternion(start).applyQuaternion(about.setFromAxisAngle(AXES[axis], a * RAD));
+    /** A new start, a new turn, and lamps where it leads and where the usual mistakes lead. */
+    const deal = () => {
+      const level = Math.min(good, ROUNDS - 1);
+      for (let tries = 0; tries < 4000; tries++) {
+        const axis = rng.pick<number>(RODS[level]), a = rng.pick(TURNS[level]), yaw = axis === 2 ? rng.pick([0, 90, -90]) : axis === 0 ? 0 : rng.pick([90, -90]);
+        if (level === ROUNDS - 1 && Math.sign(a) === sense) continue; // the upright rod turned that way in the first round
+        start.setFromAxisAngle(AXES[2], yaw * RAD);
+        // The beam must not pass through the stand on its way.
+        if (axis !== 2 && swing(axis, a / 2, dir).z < 0.2) continue;
+        // Half the turn, the other way, another rod, and a quarter whatever w says. From a quarter that is a half.
+        const slips = [a, a / 2, -a, a, (Math.abs(a) === 90 ? 180 : 90) * Math.sign(a)];
+        let fine = true;
+        set.fill(false);
+        for (const i of [0, 4, 1, 2, 3]) {
+          if (!fine) break;
+          const place = spots[i].dir;
+          swing(i === 3 ? (axis + 1) % 3 : axis, slips[i], place);
+          // Far enough apart for a finger, as seen by the camera.
+          const clear = () => place.z > -0.1 && spots.every((other, k) => k === i || !set[k] || (spin.copy(other.dir).sub(place).projectOnPlane(view).length() * DOME > 0.15 && other.dir.angleTo(place) > 27 * RAD));
+          spots[i].why = clear() ? i : 0;
+          if (i === 4 && level > 1 && spots[4].why === 0) fine = false; // w must matter
+          // A mistake that leads nowhere: some other place on one of the circles.
+          for (let k = 0; k < 60 && i > 0 && !clear(); k++) swing(rng.int(3), 30 * rng.int(12), place);
+          fine &&= clear();
+          set[i] = true;
         }
-        const dx = steer.value.x * RATE * dt, dy = steer.value.y * RATE * dt;
-        if (mode.value === 'angles') {
-          yaw += dx;
-          pitch = Math.max(-0.4, Math.min(Math.PI / 2, pitch + dy));
-          want.setFromAxisAngle(Z, yaw).multiply(about.setFromAxisAngle(X, -pitch));
+        if (!fine) continue;
+        task.axis = axis;
+        task.a = a;
+        if (level === 0) sense = Math.sign(a);
+        break;
+      }
+      const letters = [0, 1, 2, 3, 4], right = letters.splice((spots[0].lamp + 1 + rng.int(4)) % 5, 1)[0]; // never the same letter twice in a row
+      spots.forEach((spot, i) => { spot.lamp = i === 0 ? right : letters.splice(rng.int(letters.length), 1)[0]; });
+      from.copy(want);
+      homing = Math.max(0.3, from.angleTo(start) / 4);
+      hit.visible = false;
+    };
+    const go = (to: typeof phase) => {
+      phase = to;
+      clock = 0;
+    };
+    deal();
+
+    return {
+      good: () => good,
+      asks: () => phase === 'ask' && good < ROUNDS,
+      /** The lamp that the turn leads to, for the solution. */
+      right: () => LAMPS[spots[0].lamp],
+      task,
+      spots,
+      step(dt) {
+        clock += dt;
+        controls.lamp.enabled = phase === 'ask' && good < ROUNDS;
+        gone = 0;
+        if (phase === 'home') {
+          want.slerpQuaternions(from, start, Math.min(1, clock / homing));
+          if (clock > homing + 0.25) {
+            for (const spot of spots) lamps[spot.lamp].place(at.copy(spot.dir).multiplyScalar(DOME).add(center));
+            face.mood = 'calm';
+            sfx('pop');
+            go('ask');
+          }
+        } else if (phase === 'ask') {
+          const { body } = controls.lamp.value;
+          if (controls.lamp.enabled && body) {
+            chosen = spots.findIndex((spot) => LAMPS[spot.lamp] === body);
+            sfx('whoosh', 0.4);
+            go('turn');
+          }
+        } else if (phase === 'turn') {
+          const all = Math.abs(task.a) * RAD, k = Math.min(1, (clock * RATE) / all), soft = k * k * (3 - 2 * k);
+          gone = task.a * RAD * soft;
+          want.copy(about.setFromAxisAngle(AXES[task.axis], gone)).multiply(start);
+          if (k === 1 && clock > all / RATE + 0.35) {
+            face.mood = chosen === 0 ? 'happy' : 'dizzy';
+            hit.pos.copy(at.copy(spots[0].dir).multiplyScalar(DOME).add(center));
+            hit.visible = true;
+            if (chosen === 0) {
+              good++;
+              Object.assign(won, task);
+              sfx('ding');
+              viz.pop('Right!', at, 'goal');
+              if (good < ROUNDS) tell(['', 'Now a rod that lies down: straight over the top, without a stop.', 'Now a turn that is no quarter and no half.', 'The upright rod again. Mind the sign.'][good]);
+            } else {
+              good = 0;
+              sfx('fail', 0.4);
+              tell(WHY[spots[chosen].why]);
+            }
+            go('show');
+          }
         } else {
-          want.multiply(about.setFromAxisAngle(Z, dx)).multiply(about.setFromAxisAngle(X, -dy)).normalize();
+          gone = task.a * RAD;
+          if (clock > 1.3 && good < ROUNDS) {
+            deal();
+            go('home');
+          }
         }
         // The shortest single turn from here to there, in the robot's own frame, drives the motors.
         now.copy(robot.quat);
@@ -121,83 +201,44 @@ export default defineChallenge({
         motors[0].ctrl = STIFF * sign * error.x - DAMP * spin.x;
         motors[1].ctrl = STIFF * sign * error.y - DAMP * spin.y;
         motors[2].ctrl = STIFF * sign * error.z - DAMP * spin.z;
-
-        locate(gone, dir);
-        drone.place(at.copy(dir).multiplyScalar(DOME).add(center));
-        zone.pos.copy(at);
-        spot.set(0, -DOME, 0).applyQuaternion(now).add(center);
-        lit = zone.contains(spot);
-        if (lit) {
-          if (!touched) sfx('ding', 0.5);
-          touched = true;
-          unlit = 0;
-          gone = Math.min(LENGTH, gone + SPEED * dt);
-        } else if (touched) unlit += dt;
-        power01 += Math.max(-dt / PATIENCE, Math.min(2 * dt, 1 - unlit / PATIENCE - power01));
-        if (!warned && mode.value === 'angles' && pitch > 1.4) {
-          warned = true;
-          tell('Near the top, left and right hardly move the beam any more.');
-        }
-        if (unlit > PATIENCE && gone < LENGTH) {
-          fail(mode.value === 'angles' && pitch > 1.1
-            ? 'Stuck at the top: left and right only spin the robot on the spot.' : 'The drone lost its power. Follow it with the beam.');
-        }
       },
-      progress: () => gone / LENGTH,
+      progress: () => good / ROUNDS,
+      live(n) {
+        n.a = Math.abs(gone);
+        n.w = Math.cos(gone / 2);
+        n.asks = phase === 'ask' ? 1 : 0;
+        n.a1 = won.a;
+        n.axis = won.axis;
+        turn.setFromAxisAngle(AXES[task.axis], task.a * RAD);
+        n.w1 = turn.w;
+        n.x1 = turn.x;
+        n.y1 = turn.y;
+        n.z1 = turn.z;
+      },
       frame() {
-        const angles = controls.mode.value === 'angles';
-        now.copy(robot.quat);
-        zone.fill = gone / LENGTH;
-        beams[0].visible = beams[1].visible = false;
-        beams[lit ? 0 : 1].set(lens.pos, lit ? at : spot);
-        // Where the stick can push the beam: the arrow for left-right dies at the top.
-        for (let i = 0; i < 2; i++) {
-          arrow.copy(i === 0 ? X : Z).applyQuaternion(now);
-          if (i === 0 && angles) arrow.multiplyScalar(Math.cos(pitch));
-          reach[i].set(spot, arrow);
+        const wait = phase === 'home';
+        beam.set(lens.pos, at.copy(front).multiplyScalar(phase === 'show' ? DOME : 0.3).applyQuaternion(now.copy(robot.quat)).add(center));
+        turn.setFromAxisAngle(AXES[task.axis], task.a * RAD);
+        const numbers = [turn.w, turn.x, turn.y, turn.z];
+        for (let i = 0; i < 4; i++) digits.show(i, wait ? NaN : numbers[i]);
+        for (let i = 0; i < 5; i++) {
+          names[i].visible = !wait;
+          names[i].at(lamps[i].pos, 0.045);
         }
-        const locked = angles && pitch > 1.35;
-        steel.color.setHex(locked ? QUANTITY.danger : 0x8d93a3);
-        for (let i = 0; i < 3; i++) rings[i].visible = angles;
-        rings[1].quaternion.copy(now).multiply(about.setFromAxisAngle(spin.set(0, 1, 0), Math.PI / 2));
-        rings[2].quaternion.copy(now).multiply(about.setFromAxisAngle(X, Math.PI / 2));
-        axis.visible = turn.visible = false;
-        if (angles) {
-          title.text = '3 angles';
-          digits.show(0, yaw / RAD, true);
-          digits.show(1, pitch / RAD, true);
-          digits.show(2, 0, true);
-          digits.show(3, NaN);
-        } else {
-          title.text = 'w, x, y, z';
-          digits.show(0, now.w);
-          digits.show(1, now.x);
-          digits.show(2, now.y);
-          digits.show(3, now.z);
-          const s = Math.hypot(now.x, now.y, now.z);
-          if (s > 0.02) {
-            arrow.set(now.x, now.y, now.z).divideScalar(s);
-            axis.set(center, arrow);
-            turn.set(center, arrow.multiplyScalar(2 * Math.atan2(s, now.w)));
-          }
-        }
-        power.set(100 * Math.max(0, power01));
-        face.mood = !touched ? 'calm' : lit ? 'happy' : locked ? 'dizzy' : 'worried';
       },
     };
   },
 
   *solution(s) {
-    const zero = { x: 0, y: 0 };
-    s.say('Up the front: three angles do fine.');
-    while (s.run.gone() < 0.15) yield s.set('steer', s.run.aim());
-    s.say('Near the top two rings line up. Switch to the 4 numbers now.');
-    yield s.set('mode', 'quaternion');
-    while (s.run.gone() < 0.4) yield s.set('steer', s.run.aim());
-    s.say('One axis and one turn: every direction still works.');
-    while (s.run.gone() < 0.7) yield s.set('steer', s.run.aim());
-    s.say('Over the top again, without a stop.');
-    while (s.run.gone() < 1) yield s.set('steer', s.run.aim());
-    yield s.set('steer', zero);
+    const says = ['Only z is not 0: the blue rod turns. w tells how far.', 'A lying rod: the beam goes over the top.', 'w is the cosine of half the turn.', 'First the rod, then how far.'];
+    for (let n = 1; n <= ROUNDS; n++) {
+      yield s.until(() => s.run.asks());
+      s.say(says[n - 1]);
+      yield s.wait(1.4);
+      const name = s.run.right();
+      yield s.drag('lamp', name, s.sim.body(name).pos.clone(), 0.1);
+      yield s.drop('lamp');
+      yield s.until(() => s.run.good() === n);
+    }
   },
 });

@@ -92,6 +92,7 @@ export default defineChallenge({
     const grid = viz.add(new Digits(cells, 0.07, 0.056));
     const middle = v(CX, -0.1, CZ), dir = new Vector3(), pop = v(CX, -0.1, CZ + 0.1);
     const m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; // the matrix, row by row
+    const fitted = { turn: 0, angle: 90 }; // the columns of the last key that fitted
     let round = 0, pushing = 0, angle = 90, solved = false;
 
     /** Says what is wrong with the grid, in the order in which it shows. */
@@ -132,6 +133,8 @@ export default defineChallenge({
           key.ctrl = 0.13;
           if (!solved && keyJoint.pos > FACE - 0.063 + 0.028 && Math.abs(boardJoint.pos - goal) < 0.02) {
             solved = true;
+            fitted.turn = Math.atan2(m[6], m[0]);
+            fitted.angle = angle;
             pushing = 0.5;
             face.mood = 'happy';
             sfx('ding');
@@ -151,6 +154,15 @@ export default defineChallenge({
         } else key.ctrl = round === 3 ? 0.13 : 0;
       },
       progress: () => round / 3,
+      live(n) {
+        n.a = m[0];
+        n.c = m[6];
+        n.L = Math.hypot(m[0], m[6]);
+        n.other = Math.hypot(m[2], m[8]);
+        n.angle = angle;
+        n.turn = fitted.turn;
+        n.apart = fitted.angle;
+      },
       frame() {
         for (let i = 0; i < bars.length; i++) bars[i].line.set(bars[i].a.pos, bars[i].b.pos);
         for (let i = 0; i < 9; i++) grid.show(i, m[i]);
