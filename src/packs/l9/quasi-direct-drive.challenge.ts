@@ -9,20 +9,20 @@ const LINK = 0.2, SOLE = 0.045; // thigh and shin, ankle to sole
 const CROUCH = 55, STRAIGHT = 12; // degrees of the thigh
 const SPRING = 70, DAMP = 3.2; // N·m/rad and N·m·s/rad: how the motor gives way when the button is up
 const HEAD = 0.29; // hip to the top of the head
-const PACK = 8; // kg
 const stand = (deg: number) => 2 * LINK * Math.cos(deg * DEG) + SOLE;
-/** How far the head must jump up to the bell, in metres, and the force that breaks the glass, in newtons. */
-const ROUNDS = [{ bell: 0.375, glass: 820 }, { bell: 0.345, glass: 1300 }];
+const RINGS = 4; // bells to ring; every miss takes one away
+/** kg on the back, how far the head must jump up to the bell in metres, and the force that breaks the glass in newtons. */
+const PACKS = [{ kg: 0, bell: 0.375, glass: 780 }, { kg: 4, bell: 0.36, glass: 860 }, { kg: 8, bell: 0.345, glass: 960 }, { kg: 12, bell: 0.322, glass: 1130 }];
 const BASE = 0.024, LOW = stand(CROUCH); // top of the glass; hip to sole when crouching
 
 export default defineChallenge({
   hook: 'Strong gears jump badly. Weak gears do too. And the floor is glass.',
-  goal: 'Ring the bell with the head and land softly. Then again with a heavy backpack.',
+  goal: 'Ring the bell and land softly, 4 times. A miss takes one ring away.',
   why: 'Running robots use big flat motors with small gears: strong enough to jump, light enough to give way at every step.',
   hints: [
     'With a high ratio the motor cannot spin fast enough to jump. And the knee cannot give way.',
-    'Go down with the ratio until the head reaches the bell. The landing gets softer too.',
-    'About 7 alone. The backpack needs more force: about 11.',
+    'Each load needs just enough force to jump. More gears only make the landing hard.',
+    'About 6 with no backpack. Then more gears for more weight: 13 for the heaviest.',
   ],
   simplified: 'The motor is drawn. The physics has its torque, its top speed, gear friction and a rotor that feels heavier with more gears.',
   camera: { from: [0.03, -1.85, 0.8], look: [0.03, 0, 0.5] },
@@ -43,7 +43,7 @@ export default defineChallenge({
         <geom class="ghost" type="box" size=".07 .05 .045" pos="0 .02 .24" mass="1" material="shell"/>
         <geom class="ghost" type="cylinder" size=".025 .02" pos="0 .02 .185" mass=".1" material="graphite"/>
         <geom class="ghost" type="box" size=".035 .05 .03" pos="0 .11 .1" mass=".3" material="graphite"/>
-        <body name="pack" pos="-.12 .02 .11"><geom name="pack" class="ghost" type="box" size=".05 .07 .085" mass="${PACK}" material="wood"/></body>
+        <body name="pack" pos="-.12 .02 .11"><geom name="pack" class="ghost" type="box" size=".05 .07 .085" mass="1" material="wood"/></body>
         <body name="thigh">
           <joint name="hip" axis="0 -1 0" armature=".003"/>
           <geom class="ghost" type="capsule" size=".028" fromto="0 .02 0 0 .02 ${-LINK}" mass=".5" material="sky"/>
@@ -70,7 +70,7 @@ export default defineChallenge({
     </equality>
     <actuator><motor name="knee" joint="knee"/></actuator>`, { timestep: 0.001 }),
 
-  start({ sim, controls, viz, hud, tell, sfx }) {
+  start({ sim, controls, viz, hud, rng, tell, sfx }) {
     const rail = sim.joint('rail'), hip = sim.joint('hip'), knee = sim.joint('knee'), ankle = sim.joint('ankle'), motor = sim.actuator('knee');
     const sole = sim.geom('sole'), glass = sim.geom('glass'), pelvis = sim.body('pelvis'), shin = sim.body('shin'), thigh = sim.body('thigh'), bell = sim.body('bell'), pack = sim.body('pack');
     const { ratio, jump } = controls, { dof_armature: inertia, dof_frictionloss: rub, body_mass: mass } = sim.model, dof = sim.model.jnt_dofadr[knee.id];
@@ -92,19 +92,24 @@ export default defineChallenge({
     const plot = hud.plot({ label: 'Force', unit: 'N', min: 0, max: 1500, seconds: 4, lines: [{ label: 'floor pushes', color: 'force' }, { label: 'motor feels', color: 'electric' }] });
     const heavy = hud.gauge({ label: 'Rotor at foot', unit: 'kg', min: 0, max: 5, digits: 1, color: 'signal' });
     const hardest = hud.gauge({ label: 'Landing', unit: '% of glass', min: 0, max: 100, digits: 0, color: 'danger' });
-    const zone = viz.zone('disc', v(0.09, 0, 0.012), v(0, 0, 0)), push = viz.arrow('force', { scale: 0.0002 }), gears = viz.label('', 'signal');
+    const zone = viz.zone('disc', v(0.09, 0, 0.012), v(0, 0, 0)), push = viz.arrow('force', { scale: 0.0002 }), gears = viz.label('', 'signal'), weight = viz.label('', 'signal');
     const place = v(0, 0, 0), up = v(0, 0, 0), spot = v(0, 0, 0);
-    let turn = 0, phase: 'stand' | 'push' | 'air' | 'land' | 'broken' = 'stand', t = 0, force = 0, peak = 0, rang = false, released = true, best = 0, happy = 0, short = 0;
+    let turn = 0, load = PACKS[0], phase: 'stand' | 'push' | 'air' | 'land' | 'broken' = 'stand', t = 0, force = 0, peak = 0, rang = false, released = true, best = 0, happy = 0, short = 0, spun = 0, tried = 0, landing = 0;
 
     const go = (next: typeof phase) => {
       phase = next;
       t = 0;
     };
     const set = () => {
-      mass[pack.id] = turn === 0 ? 0.01 : PACK;
-      place.set(0, 0.02, BASE + LOW + ROUNDS[turn].bell + HEAD + 0.03);
+      mass[pack.id] = Math.max(0.01, load.kg);
+      place.set(0, 0.02, BASE + LOW + load.bell + HEAD + 0.03);
       bell.place(place);
       zone.pos.set(0, 0.02, place.z - 0.04);
+    };
+    /** Says why, and takes a ring away. The same load stays, for a better try. */
+    const miss = (why: string) => {
+      tell(turn > 0 ? `${why} One ring less.` : why);
+      turn = Math.max(0, turn - 1);
     };
     hip.pos = ankle.pos = CROUCH * DEG;
     knee.pos = 2 * CROUCH * DEG;
@@ -113,6 +118,7 @@ export default defineChallenge({
 
     return {
       turn: () => turn,
+      kg: () => load.kg,
       ready: () => phase === 'stand' && t > 0.5 && Math.abs(rail.vel) < 0.03,
       step(dt) {
         t += dt;
@@ -126,11 +132,13 @@ export default defineChallenge({
         if (!jump.value) released = true;
         if (on && jump.value && released) {
           released = false;
-          best = peak = short = 0;
+          best = peak = short = spun = landing = 0;
+          tried = n;
           rang = false;
           sfx('whoosh', 0.3);
           go('push');
         }
+        if (phase === 'push') spun = Math.max(spun, (Math.abs(knee.vel) * n) / FREE);
         if (phase === 'push' && (!jump.value || knee.pos < 2 * STRAIGHT * DEG || t > 1)) go('air');
 
         // Pushing: all the motor has. Otherwise the motor acts as a soft spring that bends the knee again.
@@ -139,9 +147,9 @@ export default defineChallenge({
         motor.ctrl = MathUtils.clamp(want, -most, most);
         force = sim.contactForce(sole, glass);
         plot.push(force, force === 0 ? 0 : Math.abs(motor.ctrl) / (LINK * Math.sin(Math.max(0.2, hip.pos))));
-        if (turn === ROUNDS.length) return;
+        if (turn === RINGS) return;
 
-        const { bell: high, glass: limit } = ROUNDS[turn], rise = rail.pos - LOW;
+        const { bell: high, glass: limit } = load, rise = rail.pos - LOW;
         if (phase === 'push' || phase === 'air') {
           best = Math.max(best, rise);
           if (!rang && rise > high) {
@@ -156,25 +164,28 @@ export default defineChallenge({
         } else if (phase === 'air' && t > 1.2) go('stand');
         else if (phase === 'land') {
           peak = Math.max(peak, force);
+          landing = (100 * peak) / limit;
           if (peak > limit) {
             go('broken');
             spot.copy(sole.pos);
             viz.pop('Crack!', spot, 'danger');
             viz.puff(spot, undefined, { count: 14, size: 0.022, spread: 0.9 });
             sfx('fail', 0.6);
-            tell(`The rotor spins ${n} times faster than the knee. The knee cannot give way in time.`);
+            miss(`Too stiff: the rotor would have to spin ${n} times faster than the knee.`);
           } else if (t > 0.5) {
             if (rang) {
               happy = 1.5;
               viz.pop('Soft!', sole.pos, 'goal');
               sfx('pop');
-              if (++turn < ROUNDS.length) {
+              if (++turn < RINGS) {
+                const was = load;
+                while (load === was) load = rng.pick(PACKS);
                 set();
                 viz.puff(pack.pos, undefined, { count: 6 });
               }
             } else {
               short = 100 * (high - best);
-              tell(`${Math.round((high - best) * 100)} cm too low. ${n > 9 ? 'Too many gear turns: the motor runs out of speed.' : 'Not enough force: a little more gear.'}`);
+              miss(`${Math.max(1, Math.round(short))} cm too low. ${spun > 0.8 ? 'The motor ran out of speed: fewer gears.' : 'Not enough force for this load: more gears.'}`);
             }
             go('stand');
           }
@@ -187,16 +198,19 @@ export default defineChallenge({
           go('stand');
         }
       },
-      progress: () => turn / ROUNDS.length,
+      progress: () => turn / RINGS,
       live(n) {
+        
         n.n = ratio.value;
         n.m_1 = ROTOR / (LINK * Math.sin(CROUCH * DEG)) ** 2;
         n.m = n.m_1 * n.n ** 2;
-        n.short = short;
-        n.landing = turn < ROUNDS.length ? (100 * peak) / ROUNDS[turn].glass : 0;
+        // What the last jump showed counts for its own ratio only.
+        n.short = tried === n.n ? short : 0;
+        n.landing = tried === n.n ? landing : 0;
+        n.kg = load.kg;
       },
       frame() {
-        const n = ratio.value, broken = phase === 'broken', busy = turn < ROUNDS.length;
+        const n = ratio.value, broken = phase === 'broken', busy = turn < RINGS;
         flat.position.copy(shin.pos).setY(-0.012);
         flat.quaternion.copy(thigh.quat);
         rotor.rotation.y = n * knee.pos;
@@ -208,28 +222,34 @@ export default defineChallenge({
         }
         gears.text = `${n} : 1`;
         gears.at(spot.copy(shin.pos).setX(shin.pos.x + 0.16));
-        bag.visible = turn > 0;
+        bag.visible = load.kg > 0;
+        bag.scale.setScalar(0.6 + 0.045 * load.kg);
+        weight.visible = load.kg > 0 && busy;
+        weight.at(pack.pos, 0.12);
+        weight.number(load.kg, 'kg');
         zone.visible = busy;
         viz.tint('glass', broken ? 0xd81f45 : 0xcfe4f5, broken ? 0.4 : 0);
         push.set(spot.copy(sole.pos).setY(-0.09), up.set(0, 0, force));
         heavy.set((n * n * ROTOR) / (LINK * Math.sin(CROUCH * DEG)) ** 2);
-        hardest.set(busy ? Math.min(100, (100 * peak) / ROUNDS[turn].glass) : 0);
+        hardest.set(busy ? Math.min(100, landing) : 0);
         face.mood = !busy || happy > 0 ? 'happy' : broken ? 'dizzy' : phase === 'air' ? 'worried' : 'calm';
       },
     };
   },
   *solution(s) {
-    for (const [i, [ratio, text]] of ([
-      [24, 'A high ratio, as in many robot arms: slow, and hard when it lands.'],
-      [7, 'Few gears: fast enough to jump, and the knee gives way on landing.'],
-      [11, 'With the backpack it needs more force, so a little more gear.'],
-    ] as const).entries()) {
-      s.say(text);
-      yield s.set('ratio', ratio, 0.8);
-      yield s.until(() => s.run.ready());
+    const { run } = s;
+    s.say('A high ratio, as in many robot arms: slow, and hard when it lands.');
+    yield s.set('ratio', 24, 0.8);
+    yield s.until(() => run.ready());
+    yield s.hold('jump', 0.6);
+    yield s.wait(1.8);
+    for (let rings = 1; rings <= 4; rings++) {
+      const kg = run.kg();
+      s.say(kg === 0 ? 'No load: few gears. Fast enough to jump, and the knee gives way.' : `${kg} kg need more force, so ${kg > 8 ? 'more gears, but no more than that' : 'a few more gears'}.`);
+      yield s.set('ratio', 6 + 0.55 * kg, 0.8);
+      yield s.until(() => run.ready());
       yield s.hold('jump', 0.6);
-      if (i === 0) yield s.wait(1.8);
-      else yield s.until(() => s.run.turn() >= i, 4);
+      yield s.until(() => run.turn() >= rings, 4);
     }
   },
 });

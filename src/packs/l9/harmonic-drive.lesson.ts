@@ -117,7 +117,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Flat and exact: made for the elbow of a humanoid. A hard {danger:blow} makes the thin cup skip. In the game, watch the hand in the wind.',
+      say: 'Flat and exact: made for the elbow of a humanoid. But a hard {danger:blow} makes the thin cup skip. In the game, look what comes.',
       alt: 'A robot holds a lamp on a balloon while the wind blows, and nothing shakes. Then a heavy ball drops on the hand, the teeth in the elbow skip, and the arm hangs lower.',
       seconds: 9,
       still: 3,
@@ -140,7 +140,7 @@ export default defineLesson({
   ],
   live: {
     formula: { plain: 'a = m / 20 + gap', harmonic: 'a = (N_ring - N_cup) / N_cup * m' },
-    say: ({ harmonic, gap }) => (harmonic ? 'The cup sits tight: no {gap:gap}.' : gap > 1 ? 'The {gap:gap} opens: the hand jumps.' : 'The teeth touch, on one side only.'),
+    say: ({ harmonic, gap }) => (harmonic ? 'No {gap:gap}, but the cup is thin.' : gap > 1 ? 'The {gap:gap} opens: the hand jumps.' : 'Thick teeth, with a {gap:gap} between them.'),
   },
-  won: ({ harmonic, way }) => (harmonic ? `The cup sat tight in the ring on both sides, so no gust moved the hand. ${num(way, 1)} motor rounds aimed it: two teeth for each round.` : 'You beat the {gap:gap} of the plain gears. A cup pressed into the ring has none.'),
+  won: ({ way }) => `Against the wind the cup held without a {gap:gap}, against the blows the thick teeth. The motor made ${num(way, 1)} rounds to aim: 18° of arm for each.`,
 });
