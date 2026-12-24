@@ -6,13 +6,13 @@ const BASE = -0.28, BUTTON = v(0.14, 0, 0.2);
 const ARMS = { six: sixAxisArm({ pos: [BASE, 0, 0] }), seven: sevenAxisArm({ pos: [BASE, 0, 0] }) };
 /** The elbow turns on a circle around the line from shoulder to wrist: its middle and size with the hand on the button. */
 const MID = v(-0.057, 0, 0.293), SWING = 0.165;
-const FROM = 0.5, TO = -0.6, SPEED = 0.19;
+const FROM = 0.5, TO = -0.6, SPEED = 0.19, MANY = 4; // MANY gates in all
 const BLOCKS = {
   front: '<geom type="box" size=".05 .085 .11" pos="0 -.205 .31" material="card"/>',
   back: '<geom type="box" size=".05 .085 .11" pos="0 .205 .31" material="card"/>',
   top: '<geom type="box" size=".05 .07 .06" pos="0 0 .5" material="card"/><geom type="box" size=".008 .008 .03" pos="0 0 .59" material="steel"/>',
 };
-/** What each gate blocks, and the one side that stays free for the elbow. */
+/** The three kinds of gate: what each blocks, and the one side that stays free for the elbow. */
 const GATES = [
   { shut: ['front', 'top'], free: 90 },
   { shut: ['back', 'top'], free: -90 },
@@ -24,12 +24,12 @@ const gate = (shut: readonly (keyof typeof BLOCKS)[], i: number) => `<body name=
 
 export default defineChallenge({
   hook: 'The hand must stay on the button. The elbow is in the way.',
-  goal: 'Hold the button so the gates roll, and let all 3 pass the arm.',
+  goal: 'Hold the button so the gates roll, and let 4 pass the arm. A bump costs one.',
   why: 'Seven joints, like a human arm: the elbow can avoid a shelf or a person while the hand keeps working.',
   hints: [
     'Six joints leave the elbow one place only. Take the arm with 7.',
     'The belt runs only while the hand presses. Swing the elbow with the slider meanwhile.',
-    'Look for the open side: back for gate 1, front for gate 2, up for gate 3.',
+    'Look for the side without a box: front, back or up. Swing there before the gate arrives.',
   ],
   camera: { from: [0.7, -1.38, 0.98], look: [-0.02, 0, 0.27] },
   mat: { size: [1.3, 0.8] },
@@ -44,7 +44,7 @@ export default defineChallenge({
       <geom name="button" type="cylinder" size=".026 .012" mass=".05" material="rose"/></body>
     ${GATES.map((g, i) => gate(g.shut, i)).join('')}
   </worldbody>`),
-  start({ sim, viz, hud, controls, tell, sfx }) {
+  start({ sim, viz, hud, controls, tell, sfx, rng }) {
     const seven = controls.arm.value === 'seven', model = ARMS[controls.arm.value];
     const arm = openArm({ sim, viz }, model);
     const down = aim(v(0, 0, -1));
@@ -63,8 +63,16 @@ export default defineChallenge({
     const pressed = v(0, 0, 0), elbowAt = v(0, 0, 0), spot = v(FROM, 0, 0);
     let turn = 0, back = false, down0 = false, bumps = 0, held = 0, front = 0, behind = 0, off = 0; // how far the elbow went to each side, and the hand from its place
     controls.elbow.enabled = seven;
+    let kind = rng.int(2); // the first gate is shut above, where the elbow of six joints is
+    /** Another gate rolls in from the right. */
+    const next = (now: number) => {
+      gates[kind].place(pull.set(60 + kind, 0, 0));
+      kind = now;
+      spot.x = FROM;
+    };
     return {
       gate: () => turn,
+      free: () => GATES[kind].free,
       rolled: () => FROM - spot.x,
       step(dt) {
         controls.elbow.enabled = seven;
@@ -87,26 +95,30 @@ export default defineChallenge({
           front = Math.min(front, a);
           behind = Math.max(behind, a);
         }
-        if (turn === gates.length) return;
+        if (turn === MANY) return;
         if (back) {
           spot.x = Math.min(FROM, spot.x + 0.8 * dt);
-          if (spot.x === FROM) back = false;
-        } else if (sim.touching(gates[turn], base)) {
+          if (spot.x === FROM) {
+            back = false;
+            next(rng.int(3));
+          }
+        } else if (sim.touching(gates[kind], base)) {
           back = true;
+          turn = Math.max(0, turn - 1);
           sfx('thud');
           viz.pop('Bump!', arm.elbow!.pos, 'danger');
-          if (bumps++ % 2 === 0) tell(seven ? 'Swing the elbow to the open side.' : 'Six joints: the elbow cannot move away.');
+          if (bumps++ % 2 === 0) tell(seven ? 'Another gate comes. Look for its open side, and swing the elbow there first.' : 'Six joints: the elbow cannot move away.');
         } else if (on) spot.x -= SPEED * dt;
         if (spot.x < TO) {
           viz.puff(spot, undefined, { count: 6 });
           sfx('ding');
-          gates[turn].place(pull.set(60 + turn, 0, 0));
           turn++;
-          spot.x = FROM;
+          next((kind + 1 + rng.int(2)) % 3); // never the same gap twice in a row
+          if (turn === MANY) return;
         }
-        if (turn < gates.length) gates[turn].place(spot);
+        gates[kind].place(spot);
       },
-      progress: () => (turn === gates.length ? 1 : (turn + (FROM - spot.x) / (FROM - TO + 0.05)) / gates.length),
+      progress: () => (turn === MANY ? 1 : (turn + (back ? 0 : (FROM - spot.x) / (FROM - TO + 0.05))) / MANY),
       live(n) {
         n.j = seven ? 7 : 6;
         n.k = n.j - 6;
@@ -121,7 +133,7 @@ export default defineChallenge({
         slip.set(held >= 0.4 ? arm.tip.pos.distanceTo(pressed) * 1000 : 0);
         swung.set(held >= 0.4 ? arm.elbow!.pos.distanceTo(elbowAt) * 100 : 0);
         ring.visible = seven && down0;
-        face.mood = back ? 'dizzy' : turn === gates.length || down0 ? 'happy' : 'calm';
+        face.mood = back ? 'dizzy' : turn === MANY || down0 ? 'happy' : 'calm';
       },
     };
   },
@@ -133,9 +145,9 @@ export default defineChallenge({
     s.say('Seven joints: the hand stays, the elbow is free to swing.');
     yield s.set('arm', 'seven');
     yield s.wait(1);
-    for (const [i, { free }] of GATES.entries()) {
-      if (i === 1) s.say('Now the front is open. The hand does not move.');
-      if (i === 2) s.say('And up again.');
+    for (let i = 0; i < MANY; i++) {
+      const free = s.run.free();
+      if (i > 0) s.say(free > 0 ? 'This one is open at the back. The hand does not move.' : free < 0 ? 'Now the front is open. The hand does not move.' : 'This one is open above.');
       yield s.set('elbow', free, 1.2);
       yield s.until(() => s.run.gate() > i);
     }
