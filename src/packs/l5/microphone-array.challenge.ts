@@ -62,7 +62,7 @@ export default defineChallenge({
     delays.msg.data = [0, 0, 0];
 
     const face = viz.face(robot, v(0, -0.047, 0.1), 0.036);
-    const plot = hud.plot({ label: 'Microphones', min: -3.4, max: 3.4, seconds: 3, lines: [{ label: 'Left', color: 'electric' }, { label: 'Right', color: 'velocity' }, { label: 'Rear', color: 'energy' }] });
+    const plot = hud.plot({ label: 'Microphones', min: -3.4, max: 3.4, seconds: 3, numbers: false, lines: [{ label: 'Left', color: 'electric' }, { label: 'Right', color: 'velocity' }, { label: 'Rear', color: 'energy' }] });
     const clock = hud.gauge({ label: 'Time left', unit: 's', min: 0, max: TIME, digits: 0, color: 'signal' });
     const label = viz.label('Listening...', 'signal'), aim = viz.line('player', { width: 0.003, shadow: false });
     const from = v(0, 0, 0), to = v(0, 0, 0), out = v(0, 0, 0), arrival = MICS.map(() => Infinity), wave = MICS.map(() => 0), glow = MICS.map(() => 0);
