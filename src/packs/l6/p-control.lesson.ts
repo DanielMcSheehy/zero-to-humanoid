@@ -45,7 +45,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'A robot that must stop at a flag needs a rule for its {F:push}. Here it is: big when the flag is far, small when it is near, none at the flag.',
+      say: 'To stop at a flag, a robot needs a rule for its {F:push}. Here it is: big when the flag is far, small when it is near, none at the flag.',
       alt: 'A robot drives to a yellow flag. The orange arrow that pushes it is long at first and gets shorter with the gap, until it is gone at the flag.',
       seconds: 6,
       still: 1,

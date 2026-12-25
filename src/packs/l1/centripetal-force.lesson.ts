@@ -33,7 +33,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A robot that takes a bend too fast slides off the road. A rope shows why: cut it, and the skater does not fly outwards but {v:straight on}.',
+      say: 'In a bend, a robot that is too fast slides off the road. A rope shows why: cut it, and the skater does not fly outwards but {v:straight on}.',
       alt: 'Seen from above, a robot circles a pole on a rope. The rope is cut. A dashed line outwards gets a red cross. The robot leaves along the blue arrow, straight on.',
       seconds: 7,
       still: 5,

@@ -49,7 +49,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A robot can lift steel without fingers, because current in a coil makes a magnet. Holes do not matter. But aluminium stays where it is.',
+      say: 'For steel, a robot needs no fingers: current in a coil makes a magnet. Holes do not matter, but aluminium stays where it is.',
       alt: 'A magnet tries four things. It lifts a steel can and a steel plate full of holes. An aluminium can and a block of wood stay on the table.',
       seconds: 10.4, still: 4.2,
       draw(p, t) {

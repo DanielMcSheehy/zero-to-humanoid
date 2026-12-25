@@ -101,7 +101,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A robot stops when its battery is empty. This one holds 50 {energy:joules}, one marble each, and one hill at full power uses nearly all of them.',
+      say: 'An empty battery stops any robot. This one holds 50 {energy:joules}, one marble each, and one hill at full power uses nearly all of them.',
       alt: 'A tray of fifty marbles is the battery. While a rover races over a hill, the marbles fly into it. Behind the hill only a few are left.',
       seconds: 8,
       still: 3,

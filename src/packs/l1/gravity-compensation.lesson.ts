@@ -28,7 +28,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A robot arm that loses power drops, and that can hurt somebody. In space it would just float. Can motors make it float on Earth as well?',
+      say: 'When a robot arm loses power, it drops, and that can hurt somebody. In space it would just float. Can motors make it float on Earth too?',
       alt: 'Two equal robot arms are let go. The one among the stars stays where it is, the one on Earth falls down and dangles.',
       seconds: 6, still: 3.6,
       draw(p, t) {
