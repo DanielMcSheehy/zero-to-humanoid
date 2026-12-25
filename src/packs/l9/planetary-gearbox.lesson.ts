@@ -14,7 +14,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Two gearboxes, equally strong. Left {danger:one tooth} carries everything. Right three planets {goal:share} it, so it fits into a knee.',
+      say: 'These gearboxes are equally strong. On the left {danger:one tooth} carries everything. On the right three planets {goal:share} it, so it fits a knee.',
       alt: 'Left a small gear turns a huge one. Right a small gear turns inside three others and a ring. Both outputs turn equally slowly, and the right gearbox is much smaller.',
       seconds: 8,
       still: 4,
@@ -32,7 +32,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The ring is held. The motor turns the {player:sun} in the middle. So the planets must roll along the ring, and take the leg with them.',
+      say: 'The ring is held. The motor turns the {player:sun} in the middle, so the planets must roll along the ring, and they take the leg with them.',
       alt: 'The yellow sun gear turns once. Three planet gears roll between it and the fixed ring. The blue arm on their axles, the leg, moves a quarter turn.',
       seconds: 10,
       still: 7.8,
@@ -76,7 +76,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Leave the ring {danger:free}, and it spins while the leg rests. {T_leg:Hold} it: slow, strong. Lock it {velocity:to the sun}: all turn as one, fast, weak.',
+      say: 'A {danger:free} ring spins while the leg rests. A {T_leg:held} ring makes the leg slow but strong. Locked {velocity:to the sun}, the ring makes it fast but weak.',
       alt: 'Three times the same motor. With a free ring only the ring spins. With the ring held the leg swings slowly. With the ring locked to the sun everything turns together quickly.',
       seconds: 12,
       still: 6,
@@ -99,7 +99,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Many humanoids have one in each hip and knee: small and strong. Only a little {danger:gap} stays. In the game, you say what the ring does.',
+      say: 'Many humanoids have one in each hip and knee, although a little {danger:gap} stays between the teeth. In the game, you say what the ring does.',
       alt: 'A robot stands up from a squat with a heavy pack on its back. A window at its knee shows the sun turning fast, and the planets walking slowly around it.',
       seconds: 7,
       still: 2.4,

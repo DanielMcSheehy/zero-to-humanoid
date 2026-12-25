@@ -31,7 +31,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A leg must give way when it lands. With {n:30} motor turns for one knee turn it is {danger:stiff}: crack! With {n:7} the knee bends in time.',
+      say: 'A leg must give way when it lands. With {n:30} motor turns for one knee turn, it is {danger:stiff} and lands hard. With {n:7}, the knee bends in time.',
       alt: 'Two robots land on glass. The left one has a ratio of 30 to 1, its leg stays straight and the glass cracks. The right one has 7 to 1, its knee bends and the glass holds.',
       seconds: 6,
       still: 1.9,
@@ -53,7 +53,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So how to be strong with few gears? With a big, flat {electric:motor}. The coils push far from the middle: a long lever, a strong {torque:twist}.',
+      say: 'To be strong with few gears, a leg needs a big, flat {electric:motor}. Its coils push far from the middle, and this long lever gives a strong {torque:twist}.',
       alt: 'Left a slim motor: the push of its coils sits close to the shaft and gives a small twist. Right a flat motor: the same push sits far out and gives a large twist.',
       seconds: 6,
       still: 3,
@@ -109,7 +109,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'It also feels. Few gears let a small touch at the foot reach the motor, and its {electric:current} shows it. Many gears rub, and swallow it.',
+      say: 'The leg can also feel. With few gears, a small touch at the foot reaches the motor, and its {electric:current} shows it. Many gears swallow it.',
       alt: 'A ball bumps three times against a foot. Below are two curves of motor current. With 7 to 1 every bump makes a clear peak. With 30 to 1 the line only trembles.',
       seconds: 8,
       still: 6.6,
@@ -131,7 +131,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Too few {n:gears}, and the leg cannot jump. Running humanoids take a small ratio in hip and knee. In the game, each load wants its own.',
+      say: 'With too few {n:gears}, a leg cannot jump. Running humanoids take a small ratio in hip and knee. In the game, each load wants its own.',
       alt: 'Two robots jump for a bell. The left one with 3 to 1 hardly leaves the floor. The right one with a small but larger ratio rings the bell and lands softly.',
       seconds: 6,
       still: 1.6,

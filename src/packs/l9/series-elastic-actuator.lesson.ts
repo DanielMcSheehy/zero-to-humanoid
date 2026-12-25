@@ -29,7 +29,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Two legs jump down. The stiff one hits its own gears with one sharp {F:knock}. The one with a spring spreads the landing out.',
+      say: 'A robot that jumps down can break its own gears. The stiff leg takes one sharp {F:knock}. The leg with a spring spreads the landing out.',
       alt: 'Two one-legged robots fall next to each other. The stiff one stops dead, its force graph shoots up and a red cross appears. The other one sinks into a spring, and its graph is a low hill.',
       seconds: 7,
       still: 2.35,
@@ -58,7 +58,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The spring sits between motor and arm. Push the arm: the motor holds still, the spring {a:twists}. That twist tells how hard you {F:push}.',
+      say: 'The spring sits between motor and arm. Push the arm: the motor holds still, and the spring {a:twists}. That twist tells how hard you {F:push}.',
       alt: 'A motor cut open: a spiral spring joins its shaft to an arm. An orange arrow pushes the arm up, the shaft stays level, and the angle between them grows and shrinks together with the arrow.',
       seconds: 7,
       still: 3.5,
@@ -84,7 +84,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Press on a back that breathes. Make the spring softer: the motor turns {a:further} for the same {F:push}, but each breath changes it less.',
+      say: 'Press on a back that breathes. With a softer spring, the motor turns {a:further} for the same {F:push}, but each breath changes it less.',
       alt: 'A robot arm presses on a breathing bear. A graph shows the force with a green band. With a stiff spring the force swings far out of the band, with a soft one it stays inside, and the motor hand is turned further.',
       seconds: 2 * SECONDS,
       still: 0.8,
@@ -131,7 +131,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Legs with springs land softly. Arms with springs feel how hard they touch you. In the game, watch the {F:push} at every breath.',
+      say: 'Legs with springs land softly, and arms with springs feel how hard they touch you. In the game, watch the {F:push} at every breath.',
       alt: 'A robot hops on two springy legs and lands softly each time. Next to it stands a small robot, and the big one pats its head. The orange arrow of the pat stays small.',
       seconds: 6,
       still: 3.4,

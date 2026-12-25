@@ -31,7 +31,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Hold half a squat. Nothing moves, yet your thighs burn. A humanoid has a brushless motor in each knee. It gets {danger:hot} the same way.',
+      say: 'A humanoid has a brushless motor in each knee. With bent knees it gets {danger:hot}, although nothing moves, just like your thighs in a squat.',
       alt: 'Two humanoids stand still. One stands tall and its knees stay blue. The other has bent knees, and they turn from blue to red.',
       seconds: 7,
       still: 6,
@@ -46,7 +46,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Why? Without {electric:current} the knee folds. Current in the coils holds it, and it has to flow all the time. That {H:heats} the wire.',
+      say: 'Without {electric:current} the knee folds. Current in the coils holds it, and it has to flow all the time. That {H:heats} the wire.',
       alt: 'A motor cut open, with a leg on its shaft. While no current flows, the leg folds. Then the coils light up, the leg rises and stays, and the coils slowly turn red.',
       seconds: 8,
       still: 7,
@@ -69,7 +69,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pull the hip down. The knee sticks out further, so its motor must {T:hold} more. The {H:heat} grows like a square: with torque times torque.',
+      say: 'Pull the hip down. The knee sticks out further, so its motor must {T:hold} more. The {H:heat} grows with torque times torque.',
       alt: 'A humanoid whose hip can be pulled down. Its knee moves ahead of the line of its weight. Next to it a red square has the torque as its side, and its area is the heating.',
       seconds: 4,
       still: 2,
@@ -99,7 +99,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The heat leaves slowly. Low for too long {danger:burns} the coils; tall in between {goal:cools} them. In the game, watch the colour of the knees.',
+      say: 'The heat leaves slowly. Crouching for long {danger:burns} the coils, standing up {goal:cools} them. In the game, watch the colour of the knees.',
       alt: 'A graph of the heat in the knees. Low all the way, the line climbs to one hundred percent and the motor burns. Low, then tall, then low again, it stays below.',
       seconds: 10,
       still: 9,

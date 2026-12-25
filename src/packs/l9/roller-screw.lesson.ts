@@ -39,7 +39,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'One ankle holds up a whole leaning robot. A small motor with a {signal:crank} pushes with only {F:100 N}. It gives way.',
+      say: 'When a humanoid leans, one ankle holds up its whole body. A small motor with a {signal:crank} pushes with only {F:100 N}, and it gives way.',
       alt: 'A robot leans forward on one foot. In front of its shin a motor with a crank pushes on a rod to the foot. The push is too weak, the crank turns back and the robot tips over.',
       seconds: 7,
       still: 4.6,
@@ -63,7 +63,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A screw instead: many turns, a short way, a huge {F:push}. Between screw and nut run threaded {signal:rollers}. They roll, nothing scrapes.',
+      say: 'A screw makes many turns into a short way and a huge {F:push}. Between screw and nut run threaded {signal:rollers}, so nothing scrapes.',
       alt: 'Left the end of a roller screw: six rollers circle between the yellow screw and the nut like planets. Right the side: the screw turns and the nut travels along it.',
       seconds: 9,
       still: 5,
@@ -83,7 +83,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Why rollers? One plain ridge that carries all the {F:push} gets crushed. Six rollers with ten ridges each {goal:share} it among 60 spots.',
+      say: 'One plain ridge that carries all the {F:push} gets crushed. Six rollers with ten ridges each {goal:share} it among 60 spots.',
       alt: 'Above, one ridge carries the whole push as one thick arrow and gets hot and bent. Below, a row of ridges carries many small arrows and stays cool.',
       seconds: 7,
       still: 3.5,
@@ -109,7 +109,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Make the {L:lead} finer: that is the way for one turn. The same motor then {F:pushes} harder, but it climbs slower. Can it lift the robot?',
+      say: 'The {L:lead} is the way for one turn. Make it finer, and the same motor {F:pushes} harder, but it climbs slower. Can it lift the robot?',
       alt: 'An upright screw with a nut carries a robot. The player drags two ridges closer together. The orange push grows until it lifts the robot, slowly.',
       seconds: 6,
       still: 3,
@@ -136,7 +136,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Two of them move a humanoid ankle. One {signal:longer}, one shorter: lean sideways. Both longer: lean back. Watch that in the game.',
+      say: 'Two screws move an ankle. If one gets {signal:longer} and one shorter, it leans sideways. If both get longer, it leans back. Watch that in the game.',
       alt: 'Left a robot from the front: its left screw gets longer, the right one shorter, and it leans over; then the other way. Right a robot from the side: its screws get longer and it leans back.',
       seconds: 8,
       still: 2,

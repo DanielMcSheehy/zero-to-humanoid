@@ -64,7 +64,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'You know the encoder that counts slots. A power cut wipes its count, so it must {danger:swing the arm} to find its zero mark. Crash!',
+      say: 'An encoder that counts slots forgets its count in a power cut. The robot must {danger:swing the arm} to find its zero mark, and this one crashes.',
       alt: 'The light goes out and on again. The robot does not know where its arm is: a question mark. It swings the arm up to a green mark and knocks over a glass on the way.',
       seconds: 8,
       still: 6.2,
@@ -94,7 +94,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'An absolute encoder never counts. One eye looks at each ring: light or dark? Every {s:slice} has a pattern of its own.',
+      say: 'An absolute encoder never counts. One eye looks at each ring and sees light or dark. Every {s:slice} has a pattern of its own.',
       alt: 'A disc with three rings of light and dark turns past three eyes. A table lists eight patterns with their angles. The row that matches the eyes lights up, always just one.',
       seconds: 9,
       still: 3.2,
@@ -144,7 +144,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'At this border all four rings change, and no eye is perfectly in line. The robot reads {danger:nonsense}. In {goal:Gray code} only one ring changes.',
+      say: 'At this border all four rings change, and no eye is perfectly in line, so the robot reads {danger:nonsense}. In {goal:Gray code} only one ring changes.',
       alt: 'Two strips of the pattern with four eyes that move over a border. In the upper, plain one the guess jumps far to the right. In the lower one, Gray code, it only steps to the next column.',
       seconds: 9,
       still: 4.5,

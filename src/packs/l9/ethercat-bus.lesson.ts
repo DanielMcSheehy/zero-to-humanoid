@@ -34,7 +34,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'On a CAN bus every order and every answer is a message of its own. They queue. After 1 millisecond, 4 of 10 joints are done.',
+      say: 'To balance, a robot must reach all its joints at once. On a CAN bus the messages queue: after 1 millisecond, 4 of 10 joints are done.',
       alt: 'A computer and ten joints in a row on one wire. Messages run out and back one after another. A bar below fills up when only four joints have lit up, and a red cross appears.',
       seconds: 8,
       still: 6.9,
@@ -59,7 +59,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'EtherCAT sends one frame, like a train. It never stops. Each joint takes out its order and puts in its answer as the train runs through.',
+      say: 'EtherCAT sends one frame, like a train that never stops. Each joint takes out its order and puts in its answer as the train runs through.',
       alt: 'A train with three wagons rolls past three joints. When wagon 1 passes joint 1, a dark order goes up and a green answer drops in. The same happens at joints 2 and 3.',
       seconds: 9,
       still: 3.35,
@@ -87,7 +87,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Out through all ten and back takes about 0.02 milliseconds. So 1000 times a second, every joint gets a fresh order at the same moment.',
+      say: 'The trip through all ten joints and back takes about 0.02 milliseconds. So 1000 times a second, every joint gets a fresh order.',
       alt: 'The same ten joints. One frame runs out through all of them and back, and they all light up. The bar of one millisecond has only a thin green slice at its left end.',
       seconds: 7,
       still: 5.6,
@@ -135,7 +135,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Fresh orders 1000 times a second: that is how all joints of a humanoid balance as one body. In the game, see where the data stops.',
+      say: 'With fresh orders 1000 times a second, all joints of a humanoid balance as one body. In the game, see where the data stops.',
       alt: 'A robot stands with a cable that runs around its body through ten joints. A frame runs along it. Then the cable breaks at the feet. Two frames run, one from each end, and the robot keeps standing.',
       seconds: 9,
       still: 7,

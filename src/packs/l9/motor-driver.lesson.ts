@@ -50,7 +50,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A joint motor has three wires. Put a battery on two of them: the magnet turns, lines up, and stays there. No more {torque:pull}.',
+      say: 'A joint motor has three wires. Put a battery on two of them, and the magnet turns, lines up and stays there. Then the {torque:pull} is gone.',
       alt: 'A motor cut open: three coils around a magnet. A battery is plugged into two wires, two coils glow, the magnet swings round, wobbles and stops. A violet arrow shrinks to nothing.',
       seconds: 7,
       still: 4.8,
@@ -105,7 +105,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'How strong is that pull? The brain {w:asks} for a current. The driver {I:measures} it, and the more is missing, the harder it pushes.',
+      say: 'The robot\'s brain {w:asks} for a current, because that sets the pull. The driver {I:measures} it, and the more is missing, the harder it pushes.',
       alt: 'Two columns: asked, at 50 percent, and measured, which rises towards it. A bracket marks what is missing, and an arrow for the voltage shrinks as the gap closes.',
       seconds: 7,
       still: 2.2,
@@ -132,7 +132,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Tune it. Too gentle: the {I:current} comes late and weak. Too hard: the reading is a moment old, so it overshoots, back and forth.',
+      say: 'Tune it. If it is too gentle, the {I:current} comes late and weak. If it is too hard, it overshoots, because the reading is a moment old.',
       alt: 'A graph with the asked current as blocks and the measured one as a line. With little correction the line crawls, with much it swings wildly. A robot arm below follows the line.',
       seconds: 6,
       still: 2.6,
