@@ -40,7 +40,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A robot that picks pears with stiff fingers touches them at two spots. A gentle squeeze lets them drop, and a harder one crushes them.',
+      say: 'With stiff fingers, a robot touches a pear at two spots only. A gentle squeeze lets it drop, and a harder one crushes it.',
       alt: 'Two straight fingers lift a pear. First they hold it gently and it falls. Then they press hard, and brown dents appear.',
       seconds: 9, still: 7.4,
       draw(p, t) {

@@ -36,7 +36,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A robot that only knows {h:height} cannot touch an egg gently. 3 mm too high, and its hand feels nothing. 3 mm too low, and the egg breaks.',
+      say: 'An egg shows why a robot needs more than {h:height}. 3 mm too high, and its hand feels nothing. 3 mm too low, and the egg breaks.',
       alt: 'A hand comes down to an egg and stops just above it: nothing is touched. It goes up, comes down a little lower, and the egg breaks.',
       seconds: 8,
       still: 6.4,

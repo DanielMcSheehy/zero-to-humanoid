@@ -70,7 +70,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A robot will make many trips across this floor, so a road map pays. First it throws points, and asks at each whether it could stand there.',
+      say: 'Many trips across the same floor make a road map worthwhile. First the robot throws points, and asks at each whether it could stand there.',
       alt: 'A floor from above with shelves, a wall with two doors and four stations. Dots rain down. Dots on a shelf or in a wall turn red and vanish.',
       seconds: 7,
       still: 4.4,

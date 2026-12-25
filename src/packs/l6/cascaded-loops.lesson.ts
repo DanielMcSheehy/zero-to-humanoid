@@ -67,7 +67,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'A robot joint must react quickly, so three controllers share the work: {signal:position} orders a speed, {velocity:speed} orders a {electric:current} for the motor.',
+      say: 'To react quickly, a robot joint has three controllers: {signal:position} orders a speed, {velocity:speed} orders a {electric:current} for the motor.',
       alt: 'Three robot heads in a row called position, speed and current. A slip with an order goes from one to the next: 60 degrees a second, then 1.2 amperes. Then the motor at the end turns its pointer to the green mark.',
       seconds: 8,
       still: 3.1,

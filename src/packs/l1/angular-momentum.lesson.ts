@@ -45,7 +45,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A jumping robot has nothing to push against, yet it can change its spin. This one pulls its weights in and turns three times as fast.',
+      say: 'In the air a robot has nothing to push against, yet it can change its spin. This one pulls its weights in and turns three times as fast.',
       alt: 'Seen from above, a robot sits on a turntable with a weight in each hand. After one push it turns slowly. When it pulls the weights in it whirls round, when it stretches out it slows down.',
       seconds: 9,
       still: 4.6,
