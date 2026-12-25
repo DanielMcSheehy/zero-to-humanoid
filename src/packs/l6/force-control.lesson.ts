@@ -36,7 +36,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Put a stiff hand on an egg, by {h:height}. 3 mm too high: no touch at all. 3 mm too low: breakfast.',
+      say: 'A robot that only knows {h:height} cannot touch an egg gently. 3 mm too high, and its hand feels nothing. 3 mm too low, and the egg breaks.',
       alt: 'A hand comes down to an egg and stops just above it: nothing is touched. It goes up, comes down a little lower, and the egg breaks.',
       seconds: 8,
       still: 6.4,
@@ -58,7 +58,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Lift the back and let it sink. The left hand holds its {h:height}. The right hand holds its {F:push}.',
+      say: 'Lift the back and let it sink. The left hand holds its {h:height}, the right hand holds its {F:push}.',
       alt: 'Two hands on one soft back. When the back rises, the left hand stays and its push shoots up. When it sinks, the left hand loses touch. The right hand rides along with 8 newtons.',
       seconds: 4,
       still: 2,
@@ -82,7 +82,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'How? Feel the {F:push}, compare it with the {w:wanted} one, press a bit more or less. Then again, many times a second.',
+      say: 'The right hand feels its {F:push}, compares it with the {w:wanted} one, and presses a bit more or less, many times a second.',
       alt: 'A graph of the felt push. It starts far below the green line and closes in, first fast, then slowly. When the back rises the push jumps above the line and sinks back to it.',
       seconds: 10,
       still: 1.6,
@@ -111,7 +111,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'In the air there is nothing to feel. A hand that wants {F:push} sinks until it hits something. So first go close by {h:height}.',
+      say: 'In the air there is nothing to feel, so a hand that wants {F:push} sinks until it hits something. First it must go close by {h:height}.',
       alt: 'Two hands above a back. The left one switches to push control high in the air, races down and bangs into the back. The right one goes down gently and switches when it touches.',
       seconds: 8,
       still: 3.2,

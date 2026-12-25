@@ -54,7 +54,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'The same puff of wind. One robot hurries back, the other takes it easy and spares its battery. Who is right? You decide!',
+      say: 'After the same puff of wind, one robot hurries back and the other saves its battery. Both can be right. You decide what matters more.',
       alt: 'Two carts balance a pole. After a puff of wind the upper one pushes hard and is soon back in its place. The lower one rolls far and slowly, and uses less of its battery.',
       seconds: SECONDS,
       still: 1.9,
@@ -76,7 +76,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Give both a price. {x:Off place} costs, {F:force} costs, and always squared: a big miss hurts far more than a small one.',
+      say: 'Give both a price. Being {x:off place} costs, and {F:force} costs. Both are squared, so a big miss hurts far more than a small one.',
       alt: 'A cart stands beside its place. A square of dark tiles as wide as the miss, and a square of orange tiles as wide as the force. All tiles together are the bill.',
       seconds: 4,
       still: 1,
@@ -103,7 +103,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Too lazy: you pay for being {x:off place}. Too eager: you pay for {F:force}. LQR finds the {goal:cheapest} way. Change the price!',
+      say: 'A lazy robot pays for being {x:off place}, an eager one for {F:force}. LQR finds the {goal:cheapest} way between them. Change the price.',
       alt: 'A graph like a valley. On the left the dark cost of being off place is high, on the right the orange cost of force. A green ball rolls to the lowest point. A higher price for force moves the valley to the lazy side.',
       seconds: 4,
       still: 3.6,
@@ -131,7 +131,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A camera drone pays for its place, a satellite for its fuel. In the game you only set the {q:prices}: LQR does the balancing.',
+      say: 'A camera drone pays for its place, a satellite for its fuel. In the game you only set the {q:prices}, and LQR does the balancing.',
       alt: 'Above, a camera drone shakes in the wind but is pushed back to its spot at once. Below, a satellite drifts slowly through a wide box in space with tiny puffs.',
       seconds: 8,
       still: 3,

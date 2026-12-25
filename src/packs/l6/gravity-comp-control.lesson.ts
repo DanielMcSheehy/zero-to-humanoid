@@ -47,7 +47,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Push this arm with one finger. Let go, and it stays there, as if the parcel had no weight. How?',
+      say: 'To teach a robot arm by hand, you must be able to move it with ease. This one stays where you leave it, as if the parcel had no weight.',
       alt: 'A hand pushes a robot arm with a parcel up, lets go, and pushes it down again. Each time the arm stays where it was left.',
       seconds: 8,
       still: 3.4,
@@ -65,7 +65,7 @@ export default defineLesson({
       },
     },
     {
-      say: '{F:Gravity} pulls straight down, so only the {r:sideways distance} counts. Lift the arm: the motor needs less {T:torque}.',
+      say: '{F:Gravity} pulls straight down, so only the {r:sideways distance} counts. Lift the arm, and the motor needs less {T:torque}.',
       alt: 'A plumb line hangs from the parcel down to a ruler. When the arm is lifted, the line comes closer to the shoulder and the violet arrow of the motor shrinks.',
       drag: { a: { label: 'Arm angle', min: -30, max: 90, value: -10, step: 1, unit: '°', at: ({ a }) => on(S, a * DEG, 10) } },
       numbers({ a }) {
@@ -87,7 +87,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {danger:same torque} in every pose? Fine when level, far too much when lifted. {goal:Weight times distance} fits all the way.',
+      say: 'The {danger:same torque} in every pose is right for a level arm, but far too much for a lifted one. {goal:Weight times distance} always fits.',
       alt: 'Two arms are lifted side by side. The left motor keeps its torque and the arm flips over backwards. The right motor gives less and less, and its arm stays.',
       seconds: 9,
       still: 5.6,
@@ -111,7 +111,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A robot only guesses where the weight sits in its load. A {player:wrong guess} can fit in one pose. Turn the arm, and it shows!',
+      say: 'A robot must guess where the weight sits in its load. A {player:wrong guess} can fit in one pose. Turn the arm, and the mistake shows.',
       alt: 'A parcel hides a ball. The yellow mark sits right below it, so both plumb lines agree while the arm is level. When the arm turns up, the lines part and the arm drifts.',
       seconds: 9,
       still: 5.6,

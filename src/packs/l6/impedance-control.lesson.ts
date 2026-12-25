@@ -31,7 +31,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Push this hand: it gives way, then comes back, as if a spring held it. Look inside: there is no spring!',
+      say: 'People will bump into a robot, so its hand should give way. This one yields and comes back as if a spring held it, but there is none inside.',
       alt: 'A robot leans on the hand of a robot arm. The hand gives way and swings back. Then a magnifying glass over the elbow shows a motor and a chip, no spring.',
       seconds: 9,
       still: 7,
@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Every direction has its own spring. The same {F:10 N} from all sides: the hand draws an ellipse, long where it is soft.',
+      say: 'Every direction has its own spring. The same {F:10 N} from all sides makes the hand draw an ellipse, which is long where the hand is soft.',
       alt: 'A hand between a sideways spring and an upright one. An arrow pushes it from all around, and the hand draws a flat ellipse. Then the springs swap, and the ellipse stands upright.',
       seconds: 10,
       still: 4,
@@ -140,7 +140,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A robot waiter: soft when you bump it, stiff under the tray. In the game the ellipse is yours: see who pushes, what pulls.',
+      say: 'A robot waiter is soft when you bump into it, but stiff under the tray. In the game the ellipse is yours: see who pushes and what pulls.',
       alt: 'A robot holds a tray with two cups. Another robot bumps into the tray. It slides aside and comes back, but it never sinks.',
       seconds: 7,
       still: 2.6,

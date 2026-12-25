@@ -50,7 +50,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Same way, same time. The upper cart never drives as {v:fast} as the lower one, and still it drops its tower!',
+      say: 'A robot waiter must not spill. Both carts need the same time, and the upper one never drives as {v:fast} as the lower. Yet it drops its tower.',
       alt: 'Two carts carry a wooden tower. The upper one starts with a jerk and its tower falls over. The lower one starts softly, drives faster in the middle, and arrives at the same moment with its tower.',
       seconds: 7,
       still: 2.8,
@@ -69,7 +69,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Speed does no harm. {a:Acceleration} does: how steeply the speed changes. Pull the yellow corner!',
+      say: 'Speed itself does no harm. {a:Acceleration} does: that is how steeply the speed changes. Pull the yellow corner.',
       alt: 'A graph of speed over time with a yellow corner. Below, a cart with a tower drives that curve. With a steep ramp the tower falls, with a flat ramp it stays.',
       seconds: 5,
       still: 1.75,
@@ -93,7 +93,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {d:area} under the line is the way. For the same way, flat ramps cost a higher {v:top speed}, or more {t_trip:time}.',
+      say: 'The {d:area} under the line is the way. For the same way, flat ramps need a higher {v:top speed} or more {t_trip:time}.',
       alt: 'The blue area under a speed curve. The triangle under the last ramp is cut off, turned round, and fills the corner above the first ramp: a rectangle as big as the way. A second curve with longer ramps is higher.',
       seconds: 10,
       still: 4,
@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Lifts and robot arms start and stop on {a:ramps} too. In the game, every load can take a different {a:push}. Mind the clock!',
+      say: 'Lifts and robot arms start and stop on {a:ramps} too. In the game, every load can take a different {a:push}. Keep an eye on the clock.',
       alt: 'A lift with a robot in it rises between two floors. Next to it, its speed is drawn: a soft ramp up, a steady ride, and a soft ramp down.',
       seconds: 8,
       still: 5.6,

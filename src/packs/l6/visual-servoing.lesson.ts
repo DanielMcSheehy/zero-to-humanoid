@@ -39,7 +39,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'You are the camera in a robot\'s hand. The robot has one wish: the part in the {goal:middle} of the picture.',
+      say: 'A robot seldom knows exactly where a part lies. With a camera in its hand, it just moves until the part is in the {goal:middle} of the picture.',
       alt: 'The view from a camera above a table. A pink cube lies off to one side. The view slides until the cube sits in the green ring. The cube hops away, and the view follows again.',
       seconds: 9,
       still: 5.2,
@@ -70,7 +70,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Far {e:off centre}: go {v:fast}. Nearly there: {v:slow}. It never asks where the part is, only where it is in the picture.',
+      say: 'Far {e:off centre}, the hand goes {v:fast}. Nearly there, it goes {v:slow}. It never asks where the part is, only where it is in the picture.',
       alt: 'From the side, a camera hand above a table and a cube to its right. A dark line shows how far off the cube is, a blue arrow the speed. As the line shrinks, so does the arrow, and the hand stops above the cube.',
       seconds: 8,
       still: 1.6,
@@ -93,7 +93,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now the part {v:moves}. To keep up, the hand needs the same speed, and it only gets that by staying {e:behind}.',
+      say: 'Now the part {v:moves}. To keep up, the hand needs the same speed, and it gets that only by staying a little {e:behind}.',
       alt: 'Two belts carry a cube at the same speed, each followed by a camera hand. The hand with gain 1 trails 8 centimetres behind its cube, the hand with gain 2 only 4.',
       seconds: 6,
       still: 4,
@@ -115,7 +115,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So, more gain? But a picture takes time: this robot sees what was true half a second ago. Move the gain.',
+      say: 'More gain helps, but a picture takes time: this robot sees what was true half a second ago. Move the gain and compare.',
       alt: 'A graph of how far the part is off centre. With a small gain the line creeps to the middle. With a large gain it shoots past again and again, further each time.',
       seconds: 7,
       still: 6.9,
@@ -146,7 +146,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Drones that film you and robots that pick fruit steer like this. In the game, watch: does it lag, or does it swing?',
+      say: 'Drones that film you and robots that pick fruit steer like this. In the game, watch whether it lags or swings.',
       alt: 'A drone with a camera flies above a running robot and keeps it in the middle of its view, a little behind.',
       seconds: 8,
       still: 3,

@@ -45,7 +45,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Far from the flag: a big {F:push}. Close: a small one. At the flag: none. That one rule brings the robot there.',
+      say: 'A robot that must stop at a flag needs a rule for its {F:push}. Here it is: big when the flag is far, small when it is near, none at the flag.',
       alt: 'A robot drives to a yellow flag. The orange arrow that pushes it is long at first and gets shorter with the gap, until it is gone at the flag.',
       seconds: 6,
       still: 1,
@@ -59,7 +59,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'It works like a spring to the flag. On a hill the weight pulls the spring long. No {d:gap} would mean no {F:push}!',
+      say: 'It works like a spring to the flag. On a hill, the weight pulls the spring long. The {d:gap} stays, because without it there is no {F:push}.',
       alt: 'A spring runs from the robot to the flag. The road tilts up, the robot slides back and the spring gets longer, until its pull is as strong as the weight. On the flat the robot comes back to the flag.',
       seconds: 8,
       still: 4.4,
@@ -79,7 +79,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {K:gain} is how stiff that spring is. The hill always needs the same {F:push}. Make the spring stiffer!',
+      say: 'The {K:gain} is how stiff that spring is. The hill always needs the same {F:push}, so a stiffer spring leaves a smaller gap. Try it.',
       alt: 'The robot on a 20 degree road, with a yellow knob for the gain. With a small gain the robot hangs far below the flag. With a large gain the gap is small, but never zero. The push stays 10 newtons.',
       drag: { K: { label: 'Gain', min: LEAST, max: MOST, value: LEAST, step: 5, at: ({ K }) => [GAIN[0] + (WIDTH * (K - LEAST)) / (MOST - LEAST), GAIN[1]] } },
       numbers: ({ K }) => ({ F: pullOf(STEEP), d: pullOf(STEEP) / K }),
@@ -101,7 +101,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Why not a giant {K:gain}? The motor answers a moment late. Each big push then goes too far, and the robot {danger:shakes}.',
+      say: 'A giant {K:gain} does not work. The motor answers a moment late, so each big push goes too far, and the robot {danger:shakes}.',
       alt: 'Two graphs of the gap over time. With a gain of 100 the robot runs calmly to the flag. With a gain of 400 it shoots past the flag again and again, more wildly each time.',
       seconds: 7,
       still: 6.9,
@@ -118,7 +118,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robot arms do it too: loaded, they hang a little below their {goal:aim}. In the game the road tilts. Watch the {d:gap}!',
+      say: 'Loaded robot arms hang a little below their {goal:aim} for the same reason. In the game the road tilts, so watch the {d:gap}.',
       alt: 'A robot arm holds its hand at a green aim. When a crate is put into the hand, the arm sinks a little below the aim and stays there. Without the crate it comes back up.',
       seconds: 7,
       still: 4,
