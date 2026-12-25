@@ -31,7 +31,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Hang up {F:weight} after {F:weight}. Each one pulls the spring down by the same {x:step}.',
+      say: 'Some robot joints measure force with a spring, because a spring is so regular: each {F:weight} you hang up pulls it down by the same {x:step}.',
       alt: 'A robot hangs three equal weights on a spring, one by one. A ruler shows 10, 20 and 30 centimetres.',
       seconds: 9,
       still: 7.6,
@@ -70,7 +70,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pull the cup. {x:Stretch} and {F:force} grow in step, so the line is straight.',
+      say: 'Pull the cup. {x:Stretch} and {F:force} grow together, so the graph is a straight line.',
       alt: 'A cup on a spring, and a graph right below it. The further the cup is pulled, the longer the orange arrow and the higher the point on a straight line.',
       drag: { x: { label: 'Stretch', min: 0, max: 0.4, value: 0.06, step: 0.01, at: ({ x }) => [FREE + x * WIDE, 2.3] } },
       numbers: ({ x }) => ({ F: SOFT * x }),
@@ -89,7 +89,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The same {F:weight} on two springs: each one carries half, so it {x:stretches} only half as far.',
+      say: 'The same {F:weight} hangs on one spring and on two. Side by side, each spring carries half, so it {x:stretches} only half as far.',
       alt: 'Two equal boxes of 30 newtons are let go. On one spring the box stops at 30 centimetres. On two springs side by side it stops at 15 centimetres.',
       seconds: 7,
       still: 5,
@@ -118,7 +118,7 @@ export default defineLesson({
       },
     },
     {
-      say: '{k:Stiffness} is the {F:force} for every centimetre of {x:stretch}. It makes the line steep, and a second spring doubles it.',
+      say: '{k:Stiffness} is the {F:force} for every centimetre of {x:stretch}. A stiffer spring makes the line steeper, and so does a second spring.',
       alt: 'A graph of force against stretch. The line of two springs climbs twice as steeply as the line of one spring.',
       seconds: 10,
       still: 8.4,
@@ -144,7 +144,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Many robot joints hide a spring. Its {x:stretch} tells how hard the robot pulls. In the game, say first where a load will stop.',
+      say: 'A spring in a robot joint tells by its {x:stretch} how hard the robot pulls. In the game, say first where a load will stop.',
       alt: 'A robot pulls a heavy box with a rope. A magnifier shows the spring inside its arm: the harder the pull, the longer the spring.',
       seconds: 7,
       still: 3.2,

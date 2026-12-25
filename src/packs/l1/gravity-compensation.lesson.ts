@@ -28,7 +28,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Let go of an arm in space and it stays right there. On Earth it drops. Could motors make it float down here, too?',
+      say: 'A robot arm that loses power drops, and that can hurt somebody. In space it would just float. Can motors make it float on Earth as well?',
       alt: 'Two equal robot arms are let go. The one among the stars stays where it is, the one on Earth falls down and dangles.',
       seconds: 6, still: 3.6,
       draw(p, t) {
@@ -52,7 +52,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A shelf holds a bag for free. This motor has to {T:push back} all the time, even when nothing moves. No power: the arm drops.',
+      say: 'A shelf holds a bag without using energy. This motor has to {T:push back} all the time, although nothing moves. Without power, the arm drops.',
       alt: 'A bag on a shelf, and one that a robot arm holds. The battery of the arm gets empty while nothing moves. Then the arm drops its bag.',
       seconds: 8, still: 3.6,
       draw(p, t) {
@@ -71,7 +71,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Two twists fight here: the bag pulls down, the {T:motor} pushes up. Set the motor until the bag just floats.',
+      say: 'The bag turns the arm down, and the {T:motor} turns it up. Set the motor until the two are equal and the bag floats.',
       alt: 'An arm with a bag of 4 kilograms. An orange bent arrow turns it down, a violet one turns it up. With less motor it sinks, with more it rises, with equal arrows it stays.',
       seconds: 5, still: 3.2,
       drag: { m: { label: 'Motor carries', min: 0.5, max: 8, value: 1, step: 0.1, unit: 'kg', digits: 1, at: ({ m }) => polar([-2.6, 0.2], 2.5, (-150 + m * 26) * DEG) } },
@@ -91,7 +91,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'How hard is it to carry? The same bag needs more {T:torque} the further {x:sideways} it hangs. Close by, it is easy.',
+      say: 'The same bag needs more {T:torque} the further {x:sideways} it hangs. Close to the shoulder, the motor has little to do.',
       alt: 'An arm swings a bag of 4 kilograms from below to the side and up. A graph shows the motor torque: small below, 24 newton metres straight out, small again above.',
       seconds: 9, still: 3,
       formula: 'T = m * g * x',
@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now a light touch is enough, so people can teach a robot by hand. In the game you are the {T:motor}: hold the arm level!',
+      say: 'An arm that floats moves at a light touch, so people can teach it by hand. In the game, you are the {T:motor}: hold the arm level.',
       alt: 'A small robot leads the hand of a big floating arm with one hand. The arm draws a smooth curve and stays when it is let go.',
       seconds: 8, still: 5,
       draw(p, t) {
@@ -141,5 +141,5 @@ export default defineLesson({
     formula: 'T = m * g * x',
     say: ({ kg, riding, left }) => (left === 0 ? 'All three bags stayed level.' : riding ? `This {T:torque} fits the {m:mass} above. The bag: {m:${num(kg, 1)} kg}.` : 'The robot still helps. Set the {T:torque} to take the bag.'),
   },
-  won: ({ kg_first, x_near, x_far, T_near, T_far }) => `Close in, at {x:${num(x_near, 1)} m}, the {m:${num(kg_first, 1)} kg} bag needed {T:${num(T_near)} N·m}. Out at {x:${num(x_far, 1)} m} it needed {T:${num(T_far)} N·m}. The bag never changed, only its place.`,
+  won: ({ kg_first, x_near, x_far, T_near, T_far }) => `Close in, at {x:${num(x_near, 1)} m}, the {m:${num(kg_first, 1)} kg} bag needed {T:${num(T_near)} N·m}. Out at {x:${num(x_far, 1)} m} it needed {T:${num(T_far)} N·m}. The bag was the same, only further out.`,
 });

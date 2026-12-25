@@ -88,7 +88,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'This motor is too weak to climb out. So the rover rocks: small {force:pushes}, each at the right moment, add up.',
+      say: 'Small {force:pushes} in the right rhythm add up. They help this weak rover out of a dip, but they can also shake a robot arm until it breaks.',
       alt: 'A rover in a dip drives at the slope and gets stuck low. Then it rocks to and fro, a little higher every time, until it is out.',
       seconds: 10.5,
       still: 6.2,
@@ -110,7 +110,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Push {velocity:with the motion}: the swing gains {E:energy}. The same push against the motion takes {E:energy} away.',
+      say: 'Push {velocity:with the motion}, and the swing gains {E:energy}. The same push against the motion takes {E:energy} away.',
       alt: 'A robot on a swing. Three pushes with the motion fill a store with 9 blocks of energy. Two pushes against the motion take most of them out again.',
       seconds: 9.2,
       still: 4,
@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Choose how often to {force:push}. Only close to the swing’s own rhythm do the pushes add up.',
+      say: 'Choose how often to {force:push}. The pushes only add up when they come close to the swing\'s own rhythm.',
       alt: 'A robot on a swing above a graph. The graph shows how high the swing gets for every rhythm of pushes: low everywhere, with one tall peak at its own rhythm.',
       seconds: 12,
       still: 11.6,
@@ -161,7 +161,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {signal:length} sets the rhythm: a long swing takes its time. How wide it swings hardly matters.',
+      say: 'The {signal:length} sets the rhythm: a long swing takes more time. How wide it swings hardly matters.',
       alt: 'A swing of 0.40 metres next to one of 1.60 metres. Blocks below count the time: two swings of the short one take as long as one of the long one.',
       seconds: 10.15,
       still: 9.9,
@@ -186,7 +186,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robot arms have a rhythm too. A motor that shakes in it can shake them apart. In the game, watch the {velocity:blue arrow}.',
+      say: 'A slim robot arm has a rhythm of its own, and a motor that shakes in that rhythm can break it. In the game, watch the {velocity:blue arrow}.',
       alt: 'The foot of a slim robot arm shakes a little. In a slow rhythm the arm stays calm. In its own rhythm the same small shaking makes the top swing wider and wider.',
       seconds: 9.4,
       still: 7.8,

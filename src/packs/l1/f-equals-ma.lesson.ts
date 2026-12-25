@@ -30,7 +30,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'The {F:push} stays the same all the time. The {velocity:speed} does not: every second, the cart gets faster.',
+      say: 'To stop where it should, a robot must know what a push does. A steady {F:push} makes this cart gain the same {velocity:speed} every second.',
       alt: 'A steady orange arrow pushes a cart. Marks on the floor, one for each second, are further and further apart. A graph of the speed climbs in a straight line.',
       seconds: 7, still: 5.2,
       draw(p, t) {
@@ -51,7 +51,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now a race. The {F:push} is the same, but one cart has four times the {m:mass}. It gains speed four times slower.',
+      say: 'Both carts get the same {F:push}, but one has four times the {m:mass}. It gains speed four times more slowly.',
       alt: 'Two carts are pushed by equal orange arrows. The cart of 2 kilograms shoots to its flag. The cart of 8 kilograms has only come a quarter of the way.',
       seconds: 7, still: 5.6,
       draw(p, t) {
@@ -75,7 +75,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Bring this 9 kg cart to the flag before the clock is round. Mind the tall passenger: too much {a:acceleration} tips him.',
+      say: 'Bring this 9 kg cart to the flag before the clock has gone round. Mind the tall passenger: too much {a:acceleration} tips him over.',
       alt: 'A cart with a tall passenger and a clock. A small push is too late at the flag, a big push throws the passenger over, one in between works.',
       seconds: 6, still: 5.4,
       drag: { F: { label: 'Push', min: 0, max: 24, value: 3, step: 0.5, unit: 'N', digits: 1, at: ({ F }) => [-3.4 + (F / 24) * 6.8, -4.2] } },
@@ -107,7 +107,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Think of it like this: every single kilogram needs its own little {F:push}. Add them all up.',
+      say: 'Every single kilogram needs its own small {F:push}. Add them all up, and you have the push for the whole cart.',
       alt: 'One-kilogram blocks on a cart, each with its own orange arrow of 1.5 newtons. Two blocks need 3 newtons, four blocks need 6, for the same acceleration.',
       seconds: 8, still: 7,
       formula: 'F = m * a',
@@ -134,7 +134,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Empty or loaded, a robot should start just as smoothly. In the game, sand pours in while you {F:push}. Mind the {m:mass}!',
+      say: 'Empty or loaded, a robot should start just as smoothly. In the game, sand pours in while you {F:push}, so keep an eye on the {m:mass}.',
       alt: 'Two rovers drive side by side with equal cyan arrows. The empty one needs a short orange arrow, the one with crates on its back a long one.',
       seconds: 6, still: 3.4,
       draw(p, t) {

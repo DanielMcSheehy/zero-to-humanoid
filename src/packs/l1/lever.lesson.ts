@@ -17,7 +17,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'The big robot weighs three times as much. Yet the small one can lift it, when the big one sits {a:close} to the middle.',
+      say: 'With a lever, a weak motor can lift a heavy load. This small robot lifts one three times its weight, once that one sits {a:close} to the middle.',
       alt: 'Two robots on a seesaw. Far out, the big one sits on the ground. When it slides towards the middle, the small robot sinks and lifts it.',
       seconds: 8, still: 6.6,
       draw(p, t) {
@@ -35,7 +35,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'It has a price. A quarter of the {F:force} is enough here, but your hand goes four times as {b:far} as the load.',
+      say: 'The help has a price. A quarter of the {F:force} is enough here, but your hand has to go four times as {b:far} as the load.',
       alt: 'A lever with its pivot close to the load. The hand pushes with 10 newtons and moves 40 centimetres, the load of 40 newtons rises 10 centimetres.',
       seconds: 6, still: 3,
       draw(p, t) {
@@ -55,7 +55,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'You can pull with {F:60 N}. A pivot close to the load makes it light, but it hardly rises. Get it over the {goal:green line}!',
+      say: 'You can pull with {F:60 N}. A pivot close to the load makes it light, but then it hardly rises. Get it over the {goal:green line}.',
       alt: 'A plank with a load of 90 newtons on a yellow pivot. Pivot far from the load: too heavy. Very close: the load stays below the green line.',
       seconds: 5, still: 3.4,
       drag: { a: { label: 'Pivot to load', min: 0.2, max: 1.1, value: 0.95, step: 0.01, unit: 'm', digits: 2, at: ({ a }) => [-LONG * U / 2 + a * U, -3.1] } },
@@ -79,7 +79,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Count {F:crates} times {b:steps}. Four crates at step 1 balance two crates at step 2, or a single one at step 4.',
+      say: 'Multiply {F:crates} by {b:steps}. Four crates at step 1 balance two crates at step 2, or a single one at step 4.',
       alt: 'A balanced plank. Left, four crates one step from the pivot. Right, first two crates at step two, then one crate at step four.',
       seconds: 8, still: 6.6,
       formula: 'F * b = W * a',
@@ -103,7 +103,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'An elbow is a lever as well. The hand goes far and fast, so the motor must pull hard. In the game, watch force and height.',
+      say: 'A robot\'s elbow is a lever too: the hand goes far and fast, so the motor near the joint must pull hard. In the game, watch force and height.',
       alt: 'A robot arm bends at the elbow. A motor pulls 5 centimetres from the elbow with 140 newtons. The hand, 35 centimetres out, lifts 20 newtons and moves much further.',
       seconds: 6, still: 0.1,
       draw(p, t) {

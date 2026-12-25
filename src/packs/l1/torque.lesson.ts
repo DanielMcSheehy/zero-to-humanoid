@@ -26,7 +26,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'The same robot, the same {F:pull}: 60 newtons (N), enough to lift 6 kg. Close to the bolt, nothing moves. Further out, the bolt turns.',
+      say: 'A motor moves a robot\'s arm by twisting a joint. Here a pull of 60 newtons (N) twists a bolt: too weak up close, strong enough further out.',
       alt: 'A robot pulls down on a wrench with a rope. Next to the bolt it stays stuck. At the end of the wrench the bolt turns.',
       seconds: 8,
       still: 7,
@@ -46,7 +46,7 @@ export default defineLesson({
       },
     },
     {
-      say: '{T:Torque} is how hard something is twisted. Move the {r:distance}: the pull stays the same, the twist does not.',
+      say: '{T:Torque} is how hard something is twisted. Move the {r:distance}: the pull stays the same, but the twist changes.',
       alt: 'A wrench on a bolt that needs 24 newton metres. A violet arrow around the bolt grows as the pull moves away from it.',
       drag: { r: { label: 'Distance from the bolt', min: 0.05, max: 0.5, value: 0.15, step: 0.01, unit: 'm', digits: 2, at: ({ r, T }) => on(r, tilted(T)) } },
       numbers: ({ r }) => ({ F: PULL, T: PULL * r }),
@@ -63,7 +63,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Only a pull {F:across} the wrench twists it. Pull along it, and you just tug at the bolt.',
+      say: 'Only a pull {F:across} the wrench twists it. A pull along the wrench just tugs at the bolt.',
       alt: 'The pull swings from across the wrench to along it. The violet twist shrinks to nothing, then comes back.',
       seconds: 7,
       still: 2.6,
@@ -81,7 +81,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Each square is 1 N·m of {T:torque}. The {F:pull} makes the block high, the {r:distance} makes it wide.',
+      say: 'Each square is 1 newton metre (N·m) of {T:torque}. The {F:pull} sets the height of the block, the {r:distance} sets its width.',
       alt: 'A block of violet squares under the wrench. Three rows for 60 newtons, one column for every 5 centimetres. Twice the distance gives twice the squares.',
       seconds: 8,
       still: 6.5,
@@ -103,7 +103,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Every robot joint feels this: reach further, and its motor needs more {T:torque}. In the game, too much of it snaps a bolt!',
+      say: 'A robot\'s shoulder feels this too: the further out it holds a box, the more {T:torque} its motor needs. In the game, too much snaps a bolt.',
       alt: 'A robot arm holds a box. As the arm stretches out, the twist that its shoulder motor must give grows.',
       seconds: 6,
       still: 3,

@@ -75,7 +75,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'One bump. On springs alone the rover bobs on and on. With {force:dampers} it is calm again.',
+      say: 'On springs alone, a rover keeps bobbing long after a bump, and its camera sees a blur. With {force:dampers} it is soon calm again.',
       alt: 'Two rovers drive over the same bump. The path of the one with springs only stays wavy. The path of the one with dampers is soon flat.',
       seconds: 8,
       still: 7,
@@ -96,7 +96,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A damper, cut open. Oil must squeeze through small holes. {w:Slow} is easy. {w:Fast} meets a strong {force:brake}.',
+      say: 'This is a damper, cut open. Oil must squeeze through small holes. A {w:slow} piston moves easily, a {w:fast} one meets a strong {force:brake}.',
       alt: 'A piston with two holes moves in a tube of oil. When it moves slowly the orange arrow against it is short. When it moves fast the arrow is long. At rest there is none.',
       seconds: 7,
       still: 5.45,
@@ -126,7 +126,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Too little damping: it swings past, again and again. Too much: it creeps. Find the place in between!',
+      say: 'With too little damping, the arm swings past its target again and again. With too much, it creeps there. Find the place in between.',
       alt: 'A camera arm turns to its target, and a graph shows how far off it is. With little damping the line waves, with much damping it creeps, in between it is calm soonest.',
       seconds: 4,
       still: 3.6,
@@ -150,7 +150,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'In a joint the {T:brake} is a torque. It turns against the {w:motion} and grows with it. At rest there is none.',
+      say: 'In a joint the {T:brake} is a torque against the {w:motion}. It grows with the speed, and at rest there is none.',
       alt: 'An arm swings to and fro. A blue bent arrow shows its turning speed, a violet one the brake the other way. With twice the damping the violet arrow is twice as long.',
       seconds: 8,
       still: 5,
@@ -177,7 +177,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Every robot joint knows this: same damping, heavier load, and it swings on. In the game, watch each new camera.',
+      say: 'With the same damping, an arm swings on longer when it carries more. In the game, check the weight of each new camera.',
       alt: 'Two arms with the same spring and the same damping turn to a target. The light one stops there. The one with a heavy camera swings past and back.',
       seconds: 5,
       still: 1.25,

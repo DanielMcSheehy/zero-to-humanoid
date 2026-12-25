@@ -23,7 +23,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Two carts, the same {v:speed}, head on. A tie? No: the heavy one pushes the light one back.',
+      say: 'A loaded robot is harder to stop than an empty one at the same {v:speed}. When these two meet head on, the heavy cart pushes the light one back.',
       alt: 'A cart with four blocks and a cart with one block and a robot head roll towards each other at the same speed. They stick together and move on the way of the heavy cart.',
       seconds: 5.5,
       still: 3.4,
@@ -49,7 +49,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Every kilo brings its own {v:speed} arrow. Lay them end to end: that is the {p:momentum}. Load the cart!',
+      say: 'Every kilogram has a {v:speed} arrow of its own. Laid end to end, the arrows give the {p:momentum}. Load the cart and watch it grow.',
       alt: 'A rolling cart with blocks. Each block has a blue speed arrow. Below, the blue arrows are laid end to end, and a dark arrow as long as all of them shows the momentum.',
       seconds: 5,
       still: 4,
@@ -74,7 +74,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The bump in slow motion. What one cart {p:loses}, the other one gets. Added up, nothing changes.',
+      say: 'Here is the bump in slow motion. What one cart {p:loses}, the other one gets, so their arrows together always reach the same line.',
       alt: 'Two carts squeeze a spring between them. Below, one momentum arrow shrinks while the other turns round. Laid end to end, their tip always stays on the same line.',
       seconds: 8,
       still: 6.8,
@@ -111,7 +111,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Same speed, same brakes, but a load keeps going for longer. In the game, meet each runaway with as much {p:momentum}.',
+      say: 'Two rovers brake with the same force from the same speed. The loaded one rolls further. In the game, stop each runaway with equal {p:momentum}.',
       alt: 'Two rovers brake with the same force. The empty one stops early. The loaded one has three times the momentum and stops just in front of a row of cups.',
       seconds: 7,
       still: 5.6,
@@ -143,5 +143,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'm * v = p', say: ({ kg, speed }) => `Yours. The runaway: ${num(kg)} kg at {v:${num(speed, 2)} m/s}.` },
-  won: ({ m, v, p, kg, speed, need }) => `Your ${m} kg at {v:${num(v, 2)} m/s} brought {p:${num(p, 1)} kg·m/s}, against {p:${num(need, 1)}} from ${kg} kg at {v:${num(speed, 2)} m/s}. Opposite ways, they add up to about zero: nothing is left to roll.`,
+  won: ({ m, v, p, kg, speed, need }) => `Your ${m} kg at {v:${num(v, 2)} m/s} brought {p:${num(p, 1)} kg·m/s}, against {p:${num(need, 1)}} from ${kg} kg at {v:${num(speed, 2)} m/s}. In opposite directions they add up to about zero, so nothing rolls on.`,
 });

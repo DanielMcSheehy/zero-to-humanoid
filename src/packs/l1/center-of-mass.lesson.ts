@@ -48,7 +48,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Tip a crate a little and it falls back. Tip it a bit more and it falls over. Watch the {x:line} down from its middle!',
+      say: 'A walking robot falls when its weight is no longer above its feet. A crate shows how: watch the {x:line} down from its middle as it tips.',
       alt: 'A tall crate is tipped on its lower corner. While the line down from its middle is left of the corner it falls back. As soon as it is right of it, the crate falls over.',
       seconds: 9, still: 5.4,
       draw(p, t) {
@@ -68,7 +68,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'That middle is the {x:centre of mass}: the point where a thing balances. It is not halfway, it is closer to the heavy end.',
+      say: 'That middle is the {x:centre of mass}, the point where a thing balances. In a hammer it is not halfway, but close to the heavy head.',
       alt: 'A hammer on one finger. With the finger halfway, the iron head sinks. With the finger close to the head it stays level.',
       seconds: 8, still: 6.4,
       draw(p, t) {
@@ -88,7 +88,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A robot stands as long as its {x:line} meets the {goal:green patch} from foot to foot. Move the hips to bring it back.',
+      say: 'A robot stands as long as its {x:line} lands on the {goal:green patch}, which reaches from foot to foot. Move the hips to bring it back.',
       alt: 'A robot with a crate of 4 kilograms on its right tray. The line from the chequered ball lands right of its feet. With the hips further left it lands on the green patch.',
       seconds: 4, still: 1.7,
       drag: { hips: { label: 'Hips', min: -8, max: 8, value: 3, step: 0.5, unit: 'cm', digits: 1, at: ({ hips, tilt }) => {
@@ -116,7 +116,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Two things share one {x:balance point}. The heavier one has it closer. Equal weights meet in the middle.',
+      say: 'Two things together have one {x:balance point}. It is closer to the heavier one, and with equal weights it is in the middle.',
       alt: 'A robot of 8 kilograms and a crate, 50 centimetres apart on a plank. The point where the plank balances moves from 10 to 25 centimetres as the crate grows from 2 to 8 kilograms.',
       seconds: 10, still: 5.6,
       formula: 'x = (M * r + m * c) / (M + m)',
@@ -142,7 +142,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A careful step starts this way: first the hips move over one foot, then the other foot lifts. In the game, watch where the {x:line} lands.',
+      say: 'To take a careful step, a robot first moves its hips over one foot, then lifts the other. In the game, watch where the {x:line} lands.',
       alt: 'A walking robot. Its hips and the line from its centre of mass move over the left foot. Only then the right foot leaves the ground, and the green patch shrinks to one foot.',
       seconds: 7, still: 3.6,
       draw(p, t) {
