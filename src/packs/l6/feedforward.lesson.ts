@@ -67,7 +67,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'You lift a milk carton. Your arm {F:pushes} at once, before it feels the weight: it guesses. If the carton is empty, up it flies!',
+      say: 'When you lift a milk carton, your arm {F:pushes} before it feels the weight. A robot can guess like that too. Here the second carton is empty.',
       alt: 'A robot lifts a full milk carton smoothly from a table. Then it lifts an empty one with the same strong push, and the carton shoots up over its head.',
       seconds: 9,
       still: 6.1,
@@ -86,7 +86,7 @@ export default defineLesson({
       },
     },
     {
-      say: '{signal:Feedback} cannot guess. It pushes only when the brush is already off the wave. So on a fast wave it is always too late.',
+      say: '{signal:Feedback} cannot guess. It pushes only when the brush is already off the wave, so on a fast wave it is always too late.',
       alt: 'A robot paints a green wave on a wall. Its brush runs behind the wave all the time. A dark arrow pushes the brush towards the wave, long when the brush is far off.',
       seconds: 6,
       still: 3.3,
@@ -100,7 +100,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'But the wave is known! {a:Speeding up} a mass takes a push, and {v:moving} against drag takes a push. Add both, and push at once.',
+      say: 'But the wave is known in advance. {a:Speeding up} a mass takes a push, and {v:moving} against drag takes a push. Add both, and push at once.',
       alt: 'Under the green wave a graph of the push. A cyan part is largest where the wave turns round, a blue part where it is steepest. The orange line is the sum of both.',
       seconds: 8,
       still: 2.3,
@@ -128,7 +128,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'This brush weighs 2 kg, but the model does not know. Tell it! A good guess leaves almost nothing for the {signal:feedback}.',
+      say: 'This brush weighs 2 kg, but the model does not know that. Set its mass. A good guess leaves almost nothing for the {signal:feedback}.',
       alt: 'The painting robot again, with a yellow knob for the mass in the model. With no mass the paint misses the wave. With 2 kilograms it covers the wave and the feedback column is empty. With 4 it misses again.',
       seconds: LAP,
       still: 4.7,
@@ -148,7 +148,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Legs and fast arms push like this: {F:model} first, {signal:feedback} for the small rest. In the game, watch both arrows.',
+      say: 'Robot legs and fast arms push like this: {F:model} first, then {signal:feedback} for the small rest. In the game, watch both arrows.',
       alt: 'A robot arm swings a crate quickly between two green marks. A big orange turning arrow of the model does nearly everything, a small dark one of the feedback corrects a little.',
       seconds: 6,
       still: 0.7,

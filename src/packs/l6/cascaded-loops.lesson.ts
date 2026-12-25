@@ -67,7 +67,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Inside a robot joint sits a chain of three. {signal:Position} orders a speed, {velocity:speed} orders a current, {electric:current} drives the motor.',
+      say: 'A robot joint must react quickly, so three controllers share the work: {signal:position} orders a speed, {velocity:speed} orders a {electric:current} for the motor.',
       alt: 'Three robot heads in a row called position, speed and current. A slip with an order goes from one to the next: 60 degrees a second, then 1.2 amperes. Then the motor at the end turns its pointer to the green mark.',
       seconds: 8,
       still: 3.1,
@@ -119,7 +119,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {goal:green} order changes 30 times a second. A {f_in:current loop} that looks too rarely pushes far too long. Make it faster!',
+      say: 'The {goal:green} order changes 30 times a second. A {f_in:current loop} that looks too rarely pushes far too long. Make it faster.',
       alt: 'A graph with a green staircase of orders and a teal line of the real current. When the current loop looks 15 times a second the line swings wildly. From about 90 on it follows the stairs.',
       seconds: 6,
       still: 5.9,
@@ -144,7 +144,7 @@ export default defineLesson({
       },
     },
     {
-      say: '{goal:Green} is the order, the thin needle is what happens. Here speed dozes off: now position shakes too, though its orders are good.',
+      say: '{goal:Green} is the order, the thin needle is what happens. Here speed dozes off, and position shakes too, although its orders are good.',
       alt: 'The three dials of the game. First every coloured needle covers its green one. Then the speed loop dozes off: its needles part, and the needles of the position part as well. The current still follows its orders.',
       seconds: 10,
       still: 5.5,
@@ -165,7 +165,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Every joint of a robot arm runs these three, thousands of times a second. In the game, one keeps dozing off. Watch the needles!',
+      say: 'Every joint of a robot arm runs these three, thousands of times a second. In the game, one of them keeps dozing off. Watch the needles.',
       alt: 'A robot arm with three joints writes a smooth line. Beside every joint three small lights blink, slow for position, fast for current.',
       seconds: 6,
       still: 3,

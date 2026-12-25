@@ -53,7 +53,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'One quick move, and the crane has arrived. Its load has not: it swings on and on, and nobody can unload it.',
+      say: 'One quick move, and the crane has arrived. But its load swings on and on, and the robot has to wait before it can unload it.',
       alt: 'A crane carries a crate across in one move and stops. The crate keeps swinging above a robot that wants to take it.',
       seconds: 8,
       still: 5.1,
@@ -68,7 +68,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Cut the move into two steps. Each step starts {s_1:its own} {s_2:swing}, and they add up. Shift step 2 until little is left!',
+      say: 'Cut the move into two steps. Each one starts {s_1:its own} {s_2:swing}, and the two add up. Shift step 2 until little is left.',
       alt: 'A crane makes two steps. A graph shows the blue swing of the first step, the pink swing of the second, and their dark sum. Half a swing apart, the dark line goes flat.',
       seconds: 5,
       still: 4.2,
@@ -94,7 +94,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Slow motion. Half a swing after step 1, the load runs ahead. The crane steps after it: both stop together.',
+      say: 'In slow motion: half a swing after step 1, the load runs ahead. The crane steps after it, and both stop together.',
       alt: 'In slow motion, the crane steps, the load lags behind and then swings ahead. The crane steps again, comes to rest right above the load, and the load hangs still.',
       seconds: 9,
       still: 4.9,
@@ -117,7 +117,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'How long is {t_wait:half a swing}? A heavy load changes nothing. Only the {L:rope} counts: a long one swings slowly.',
+      say: 'How long is {t_wait:half a swing}? A heavier load changes nothing. Only the {L:rope} counts, and a long one swings slowly.',
       alt: 'Two crates swing side by side, one on a short rope and one on a rope four times as long. A strip of time below each shows that the long one takes twice as long for half a swing.',
       seconds: 8.02,
       still: 4.35,
@@ -151,7 +151,7 @@ export default defineLesson({
       },
     },
     {
-      say: '3D printers step like this too, to print sharp corners. In the game the {L:rope} changes. No clock helps: watch the load swing.',
+      say: '3D printers step like this to print sharp corners. In the game the {L:rope} changes and there is no clock, so watch the load swing.',
       alt: 'Two print heads each draw a line round two corners. The left one shakes after every corner and leaves ripples. The right one leaves a clean line.',
       seconds: 8,
       still: 6.6,

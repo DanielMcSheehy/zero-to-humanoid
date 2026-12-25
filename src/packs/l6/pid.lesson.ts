@@ -83,7 +83,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: '{P:P} looks at the gap. Far from the mark: tilt a lot. The ball hurries there, and rolls straight past. For ever.',
+      say: 'Drones, ovens and robot joints rely on three helpers. The first, {e:P}, tilts more when the gap is big. Alone, it lets the ball roll past.',
       alt: 'A robot tilts a beam towards a green mark. The ball on it speeds up, rolls past the mark, comes back and rolls past again.',
       seconds: 8,
       still: 0.5,
@@ -98,7 +98,7 @@ export default defineLesson({
       },
     },
     {
-      say: '{D:D} looks at the speed. The faster the ball rolls, the more it tilts against it. That is a brake, and the ball stops.',
+      say: '{D:D} looks at the speed. The faster the ball rolls, the more it tilts against it. This works as a brake, and the ball stops on the mark.',
       alt: 'The ball rolls to the green mark. While it is fast, the blue column of D works against the dark column of P, and the beam tilts back before the ball is there. The ball stops on the mark.',
       seconds: 5,
       still: 1.3,
@@ -113,7 +113,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'On a crooked floor the ball rests too early. {I:I} adds up that gap, second after second, until it is gone.',
+      say: 'On a crooked floor, the ball stops short of the mark. {I:I} adds up that gap, second after second, until it is gone.',
       alt: 'The robot stands on a crooked floor. The ball rests 8 centimetres before the mark. Then the pink column of I starts to grow, the beam tilts more, and the ball creeps to the mark.',
       seconds: 11,
       still: 6.2,
@@ -129,7 +129,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'All three read the same line. {e:P}: its height now. {A:I}: the area so far. {v:D}: how steep it is. Move the time!',
+      say: 'All three read the same line. {e:P} takes its height now, {A:I} the area so far, and {v:D} how steep it is. Move the time.',
       alt: 'A graph of the gap over time. A yellow knob moves along the time. A dark line shows the height of the curve there, a pink area what is under it so far, and a blue line how steep it is.',
       seconds: 4,
       drag: { t: { label: 'Time', min: 0, max: LONG, value: 0, step: 0.05, unit: 's', digits: 1, at: ({ t }) => [CARD.at(t)[0], -4.35] } },
@@ -158,7 +158,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Drones, ovens and robot joints all use these three. In the game, the graph shows which of them is at work.',
+      say: 'This drone holds its place in the wind with all three. In the game, the graph shows which of them is at work.',
       alt: 'A drone hovers in a green ring. Wind from the right pushes it away. D and P answer at once, then I takes over and the drone leans into the wind, back in the ring.',
       seconds: 10,
       still: 5.6,

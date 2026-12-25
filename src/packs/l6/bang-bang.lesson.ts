@@ -51,7 +51,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'A simple heater knows only {electric:full power} and off. So the room is never just right for long.',
+      say: 'The simplest controller knows only {electric:full power} and off, like this heater. It is cheap, but the room is never just right for long.',
       alt: 'A robot stands next to a heater and a big thermometer. The heater clicks on when it is cold and off when it is warm, and the temperature swings up and down for ever.',
       seconds: 2 * WARM,
       still: 6.4,
@@ -79,7 +79,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Two lines do the thinking. Below the low one: fans on. Above the high one: off. But the robot {u:flies on} for a moment!',
+      say: 'Two lines decide. Below the low one the fans go on, above the high one they go off. But each time, the robot {u:flies on} for a moment.',
       alt: 'A hovering robot between two yellow lines. The fans stop at the upper line, but the robot rises a little further before it sinks. Below the lower line the fans start, and it sinks on for a moment.',
       seconds: 9,
       still: 5.2,
@@ -95,7 +95,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Bring the lines closer: less {W:wobble}, but more clicks, and the switch, a relay, gets {danger:hot}. The {u:gliding} never goes away.',
+      say: 'Bring the lines closer. The {W:wobble} gets smaller, but the switch clicks more often and gets {danger:hot}. The {u:gliding} never goes away.',
       alt: 'The path of the robot as a wavy line in a green window. With the lines far apart it leaves the window. With the lines close together it wobbles less but clicks so often that the switch overheats.',
       seconds: 6,
       still: 4,
@@ -121,7 +121,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Fridges and air tanks click like this too. In the game, a crate lands on the robot. Watch where it turns round then!',
+      say: 'Fridges and air tanks click like this too. In the game, a crate lands on the robot. Watch where it turns round then.',
       alt: 'Two hovering robots between the same lines. The empty one rises and sinks at the same speed. The one with a crate climbs slowly, sinks fast and dips much deeper below the lower line.',
       seconds: 7,
       still: 4.2,

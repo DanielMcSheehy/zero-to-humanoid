@@ -79,7 +79,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Nobody steers this rover. It chases a {L:dot} that always runs a little ahead of it on the road.',
+      say: 'A robot car must follow the road without a driver. This rover does it by chasing a {L:dot} that always runs a little ahead of it.',
       alt: 'From above, a rover follows a winding road. A yellow dot on the middle line stays the same distance in front of it, and an arc joins the two.',
       seconds: 10,
       still: 4,
@@ -94,7 +94,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Wheels that turn steadily drive an arc. Of all arcs, only one goes through the {L:dot}. Take it, look again, take the next.',
+      say: 'Wheels that hold their angle drive an arc. Only one arc goes through the {L:dot}. The rover takes it, looks again, and takes the next.',
       alt: 'A fan of arcs in front of a rover, from sharp left to sharp right. A bright one sweeps through them and stops where it meets the yellow dot. The rover drives along it.',
       seconds: 9,
       still: 5,
@@ -112,7 +112,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One {L:look-ahead}, two roads. Move the dot nearer and further, and see what each road thinks of it.',
+      say: 'Here is one {L:look-ahead} on two roads. Move the dot nearer and further, and see which rover copes.',
       alt: 'Two rovers with the same look-ahead: one fast on a straight road, one slow in tight bends. A near dot makes the fast one weave off the road. A far dot makes the slow one cut the bends.',
       seconds: 8,
       still: 7.6,
@@ -140,7 +140,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'How sharp is the arc? A dot far to the {y:side} bends it. A long {L:look-ahead} flattens it, and counts twice.',
+      say: 'How sharp is the arc? A dot far to the {y:side} bends it more. A long {L:look-ahead} flattens it, and that counts twice.',
       alt: 'A rover, a yellow line to the dot, and a dark line for how far the dot lies to the side. When the yellow line grows to twice its length, the arc becomes almost straight.',
       seconds: 8,
       still: 1.5,
@@ -166,7 +166,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Mowers, tractors and robot cars steer this way. In the game you slide the {L:dot} while the rover drives: watch the road.',
+      say: 'Mowers and tractors steer this way too. In the game you slide the {L:dot} while the rover drives, so watch the road.',
       alt: 'A robot mower cuts stripes into a lawn, turns round at the end and comes back. A yellow dot runs ahead of it.',
       seconds: 9,
       still: 5.6,

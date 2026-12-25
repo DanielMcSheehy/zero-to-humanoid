@@ -89,7 +89,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Before it moves, this drone imagines hundreds of futures. {danger:Red} ones crash. The {goal:green} one ends best.',
+      say: 'A drone that flies fast must see a crash coming. This one imagines hundreds of futures: {danger:red} ones crash, and the {goal:green} one ends best.',
       alt: 'A drone stands in front of a wall with a gap. Many thin lines grow out of it: red ones run into the wall, white ones do not, and a thick green one goes through the gap to the goal.',
       seconds: 7,
       still: 4.8,
@@ -103,7 +103,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'It flies only the {velocity:first bit} of the best future. Then it stops trusting it, and imagines anew from where it is.',
+      say: 'It flies only the {velocity:first bit} of the best future. Then it drops that plan and imagines new futures from where it is now.',
       alt: 'The drone follows a short blue piece of the green line. Then a new bundle of futures grows from its new place, and again it follows only the first piece, until it is through the gap.',
       seconds: 11,
       still: 5.4,
@@ -123,7 +123,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'How far should it look? Too short, and it sees no way past the wall. Far is better, but {t_plan:thinking} takes longer.',
+      say: 'How far should it look? If too short, it sees no way past the wall. Further is better, but the {t_plan:thinking} takes longer.',
       alt: 'A slider sets how far the drone looks ahead. With a short look all lines end before the wall. With a long look a green line goes through the gap, but a clock shows a long time for each plan.',
       seconds: 4,
       still: 3,
@@ -145,7 +145,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'While it {t_plan:thinks}, the world {v:moves on}. After a long thought, the drone still aims where the gap {danger:was}.',
+      say: 'While it {t_plan:thinks}, the world {v:moves on}. After a long thought, the drone still aims at where the gap {danger:was}.',
       alt: 'The gap in a wall moves up while the drone thinks. After a short thought the gap is almost where the drone saw it. After a long thought the gap is far away, and the drone hits the wall.',
       seconds: 9,
       still: 7.3,
@@ -175,7 +175,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Walking robots do this for every step: plan a few, take one, plan again. In the game, you say how {player:far ahead} to look.',
+      say: 'Walking robots do this for every step: they plan a few, take one, and plan again. In the game, you say how {player:far ahead} to look.',
       alt: 'A robot walks from left to right. Pale green footprints show its next four steps. A ball rolls in, and at the next step the footprints lead over a new way around it.',
       seconds: 8,
       still: 4.6,
