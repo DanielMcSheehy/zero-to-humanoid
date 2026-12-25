@@ -39,7 +39,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Close your eyes and touch your nose. It works: you feel how far your joints are bent. A robot finds its hand in the same way.',
+      say: 'A robot arm often cannot see its own hand. It finds it as you find your nose with closed eyes: from how far each joint is bent.',
       alt: 'A robot closes its eyes and lifts its hand to its round nose. Arcs at its shoulder and elbow show the two angles that it feels.',
       seconds: 7, still: 4.2,
       draw(p, t) {
@@ -65,7 +65,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A joint only knows how far it is bent from the link before it. So where does a link point? Add up {b:all bends} up to there.',
+      say: 'A joint only knows how far it is bent from the link before it. To find where a link points, add up {b:all the bends} on the way there.',
       alt: 'An arm bends joint by joint. At every joint a dashed line runs straight on, and an arc shows the bend from it. A dial adds up the bends and shows where the link points.',
       seconds: 9, still: 7.6,
       draw(p, t) {
@@ -85,7 +85,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Light from above: each link throws a shadow. Laid end to end, they show how far out the hand is. Turn the {a:shoulder}!',
+      say: 'With light from above, each link throws a shadow. Laid end to end, the shadows show how far out the hand is. Turn the {a:shoulder}.',
       alt: 'An arm of two links above a ruler. Each link throws a shadow on the ruler, and the shadows together reach to the point below the hand.',
       drag: { a: { label: 'Shoulder', min: 20 * DEG, max: 130 * DEG, value: 118 * DEG, step: DEG, at: ({ a }) => [-1.7 + 3.15 * Math.cos(a), -0.9 + 3.15 * Math.sin(a)] } },
       numbers: ({ a }) => ({ a, b: -70 * DEG, L_1: 0.3, L_2: 0.34, x: 0.3 * Math.cos(a) + 0.34 * Math.cos(a - 70 * DEG) }),
@@ -110,7 +110,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The usual mistake: count the elbow angle {danger:from the floor}. The hand is somewhere else: count from the {b:upper arm}.',
+      say: 'A common mistake is to count the elbow angle {danger:from the floor}. The hand is somewhere else, because the angle starts at the {b:upper arm}.',
       alt: 'An arm with its shoulder at 80 degrees and its elbow bent by minus 50. A red forearm that starts at minus 50 degrees from the floor ends far away from the real hand.',
       seconds: 8, still: 6.6,
       draw(p, t) {
@@ -135,7 +135,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots do this sum a thousand times a second, so they need not see the hand. In the game it picks apples behind a curtain.',
+      say: 'Robots do this sum many times a second, so they need not see the hand. In the game, it picks apples behind a curtain.',
       alt: 'An arm bends, then a curtain comes down in front of its hand. An apple and two cacti are painted on it. The elbow unfolds until the hidden hand is at the apple.',
       seconds: 10, still: 6.2,
       draw(p, t) {
@@ -165,6 +165,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'x = L_1 * cos(a) + L_2 * cos(a + b)', say: ({ hidden }) => (hidden ? 'You cannot see the hand. This sum still can.' : 'Shadow of link 1 plus shadow of link 2.') },
-  won: ({ a1, b1, x1, x2 }) => `Shoulder ${num(a1)}°, elbow ${num(b1)}°: the forearm pointed to ${num(a1 + b1)}°. Shadows of ${num(100 * x1)} and ${num(100 * x2)} cm put the hand at {x:${num(100 * (x1 + x2))} cm}. You never saw it, and it found the apple.`,
+  live: { formula: 'x = L_1 * cos(a) + L_2 * cos(a + b)', say: ({ hidden }) => (hidden ? 'You cannot see the hand, but this sum finds it.' : 'Shadow of link 1 plus shadow of link 2.') },
+  won: ({ a1, b1, x1, x2 }) => `Shoulder ${num(a1)}°, elbow ${num(b1)}°: the forearm pointed to ${num(a1 + b1)}°. Shadows of ${num(100 * x1)} and ${num(100 * x2)} cm put the hand at {x:${num(100 * (x1 + x2))} cm}. You reached the apple without seeing the hand.`,
 });

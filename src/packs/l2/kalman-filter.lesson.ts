@@ -40,7 +40,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Where am I? The {p:wheel count} is smooth, but slowly drifts away. The {z:GPS} never drifts, but it jumps.',
+      say: 'A delivery robot must know where it is. Its {p:wheel count} is smooth but slowly drifts away. The {z:GPS} does not drift, but it jumps.',
       alt: 'A rover drives along a road. A blue pin, the wheel count, slides further and further ahead of it. Dark GPS dots jump around the rover.',
       seconds: 8,
       still: 6.5,
@@ -59,7 +59,7 @@ export default defineLesson({
       },
     },
     {
-      say: '{p:Predict}: move the guess as far as the wheels rolled. {x:Correct}: when a {z:GPS} dot lands, go part of the way to it.',
+      say: 'First {p:predict}: move the guess as far as the wheels rolled. Then {x:correct}: when a {z:GPS} dot lands, go part of the way to it.',
       alt: 'A green ghost rover slides forward with the wheels. A GPS dot lands further ahead. The ghost moves a quarter of the way towards it.',
       seconds: 8,
       still: 6.4,
@@ -82,7 +82,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Trust only the wheels and the guess drifts off. Trust only GPS and it shakes. Find the calm place in between!',
+      say: 'Trust only the wheels, and the guess drifts off. Trust only the GPS, and it shakes. Find the calm place in between.',
       alt: 'A graph of how far the best guess is off over ten seconds, with the jumping GPS dots. With no trust in GPS the line drifts away, with full trust it jumps like the dots, in between it stays near zero.',
       seconds: 10,
       still: 9.9,
@@ -102,7 +102,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The gap runs from the {p:prediction} to the {z:GPS} dot. The {K:trust} says how much of it to go.',
+      say: 'The gap runs from the {p:prediction} to the {z:GPS} dot. The {K:trust} says how much of that gap the guess should close.',
       alt: 'A ruler. The prediction is at 2.00 metres and the GPS dot at 2.40. With 25 percent trust the best guess moves to 2.10, with 50 percent to 2.20.',
       seconds: 8,
       still: 6.6,
@@ -136,7 +136,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A narrow hill is sure of itself, a wide one only guesses. So the {x:best guess} stays near the narrow hill. In the game, the filter is you!',
+      say: 'A narrow hill is a sure sensor, a wide hill a noisy one. The {x:best guess} stays near the narrow one. In the game, you are the filter.',
       alt: 'Two hills show where the wheels and the GPS believe the robot is. In a storm the GPS hill gets wide, on ice the wheel hill does. The green best guess always moves to the narrow hill, and is sharper than both.',
       seconds: 9,
       still: 2,
@@ -160,7 +160,7 @@ export default defineLesson({
   live: {
     formula: 'K * gap = fix',
     every: 0.5,
-    say: () => 'Give less trust to whoever is noisy now.',
+    say: () => 'Give less trust to the one that is noisy now.',
   },
-  won: ({ storm, ice }) => `You trusted the GPS {K:${num(storm * 100)} %} in the storm and {K:${num(ice * 100)} %} on ice: less for whoever was noisy. A Kalman filter does that sum for every reading.`,
+  won: ({ storm, ice }) => `You trusted the GPS {K:${num(storm * 100)} %} in the storm and {K:${num(ice * 100)} %} on ice, so the noisy one always counted less. A Kalman filter works this out for every reading.`,
 });

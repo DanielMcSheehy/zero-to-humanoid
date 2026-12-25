@@ -40,7 +40,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Two rings and a roll can point this eye anywhere. But look straight up, and two axles fall on one line: one {danger:direction is gone}.',
+      say: 'This camera eye can look anywhere. But when it looks straight up, two axles fall on one line, {danger:one direction is gone} and it loses its target.',
       alt: 'An eye in two rings. When it looks straight up, the axle for left and right and the axle of the beam lie on one line. Turning either of them now only spins the eye on the spot.',
       seconds: 10, still: 6.4,
       scene: {
@@ -91,7 +91,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Here is another way. From any pose to any other, there is always {signal:one axle} with one turn around it. No rings, nothing to line up.',
+      say: 'There is another way to turn. From any pose to any other, there is always {signal:one axle}, and a single turn around it is enough.',
       alt: 'Green lines show the next pose of the eye. Each time a dark axle shows up, and one single turn around it brings the eye there.',
       seconds: 9, still: 5.2,
       scene: {
@@ -122,7 +122,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'From above: {a:turn} it. The numbers walk round a circle, but only half as far. {w:w} is the cosine of half the turn.',
+      say: 'Seen from above: {a:turn} the eye, and the arrow on the circle goes round only half as far. {w:w} is the cosine of half the turn.',
       alt: 'An eye seen from above turns with the knob. Next to it an arrow on a circle turns half as far. Its two sides are the numbers w and z.',
       drag: { a: { label: 'Turn', min: 0, max: 360 * DEG, value: 40 * DEG, step: DEG, at: ({ a }) => [-3.1 + 2.35 * Math.sin(a), 1.2 - 2.35 * Math.cos(a)] } },
       numbers: ({ a }) => ({ a, w: Math.cos(a / 2), z: Math.sin(a / 2) }),
@@ -149,7 +149,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'x, y and z say where the {signal:axle} points. Same turn, other axle: they share the rest between them, and the squares always add up to 1.',
+      say: 'x, y and z say where the {signal:axle} points. For another axle and the same turn they change, but the squares still add up to 1.',
       alt: 'The eye turns by 120 degrees while its axle swings from upright to lying. The first number stays at one half, the other three change with the axle.',
       seconds: 9, still: 5.4,
       formula: 'w^2 + x^2 + y^2 + z^2 = 1',
@@ -182,7 +182,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Right over the top, two of three angles {danger:jump} half a turn. Four numbers glide. In the game, find the axle: one turn for three fireflies.',
+      say: 'Over the top, two of three angles {danger:jump} by half a turn, but four numbers change smoothly. In the game, find the axle for one single turn.',
       alt: 'An eye follows a drone from the front over the top to the back. In the upper graph the angle lines jump at the top. In the lower graph the lines of w and x stay smooth.',
       seconds: 9, still: 6.4,
       draw(p, t) {
@@ -206,6 +206,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'w = cos(a / 2)', say: () => 'w keeps how far. x, y and z keep the axle.' },
+  live: { formula: 'w = cos(a / 2)', say: () => 'w says how far to turn. x, y and z say which axle.' },
   won: ({ a1, w1 }) => `Three fireflies, one axle, one turn of {a:${num(a1)}°}. Half of it is ${num(a1 / 2)}°, and its cosine is {w:${num(w1, 2)}}: that was your w. The other three numbers kept the axle.`,
 });

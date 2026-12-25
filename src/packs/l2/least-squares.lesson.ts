@@ -57,7 +57,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Three throws with the same power, and three places to land. Which one do you believe? None of them is quite right.',
+      say: 'A robot that relies on a single test will aim badly. Three throws with the same power land in three places, and none of them is quite right.',
       alt: 'A launcher throws three balls with the same power. They land at three different places around a cup. None goes in.',
       seconds: 7,
       still: 6.2,
@@ -78,7 +78,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So throw with many powers, and lay a line through the cloud. Every {a:miss} becomes a {S:red square}: big misses weigh a lot.',
+      say: 'So throw with many powers and lay a line through the dots. Every {a:miss} becomes a {S:red square}, which makes big misses count for a lot.',
       alt: 'Eight dots appear on a chart. A line is laid through the first and the last dot. The misses in between grow into red squares. Then the line turns a little and the squares get smaller together.',
       seconds: 9,
       still: 5.4,
@@ -103,7 +103,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Turn the line. All red squares together make the big one on the right. How small can you get it?',
+      say: 'Turn the line. The big square on the right is all the red squares put together. How small can you get it?',
       alt: 'A chart with eight dots, a line with a yellow knob at its end, and red squares on the misses. A big red square on the right shows the total. It is smallest for one slope.',
       seconds: 4,
       drag: { slope: { label: 'Steepness', min: 5, max: 14, value: 5.5, step: 0.1, unit: 'cm', digits: 1, at: ({ slope }) => chart(8.6, MEAN + slope * (8.6 - MIDDLE)) } },
@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Hit two dots exactly, and the third pays: 36 cm². Share the misses, and the {S:red area} shrinks to 24.',
+      say: 'A line through two of the dots misses the third one badly: 36 cm². Share the misses, and the {S:red area} shrinks to 24.',
       alt: 'Three dots, two at height 0 and one at height 6. A line on the two lower dots leaves one red square of 36. Moved up by 2, it leaves squares of 4, 4 and 16: together 24.',
       seconds: 8,
       still: 5.4,
@@ -150,7 +150,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Scales, cameras, motors: robots learn them all this way. Then the line answers new questions. In the game: how much power for this cup?',
+      say: 'Robots calibrate scales, cameras and motors with such lines. The line then answers new questions. In the game: how much power for this cup?',
       alt: 'A robot holds an apple. Its hand gives a signal of 33. On a chart with four test weights and a line, the signal goes across to the line and down: the apple weighs 5 newtons.',
       seconds: 8,
       still: 6.6,

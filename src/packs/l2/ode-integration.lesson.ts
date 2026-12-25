@@ -66,7 +66,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A puck glides past a magnet. The {force:pull} is different at every place, so the path keeps bending. Where will it come out?',
+      say: 'A robot that wants to catch this puck must know where it will come out. But the {force:pull} is different at every place, so the path keeps bending.',
       alt: 'An air table from above. A puck glides past a magnet. An orange arrow on the puck grows and turns towards the magnet as it passes, and the path bends upwards.',
       seconds: 7,
       still: 3.2,
@@ -83,7 +83,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Cut time into {dt:slices}. In one slice, go straight on with the {v:speed} you have. Then let the {force:pull} turn the speed, and repeat.',
+      say: 'So cut time into {dt:slices}. In one slice, go straight on at the {v:speed} you have. Then let the {force:pull} turn the speed, and repeat.',
       alt: 'Slow motion of four time slices. In each one the puck moves along its blue speed arrow in a straight line. Then an orange arrow bends the speed arrow for the next slice.',
       seconds: 10,
       still: 5.8,
@@ -122,7 +122,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Big {dt:slices} cut the corner: the pull changes, and nobody looks. Small slices follow the bend, but need more looks.',
+      say: 'Big {dt:slices} cut the corner, because the pull changes in between and nobody looks. Small slices follow the bend, but need more looks.',
       alt: 'The blue line is the real path, the dark beads are the forecast. With big slices the forecast ends far from the real path. A yellow knob makes the slices smaller, and the two come together.',
       seconds: 5,
       still: 3.5,
@@ -141,7 +141,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A trick: {goal:peek halfway}. See how fast you will be there, go back, and take that speed for the whole {dt:slice}. Two looks, far more exact.',
+      say: 'It helps to {goal:peek halfway}: see how fast you will be there, go back, and take that speed for the whole {dt:slice}. That is far more exact.',
       alt: 'One slice, enlarged. Going straight ends far below the real curve. The robot walks half of the way, reads the steeper speed arrow there, carries it back to the start, and lands on the curve.',
       seconds: 9,
       still: 8.4,
@@ -167,7 +167,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Every simulator walks into the future like this. But a look takes time, and in the game the puck is already on its way!',
+      say: 'Every simulator steps into the future like this. But each look takes time, and in the game the puck is already on its way.',
       alt: 'A puck glides along a line to a robot glove. Below, a bar fills with looks. With tiny slices the puck arrives before the robot is done. With bigger slices the robot is ready in time.',
       seconds: 10,
       still: 9.2,

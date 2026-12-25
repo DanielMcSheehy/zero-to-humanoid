@@ -54,7 +54,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Three loose fans, three rhythms. But the table feels them all at once, and the {signal:sum} looks like a mess.',
+      say: 'A robot\'s motors all shake it at once, which hides the one that is worn. Here the shaking of three fans adds up to one messy {signal:line}.',
       alt: 'Three fans turn at different speeds. Next to each one runs a smooth wave with its own rhythm. Below, all three waves are added up to one wild line.',
       seconds: 8,
       still: 6,
@@ -77,7 +77,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The trick: wind the shaking around a circle. At the wrong speed the bumps spread out. At its own rhythm, all bumps meet on one side.',
+      say: 'To find a rhythm, wind the shaking around a circle. At the wrong speed the bumps spread out. At its own rhythm, all bumps meet on one side.',
       alt: 'One smooth wave is wound around two circles at once. On the left circle the bumps go everywhere. On the right one every bump lands on the right side, so the curve leans over.',
       seconds: 9,
       still: 8,
@@ -99,7 +99,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now a shake with two rhythms. Turn up the {f:winding speed}: 1 Hz is one turn a second. Where the curve {m:leans}, a rhythm is hiding.',
+      say: 'This shake has two rhythms. Turn up the {f:winding speed}: 1 Hz is one turn a second. The curve {m:leans} whenever you hit a rhythm.',
       alt: 'A messy shake is wound around a circle. A yellow knob changes the winding speed. At 2.5 and at 4.5 turns a second the curve leans over, and a tall green bar grows in the graph next to it.',
       seconds: 4,
       still: 2,
@@ -125,7 +125,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The arrow points to the {m:average} of all points. They swing between 0 and the full shake, so it is half. Double it: the {A:shake}.',
+      say: 'The arrow points to the {m:average} of all points. They swing between 0 and the full shake, so it is half of it. Double it for the {A:shake}.',
       alt: 'A wound curve that leans to the right. A dark arrow points to the average of all its points. A green bracket marks the full shake, twice as long. When the shake doubles, both double.',
       seconds: 8,
       still: 6.4,
@@ -172,5 +172,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'A = 2 * m', say: ({ f }) => `Winding at {f:${num(f, 1)}} turns a second.` },
-  won: ({ first, second, third, last }) => `One messy shake, and you took it apart: ${num(first, 1)}, ${num(second, 1)} and ${num(third, 1)} Hz. The last fan shook only {A:${num(last, 1)} mm}, but it leaned at its own rhythm.`,
+  won: ({ first, second, third, last }) => `You took one messy shake apart: ${num(first, 1)}, ${num(second, 1)} and ${num(third, 1)} Hz. The last fan shook only {A:${num(last, 1)} mm}, but at its own rhythm the curve still leaned.`,
 });

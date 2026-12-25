@@ -53,7 +53,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Beep! The tester says: cracked. The robot opens the part, and nothing is wrong with it. Is the tester broken?',
+      say: 'The tester beeps: cracked. The robot opens the part, and nothing is wrong with it. Trusting every beep would waste many good parts.',
       alt: 'A part rolls under a tester. The lamp turns red and rings spread out. The robot opens the part. It is good, and the robot is puzzled.',
       seconds: 7,
       still: 5.8,
@@ -71,7 +71,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Test 100 parts. It finds 9 of the 10 {danger:cracked} ones, but it also beeps at 18 {goal:good} ones. There are so many of those!',
+      say: 'Test 100 parts. The tester finds 9 of the 10 {danger:cracked} ones, but it also beeps at 18 {goal:good} ones, because there are so many of them.',
       alt: 'A hundred squares: one red column of cracked parts and nine green columns of good parts. Those that beep move out: 9 red ones and 18 green ones.',
       seconds: 9,
       still: 7.6,
@@ -93,7 +93,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The same beep, another crate. Drag the border between {danger:cracked} and {goal:good} parts: what does one beep tell you now?',
+      say: 'In another crate, the same beep tells you something else. Drag the border between {danger:cracked} and {goal:good} parts and watch the chance.',
       alt: 'A square stands for 100 parts. Its left part is cracked, its right part good. The filled areas beep. A column on the right shows the share of cracked parts among the beeps.',
       seconds: 4,
       drag: { share: { label: 'Cracked in the crate', min: 5, max: 95, value: 10, step: 1, unit: '%', at: ({ share }) => [-5.5 + 0.072 * share, -4] } },
@@ -126,7 +126,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Test again, from where you are now. A beep makes the {danger:cracked} side 4.5 times as heavy, silence the {goal:good} side 8 times.',
+      say: 'Test again, starting from the last result. A beep makes the {danger:cracked} side 4.5 times as heavy, silence the {goal:good} side 8 times.',
       alt: 'Four columns show the chance of a crack. It starts at 10 percent. After a beep it is 33, after another beep 69. Then the tester stays quiet, and it falls to 22.',
       seconds: 9,
       still: 8,
@@ -148,7 +148,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A robot draws its map this way: every echo makes a wall more certain, one false echo fades. In the game, read the crate first.',
+      say: 'Robots draw maps this way. Every echo makes a wall more certain, and a single false echo fades again. In the game, read the crate first.',
       alt: 'A rover sends out beams. Each echo from the wall makes the wall on its map darker. Once an echo comes from an empty place. That square turns grey, and then fades again.',
       seconds: 8,
       still: 6.6,

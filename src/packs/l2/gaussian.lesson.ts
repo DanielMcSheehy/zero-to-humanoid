@@ -58,7 +58,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'The wall never moves. Still, the sensor says something else each time. But look at the pile that its readings make!',
+      say: 'A distance sensor is a little off every time, so a robot must know how far off a reading can be. Piled up, the readings form a hill.',
       alt: 'A rover measures the distance to a wall, again and again. Every reading drops as a ball onto a scale. The balls pile up into a hill around 200 centimetres.',
       seconds: 9,
       still: 8.6,
@@ -80,7 +80,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Every peg is a coin toss: left or right. Only one way leads to the edge, but six lead to the middle.',
+      say: 'Balls that fall through pegs form the same hill. At each peg they go left or right by chance. One way leads to the edge, six to the middle.',
       alt: 'A ball falls through four rows of pegs. One single way leads to the outer cup. Then six different ways to the middle cup light up, one after another.',
       seconds: 10,
       still: 8.8,
@@ -105,7 +105,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A bell has a middle and a {s:width}. Drag the fence: how many of the 100 balls does it catch?',
+      say: 'This hill is the bell curve. It has a middle and a {s:width}. Drag the fence and see how many of the 100 balls it catches.',
       alt: 'A bell-shaped pile of 100 balls. A fence reaches the same way to the left and to the right. One width to each side catches 68 balls, two widths catch 96, three widths all of them.',
       seconds: 6,
       drag: { k: { label: 'Fence, in widths', min: 0.2, max: 3, value: 0.3, step: 0.1, digits: 1, at: ({ k }) => [k * WIDE, -3.4] } },
@@ -128,7 +128,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Every {n:row} adds bumps, and the pile gets {s:wider}. But slowly: a bump to the left often undoes one to the right.',
+      say: 'Every {n:row} adds bumps, and the pile gets {s:wider}. But that goes slowly, because a bump to the left often undoes one to the right.',
       alt: 'A board with three rows of pegs, then six, then twelve. The pile below has a width of 6.1, then 8.6, then 12.1 centimetres.',
       seconds: 9,
       still: 7.8,

@@ -45,7 +45,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Turn this R, and each of its seven pegs goes its own way. Seven orders? No: {player:two arrows} are enough.',
+      say: 'If a robot\'s camera hangs crooked, every point it sees has to be turned back. Two {player:arrows} are enough to turn all seven pegs of this R.',
       alt: 'A letter R made of seven pegs turns. Every peg draws an arc of another length. Then two yellow arrows show up that turn along with it.',
       seconds: 8, still: 6.6,
       draw(p, t) {
@@ -58,7 +58,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The sheet hangs on its two {player:arrows}. Turn it, and note where both tips land: those are the columns of the {signal:matrix}.',
+      say: 'The sheet hangs on its two {player:arrows}. Turn it and note where both tips land: those numbers are the columns of the {signal:matrix}.',
       rule: 'How far right the tip of x lands is called the cosine of the turn. How far up is its sine.',
       alt: 'A sheet with the letter R turns with two arrows. A small table next to it shows for each arrow tip how far right and how far up it lands.',
       drag: { turn: { label: 'Turn', min: -180 * DEG, max: 180 * DEG, value: 20 * DEG, step: DEG, at: ({ turn }) => [-2.5 + 2.45 * Math.cos(turn), 2.45 * Math.sin(turn)] } },
@@ -77,7 +77,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'This peg sits 2 steps along x and 1 along z. After the turn it still does. So walk its steps along the {player:turned arrows}.',
+      say: 'This peg sits 2 steps along x and 1 along z, and it still does after the turn. So walk the same steps along the {player:turned arrows}.',
       alt: 'A path of two steps along x and one step along z leads to a peg. The arrows turn, the path turns with them and leads to the new place of the peg.',
       seconds: 9, still: 8,
       formula: 'r = n_x * a + n_z * b', twice: 'Twice the {n_x:steps along x}: twice the first part. The row below gives "up" in the same way.',
@@ -103,7 +103,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Turn only one arrow, and the picture leans. Make one longer, and it is pulled wide. In a pure turn, both are {L:1 long} and 90° apart.',
+      say: 'If only one arrow turns, the picture leans. If one gets longer, it is pulled wide. In a pure turn both are {L:1 long} and 90° apart.',
       alt: 'The letter R leans over when only its x arrow turns. It gets too wide when the x arrow is too long. With both arrows of length one at a right angle it is whole.',
       seconds: 10, still: 9,
       formula: 'L = sqrt(a^2 + c^2)',
@@ -127,7 +127,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A crooked camera? With such a table the robot sets every point straight. In the game, y points away from you and stays: 0, 1, 0.',
+      say: 'With such a table, a robot sets every point of a crooked picture straight. In the game, y points away from you and stays 0, 1, 0.',
       alt: 'A camera leans to and fro, and the letter in its picture leans the other way. A table of nine numbers follows, and in the head of the robot the letter stays upright.',
       seconds: 7, still: 2.4,
       draw(p, t) {
@@ -154,5 +154,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'L = sqrt(a^2 + c^2)', say: ({ other, angle }) => `z is ${num(other, 2)} long, ${num(angle)}° ahead of x.` },
-  won: ({ turn, apart }) => `The last board stood almost upside down. Your column x pointed to {turn:${num(turn / DEG)}°}, column z ${num(apart)}° ahead of it, both 1 long: the R turned and kept its shape.`,
+  won: ({ turn, apart }) => `The last board stood almost upside down. Your column x pointed to {turn:${num(turn / DEG)}°}, column z ${num(apart)}° ahead of it, both 1 long. So the R turned and kept its shape.`,
 });
