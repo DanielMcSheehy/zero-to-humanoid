@@ -49,7 +49,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Every throw misses by some {signal:error}. Draw each error as a height, and you get a valley. Its lowest point is the best throw.',
+      say: 'To throw better, a robot has to make its {signal:error} smaller. Drawn as heights, the errors form a valley, and the best throw is its lowest point.',
       alt: 'A robot throws balls at a flag. Under each landing place, a dot shows the error as a height. The dots form a valley with its lowest point under the flag.',
       seconds: 9,
       still: 8.2,
@@ -77,7 +77,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The robot is blind. Its foot feels only the {g:slope}. So it hops downhill: far where it is steep, a little where it is flat.',
+      say: 'The robot cannot see the valley. Its foot feels only the {g:slope}, so it hops downhill: far where it is steep, a little where it is flat.',
       alt: 'A robot hops down into a valley hidden in fog. Only a small circle around it is visible. The hops get shorter as the ground gets flatter.',
       seconds: 9,
       still: 2.6,
@@ -100,7 +100,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'You choose the {r:step size}. Tiny: it never gets there. Huge: it leaps across the valley and lands higher.',
+      say: 'You choose the {r:step size}. If it is tiny, the robot never gets there. If it is huge, it leaps across the valley and lands higher up.',
       alt: 'A side view of a valley. A yellow knob sets where the first hop lands. The robot makes six hops: it creeps, arrives, swings from side to side, or climbs out.',
       seconds: 7,
       still: 6.6,
@@ -121,7 +121,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Hold the {r:step size} out level like a ruler. The {g:slope} drops away below it. How far it drops is how far you {hop:hop}.',
+      say: 'Hold the {r:step size} out level like a ruler. The {g:slope} drops away below it, and how far it drops is how far you {hop:hop}.',
       alt: 'A yellow ruler sticks out level from the foot of the robot. A dark line follows the slope down. The blue gap at the end is as long as the next hop. Where the slope is half, the gap is half.',
       seconds: 10,
       still: 3.4,
@@ -153,7 +153,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots learn to walk this way, with thousands of numbers at once. In the game the robot never stops: change its step size on the way.',
+      say: 'Robots learn to walk this way, with thousands of numbers at once. In the game the robot keeps hopping: change its step size on the way.',
       alt: 'Two robots use the same step size. In the wide valley the robot arrives. In the narrow valley it is thrown out over the edge.',
       seconds: 7,
       still: 2.9,

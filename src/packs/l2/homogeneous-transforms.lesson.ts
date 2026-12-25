@@ -45,7 +45,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: '"The cup is 4 ahead and 1 to the left", says the camera. The arm goes 4 ahead and 1 to the left. Ahead of whom?',
+      say: 'The camera reports a cup 4 ahead and 1 to the left. The arm goes 4 ahead and 1 to the left and misses, because it stands somewhere else.',
       alt: 'Seen from above, a camera in a corner and a robot arm in another. The arm walks four squares ahead and one to the left from its own place, and misses the cup.',
       seconds: 8, still: 6.6,
       draw(p, t) {
@@ -60,7 +60,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Its view is like a clear sheet with a cup drawn on it. {a:Turn} the sheet the way the camera looks, {d:shift} it there, and it fits.',
+      say: 'The camera\'s view is like a clear sheet with a cup drawn on it. {a:Turn} it the way the camera looks, {d:shift} it there, and it fits.',
       alt: 'A clear sheet with squares and a drawn cup lies at the arm. It turns the way the camera looks and slides to the camera. The drawn cup now covers the real one.',
       seconds: 9, still: 6.6,
       draw(p, t) {
@@ -100,7 +100,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One table holds both: the {a:turn} and the {d:shift}. The last row just lets a single multiplication do turn and shift at once.',
+      say: 'One table holds both the {a:turn} and the {d:shift}. The last row is only there so that a single multiplication can do both at once.',
       alt: 'A sheet slides and turns on a grid. Below it, a table of four by four numbers with a blue turn part and a sand coloured shift part is multiplied by what the camera saw.',
       seconds: 9, still: 7,
       formula: 'X = cos(a) * x - sin(a) * y + d', twice: 'Twice the {d:shift} moves the result twice as far, whatever the {a:turn} is.',
@@ -125,7 +125,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots chain these tables. The neck turns, so only its table changes. In the game, a scout reports a ball: look where it stands and faces.',
+      say: 'Robots chain these tables. When the neck turns, only its table changes. In the game, a scout reports a ball: look where it stands and faces.',
       alt: 'From above: an arrow from the base to the neck, one from the neck to the camera and one from the camera to a cup. The neck turns, and the camera swings with it.',
       seconds: 8, still: 1.6,
       rule: 'Neighbours must match: base to neck, times neck to camera, times camera to cup, gives base to cup.',
@@ -154,7 +154,7 @@ export default defineLesson({
     formula: 'X = cos(a) * x - sin(a) * y + d',
     say: ({ shown, p, q }) => (shown ? 'That is how far across the ball is, from the arm.' : `This is the scout itself. The ball: ${way(p, q)}.`),
   },
-  won: ({ d1, a1, p1, q1, X1 }) => `The scout stood {d:${num(100 * d1)} cm} across and was turned by {a:${num(a1)}°}. So its "${way(p1, q1)}" was {X:${num(100 * X1)} cm} across from the arm: under your lid.`,
+  won: ({ d1, a1, p1, q1, X1 }) => `The scout stood {d:${num(100 * d1)} cm} across and was turned by {a:${num(a1)}°}. So its "${way(p1, q1)}" was {X:${num(100 * X1)} cm} across from the arm, where you put the lid.`,
 });
 
 /** A report in the words of the game. */

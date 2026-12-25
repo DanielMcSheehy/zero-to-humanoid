@@ -69,7 +69,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'A phone rings somewhere in the grass. The robot can hear how far away it is, but not where. It may be anywhere on this ring.',
+      say: 'One reading often leaves many places open. The robot hears how far away a phone rings, but not where. It may be anywhere on this ring.',
       alt: 'A robot on a lawn, seen from above. A ring around it shows the distance it hears. A question mark wanders along the ring. The robot digs at one place and finds nothing.',
       seconds: 8,
       still: 3.4,
@@ -86,7 +86,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So sow lots of guesses. Each one asks: if the phone were here, would it sound this far away? Good guesses get copies, bad ones go.',
+      say: 'So scatter many guesses and ask each one: if the phone were here, would it sound this far away? Good guesses are copied, bad ones go.',
       alt: 'Hundreds of dots lie all over the lawn. A ring lands on them. Dots far from the ring shrink and vanish. Dots on the ring split into many.',
       seconds: 8,
       still: 6.6,
@@ -104,7 +104,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One place is not enough. Drag the robot along its way and listen again. Which second place leaves the smallest cloud?',
+      say: 'One place to listen is not enough. Drag the robot along its way and listen again. Which second place leaves the smallest cloud?',
       alt: 'The robot has listened on the left. As its second place moves along the line, the arc of guesses breaks into two clouds. When it leaves the line, one of the two clouds disappears.',
       seconds: 3,
       drag: { u: { label: 'Driven so far', min: 0, max: END, value: 0.05, step: 0.01, unit: 'm', digits: 2, at: ({ u }) => on(path(u)) } },
@@ -128,12 +128,12 @@ export default defineLesson({
       },
     },
     {
-      say: 'How many copies? A guess that {e:misses} the ring a little keeps most of its {w:weight}. Far off, there is almost nothing left.',
+      say: 'A guess that {e:misses} the ring by a little keeps most of its {w:weight} and gets many copies. Far off, there is almost nothing left.',
       alt: 'One guess slides away from the ring. A graph shows its weight. At the ring it keeps 10 of 10 copies, at 4.5 centimetres 6, at 9 centimetres 1.',
       seconds: 9,
       still: 4.2,
       formula: 'w = exp(-1 / 2 * (e / s)^2)',
-      twice: 'Twice the {e:miss}, 9 cm and not 4.5: the {w:weight} falls from 61 % to 14 %.',
+      twice: 'Twice the {e:miss}, 9 cm instead of 4.5: the {w:weight} falls from 61 % to 14 %.',
       numbers: (_, t) => {
         const e = track(t, [[0.8, 0], [2.8, DOUBT], [4.6, DOUBT], [6.4, 2 * DOUBT], [8.2, 2 * DOUBT], [9, 0]]);
         return { e, s: DOUBT, w: near(e) };
@@ -160,7 +160,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So a robot finds itself in a house. Two rooms look the same: two clouds. In the game, count the clouds before you dig.',
+      say: 'A robot finds its place in a house this way. Two rooms look the same, so there are two clouds. In the game, count the clouds before you dig.',
       alt: 'The plan of a house with two equal rooms above a corridor. Guesses gather in both rooms. The robot drives out of its room and meets the end of the corridor. Only the cloud that fits this stays.',
       seconds: 9,
       still: 4,
@@ -189,5 +189,5 @@ export default defineLesson({
     every: 0.4,
     say: ({ fresh, size }) => (fresh ? 'No ring yet, so every guess is as good.' : size > 0.12 ? 'For a guess in the middle of all others.' : 'For a guess in the middle of the cloud.'),
   },
-  won: ({ rings, widest }) => `${rings} rings were enough for three moles. Each one killed the guesses that did not fit, until all clouds were smaller than {s:${num(Math.ceil(100 * widest))} cm}. Only then was their middle worth a hole.`,
+  won: ({ rings, widest }) => `${rings} rings were enough for three moles. Each one removed the guesses that did not fit, until all clouds were smaller than {s:${num(Math.ceil(100 * widest))} cm}. Only then was it safe to dig in the middle.`,
 });

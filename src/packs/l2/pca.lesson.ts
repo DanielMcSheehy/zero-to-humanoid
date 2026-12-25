@@ -55,7 +55,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'One key, many shadows. A shadow is flat, so something always gets lost. Only the widest one shows that this is a key.',
+      say: 'A robot hand reports so many joint angles that nobody can follow them all. PCA keeps what tells most, like the widest shadow of this key.',
       alt: 'A key turns in the light above a sheet of paper. Its shadow is first a tiny line, then a long stick, and at last, when it is widest, the whole shape of a key.',
       seconds: 9,
       still: 7.6,
@@ -78,7 +78,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Two joints, two numbers. But watch: when the arm lifts, they always change together. All dots lie along one line.',
+      say: 'An arm with two joints gives two numbers. But when it lifts, they always change together, so all the dots lie along one line.',
       alt: 'A robot arm lifts and lowers. Next to it a chart of shoulder angle and elbow angle fills with dots. They all lie close to one slanted line.',
       seconds: 8,
       still: 7,
@@ -95,7 +95,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So one new number is enough: how far along the line. Turn the line until the shadows of the dots spread widest!',
+      say: 'So one new number is enough: how far along the line. Turn the line until the shadows of the dots spread as wide as they can.',
       alt: 'A slanted cloud of dots and a line through its middle, with a yellow knob. Every dot drops onto the line. A bar shows how much of the spread is kept and how much is lost.',
       seconds: 4,
       drag: { turn: { label: 'Direction', min: 0, max: 180, value: 105, step: 1, unit: '°', at: ({ turn }) => [-0.6 + 4.3 * Math.cos(turn * DEG), -0.5 + 4.3 * Math.sin(turn * DEG)] } },
@@ -113,7 +113,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {r:way} from the middle to a dot never changes. What it gains {along:along the line}, it no longer {off:loses across}.',
+      say: 'The {r:way} from the middle to a dot stays the same. The more of it lies {along:along the line}, the less is {off:lost across} it.',
       alt: 'One dot and a line that turns. The way to the dot, the part along the line and the part across it make a triangle with a right angle. A column of squares shows that both parts always add up to 25.',
       seconds: 9,
       still: 6.4,
@@ -145,7 +145,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A hand has 15 joints, but they bend together: one new number tells most of it. The game needs two. Watch what is still lost.',
+      say: 'The 15 joints of a hand bend together, so one new number tells most of it. The game needs two. Watch what is still lost.',
       alt: 'A robot hand closes and opens around a ball. Fifteen bars, one for every joint, rise and fall together. Below them a single green bar does the same.',
       seconds: 6,
       still: 3,
@@ -171,7 +171,7 @@ export default defineLesson({
 
   live: {
     formula: 'a + b + c = all',
-    say: ({ stage }) => (stage === 1 ? 'Rolling trades across for lost. Along stays.' : 'More along the ruler means less in the other two.'),
+    say: ({ stage }) => (stage === 1 ? 'Rolling moves spread from lost to across. Along stays.' : 'More along the ruler means less in the other two.'),
   },
   won: ({ fish, rocket }) => `Your two shadows kept {a:${num(100 * fish)} %} and {a:${num(100 * rocket)} %} of the spread. A point needs three numbers, but two good directions were enough to see the picture.`,
 });

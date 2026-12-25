@@ -62,7 +62,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'One launcher, one speed, every angle. Flat throws and steep throws land short. One in the middle goes {d:furthest}.',
+      say: 'The best way to do a job must still respect a robot\'s limits. First without a limit: the throw at a middle angle goes {d:furthest}.',
       alt: 'A small launcher throws balls at seven angles, from flat to steep. Their paths stay visible. The throw at 42 degrees lands furthest away and turns green.',
       seconds: 9,
       still: 8.4,
@@ -79,7 +79,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now a ceiling comes down. The best throw is {c:forbidden}. The best one that is left passes just below the bars.',
+      say: 'Now bars come down, and the best throw is {c:forbidden}. The best one that is left passes just below the bars.',
       alt: 'Red bars come down over the launcher. The throws that touch them turn red and fade. The highest throw below the bars turns green: it is the furthest one left.',
       seconds: 8,
       still: 6.6,
@@ -102,7 +102,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Every angle is a place on this hill, and high is far. The red part is forbidden. How high can you get?',
+      say: 'Every angle is a place on this hill, and higher means further. The red part is forbidden. How high can you get?',
       alt: 'A graph shows the distance for every angle as a hill. Its top lies inside a red area. A yellow knob moves along the hill, and below it the ball flies at that angle, or bumps into the bars.',
       seconds: 3,
       still: 2.2,
@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Low bars: the best throw goes right up to the {c:limit}. High bars are not in the way: the {f:free best} wins. Take the smaller one!',
+      say: 'With low bars, the best throw goes right up to the {c:limit}. High bars are not in the way, and the {f:free best} wins. Take the smaller one.',
       alt: 'The bars move up and the red area on the graph moves right. The green best point climbs the hill beside the red edge, then stays on the top while the bars rise further.',
       seconds: 9,
       still: 1,
@@ -148,7 +148,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots ask this all day: how far can I reach before the {c:motor limit}? In the game the limit moves, and you move with it.',
+      say: 'An arm with a crate has the same task: reach far, but stay below the {c:motor limit}. In the game the limit moves, and you move with it.',
       alt: 'A robot arm holds a crate and reaches out. A bar shows the load of its motor. The bar grows up to a red line. Beyond the line the arm sinks, so it pulls back until it is just below.',
       seconds: 8,
       still: 6.8,

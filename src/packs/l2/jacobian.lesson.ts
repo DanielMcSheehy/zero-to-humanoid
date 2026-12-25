@@ -35,7 +35,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'On this drawing toy, each knob draws a straight line. On an arm, each joint draws a {velocity:curve}. So which way does the pen go?',
+      say: 'A welding arm must move its tip along a straight seam, but each of its joints draws a {velocity:curve}. On a drawing toy, a knob draws a straight line.',
       alt: 'On the left a drawing toy with two knobs draws a line to the right and a line up. On the right an arm with two joints draws one curve with each joint.',
       seconds: 8, still: 6.6,
       draw(p, t) {
@@ -62,7 +62,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Let only one joint turn. The pen starts off at a right angle to its line from that joint. Further from the joint is {v:faster}.',
+      say: 'Let only one joint turn. The pen sets off at a right angle to its line from that joint. The longer that line, the {v:faster} the pen.',
       alt: 'An arm holds a pen. First joint 1 turns, and a long blue arrow stands across the long line from joint 1 to the pen. Then joint 2 turns: a shorter line, a shorter arrow.',
       seconds: 9, still: 2.6,
       formula: 'v = w * r', twice: 'Twice the {r:distance} from the joint: twice the {v:speed} of the pen.',
@@ -88,7 +88,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Both turn: lay the arrows end to end. The table with both arrows as columns is the {a:Jacobian}. Pull the yellow arrow: joint 2 changes.',
+      say: 'When both turn, lay the arrows end to end. The table with both arrows as columns is the {a:Jacobian}. Pull the yellow arrow to change joint 2.',
       alt: 'Two blue arrows, one for each joint, are laid end to end. A yellow arrow from the pen to their end shows where the pen goes. It swings when the speed of joint 2 changes.',
       drag: { w_2: { label: 'Speed of joint 2', min: -0.55, max: 0.55, value: 0.1, step: 0.01, unit: 'rad/s', digits: 2, at: ({ w_2 }) => { const { q, one, two } = pose([-3.8, -1.7], 10.5, 85 * DEG, -120 * DEG); return [q[2][0] + 12 * (0.35 * one[0] + w_2 * two[0]), q[2][1] + 12 * (0.35 * one[1] + w_2 * two[1])]; } } },
       numbers({ w_2 }) {
@@ -110,7 +110,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The table belongs to one pose. Move the arm, and the arrows turn. Fully stretched, both point the {danger:same way}: one direction is gone.',
+      say: 'The table belongs to one pose. Move the arm, and the arrows turn. Fully stretched, both point the {danger:same way}, and one direction is gone.',
       alt: 'An arm moves through its poses. Its two arrows span a blue patch that changes all the time. When the arm is stretched, the arrows lie on one line and the patch is gone.',
       seconds: 9, still: 6.2,
       draw(p, t) {
@@ -128,7 +128,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'It tells {T:loads}, too: the taller arrow 1, the faster it lifts, and the harder a weight turns motor 1 back. In the game, you meet both.',
+      say: 'It tells {T:loads} too. The taller arrow 1 is, the faster it lifts, and the harder a weight turns motor 1 back. In the game, you meet both.',
       alt: 'A weight hangs on the pen. With the arm stretched out, the violet load on motor 1 is large and the arm shakes. When the arm folds, arrow and load shrink, and the weight goes up.',
       seconds: 9, still: 6.4,
       formula: 'T = c * F',
@@ -157,5 +157,5 @@ export default defineLesson({
     formula: 'v_z = c * w_1 + d * w_2',
     say: ({ carries, T, most, v_x }) => (carries ? `The weight: {T:${num(T, 1)} N\u00b7m} on motor 1. It has ${num(most, 1)}.` : `That is up. Across: ${num(v_x, 2)} m/s.`),
   },
-  won: ({ c0, T0, c, T, most }) => `At the hook, arrow 1 was ${num(100 * c0)} cm tall: {T:${num(T0, 1)} N\u00b7m}, but motor 1 has only ${num(most, 1)}. Folded to ${num(100 * c)} cm, it took {T:${num(T, 1)} N\u00b7m}, and up it went.`,
+  won: ({ c0, T0, c, T, most }) => `At the hook, arrow 1 was ${num(100 * c0)} cm tall: {T:${num(T0, 1)} N\u00b7m}, but motor 1 has only ${num(most, 1)}. Folded to ${num(100 * c)} cm, it took {T:${num(T, 1)} N\u00b7m}, and the motor could lift it.`,
 });
