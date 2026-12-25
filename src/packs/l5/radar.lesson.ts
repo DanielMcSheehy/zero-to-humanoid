@@ -29,7 +29,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Two balls roll towards you. The near one looks urgent. But the far one is {v:faster}: it is here first!',
+      say: 'A self-driving car must know what reaches it first. So must this robot: the near ball looks urgent, but the far one is {v:faster}.',
       alt: 'Two balls roll towards a robot at different speeds. The far, fast ball overtakes the near, slow one and crosses the line first.',
       seconds: 6, still: 3.9,
       draw(p, t) {
@@ -46,7 +46,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now add fog. Its tiny drops throw {danger:light} back. A {w:radio wave} is much longer than a drop and goes right through.',
+      say: 'In fog, tiny drops throw {danger:light} back, and a camera is blind. A {w:radio wave} is much longer than a drop and goes right through.',
       alt: 'Light dots bounce off a bank of fog. Below, a radio wave passes through the same fog, reaches a ball and comes back.',
       seconds: 8, still: 5.6,
       draw(p, t) {
@@ -74,7 +74,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'How does radar feel {v:speed}? The ball runs into the waves, so the echo comes back {v:squeezed}. Faster ball, tighter waves.',
+      say: 'Radar even feels {v:speed}. The ball runs into the waves, so the echo comes back {v:squeezed}. The faster the ball, the tighter the waves.',
       alt: 'Wave crests leave a radar evenly spaced. They bounce off a ball that comes closer, and return closer together.',
       seconds: 7, still: 3.4,
       draw(p, t) {
@@ -96,7 +96,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Radar mixes the echo with the wave it sends. They drift apart and beat. Count the {f:beats} and you know the {v:speed}.',
+      say: 'Radar mixes the echo with the wave it sends. The two drift apart and beat. Count the {f:beats}, and you know the {v:speed}.',
       alt: 'A ball with a speed arrow. Below, a graph of ten milliseconds: the faster the ball, the more beats fit in.',
       seconds: 5, still: 4,
       drag: { v: { label: 'Ball speed', min: 0, max: 1.5, value: 0.2, step: 0.05, at: ({ v }) => [3.7 - 0.9 - 2.4 * v, 2.6] } },
@@ -118,7 +118,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Only {v:speed along the beam} counts: straight across gives no beats. In the game: near is not the same as soon!',
+      say: 'Only {v:speed along the beam} counts. A ball that crosses it gives no beats. In the game, a near ball is not always the next one.',
       alt: 'A ball rolls past a radar. The arrow along the beam is long while the ball comes closer, shrinks to nothing as it passes, then points away.',
       seconds: 8, still: 1.6,
       draw(p, t) {
@@ -142,5 +142,5 @@ export default defineLesson({
     say: ({ radar }) => (radar ? 'The fastest echo. No beats: it stands still.' : 'The laser gets no beats out of the fog.'),
   },
   won: ({ best }) => (best > 0 ? `Radar felt the fastest ball at {v:${num(best, 2)} m/s} through the fog: {f:${num((2 * best) / LAMBDA)} beats} a second. That is why you met the faster ball first, even when it was farther away.`
-    : 'You never switched to radar, so every ball came out of the fog as a surprise. Quick hands and luck! Radar feels each {v:speed} before you see the ball.'),
+    : 'You never switched to radar, so every ball came out of the fog as a surprise. Radar feels each {v:speed} before you see the ball.'),
 });

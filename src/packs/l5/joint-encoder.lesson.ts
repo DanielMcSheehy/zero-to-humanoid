@@ -33,7 +33,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'How far has this arm turned? A disc with slots turns with it. Light {electric:blinks} through the slots, and the robot counts.',
+      say: 'To know where its hand is, a robot must know how far each joint has turned. Light {electric:blinks} through a disc with slots, and the robot counts.',
       alt: 'An arm turns together with a dark disc full of slots. Each time a slot passes a small lamp, it blinks and a counter goes up.',
       seconds: 7,
       still: 5,
@@ -51,7 +51,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Two lights sit a quarter slot apart. Every {electric:on} and {electric:off} counts: 4 steps for each slot. Which light is first tells the direction.',
+      say: 'Two lights sit a quarter slot apart. Every {electric:on} and {electric:off} counts, so one slot gives 4 steps. The light that is first tells the direction.',
       alt: 'A close look at the slots sliding past two lamps, A and B. Below, two square waves grow. Each edge gets a dot, four for every slot.',
       seconds: 8,
       still: 6.6,
@@ -85,7 +85,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Between two steps the robot feels nothing. The hand can be anywhere in {s:one step}. Give the disc more {N:slots}!',
+      say: 'Between two steps the robot feels nothing. The hand can be anywhere in {s:one step}. Give the disc more {N:slots}.',
       alt: 'An arm with a slotted disc at its joint reaches for a hole. A wedge shows how far the hand can move unnoticed. With 8 slots it misses the hole, with 90 it always finds it.',
       seconds: 4,
       drag: { N: { label: 'Slots in the disc', min: 8, max: 90, value: 8, step: 1, at: ({ N }) => [mix(-1.6, 4.8, (N - 8) / 82), -4.2] } },
@@ -109,7 +109,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Wake up here, and the {n:count} starts at 0 here: the reading is wrong! Only when the {goal:index mark} passes the eye is it the true zero.',
+      say: 'After a restart, the {n:count} is 0 wherever the arm stands, so the angle is wrong. When the {goal:index mark} passes, it starts at the true zero.',
       alt: 'An arm wakes up at 235 degrees and its counter says 0. It turns on. When a green mark on the disc passes the lamp, the count jumps to 0, and from then on the reading is right.',
       seconds: 9,
       still: 8,
@@ -138,7 +138,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots have one in each joint. So they know where their hand is, even in the dark. In the game, only the {n:encoder} can tell you.',
+      say: 'With an encoder in each joint, a robot can find its hand even in the dark. In the game, only the {n:encoder} can tell you.',
       alt: 'In a dark room a robot arm with a small slotted disc in each joint reaches for a gem and finds it.',
       seconds: 6,
       still: 4.5,

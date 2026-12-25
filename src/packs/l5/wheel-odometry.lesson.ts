@@ -24,7 +24,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Put a blob of paint on a wheel. It prints one mark per {n:turn}, and every {d:step} is equally long. Big wheel, big step.',
+      say: 'Without a camera, a robot vacuum measures its way by its wheels. Paint on the rim shows how: one mark per {n:turn}, and every {d:step} is equal.',
       alt: 'A big and a small wheel roll along, each with a blob of blue paint on the rim. They print blue marks, far apart for the big wheel, close together for the small one.',
       seconds: 8, still: 7,
       draw(p, t) {
@@ -66,7 +66,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Ice breaks the deal. {n:Spinning} wheels count too much. Braked wheels stop counting, but the robot {danger:slides} on.',
+      say: 'On ice, the count goes wrong. {n:Spinning} wheels count too much. Braked wheels stop counting, but the robot {danger:slides} on.',
       alt: 'Two rovers on ice, each with a blue ghost at its counted place. One spins its wheels and its ghost runs ahead. The other brakes, slides on, and its ghost stays behind.',
       seconds: 8, still: 6.2,
       draw(p, t) {
@@ -87,7 +87,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Off the ice, all is well again? No. The {danger:gap} stays in the sum for good. The wheels cannot take it back.',
+      say: 'After the ice, the wheels count well again, but the {danger:gap} stays in the sum for good. The wheels cannot take it back.',
       alt: 'A graph of the counted way and the real way. They part on the ice and then run side by side, never meeting again.',
       seconds: 8, still: 7.6,
       draw(p, t) {

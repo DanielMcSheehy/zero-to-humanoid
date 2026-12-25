@@ -45,7 +45,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Look inside a robot wrist: a hub on thin spokes. A {F:push} bends them down, a {T_max:twist} bends them round. So it feels both.',
+      say: 'Without feeling in its wrist, a robot would break screws. Here a hub sits on thin spokes. A {F:push} bends them down, a {T_max:twist} bends them round.',
       alt: 'The sensor from the side and from above. First a push makes the hub sink and the spokes bend down. Then a twist turns the hub and the spokes bend sideways.',
       seconds: 8,
       still: 7,
@@ -78,7 +78,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Why feel both? Turn a screw with a light {F:push}, and the bit climbs out of the slot. Push firmly, and it turns.',
+      say: 'A robot must feel both. With a light {F:push}, the bit climbs out of the slot. Push firmly, and the screw turns.',
       alt: 'A screwdriver on a screw. With a light push the bit hops out of the slot again and again and the screw stays. With a firm push the screw turns in.',
       seconds: 8,
       still: 6.4,
@@ -96,7 +96,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {F:push} sets how much {T_max:twist} can pass, before the bit slips. This screw takes 1.6\u00a0N·m to turn. Find the push!',
+      say: 'The {F:push} sets how much {T_max:twist} can pass before the bit slips. This screw takes 1.6 N·m to turn. Find the push that it needs.',
       alt: 'A screwdriver and a graph of twist against push. A straight line rises: every newton of push lets a bit more twist pass. Above 32 newtons the screw turns.',
       seconds: 4,
       drag: { F: { label: 'Push on the screw', min: 5, max: 55, value: 12, step: 1, at: ({ F, T_max }) => onCard(F, T_max) } },
@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'With this sense a robot polishes, plugs in and screws without breaking things. In the game, watch {F:push} and {T_max:twist} together.',
+      say: 'Robots also polish and plug in cables with this sense. In the game, watch {F:push} and {T_max:twist} together.',
       alt: 'A robot arm follows a wavy surface with a polishing pad. The orange arrow, its push, keeps the same length all the way.',
       seconds: 7,
       still: 2,

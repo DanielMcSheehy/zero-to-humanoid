@@ -33,7 +33,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Which ball is bigger? In the photo they are the same. Seen from above, the {d:distance} gives the trick away.',
+      say: 'In the photo, both balls look equally big. From above, you see that one is large and further away. A robot cannot trust the photo alone.',
       alt: 'A photo shows two balls of the same size. Then a view from above appears: one ball is small and near, the other large and far.',
       seconds: 9, still: 8,
       draw(p, t) {
@@ -58,7 +58,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Zoom in. Every pixel is just three numbers: red, green and blue. None of them says how far.',
+      say: 'Zoom in. Every pixel is just three numbers: red, green and blue. None of them says how far away the ball is.',
       alt: 'A photo of a ball made of large pixels. One pixel at a time is enlarged, and three bars show its red, green and blue. The distance stays unknown.',
       seconds: 9, still: 7,
       draw(p, t) {
@@ -82,7 +82,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Slide the {W:ball} away. Its light comes through the lens in a thinner fan, so its {w:picture} shrinks.',
+      say: 'Slide the {W:ball} away. Its light comes through the lens in a thinner fan, so its {w:picture} gets smaller.',
       alt: 'A camera cut open, from the side. Light from a ball goes through the lens and makes an upside-down picture inside. The further the ball, the smaller the picture.',
       drag: { d: { label: 'Distance', min: 0.25, max: 1, value: 0.3, step: 0.01, at: ({ d }) => [-2.6 + 7.4 * d, -3.6] } },
       numbers: ({ d }) => ({ w: photoWidth(LARGE, d) }),
@@ -112,7 +112,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Follow the {w:photo width} across: a small ball nearby and a large ball far away look just the same.',
+      say: 'Follow the {w:photo width} across the graph. A small ball nearby and a large ball far away look just the same.',
       alt: 'A graph of the size in the photo against the distance. A large ball slides down its curve. A small ball on a lower curve has the same size in the photo at a much shorter distance.',
       seconds: 8, still: 7,
       formula: 'w = f * W / d',
@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A colour camera tells a robot what is what, but not how {d:far} it is. That it must work out. In the game, that is you.',
+      say: 'A colour camera tells a robot what it sees, but not how {d:far} away it is. The robot has to work that out. In the game, that is your job.',
       alt: 'A robot looks at three coloured balls on a belt. It names each colour at once, and has a question mark for the distance.',
       seconds: 6, still: 4.5,
       draw(p, t) {
