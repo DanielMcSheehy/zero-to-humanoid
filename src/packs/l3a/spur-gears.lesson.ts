@@ -36,7 +36,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Two arms, the same small motor. The left one is {T_arm:strong} but slow. The right one is {velocity:fast} but weak.',
+      say: 'A small motor is too weak to lift an arm by itself. Gears change that: the left arm gets {T_arm:strong} but slow, the right one {velocity:fast} but weak.',
       alt: 'Two arms with gears. The left motor has a tiny yellow gear and lifts a heavy disc slowly. The right motor has a big yellow gear: it whips up a light disc, but cannot move the heavy one.',
       seconds: 10,
       still: 8.4,
@@ -53,7 +53,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Look at the teeth. One tooth pushes one tooth. After 8 teeth the small gear is round once, the big one only a fifth.',
+      say: 'Each tooth of one gear pushes one tooth of the other. After 8 teeth the small gear has gone round once, the big one only a fifth of the way.',
       alt: 'A small yellow gear with 8 teeth turns a big one with 40 teeth. Every tooth that has passed the middle gets a dark dot, on both gears. After 8 dots the small gear is round once, the big one only a fifth.',
       seconds: 8,
       still: 6.4,
@@ -78,7 +78,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Where the teeth meet, both feel the same {force:push}. On the big gear it sits further out, so it {T_arm:twists} harder.',
+      say: 'Where the teeth meet, both gears feel the same {force:push}. On the big gear it acts further from the middle, so it {T_arm:twists} harder.',
       alt: 'The push at the teeth is one orange arrow. A short bar joins it to the middle of the small gear and a long bar to the middle of the big gear. The violet twist on the big gear is five times larger.',
       seconds: 6,
       still: 3.5,
@@ -100,7 +100,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Change the motor gear. The block keeps its size: what the arm wins in {T_arm:torque}, it loses in {velocity:speed}.',
+      say: 'Change the motor gear. The block keeps its size: what the arm gains in {T_arm:torque}, it loses in {velocity:speed}.',
       alt: 'Two gears and two blocks. The block of the motor stays. The block of the arm grows high and thin with a small motor gear, and low and wide with a big one.',
       seconds: 8,
       drag: { N_motor: { label: 'Motor gear teeth', min: 8, max: 24, value: 24, step: 4, at: ({ N_motor }) => [-3.3 - 0.0625 * N_motor * 0.6, -1.7] } },
@@ -123,7 +123,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Most robot joints hide gears like these. In the game, feel each load: does the arm lack {T_arm:torque}, or {velocity:speed}?',
+      say: 'Most robot joints have gears like these inside. In the game, check for each load whether the arm lacks {T_arm:torque} or {velocity:speed}.',
       alt: 'A robot lifts a crate. A round window at its shoulder shows a small gear that turns a big one.',
       seconds: 7,
       still: 3.2,

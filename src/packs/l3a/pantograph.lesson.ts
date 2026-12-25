@@ -40,7 +40,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'The robot draws one {signal:small star}. No motor, no computer, only four bars. Yet a {velocity:big star} appears as well.',
+      say: 'Some robot legs turn a motor\'s small motion into a big step. Four bars can do that: the robot draws a {signal:small star}, they draw a {velocity:big star}.',
       alt: 'A robot moves the inner joint of four hinged bars along a small star. The outer end of the bars draws the same star at the same time, much bigger.',
       seconds: 8,
       still: 6.4,
@@ -57,7 +57,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Opposite bars are equally long, so they always stay {goal:parallel}. That keeps fixed pin, small end and big end on one line.',
+      say: 'Opposite bars are equally long, so they always stay {goal:parallel}. This keeps the fixed pin, the small end and the big end on one line.',
       alt: 'The bars swing about. The four inner joints always form a leaning rectangle with parallel sides. A dashed line from the fixed pin through the small end always meets the big end.',
       seconds: 7,
       still: 2.2,
@@ -98,7 +98,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Two triangles of the same shape, one {goal:2.5 times} as big. So all its moves are too. With shorter brass bars: 4 times.',
+      say: 'The bars make two triangles of the same shape, one {goal:2.5 times} as big, and so are its moves. With shorter brass bars it is 4 times.',
       alt: 'The fixed pin, the inner joint and the small end form a triangle inside a bigger triangle of the same shape. The joint then slides along the bar, and the big move grows from 2.5 to 4 times the small one.',
       seconds: 9,
       still: 2.6,
@@ -128,7 +128,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Swap ends, and moves shrink, shaking too. Surgical robots do the same with computers. In the game, watch reach and shaking.',
+      say: 'Swap the ends, and moves and shaking both get smaller. Surgical robots do this by computer. In the game, watch reach and shaking.',
       alt: 'A robot leads the big end along a line and its hand shakes a lot. A round window shows the small end: it follows the same line with a much smaller shake.',
       seconds: 7,
       still: 6,

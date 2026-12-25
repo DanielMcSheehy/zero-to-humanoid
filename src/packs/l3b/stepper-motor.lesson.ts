@@ -59,7 +59,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Click, click, click. The one {N:lit coil} pulls the magnet round and holds it. Light the next coil: one step further.',
+      say: 'A 3D printer places its nozzle without any sensor. Its motor moves in steps: the {N:lit coil} pulls the magnet round and holds it there.',
       alt: 'A bar magnet inside eight coils. One coil glows at a time, and the magnet snaps from coil to coil. A counter goes up.',
       seconds: 8,
       still: 2.7,
@@ -71,7 +71,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A belt turns {N:steps} into {x:way}. So count to the cup! The motor needs no sensor to know where it is.',
+      say: 'A belt turns {N:steps} into {x:way}, so the motor knows its place by counting. Set the number of steps that leads to the cup.',
       alt: 'A stepper motor drives a trolley on a belt above a ruler. The player sets the number of steps, and the trolley stands as many times 22 millimetres away.',
       seconds: 4,
       still: 2,
@@ -96,7 +96,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Rush it, and the magnet falls behind the {N:coils}. It misses steps, but the {N:count} goes on. Nobody notices!',
+      say: 'If you rush it, the magnet falls behind the {N:coils} and misses steps. The {N:count} goes on, and nobody notices.',
       alt: 'In slow motion the lit coil runs round quickly. The magnet follows, falls behind and swings back. The count reaches 24, the magnet only 16.',
       seconds: 7,
       still: 6.4,
@@ -115,7 +115,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A heavy load is slow to follow. Give it {goal:fewer steps a second}, and the magnet makes every one of them.',
+      say: 'A heavy load is slow to follow. With {goal:fewer steps a second}, the magnet makes every one of them.',
       alt: 'Two trolleys with heavy blocks. The upper one gets 22 steps a second and stays short of its mark. The lower one gets 12 and stops at the mark.',
       seconds: 9,
       still: 8.6,
@@ -134,7 +134,7 @@ export default defineLesson({
       },
     },
     {
-      say: '3D printers count like this. Miss one {N:step}, and every layer after it sits wrong. In the game, watch {N:count} and {x:real}.',
+      say: 'When a 3D printer misses one {N:step}, every layer after it sits wrong. In the game, watch both the {N:count} and the {x:real} place.',
       alt: 'A 3D printer builds a tower layer by layer. After a jerk in the middle, all higher layers sit to the right.',
       seconds: 9,
       still: 8.4,

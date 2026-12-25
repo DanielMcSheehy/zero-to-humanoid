@@ -47,7 +47,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Click! In a gas lighter, a hammer hits a small crystal. Squeezed that hard, the crystal makes a {V:spark}.',
+      say: 'Some robots must move by a thousandth of a millimetre. A crystal can do it. In this lighter it works in reverse: squeezed, it makes a {V:spark}.',
       alt: 'A lighter cut open. A thumb presses, a hammer hits a crystal, and a spark jumps from a wire to the gas nozzle, which lights.',
       seconds: 5,
       still: 2.35,
@@ -84,7 +84,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'It works backwards too: give it {V:voltage}, and it grows. One plate grows by almost nothing, so stack {n:200} of them.',
+      say: 'Give the crystal {V:voltage}, and it grows. One plate grows by almost nothing, so {n:200} of them are stacked.',
       alt: 'A tower of crystal plates next to a hair, both hugely enlarged. With more voltage the tower gets a little higher, at most a fifth of the hair.',
       drag: { V: { label: 'Voltage', min: 0, max: MOST, value: 20, step: 5, at: ({ V }) => [-5, -3.5 + (V / MOST) * 6.6] } },
       numbers: ({ V }) => ({ n: PLATES, d: EACH, x: PLATES * EACH * V }),
@@ -112,7 +112,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'That is all it can grow. To get further it walks: hold the back and grow, then hold the front and {x:shrink}.',
+      say: 'This is as far as it can grow. To get further, it walks: the back holds while it grows, then the front holds while it {x:shrinks}.',
       alt: 'A crystal stack between two clamps on a rail. The back clamp holds while it grows, the front clamp holds while it shrinks. So it moves on.',
       seconds: 8,
       still: 5.6,
@@ -130,7 +130,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The grip makes the step. Give the same {V:voltage} but never change the grip, and it only rocks on the spot.',
+      say: 'The changing grip makes the step. With the same {V:voltage} but always the same grip, it only rocks on the spot.',
       alt: 'Two walkers with the same beat. The upper one never changes its grip and rocks to and fro. The lower one changes it and walks on.',
       seconds: 8,
       still: 7.2,

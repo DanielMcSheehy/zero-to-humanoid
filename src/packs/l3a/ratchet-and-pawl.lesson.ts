@@ -62,7 +62,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Two hoists, and the {electric:power} fails. One wheel is smooth. The other one has teeth and a small bar that catches them.',
+      say: 'When the {electric:power} fails, a hoist with a smooth wheel drops its robot. The other wheel has teeth, and a small bar catches them.',
       alt: 'Two robots are lifted in baskets. When the power fails, the one on the smooth wheel crashes to the floor. The one on the toothed wheel stays up.',
       seconds: 7.5,
       still: 4.8,
@@ -87,7 +87,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One way, the long slope lifts the {signal:pawl}: click. The other way, a steep wall {force:pushes} it straight into its hinge. Stuck.',
+      say: 'One way, the long slope of a tooth lifts the {signal:pawl}, and it clicks. The other way, a steep wall {force:pushes} it into its hinge, and it jams.',
       alt: 'A close look at three teeth. Turning left, the pawl climbs a slope and drops behind the tooth. Turning back, the steep side of the tooth jams against it.',
       seconds: 9,
       still: 7,
@@ -112,7 +112,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'You turn the wheel, then let go. It falls back to the last {goal:click}. Anything less than a whole click is lost.',
+      say: 'Turn the wheel, then let go. It falls back to the last {goal:click}. Anything less than a whole click is lost.',
       alt: 'A yellow knob turns the wheel and lifts a basket next to a ruler of clicks. Let go, and the basket sinks to the click below.',
       seconds: 5,
       still: 3,
@@ -144,7 +144,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One turn of the drum winds up 2π times its {r:radius} of rope. The {N:teeth} cut that rope into equal {s:clicks}.',
+      say: 'One turn of the drum winds up 2π times its {r:radius} of rope. The {N:teeth} divide that rope into equal {s:clicks}.',
       alt: 'A wheel turns once and lays out one drum length of rope as a strip. Six teeth cut it into six long pieces, twelve teeth into twelve short ones.',
       seconds: 10,
       still: 9,

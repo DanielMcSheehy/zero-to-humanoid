@@ -56,7 +56,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Touch a loudspeaker: it trembles with the music. A small {electric:coil} behind the paper cone shakes it. That is a voice coil.',
+      say: 'A camera lens must move by less than a millimetre, fast and exactly. A loudspeaker has a motor for that: the small {electric:coil} behind its cone.',
       alt: 'A loudspeaker cut open from the side. A coil in a magnet moves quickly back and forth and shakes a paper cone. Sound waves reach a dancing robot.',
       seconds: 8,
       still: 3.1,
@@ -80,7 +80,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The coil sits in the gap of a magnet. {electric:Current} one way and the magnet {F:pushes} it out. Turn the current round and it {F:pulls} it in.',
+      say: 'The coil sits in the gap of a magnet. {electric:Current} one way {F:pushes} it out, and current the other way {F:pulls} it in.',
       alt: 'The motor cut open. With current in one direction the coil moves right, with current in the other direction it moves left. Dots and crosses show the current.',
       seconds: 8,
       still: 2.2,
@@ -98,7 +98,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Not just on or off: a little {I:current} gives a little {F:push}, twice as much gives twice the push. Below zero, it pulls.',
+      say: 'It is not just on or off. A little {I:current} gives a little {F:push}, and twice as much gives twice the push. Below zero, it pulls.',
       alt: 'A lens on a coil and two springs. Moving the current from minus 2 to 2 amperes makes the orange push arrow longer, or turns it round, and shifts the lens.',
       seconds: 3,
       drag: { I: { label: 'Current', min: -2, max: 2, value: 0.2, step: 0.1, digits: 1, at: ({ I }) => [I * 2.2, -3.6] } },
@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Why does the lens stop? The further it goes, the harder the springs pull back. Where both are equal, it rests: every {F:push} has its {x:place}.',
+      say: 'The further the lens goes, the harder the springs pull back. It rests where both are equal, so every {F:push} has its own {x:place}.',
       alt: 'The coil pushes with 5, 10 and minus 5 newtons. Each time the lens moves until the arrow of the springs is as long as the arrow of the coil. A straight line links push and shift.',
       seconds: 9,
       still: 2.4,

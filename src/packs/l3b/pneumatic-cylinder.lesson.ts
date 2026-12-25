@@ -24,7 +24,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Two closed pistons, two equal weights. The oil does not care. The air gives way and bounces: trapped air is a spring.',
+      say: 'Many grippers run on air because it is quick and cheap. But air is soft: the weight that oil simply holds bounces on this piston.',
       alt: 'The same weight lands on a piston full of oil and on a piston full of air. The oil piston does not move. The air piston sinks far, and bounces up and down.',
       seconds: 7,
       still: 5.5,
@@ -43,7 +43,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Air is mostly empty space. Push the piston down and its {signal:beads} crowd together, hit the piston more often, and {force:push back} harder.',
+      say: 'Air is mostly empty space. Push the piston down, and its {signal:particles} crowd together, hit it more often and {force:push back} harder.',
       alt: 'A cylinder with 26 beads flying about. A piston comes down. The same beads now fly in half of the space, and the orange arrows on the piston grow.',
       seconds: 8,
       still: 4.6,
@@ -78,7 +78,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So a lift on trapped air sinks as soon as somebody steps on. The easy way to stay halfway: press against something {goal:solid}.',
+      say: 'So a lift on trapped air sinks as soon as somebody steps on. The easy way to stay halfway is to press against something {goal:solid}.',
       alt: 'First a rover rolls onto a lift that stands on trapped air, and the lift sinks below the floor. Then the lift is pressed up against a solid stop, and stays level.',
       seconds: 10,
       still: 8.6,
@@ -100,7 +100,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Air is quick, cheap and soft: just right for all the way out or all the way in. In the game, watch what a load does to the air.',
+      say: 'Air suits moves that go all the way out or all the way in, like this kicker. In the game, watch what a load does to the air.',
       alt: 'Seen from above, boxes ride on a belt. An air piston shoots out and kicks the rose-coloured box off the belt to a robot, then snaps back with a puff.',
       seconds: 6,
       still: 2.95,

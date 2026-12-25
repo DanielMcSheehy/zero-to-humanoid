@@ -39,7 +39,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Take a round motor, cut it open and roll it out flat. The part that used to spin now runs along a straight line.',
+      say: 'Gears and screws wear and have play. Cut a round motor open and roll it out flat, and it pushes in a straight line without any of them.',
       alt: 'A round motor with coils around a turning rotor is cut at the top and unrolls into a straight track. Three magnets of the rotor become a cart that slides along it.',
       seconds: 10,
       still: 8.4,
@@ -91,7 +91,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The cart hangs a little {d:behind} the wave, as on a rubber band. Move the wave ahead: more {F:pull}, but only up to 8 N.',
+      say: 'The cart hangs a little {d:behind} the wave, as if on a rubber band. Move the wave ahead, and the {F:pull} grows, but only up to 8 N.',
       alt: 'A cart on a track and a teal wave top that can be dragged ahead of it. A graph below shows the pull: it grows to 8 newtons at 50 millimetres, then falls back to nothing.',
       seconds: 4,
       drag: { d: { label: 'Wave ahead of the cart', min: 0, max: 0.1, value: 0.01, step: 0.005, at: ({ d }) => [-2.2 + d * 40, 4.2] } },
@@ -112,7 +112,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Three carts, each with the full 8 N. The {m:heavier} the cart, the slower it can {a:start}. A hastier wave would leave it behind.',
+      say: 'All three carts get the full 8 N. The {m:heavier} the cart, the more slowly it {a:starts}. A faster wave would leave it behind.',
       alt: 'A race of three carts of 1, 4 and 9 kilograms with the same orange pull. The light one shoots away, the heavy one needs three times as long.',
       seconds: 9,
       still: 2.2,

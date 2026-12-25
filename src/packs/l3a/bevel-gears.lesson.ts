@@ -97,14 +97,14 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'The motor lies on its side, the neck stands upright. Slanted {goal:bevel gears} carry the {velocity:spin} around the corner.',
+      say: 'A robot\'s neck stands upright, but its motor has to lie flat to fit in. Slanted {goal:bevel gears} carry the {velocity:spin} around the corner.',
       alt: 'A motor lies flat and spins a slanted gear. It meets a second slanted gear on an upright neck, and the head on it turns left and right.',
       seconds: 7,
       still: 2,
       scene: neck(false, (t) => ({ left: 55 * Math.sin((t / 7) * 2 * Math.PI), right: 0 })),
     },
     {
-      say: 'Now two motors hold the same top gear. Turn only the left one. The head nods and turns, half of each!',
+      say: 'Here two motors hold the same top gear. When only the left one turns, the head nods and turns at the same time, half as much of each.',
       alt: 'The neck with a motor on both sides. Only the left motor turns. The head tips forward and turns to the side at the same time.',
       seconds: 7,
       still: 3.2,
@@ -118,7 +118,7 @@ export default defineLesson({
       }),
     },
     {
-      say: 'Try it with a jar between your hands. Both hands the same way: it comes along. Opposite ways: it {goal:spins on the spot}.',
+      say: 'Try it with a jar between your hands. When both hands go the same way, it comes along. When they go opposite ways, it {goal:spins on the spot}.',
       alt: 'Two hands from above with a round roller between them. When both hands slide down, the roller moves down without turning. When they slide apart, it turns and stays in place.',
       seconds: 9,
       still: 6.4,
@@ -134,7 +134,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now you are both {left:motors}. The {nod:nod} is their middle. Half of the gap between them is the {goal:turn}.',
+      say: 'Now you are both {left:motors}. The {nod:nod} is their average. Half of the gap between them is the {goal:turn}.',
       alt: 'A robot head from above between two yellow boards. Knobs slide the boards down and up. The head moves by the average of both and turns by half of their difference.',
       drag: {
         left: { label: 'Left motor', min: -75, max: 75, value: 60, step: 5, at: ({ left }) => [-ROLL - 0.75, -ROLL * DEG * left] },
@@ -142,7 +142,7 @@ export default defineLesson({
       },
       numbers: ({ left, right }) => ({ nod: (left + right) / 2, turn: (left - right) / 2 }),
       formula: 'nod = (left + right) / 2',
-      twice: 'Both motors twice as far: twice the {nod:nod}. Take a minus instead of the plus: that is the {goal:turn}.',
+      twice: 'Both motors twice as far: twice the {nod:nod}. With a minus instead of the plus, you get the {goal:turn}.',
       draw(p, _, { left, right, nod, turn }) {
         p.mat();
         const { y } = between(p, left, right, false);
@@ -160,7 +160,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robot necks and wrists work this way: both motors help in every move. In the game, ask first: same way or opposite?',
+      say: 'Robot necks and wrists work this way, because both motors help in every move. In the game, ask first: same way or opposite?',
       alt: 'The robot head nods yes while both motors turn the same way. Then it shakes no while they turn opposite ways.',
       seconds: 10,
       still: 1.6,

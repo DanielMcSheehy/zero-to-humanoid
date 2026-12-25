@@ -41,7 +41,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Click, and the door is open. Inside an electric lock there is no motor, only a {electric:coil of wire} and an iron rod.',
+      say: 'Some parts of a robot only need to be in or out, such as a lock or a valve. That takes no motor, just a {electric:coil of wire} and an iron rod.',
       alt: 'A robot stands at a closed door. In the wall, cut open, a coil lights up and pulls a rod out of the door. The door swings open and the robot rolls in.',
       seconds: 8,
       still: 3.4,
@@ -65,7 +65,7 @@ export default defineLesson({
       },
     },
     {
-      say: '{electric:Current on}: the coil turns into a magnet and {F:pulls} the iron rod in. Current off: a spring pushes the rod back out.',
+      say: 'With {electric:current}, the coil becomes a magnet and {F:pulls} the iron rod in. Without it, a spring pushes the rod back out.',
       alt: 'A coil cut open. With current, field lines appear around it and the rod jumps in. Without current, the lines vanish and a spring pushes the rod out again.',
       seconds: 6,
       still: 2.6,
@@ -88,7 +88,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A magnet reaches only a short way. Push the rod towards the coil, close the {g:gap}, and feel how the {F:pull} shoots up.',
+      say: 'A magnet reaches only a short way. Push the rod towards the coil to close the {g:gap}, and see how steeply the {F:pull} climbs.',
       alt: 'A rod in front of a coil can be dragged closer. The orange pull arrow grows from 2.5 to 14 newtons, and a curve below climbs steeply.',
       seconds: 3,
       drag: { g: { label: 'Gap', min: NEAR, max: FAR, value: FAR, step: 0.001, at: ({ g }) => [-3.4 + g * 80 + 1.1, 1.9] } },
@@ -110,7 +110,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'That is why it clicks. In slow motion: a lazy start, then every hundredth of a second a bigger jump, and a snap at the end.',
+      say: 'That is why it clicks. In slow motion, the rod starts lazily, moves further in every hundredth of a second, and snaps in at the end.',
       alt: 'Seven pictures of the rod below each other, 10 milliseconds apart. First it hardly moves, in the last one it jumps the longest way.',
       seconds: 8,
       still: 7,
@@ -133,7 +133,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pinball kickers, valves and locks live from this snap. In the game the rod is a gate for balls, and the gap changes.',
+      say: 'Pinball kickers, valves and locks use this snap. In the game the rod is a gate for balls, and the gap changes.',
       alt: 'A pinball rolls down a slope. As it touches the kicker, a coil lights up, a rod snaps up and the ball flies away.',
       seconds: 5,
       still: 2.35,

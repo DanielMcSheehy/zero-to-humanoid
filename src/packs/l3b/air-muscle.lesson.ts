@@ -77,7 +77,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Blow up a rubber tube: it gets fat and {danger:long}. Put a braid around it: it gets fat and {goal:short}, and lifts.',
+      say: 'A rubber tube gets {danger:longer} when you blow it up. In a braid it gets {goal:shorter} and lifts: a soft muscle for robots that work close to people.',
       alt: 'Two hanging tubes with a weight are blown up. The plain one gets longer and its weight sinks. The one in a braid gets shorter and lifts.',
       seconds: 7,
       still: 4.5,
@@ -100,7 +100,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Look at one diamond of the braid. Its threads cannot stretch. So when air makes it wider, it must get shorter.',
+      say: 'Look at one diamond of the braid. Its threads cannot stretch, so when air makes it wider, it must get shorter.',
       alt: 'A braided muscle, and one of its diamonds drawn large. The four threads keep their length while the diamond gets wide and low.',
       seconds: 6,
       still: 3,
@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'But air is springy, and a muscle can only {force:pull}. Alone, it lets every knock through. With a partner, it stands firm.',
+      say: 'But air is springy, and a muscle can only {force:pull}. Alone, it gives way at every knock. With a partner, it stands firm.',
       alt: 'Two arms get the same knock from a ball. The arm with one muscle swings far down. The arm with two muscles hardly moves.',
       seconds: 5,
       still: 1.5,
@@ -140,7 +140,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pump air into both: 100 kPa is 1 bar. They {force:pull} against each other, so the arm stays. But the firmness of both adds up.',
+      say: 'Pump air into both (100 kPa is 1 bar). They {force:pull} against each other, so the arm stays where it is, but the firmness of both adds up.',
       alt: 'An arm with two muscles and a weight pressing on the hand. With more air in both muscles, the pull arrows grow and the hand sinks less.',
       drag: { air: { label: 'Air in the back muscle', min: 0, max: 140, value: 0, step: 5, unit: 'kPa', at: ({ air }) => [-5.2, -3.4 + (6.6 * air) / 140] } },
       numbers({ air }) {
@@ -199,5 +199,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'k = k_front + k_back', say: ({ soft }) => (soft ? 'A friend will press the hand down with {force:8 N}.' : 'A ball will fall on the hand.') },
-  won: ({ ball, friend, front, back }) => `{k:${num(ball, 1)} N/cm} for the ball, with ${num(front)} N against ${num(back)} N. {k:${num(friend, 1)} N/cm} for the friend. The pulls cancel, the firmness adds up: so one arm can be both.`,
+  won: ({ ball, friend, front, back }) => `{k:${num(ball, 1)} N/cm} for the ball, with ${num(front)} N against ${num(back)} N. {k:${num(friend, 1)} N/cm} for the friend. The pulls cancel, but the firmness adds up, so one arm can be soft or firm.`,
 });

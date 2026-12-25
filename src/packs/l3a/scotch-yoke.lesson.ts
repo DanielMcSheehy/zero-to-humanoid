@@ -35,7 +35,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'The pin runs in a circle. {velocity:Sideways} it slides along the slot, for nothing. Only its {signal:up and down} lifts the robot.',
+      say: 'A pump or a shaker should move smoothly, without jerks. This pin runs in a circle, and its slot passes on only the way {signal:up and down}.',
       alt: 'A pin on a turning wheel sits in a level slot. It slides from side to side in the slot, and moves the slot up and down. A robot rides on top of it.',
       seconds: 6,
       still: 0.8,
@@ -54,7 +54,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So the {signal:height} is like the shadow of the pin, with a lamp at the side. On running paper the shadow draws a smooth wave.',
+      say: 'The {signal:height} moves like the shadow of the pin, with a lamp at the side. On running paper, the shadow draws a smooth wave.',
       alt: 'A lamp shines on the wheel from the left. The shadow of the pin moves up and down on the edge of a sheet of paper that runs to the right, and leaves a smooth wave.',
       seconds: 7.2,
       still: 5.6,
@@ -77,7 +77,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pull the pin out. The wave gets {r:taller}, but not longer: one turn of the wheel is still one wave.',
+      say: 'Pull the pin out. The wave gets {r:taller} but not longer, because one turn of the wheel is still one wave.',
       alt: 'The wheel, the slot and the paper. A yellow knob on the crest of the wave makes it taller. The pin moves outwards by the same distance, and the waves keep their length.',
       seconds: 4.8,
       still: 0.6,
@@ -104,7 +104,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Is a {n:faster wheel} a taller wave? No. The pin goes just as high, only more often: the wave gets {T:shorter}.',
+      say: 'A {n:faster wheel} does not make the wave taller. The pin goes just as high, only more often, so the wave gets {T:shorter}.',
       alt: 'Two machines with the same pin distance, one above the other. The lower wheel turns twice as fast. Its wave is just as high, but half as long.',
       seconds: 9.6,
       still: 7,
@@ -129,7 +129,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Shake tables test robots with such soft waves. In the game, look at a wave twice: how tall is it, and how long?',
+      say: 'Shake tables test robots with such smooth waves. In the game, look at two things in every wave: how tall it is, and how long.',
       alt: 'A robot stands on a table that a pin and an upright slot push to and fro. The movement is soft, without any jerk, and the robot sways a little.',
       seconds: 6,
       still: 1.5,

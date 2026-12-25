@@ -62,7 +62,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'The motor is here, the fan is over there. A row of gears rattles and wears. One {goal:belt} does the same, light and quiet.',
+      say: 'A motor often sits far from the part it drives. A row of gears between them rattles and wears. One {goal:belt} does the same job, light and quiet.',
       alt: 'A motor on the left drives a fan on the right through a row of four gears that shake. Then the gears are gone, and a single belt around two wheels turns the fan.',
       seconds: 9,
       still: 7,
@@ -92,7 +92,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Nothing hooks a belt to its wheel. It only rubs. {T:Tension} {force:presses} it on, and only then can it grip.',
+      say: 'Nothing hooks the belt to its wheel. It holds by friction alone, so it needs {T:tension} that {force:presses} it on.',
       alt: 'Close view of the motor wheel. With a loose belt the wheel spins and the belt stands still. When the belt is pulled tight, orange arrows press it on the wheel, and both move together.',
       seconds: 9,
       still: 7,
@@ -141,7 +141,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So pull it as {T:tight} as you can? No. The belt also squeezes the shafts, their bearings rub, and the motor runs out of {torque:strength}.',
+      say: 'A belt can also be too {T:tight}. Then it squeezes the shafts, their bearings rub, and the motor has too little {torque:strength} left for the fan.',
       alt: 'Above, a belt squeezes two shafts towards each other. Below, a graph over tension: the pull that grips climbs, the pull the motor has left falls. Only between them the fan gets enough.',
       seconds: 9,
       still: 3.9,
@@ -172,7 +172,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Belts move printer heads and far robot joints. In the game, the fan needs more {F:pull} and less again: watch for slip and heat.',
+      say: 'Belts move printer heads and distant robot joints. In the game, the fan needs more {F:pull} and then less again: watch for slip and heat.',
       alt: 'A printer head is clamped to a belt between two wheels. The belt carries it left and right while it prints a small robot, layer by layer.',
       seconds: 8,
       still: 6,

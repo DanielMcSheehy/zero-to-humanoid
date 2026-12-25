@@ -44,7 +44,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'The motor of a wiper only goes {velocity:round and round}. Still, the wiper swings to and fro. Who turns it back?',
+      say: 'A motor goes {velocity:round and round}, but wipers, robot knees and grippers must swing to and fro. A few hinged bars turn one motion into the other.',
       alt: 'A robot looks through the wet window of its car. Below the window a motor turns a crank, and a wiper swings left and right over the glass.',
       seconds: 6,
       still: 1.2,
@@ -70,7 +70,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Four bars do it: crank, link, rocker, and the {signal:gap} between the two fixed pins. No length ever changes.',
+      say: 'There are four of them: crank, link, rocker, and the {signal:gap} between the two fixed pins. None of them ever changes its length.',
       alt: 'The mechanism alone. One after the other, the short crank, the long link, the rocker and the gap between the fixed pins light up with their lengths, while the crank keeps turning.',
       seconds: 8,
       still: 6.6,
@@ -95,7 +95,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Let one bar run on, and its end draws a {velocity:path}. Now change one length, the {gap:gap}. The path gets a whole new shape.',
+      say: 'Let one bar run on, and its end draws a {velocity:path}. Now change a single length, the {gap:gap}, and the path gets a new shape.',
       alt: 'A leg with a motor, a yellow pin and a foot that draws a closed blue curve. Pin far from the motor: a small round curve. Pin close to it: a long flat one, quite unlike the dashed copy that is only shifted.',
       seconds: 5,
       still: 1.6,
@@ -115,7 +115,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Why? Three lengths here are equal, so their ends sit on one circle. Then crank, pin and foot always make a {goal:square corner}.',
+      say: 'Three lengths here are equal, so their ends lie on one circle. That is why crank, pin and foot always make a {goal:square corner}.',
       alt: 'A pale circle around the middle joint runs through the end of the crank, the pin and the foot. The lines from the pin to the crank and to the foot meet at a right angle all the time.',
       seconds: 9,
       still: 3.4,
@@ -144,7 +144,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Too long a gap, and the motor jams. The {velocity:path} also tips when the pin goes up. In the game, look for both: shape and tip.',
+      say: 'If the gap is too long, the motor jams. If the pin goes up, the {velocity:path} tips. In the game, look at both: shape and tip.',
       alt: 'The same leg with its bars laid out below. With a short gap the motor turns. The gap grows until shortest and longest bar are longer than the other two. Then the rods lie in one line and the motor sticks.',
       seconds: 9,
       still: 8,

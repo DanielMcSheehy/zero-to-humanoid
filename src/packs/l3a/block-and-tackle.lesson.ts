@@ -39,7 +39,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'The big robot weighs {W:240 N}. Each small one can pull {F:60 N}. Alone, no chance. Four friends share it: a quarter each.',
+      say: 'A small robot that pulls with {F:60 N} cannot lift a big one that weighs {W:240 N}. Four small ones can, because each takes a quarter.',
       alt: 'One small robot pulls on a basket with a big robot, and nothing moves. Three friends join in, each on a rope of their own, and the basket goes up.',
       seconds: 8,
       still: 6.4,
@@ -65,7 +65,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now one friend and one long rope. A rope pulls equally hard all along, so each strand gives the basket the same {F:60 N}.',
+      say: 'One long rope can stand in for the other three. It pulls equally hard all along, so each strand gives the basket the same {F:60 N}.',
       alt: 'One rope runs over and under wheels, with four strands on the basket. A small robot pulls its end. Four equal arrows appear, one on each strand.',
       seconds: 8,
       still: 5,
@@ -126,7 +126,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A crane lifts tons with a small motor and a lot of rope. In the game, look at both: how heavy, and how high.',
+      say: 'A crane lifts tons with a small motor and a lot of rope. In the game, look at both: how heavy the load is and how high it must go.',
       alt: 'A crane lifts a heavy crate on four strands. Its small winch spins fast and the rope runs quickly, while the crate rises slowly.',
       seconds: 7,
       still: 3.5,

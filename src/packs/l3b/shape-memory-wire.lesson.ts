@@ -56,7 +56,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Bend a clip of nickel and titanium out of shape. Drop it in {T:hot} water, and it remembers what it was.',
+      say: 'Some robots are too small for any motor. This wire of nickel and titanium moves by itself: bent out of shape, it springs back in {T:hot} water.',
       alt: 'A robot holds a badly bent wire over a glass of steaming water. The wire falls in and springs back into a paper clip.',
       seconds: 7,
       still: 5.4,
@@ -78,7 +78,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Cold, its atoms lean like books on a shelf. {T:Heat} stands them up, and upright books need less room: the wire gets short.',
+      say: 'In the cold, its atoms lean like books on a shelf. {T:Heat} stands them up, and upright books need less room, so the wire gets shorter.',
       alt: 'Books lean on a shelf, and rows of atoms lean in the same way. When the thermometer rises, both stand upright and take less width.',
       seconds: 8,
       still: 4.4,
@@ -102,7 +102,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'It shrinks near {T:90 °C}. Cooler again, it does not let go at 90, but only below {T:70}. In between, it stays as it was.',
+      say: 'It shrinks near {T:90 °C}. When it cools, it does not let go at 90, but only below {T:70}. In between, it stays as it was.',
       alt: 'A wire lifts a weight as it gets hot. A graph of shortening against temperature runs up on the right and comes back down further left.',
       seconds: 9,
       still: 6.4,
@@ -130,7 +130,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The current heats it fast. But no switch can cool it: only the air does. How {T:hot} was it when you switched off?',
+      say: 'Current heats the wire fast, but no switch can cool it. Only the air does that. How {T:hot} was it when you switched off?',
       alt: 'A curve of the temperature after the current is off. From a higher start it falls longer until it reaches the line where the wire lets go.',
       drag: { hot: { label: 'Switched off at', min: 100, max: 165, value: 160, step: 5, unit: '°C', at: ({ hot }) => coolingGraph(0, hot) } },
       numbers({ hot }, t) {
@@ -160,7 +160,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots too small for a motor walk on such wires. In the game, watch the {T:temperature}: the wire is slower than you.',
+      say: 'Robots the size of a beetle walk on such wires. In the game, watch the {T:temperature}, because the wire is slower than you.',
       alt: 'A small beetle robot. A wire above its leg gets hot and pulls the leg forward, then cools slowly and lets it back while the beetle moves on.',
       seconds: 10,
       still: 2,

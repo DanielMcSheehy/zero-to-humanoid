@@ -52,7 +52,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Rub a balloon on your hair, and the hair stands up. Plus and minus {electric:charges} pull on each other.',
+      say: 'Soft robots need muscles that stretch like rubber. What drives them also makes hair stand up: plus and minus {electric:charges} pull on each other.',
       alt: 'A robot with a tuft of hair. A balloon rubs over it, and when the balloon rises the hair stands up towards it.',
       seconds: 7,
       still: 4.8,
@@ -79,7 +79,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Put plus and minus on the two faces of a rubber film. They {force:squeeze} it thin. The rubber has only one way out: sideways.',
+      say: 'Put plus and minus on the two faces of a rubber film. They {force:squeeze} it thin, and the rubber can only escape sideways.',
       alt: 'A thick slab of rubber cut open. Plus charges gather on top and minus charges below. The slab gets thin and wide.',
       seconds: 7,
       still: 4.5,
@@ -97,7 +97,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pull the corner. Charge on both faces grows with the {V:voltage}, so the {s:spread} grows with its square.',
+      say: 'Pull the corner. The charge on both faces grows with the {V:voltage}, so the {s:spread} grows with its square.',
       alt: 'A square whose side is the voltage. Dragging its corner fills more tiles, and the film above gets wider and thinner.',
       drag: { V: { label: 'Voltage', min: 1, max: 5.4, value: 1.5, step: 0.1, at: ({ V }) => [-3.3 + 0.94 * V, -4.5 + 0.94 * V] } },
       numbers: ({ V }) => ({ c: FILM, s: FILM * V * V }),
@@ -119,7 +119,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now hold the film in a frame, and charge its left side. That side grows, so it {force:pushes} the eye away.',
+      say: 'Now hold the film in a frame and charge only its left side. That side grows, so it {force:pushes} the eye away.',
       alt: 'An eye in the middle of a square film. The left side fills with charge and gets bigger. The eye moves to the right, not to the left.',
       seconds: 7,
       still: 4,
