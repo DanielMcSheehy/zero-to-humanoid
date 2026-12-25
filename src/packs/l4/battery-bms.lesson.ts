@@ -114,7 +114,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A BMS board watches every cell. It cuts the power before one gets too full or too empty. In the game, you are that board.',
+      say: 'A BMS board watches every cell. It cuts the power before one gets too full or too empty. Now you are that board.',
       alt: 'A board called BMS has a wire to each of four cells. When one cell reaches the upper line while charging, a switch opens. When another reaches the lower line while driving, it opens again.',
       seconds: 9,
       still: 7.4,

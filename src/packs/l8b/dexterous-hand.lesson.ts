@@ -96,7 +96,7 @@ export default defineLesson({
       alt: 'Close view of a yellow trigger on its hinge. A fingertip pulls its end sideways, the lever turns past a green mark, and water sprays out.',
       seconds: 7, still: 3.9,
       formula: 'turn = d / r',
-      twice: 'Twice the {d:way}: twice the turn. A turn of 1 is 57°: the finger moves as far as the lever is long.',
+      twice: 'Twice the {d:distance}: twice the turn. A turn of 1 is 57°: the finger moves as far as the lever is long.',
       numbers: (_, t) => {
         const d = 0.013 * (ease(t, 0.8, 3) - ease(t, 5, 6.4));
         return { d, r: LEVER, turn: d / LEVER };
@@ -119,7 +119,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A hand is right for tools made for hands, but too much for a plain box. In the game, three fingers hold while two work.',
+      say: 'A hand is right for tools made for hands, but too much for a plain box. Next, three fingers hold while two work.',
       alt: 'With a loose grip the bottle turns away when the thumb pushes the pump. With a firm grip the thumb pumps, the index finger sprays, and a candle goes out.',
       seconds: 10, still: 8.4,
       draw(p, t) {

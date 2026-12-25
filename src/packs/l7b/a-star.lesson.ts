@@ -42,8 +42,8 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'To save time, a robot {w:guesses} how far the goal still is. It takes the straight line, because the real way is never shorter.',
-      alt: 'A rover at night sees a lighthouse behind walls. A dashed line runs straight to it. The rover drives around the walls, and the way left is always longer than the line.',
+      say: 'To save time, a robot {w:guesses} how far the goal still is. It takes the straight line, because the real path is never shorter.',
+      alt: 'A rover at night sees a lighthouse behind walls. A dashed line runs straight to it. The rover drives around the walls, and the path left is always longer than the line.',
       seconds: 8,
       still: 2.6,
       draw(p, t) {
@@ -57,7 +57,7 @@ export default defineLesson({
         rings(p, ...light, t, { r: 1.3, every: 1.2, color: 'player' });
         target(p, ...light, 0.55);
         topRover(p, at.x, at.y, at.turn, 1.3);
-        for (const [y, length, color, name] of [[-3.75, straight, 'player', 'straight'], [-4.5, left, 'energy', 'real way']] as const) {
+        for (const [y, length, color, name] of [[-3.75, straight, 'player', 'straight'], [-4.5, left, 'energy', 'real path']] as const) {
           p.box(-5.6 + 0.29 * length, y, Math.max(0.02, 0.58 * length), 0.5, { fill: color, round: 0.08, thick: 0.04 });
           p.label(name, Math.min(3.6, -5.6 + 0.58 * length), y, color, 'right');
         }
@@ -90,8 +90,8 @@ export default defineLesson({
       },
     },
     {
-      say: 'The blue cells were looked at. Without a guess, that is nearly all of them. Raise the {w:guess} slowly, and watch the way too.',
-      alt: 'A room of cells with a wall and pockets. With no guess nearly all cells turn blue. With a guess of 1 only half do. With more, fewer still, but the way found is longer.',
+      say: 'The blue cells were looked at. Without a guess, that is nearly all of them. Raise the {w:guess} slowly, and watch the path too.',
+      alt: 'A room of cells with a wall and pockets. With no guess nearly all cells turn blue. With a guess of 1 only half do. With more, fewer still, but the path found is longer.',
       seconds: 5,
       still: 4.9,
       drag: { w: { label: 'Guess per cell', min: 0, max: 3, value: 0, step: 0.25, digits: 2, unit: '', at: ({ w }) => [mix(-4.5, 4.5, w / 3), -4] } },
@@ -105,16 +105,16 @@ export default defineLesson({
         target(p, ROOM.x(GOAL) * CELL, ROOM.y(GOAL) * CELL + LIFT, 0.45);
         topRover(p, ROOM.x(HOME) * CELL, ROOM.y(HOME) * CELL + LIFT, 0, 0.95);
         p.label(`looked at ${order.length} cells`, -2.7, -2.4, 'signal', 'down');
-        p.label(cheap ? `cheapest way: ${num(cost, 1)}` : `too long: ${num(cost, 1)}`, 3, -2.4, cheap ? 'goal' : 'danger', 'down');
+        p.label(cheap ? `cheapest path: ${num(cost, 1)}` : `too long: ${num(cost, 1)}`, 3, -2.4, cheap ? 'goal' : 'danger', 'down');
         p.line([[-4.5, -4], [4.5, -4]], 'white', { width: 0.2 });
       },
     },
     {
-      say: 'If you guess too high, the {goal:good way} looks expensive after a few cells. A* then never follows it, and takes a {danger:worse one}.',
-      alt: 'Two ways to the goal. The red one costs 13. The green one really costs 10. When the guess per cell grows from 1 to 3, the total of the green way passes 13 and it is given up.',
+      say: 'If you guess too high, the {goal:good path} looks expensive after a few cells. A* then never follows it, and takes a {danger:worse one}.',
+      alt: 'Two paths to the goal. The red one costs 13. The green one really costs 10. When the guess per cell grows from 1 to 3, the total of the green path passes 13 and it is given up.',
       seconds: 8,
       still: 6,
-      rule: 'Never guess more than the real price of a cell. Then the cheapest way cannot be missed.',
+      rule: 'Never guess more than the real price of a cell. Then the cheapest path cannot be missed.',
       draw(p, t) {
         const w = track(t, [[1.5, 1], [4.5, 3], [7.2, 3], [8, 1]]), total = 4 + 5 * w, missed = total > 13, x = -5.4, unit = 0.55;
         const good: P[] = [[-4.8, 1.8], [-2.7, 3.6], [2, 3.8], [4.6, 1.8]], bad: P[] = [[-4.8, 1.8], [-3, 0.1], [3.4, 0.1], [4.6, 1.8]], here = onWay(good, lengthOf(good) * 0.38);
@@ -132,14 +132,14 @@ export default defineLesson({
         p.label(`guess ${num(w, 1)} per cell`, 3.2, 4, 'player', 'up');
         // The bills of both ways, and the line that A* compares with.
         p.box(x + 6.5 * unit, -3.9, 13 * unit, 0.8, { fill: 'danger', round: 0.1 });
-        p.text('red way: 13', x + 6.5 * unit, -3.9, { size: 0.45, color: 'white' });
+        p.text('red path: 13', x + 6.5 * unit, -3.9, { size: 0.45, color: 'white' });
         bill(p, x, -2.5, unit, 4, 5 * w);
         p.line([[x + 13 * unit, -4.4], [x + 13 * unit, -1.7]], 'signal', { width: 0.08, dash: true });
         p.label(missed ? `green looks like ${num(total)}: skipped` : `green looks like ${num(total)}: go on`, -1.9, -2.1, missed ? 'danger' : 'goal', 'up');
       },
     },
     {
-      say: 'Warehouse robots plan many times a second, so fewer cells matter. In the game the floor changes: what does one cell cost now?',
+      say: 'Warehouse robots plan many times a second, so fewer cells matter. When you play, the floor changes: what does one cell cost now?',
       alt: 'A rover drives over three floors: smooth, gravel and mud. The bar of battery for one cell grows from floor to floor.',
       seconds: 9,
       still: 4.5,
@@ -162,5 +162,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'f = g + w * d', every: 0.3, say: ({ d, looked }) => (d > 0 || looked === 0 ? '{f:Lowest total} first.' : 'At the goal nothing is left to guess.') },
-  won: ({ looked, all, price }) => `On gravel you guessed {w:${num(price, 1)}} per cell and looked at ${num(looked)} cells. With no guess it would have been ${num(all)}. And the guess was low enough to keep the cheap way.`,
+  won: ({ looked, all, price }) => `On gravel you guessed {w:${num(price, 1)}} per cell and looked at ${num(looked)} cells. With no guess it would have been ${num(all)}. And the guess was low enough to keep the cheap path.`,
 });

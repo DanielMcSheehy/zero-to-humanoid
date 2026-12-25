@@ -99,7 +99,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Many humanoids have one in each hip and knee, although a little {danger:gap} stays between the teeth. In the game, you say what the ring does.',
+      say: 'Many humanoids have one in each hip and knee, although a little {danger:gap} stays between the teeth. Now you say what the ring does.',
       alt: 'A robot stands up from a squat with a heavy pack on its back. A window at its knee shows the sun turning fast, and the planets walking slowly around it.',
       seconds: 7,
       still: 2.4,

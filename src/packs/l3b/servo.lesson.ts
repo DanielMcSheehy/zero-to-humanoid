@@ -124,7 +124,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Toy robots have a servo in every joint, and you only say {a:which angle}. In the game, find the {p:pulse} that aims the pipe.',
+      say: 'Toy robots have a servo in every joint, and you only say {a:which angle}. Now find the {p:pulse} that aims the pipe.',
       alt: 'A small robot dances. Next to each arm a row of short and long pulses shows the angle that the arm is sent.',
       seconds: 6,
       still: 2.4,

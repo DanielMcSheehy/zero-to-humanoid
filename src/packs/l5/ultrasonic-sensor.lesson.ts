@@ -56,8 +56,8 @@ export default defineLesson({
       },
     },
     {
-      say: 'In slow motion, the sensor shouts and starts a clock. The clock stops when the {t:echo} is back, so it has timed the way {d:there} and {t:back}.',
-      alt: 'A ping flies from a rover to the glass and back while a clock runs. The way there and the way back are laid end to end: 80 centimetres for a glass at 40.',
+      say: 'In slow motion, the sensor shouts and starts a clock. The clock stops when the {t:echo} is back, so it has timed the trip {d:there} and {t:back}.',
+      alt: 'A ping flies from a rover to the glass and back while a clock runs. The trip there and the trip back are laid end to end: 80 centimetres for a glass at 40.',
       seconds: 8, still: 7.4,
       draw(p, t) {
         const d = 0.4, x = -3.4, road = -0.9, y = road + EAR, glass = x + d * M;
@@ -85,7 +85,7 @@ export default defineLesson({
     },
     {
       say: 'Move the glass. The {t:echo time} covers both ways, so the {d:distance} is only half of what the sound flew.',
-      alt: 'A glass door that can be moved. Below, a time line in milliseconds with one bar for the way there and one for the way back, always equally long.',
+      alt: 'A glass door that can be moved. Below, a time line in milliseconds with one bar for the trip there and one for the trip back, always equally long.',
       seconds: 5, still: 4.6,
       drag: { d: { label: 'Glass', min: 0.1, max: 0.6, value: 0.55, step: 0.01, at: ({ d }) => [-3.6 + d * M, 3.1] } },
       numbers: ({ d }) => ({ d, v: SOUND, t: (2 * d) / SOUND }),
@@ -150,7 +150,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Parking cars listen like this too. In the game nobody can see the glass. Stop by the {t:echo}, and do not trust silence.',
+      say: 'Parking cars listen like this too. When you play, nobody can see the glass. Stop by the {t:echo}, and do not trust silence.',
       alt: 'A car backs towards a wall. Rings of sound run between its bumper and the wall, faster and faster, and the car stops just in time.',
       seconds: 7, still: 5.4,
       draw(p, t) {

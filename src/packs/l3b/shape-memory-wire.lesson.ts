@@ -160,7 +160,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots the size of a beetle walk on such wires. In the game, watch the {T:temperature}, because the wire is slower than you.',
+      say: 'Robots the size of a beetle walk on such wires. When you play, watch the {T:temperature}, because the wire is slower than you.',
       alt: 'A small beetle robot. A wire above its leg gets hot and pulls the leg forward, then cools slowly and lets it back while the beetle moves on.',
       seconds: 10,
       still: 2,

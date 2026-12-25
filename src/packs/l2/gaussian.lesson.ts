@@ -163,7 +163,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A robot that knows the {s:width} of its sensor noise knows how far to open its hand. In the game, you shape the bell.',
+      say: 'A robot that knows the {s:width} of its sensor noise knows how far to open its hand. Now you shape the bell.',
       alt: 'A gripper comes down to a cup. With a sharp sensor the bell is narrow and the hand opens a little. With a poor sensor the bell is wide and the hand opens far, so it still gets the cup.',
       seconds: 9,
       still: 7,

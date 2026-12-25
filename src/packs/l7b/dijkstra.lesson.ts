@@ -48,8 +48,8 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A rover wants the way that costs the least battery. {signal:Ink} can find it: it runs fast on road, creeps through sand, and its first drop wins.',
-      alt: 'Dark ink spreads from the start along two ways to the goal. The road is longer, but the ink there arrives first. It is still halfway through the sand.',
+      say: 'A rover wants the path that costs the least battery. {signal:Ink} can find it: it runs fast on road, creeps through sand, and its first drop wins.',
+      alt: 'Dark ink spreads from the start along two paths to the goal. The road is longer, but the ink there arrives first. It is still halfway through the sand.',
       seconds: 8,
       still: 6.4,
       draw(p, t) {
@@ -150,7 +150,7 @@ export default defineLesson({
     },
     {
       say: 'Route planners and Nav2 in ROS 2 think like this. In the game, you are the {signal:ink}: which junction does it reach next?',
-      alt: 'A rover in a town of tiles. Dark ink spreads around it in all directions and around walls. When it reaches the goal, the cheapest way lights up in green.',
+      alt: 'A rover in a town of tiles. Dark ink spreads around it in all directions and around walls. When it reaches the goal, the cheapest path lights up in green.',
       seconds: 8,
       still: 5,
       draw(p, t) {

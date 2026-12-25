@@ -83,7 +83,7 @@ export default defineLesson({
   symbols: {
     E: { name: 'energy', color: 'energy', unit: 'J', digits: 2 },
     F: { name: 'push', color: 'force', unit: 'N', digits: 1 },
-    s: { name: 'way', color: 'signal', unit: 'cm', times: 100 },
+    s: { name: 'distance', color: 'signal', unit: 'cm', times: 100 },
   },
 
   steps: [
@@ -115,7 +115,7 @@ export default defineLesson({
       seconds: 9.2,
       still: 4,
       formula: 'E = F * s',
-      twice: 'Twice the {s:way} during the {F:push}: twice the {E:energy}. Backwards counts as minus.',
+      twice: 'Twice the {s:distance} during the {F:push}: twice the {E:energy}. Backwards counts as minus.',
       numbers: (_, t) => {
         const last = PUSHES.findLastIndex((from) => t >= from), s = last < 0 ? 0 : WAYS[last];
         return { E: 2 * s, F: 2, s };

@@ -100,7 +100,7 @@ export default defineLesson({
       drag: { m: { label: 'Motor angle', min: 30, max: 360, value: 60, step: 5, at: ({ m }) => polar(15 * 0.138, -m * DEG, -2.6, -0.4) } },
       numbers: ({ m }) => ({ a: ((RING - CUP) / CUP) * m, N_ring: RING, N_cup: CUP }),
       formula: 'a = (N_ring - N_cup) / N_cup * m',
-      twice: 'Twice as many teeth, still two apart: half the {a:way} for each round, but twice as strong.',
+      twice: 'Twice as many teeth, still two apart: half the {a:turn} for each round, but twice as strong.',
       draw(p, t, { m, a }) {
         const hub: P = [-2.6, -0.4], module = 0.138, motor = -m * DEG, cup = a * DEG;
         p.mat();

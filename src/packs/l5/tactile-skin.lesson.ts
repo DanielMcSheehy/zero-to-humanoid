@@ -132,7 +132,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'With skin, a robot holds an egg without breaking it. In the game a blanket hides everything, so read the picture that the skin feels.',
+      say: 'With skin, a robot holds an egg without breaking it. Next, a blanket hides everything, so read the picture that the skin feels.',
       alt: 'Two robot fingers with skin close gently around an egg and lift it. Coloured tiles show where each finger touches.',
       seconds: 6,
       still: 3.6,

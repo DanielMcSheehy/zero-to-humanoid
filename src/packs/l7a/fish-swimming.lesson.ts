@@ -176,7 +176,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Real fish tense their tail muscles for a sprint, and robot tuna copy them. In the game, watch how far the fin {b:bends}.',
+      say: 'Real fish tense their tail muscles for a sprint, and robot tuna copy them. Watch how far your fin {b:bends}.',
       alt: 'A robot fish with two muscles along its tail. While it cruises, they are thin and pale. When it sprints, they get thick and dark, the fin stiffens, and the water rushes past.',
       seconds: 10,
       still: 7.5,

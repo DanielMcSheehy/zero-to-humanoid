@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Self-driving cars and mapping robots steer by such dots, day and night. In the game some dots {velocity:move}: something is driving there.',
+      say: 'Self-driving cars and mapping robots steer by such dots, day and night. When you play, some dots {velocity:move}: something is driving there.',
       alt: 'A robot between dotted walls. The dots of a cart move up and down in front of it, and older dots fade.',
       seconds: 8, still: 3,
       draw(p, t) {

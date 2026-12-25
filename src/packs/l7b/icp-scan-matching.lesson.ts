@@ -191,7 +191,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robot vacuums and cars match scans like this all day long. In the game, look at the gap before you send the robot home.',
+      say: 'Robot vacuums and cars match scans like this all day long. When you play, look at the gap before you send the robot home.',
       alt: 'Two rooms. On the left the scan is stuck in a wrong valley, and the robot that believes it misses home. On the right the scan fits and the robot gets home.',
       seconds: 8,
       still: 6.6,

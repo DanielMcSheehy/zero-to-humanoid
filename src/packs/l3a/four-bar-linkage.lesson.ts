@@ -144,7 +144,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'If the gap is too long, the motor jams. If the pin goes up, the {velocity:path} tips. In the game, look at both: shape and tip.',
+      say: 'If the gap is too long, the motor jams. If the pin goes up, the {velocity:path} tips. Look at both when you play: shape and tip.',
       alt: 'The same leg with its bars laid out below. With a short gap the motor turns. The gap grows until shortest and longest bar are longer than the other two. Then the rods lie in one line and the motor sticks.',
       seconds: 9,
       still: 8,

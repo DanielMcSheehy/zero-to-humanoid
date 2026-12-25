@@ -102,7 +102,7 @@ export default defineLesson({
       drag: { v: { label: 'Ball speed', min: 0, max: 1.5, value: 0.2, step: 0.05, at: ({ v }) => [3.7 - 0.9 - 2.4 * v, 2.6] } },
       numbers: ({ v }) => ({ v, w: LAMBDA, f: (2 * v) / LAMBDA }),
       formula: 'f = 2 * v / w',
-      twice: 'Twice the {v:speed}: twice the {f:beats}. The 2 is there because the way shrinks out and back.',
+      twice: 'Twice the {v:speed}: twice the {f:beats}. The 2 is there because the distance shrinks out and back.',
       draw(p, t, { v, f }) {
         p.mat();
         const long = 0.9, wide = 5.6;

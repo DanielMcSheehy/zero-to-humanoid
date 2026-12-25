@@ -117,7 +117,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'But in a turn, a long track {danger:scrapes} sideways. So rescue robots can fold theirs. In the game, the ground tells you when.',
+      say: 'But in a turn, a long track {danger:scrapes} sideways. So rescue robots can fold theirs. When you play, the ground shows when to do it.',
       alt: 'Two robots from above try to turn. On the left all four flippers lie on the ground: red arrows at their ends, and it hardly moves. On the right the flippers are folded up, and it turns round easily.',
       seconds: 6,
       still: 2.4,

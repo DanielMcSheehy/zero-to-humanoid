@@ -156,7 +156,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A humanoid has a driver in every joint, correcting thousands of times a second. In the game, tune them until the {I:current} does as {w:asked}.',
+      say: 'A humanoid has a driver in every joint, correcting thousands of times a second. Now tune them until the {I:current} does as {w:asked}.',
       alt: 'A robot lifts its feet in turn. A teal light in every joint of its arms and legs glows when that joint works.',
       seconds: 6,
       still: 1.5,

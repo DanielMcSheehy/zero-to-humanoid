@@ -39,7 +39,7 @@ export default defineLesson({
   symbols: {
     a: { name: 'wheel angle', color: 'velocity', unit: '°', times: 180 / Math.PI },
     L: { name: 'axle to axle', unit: 'm', digits: 2 },
-    d: { name: 'way to the point', color: 'signal', unit: 'm', digits: 2 },
+    d: { name: 'distance to point', color: 'signal', unit: 'm', digits: 2 },
   },
 
   steps: [

@@ -153,7 +153,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots listen to their own motors: a worn part shows up as a new peak, long before it breaks. In the game, find the peaks.',
+      say: 'Robots listen to their own motors: a worn part shows up as a new peak, long before it breaks. Now find the peaks yourself.',
       alt: 'A robot next to a graph with one peak for its healthy motor. Slowly a second, red peak grows further right, and the robot starts to look worried.',
       seconds: 8,
       still: 6,

@@ -133,7 +133,7 @@ export default defineLesson({
       },
     },
     {
-      say: '3D printers and big cutters run on rails, although the frame is bigger than the work. In the game, lower z only when you are over a line.',
+      say: '3D printers and big cutters run on rails, although the frame is bigger than the work. When you play, lower z only when you are over a line.',
       alt: 'A 3D printer prints a little robot row by row. Its nozzle slides along a rail, and the rail climbs by one row at a time.',
       seconds: 11, still: 8,
       draw(p, t) {

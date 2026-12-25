@@ -44,7 +44,7 @@ function finger(p: Pen, x: number, y: number, way: number, curl: number, long: n
 
 export default defineLesson({
   symbols: {
-    r: { name: 'way to the dot', color: 'goal', digits: 1 },
+    r: { name: 'distance to dot', color: 'goal', digits: 1 },
     along: { name: 'along the line', color: 'signal', sign: 'a', digits: 1 },
     off: { name: 'lost across', color: 'danger', sign: 'b', digits: 1 },
     a: { name: 'along the ruler', color: 'signal', unit: '%', times: 100 },
@@ -55,7 +55,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'A robot hand reports so many joint angles that nobody can follow them all. PCA keeps what tells most, like the widest shadow of this key.',
+      say: 'A robot hand reports too many joint angles to follow. PCA keeps the direction in which they differ most, like the widest shadow of this key.',
       alt: 'A key turns in the light above a sheet of paper. Its shadow is first a tiny line, then a long stick, and at last, when it is widest, the whole shape of a key.',
       seconds: 9,
       still: 7.6,
@@ -113,8 +113,8 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {r:way} from the middle to a dot stays the same. The more of it lies {along:along the line}, the less is {off:lost across} it.',
-      alt: 'One dot and a line that turns. The way to the dot, the part along the line and the part across it make a triangle with a right angle. A column of squares shows that both parts always add up to 25.',
+      say: 'The {r:distance} from the middle to a dot stays the same. The more of it lies {along:along the line}, the less is {off:lost across} it.',
+      alt: 'One dot and a line that turns. The distance to the dot, the part along the line and the part across it make a triangle with a right angle. A column of squares shows that both parts always add up to 25.',
       seconds: 9,
       still: 6.4,
       formula: 'along^2 + off^2 = r^2',

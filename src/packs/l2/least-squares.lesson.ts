@@ -150,7 +150,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots calibrate scales, cameras and motors with such lines. The line then answers new questions. In the game: how much power for this cup?',
+      say: 'Robots calibrate scales, cameras and motors with such lines. The line then answers new questions. Your turn: how much power for this cup?',
       alt: 'A robot holds an apple. Its hand gives a signal of 33. On a chart with four test weights and a line, the signal goes across to the line and down: the apple weighs 5 newtons.',
       seconds: 8,
       still: 6.6,

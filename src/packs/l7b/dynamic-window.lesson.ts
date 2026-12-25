@@ -93,7 +93,7 @@ function person(p: Pen, x: number, y: number, size: number, look = 0): void {
 const PLANE: Axes = { x: -2.9, y: 0.2, w: 5.8, h: 8.6, from: [TURN, 0], to: [-TURN, FAST], names: ['right', 'speed'] };
 const speedAt = (t: number) => mix(0.05, 0.5, ease(t, 0.6, 4)) - 0.32 * ease(t, 6.4, 8.6), spinAt = (t: number) => 1.9 * ease(t, 3.6, 5) - 3.4 * ease(t, 5.4, 7.4) + 1.5 * ease(t, 7.8, 9.4);
 
-/** Three ways past a person, with what each wish says about them, 0 to 1. */
+/** Three paths past a person, with what each wish says about them, 0 to 1. */
 const WAYS = [
   { name: '1', G: 0.9, V: 1, R: 0.1, side: 0.95 },
   { name: '2', G: 0.8, V: 0.7, R: 0.6, side: 1.9 },
@@ -157,7 +157,7 @@ export default defineLesson({
     },
     {
       say: 'Three wishes give points: {G:aim} at the goal, {V:speed}, and {R:room} around it. Make {c:room} count more, and see which move wins.',
-      alt: 'Three ways past a person: close, medium and wide. Below, each has a bar of green, blue and dark points. As the wish for room grows, the longest bar changes from the close way to the wide one, and the rover takes that.',
+      alt: 'Three paths past a person: close, medium and wide. Below, each has a bar of green, blue and dark points. As the wish for room grows, the longest bar changes from the close path to the wide one, and the rover takes that.',
       seconds: 5,
       still: 2.4,
       drag: { c: { label: 'Room counts', min: 0, max: 0.8, value: 0, step: 0.1, at: ({ c }) => [-3.4 + 8.5 * c, -4.35] } },
@@ -196,7 +196,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Hospital robots choose anew many times a second. In the game, shift the wishes on the way: people want {c:room}, a doorway has none.',
+      say: 'Hospital robots choose anew many times a second. When you play, shift the wishes on the way: people want {c:room}, a doorway has none.',
       alt: 'In a hall three people walk across. A rover with a flag drives through, and its thick green curve bends around each of them in time.',
       seconds: 10,
       still: 4.5,

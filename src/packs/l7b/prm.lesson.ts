@@ -152,7 +152,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'When a door shuts, only its links break, and a few points mend the map. Robot arms plan like this too. In the game, watch the doors.',
+      say: 'When a door shuts, only its links break, and a few points mend the map. Robot arms plan like this too. Watch the doors when you play.',
       alt: 'The upper door shuts and its links turn red and vanish, while the lower door opens. A few new points appear in the lower door and join both halves again.',
       seconds: 9,
       still: 3.2,

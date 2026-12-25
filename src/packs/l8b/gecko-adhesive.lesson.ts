@@ -158,7 +158,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'In space there is no air for a cup, but a gecko pad works. In the game, ask where the glass is clean and {F:which way} to pull.',
+      say: 'In space there is no air for a cup, but a gecko pad works. When you play, ask where the glass is clean and {F:which way} to pull.',
       alt: 'Between stars drifts a solar panel. A suction cup touches it and comes away with nothing. A gecko pad touches it, pulls along it, and tows it away.',
       seconds: 10, still: 8,
       draw(p, t) {

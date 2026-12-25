@@ -138,7 +138,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'With an encoder in each joint, a robot can find its hand even in the dark. In the game, only the {n:encoder} can tell you.',
+      say: 'With an encoder in each joint, a robot can find its hand even in the dark. When you play in the dark, only the {n:encoder} can tell you.',
       alt: 'In a dark room a robot arm with a small slotted disc in each joint reaches for a gem and finds it.',
       seconds: 6,
       still: 4.5,

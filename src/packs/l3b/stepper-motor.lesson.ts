@@ -55,11 +55,11 @@ export default defineLesson({
   symbols: {
     N: { name: 'steps', color: 'electric' },
     s: { name: 'one step', unit: 'mm', times: 1000 },
-    x: { name: 'way', color: 'signal', unit: 'mm', times: 1000 },
+    x: { name: 'distance', color: 'signal', unit: 'mm', times: 1000 },
   },
   steps: [
     {
-      say: 'A 3D printer places its nozzle without any sensor. Its motor moves in steps: the {N:lit coil} pulls the magnet round and holds it there.',
+      say: 'A 3D printer does not measure where its nozzle is. Its motor moves in steps: the {N:lit coil} pulls the magnet round and holds it there.',
       alt: 'A bar magnet inside eight coils. One coil glows at a time, and the magnet snaps from coil to coil. A counter goes up.',
       seconds: 8,
       still: 2.7,
@@ -71,14 +71,14 @@ export default defineLesson({
       },
     },
     {
-      say: 'A belt turns {N:steps} into {x:way}, so the motor knows its place by counting. Set the number of steps that leads to the cup.',
+      say: 'A belt turns {N:steps} into {x:distance}, so the motor knows its place by counting. Set the number of steps that leads to the cup.',
       alt: 'A stepper motor drives a trolley on a belt above a ruler. The player sets the number of steps, and the trolley stands as many times 22 millimetres away.',
       seconds: 4,
       still: 2,
       drag: { N: { label: 'Steps', min: 0, max: 20, value: 5, step: 1, at: ({ N }) => [-3.6 + 0.42 * N, 2.35] } },
       numbers: ({ N }) => ({ s: STEP, x: N * STEP }),
       formula: 'x = N * s',
-      twice: 'Twice the {N:steps}: twice the {x:way}. The size of a step is built in.',
+      twice: 'Twice the {N:steps}: twice the {x:distance}. The size of a step is built in.',
       draw(p, t, { N, x }) {
         const at = (n: number) => -3.6 + 0.42 * n, cup = at(14), there = N === 14, y = 1.1;
         p.floor(-3);

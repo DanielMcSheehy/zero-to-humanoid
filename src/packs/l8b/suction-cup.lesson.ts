@@ -124,7 +124,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Glass and smooth boxes suit a cup. A sponge or a net lets air through everywhere. In the game, watch for {danger:red} on the lip.',
+      say: 'Glass and smooth boxes suit a cup. A sponge or a net lets air through everywhere. Watch for {danger:red} on the lip when you play.',
       alt: 'A cup tries four things. It lifts a sheet of glass and a box. It cannot lift a sponge or a net: air streams through them.',
       seconds: 10.4, still: 6.6,
       draw(p, t) {

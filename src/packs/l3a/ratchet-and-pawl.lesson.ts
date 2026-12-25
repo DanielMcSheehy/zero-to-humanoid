@@ -174,7 +174,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Cable ties, winches and some robot brakes lock like this. In the game, look at the teeth: where can the wheel stop?',
+      say: 'Cable ties, winches and some robot brakes lock like this. When you play, look at the teeth: where can the wheel stop?',
       alt: 'A cable tie, cut open. Pulled through its head, the toothed strap tightens around a bundle of wires. Pulled back, a small pawl holds it.',
       seconds: 8,
       still: 6.6,

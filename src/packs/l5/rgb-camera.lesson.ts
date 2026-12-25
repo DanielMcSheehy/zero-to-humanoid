@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A colour camera tells a robot what it sees, but not how {d:far} away it is. The robot has to work that out. In the game, that is your job.',
+      say: 'A colour camera tells a robot what it sees, but not how {d:far} away it is. The robot has to work that out. Now that is your job.',
       alt: 'A robot looks at three coloured balls on a belt. It names each colour at once, and has a question mark for the distance.',
       seconds: 6, still: 4.5,
       draw(p, t) {

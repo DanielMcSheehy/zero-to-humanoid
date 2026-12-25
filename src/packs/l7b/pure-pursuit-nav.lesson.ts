@@ -146,7 +146,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Hospital robots chase such a dot along their {velocity:plan}. In the game you are the dot, and the yellow arc shows where the robot drives next.',
+      say: 'Hospital robots chase such a dot along their {velocity:plan}. Now you are the dot, and the yellow arc shows where the robot drives next.',
       alt: 'In a corridor a robot carries a parcel along a planned line. A bed rolls into the way, the line bends around it, and the yellow dot leads the robot past.',
       seconds: 9,
       still: 4.6,

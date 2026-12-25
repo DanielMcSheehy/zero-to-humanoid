@@ -177,7 +177,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robot vacuums close loops too, but one wrong link crumples the whole map. In the game, ask whether the rover has truly been here before.',
+      say: 'Robot vacuums close loops too, but one wrong link crumples the whole map. When you play, ask whether the rover has truly been here before.',
       alt: 'Two places on opposite sides of the block look alike. A red link joins them by mistake, and the whole dotted map crumples.',
       seconds: 8,
       still: 6.6,

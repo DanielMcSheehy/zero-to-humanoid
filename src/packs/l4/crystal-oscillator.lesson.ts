@@ -147,7 +147,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Makers trim each fork with a speck of gold. Near the tips, it slows the swing. In the game, see which way the {e:drift} runs, and how fast.',
+      say: 'Makers trim each fork with a speck of gold. Near the tips, it slows the swing. When you play, see which way the {e:drift} runs, and how fast.',
       alt: 'Two forks swing side by side. The one with gold near its roots swings faster than the one with gold at its tips. Each writes its own wave.',
       seconds: 8,
       still: 6.4,

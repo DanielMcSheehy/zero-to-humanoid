@@ -148,7 +148,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robot legs and fast arms push like this: {F:model} first, then {signal:feedback} for the small rest. In the game, watch both arrows.',
+      say: 'Robot legs and fast arms push like this: {F:model} first, then {signal:feedback} for the small rest. Watch both arrows when you play.',
       alt: 'A robot arm swings a crate quickly between two green marks. A big orange turning arrow of the model does nearly everything, a small dark one of the feedback corrects a little.',
       seconds: 6,
       still: 0.7,

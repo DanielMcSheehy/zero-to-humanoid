@@ -135,7 +135,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots do this sum many times a second, so they need not see the hand. In the game, it picks apples behind a curtain.',
+      say: 'Robots do this sum many times a second, so they need not see the hand. This one picks apples behind a curtain.',
       alt: 'An arm bends, then a curtain comes down in front of its hand. An apple and two cacti are painted on it. The elbow unfolds until the hidden hand is at the apple.',
       seconds: 10, still: 6.2,
       draw(p, t) {

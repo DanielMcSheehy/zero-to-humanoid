@@ -165,7 +165,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Every joint of a robot arm runs these three, thousands of times a second. In the game, one of them keeps dozing off. Watch the needles.',
+      say: 'Every joint of a robot arm runs these three, thousands of times a second. Now one of them keeps dozing off. Watch the needles.',
       alt: 'A robot arm with three joints writes a smooth line. Beside every joint three small lights blink, slow for position, fast for current.',
       seconds: 6,
       still: 3,

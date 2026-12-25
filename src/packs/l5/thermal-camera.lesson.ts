@@ -110,7 +110,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The same picture shows a robot which motor runs too hot. In the game, the finger prints fade while you look.',
+      say: 'The same picture shows a robot which motor runs too hot. Be quick when you play: the finger prints fade while you look.',
       alt: 'A dark hall with a robot and three equal motors. On the screen of its thermal camera the middle one slowly turns red.',
       seconds: 7, still: 3.6,
       draw(p, t) {

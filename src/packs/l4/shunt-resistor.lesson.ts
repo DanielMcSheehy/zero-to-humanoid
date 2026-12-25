@@ -129,7 +129,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'An arm that touches something feels it, because the {I:current} jumps. In the game, not every shunt shows every load. Watch the {V:reading}.',
+      say: 'An arm that touches something feels it, because the {I:current} jumps. Not every shunt shows every load, so watch the {V:reading} when you play.',
       alt: 'A robot arm swings down until it touches a robot. In the graph below, the current jumps at the moment of contact and the arm backs off.',
       seconds: 7,
       still: 3.4,

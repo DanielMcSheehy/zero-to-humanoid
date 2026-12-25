@@ -100,7 +100,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Air suits moves that go all the way out or all the way in, like this kicker. In the game, watch what a load does to the air.',
+      say: 'Air suits moves that go all the way out or all the way in, like this kicker. Watch what a load does to the air when you play.',
       alt: 'Seen from above, boxes ride on a belt. An air piston shoots out and kicks the rose-coloured box off the belt to a robot, then snaps back with a puff.',
       seconds: 6,
       still: 2.95,

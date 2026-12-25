@@ -118,7 +118,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Your own arm has this spare joint too. In the game each gate has another gap, so look for it before the gate arrives.',
+      say: 'Your own arm has this spare joint too. When you play, each gate has another gap, so look for it before the gate arrives.',
       alt: 'A gate with another gap waits next to the arm, while the elbow swings slowly from side to side.',
       seconds: 9, still: 3,
       scene: press(7, ['front', 'top'], COMING, (t) => ({ swing: 60 * DEG * Math.sin((t / 9) * 2 * Math.PI), gate: track(t, [[0, FROM], [3, 0.3], [6, 0.3], [9, FROM]]) })),

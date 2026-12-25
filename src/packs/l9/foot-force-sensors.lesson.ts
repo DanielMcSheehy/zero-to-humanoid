@@ -115,7 +115,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A bag moves the {s:pressure point}, though the robot stands straight. If it leans as far as before, it {danger:tips}. In the game, trust the pads.',
+      say: 'A bag moves the {s:pressure point}, though the robot stands straight. If it leans as far as before, it {danger:tips}. Trust the pads when you play.',
       alt: 'A bag is hung on one side of the humanoid. The force under that foot grows at once and the pressure point moves. The robot then leans as far as it did without the bag, and tips over.',
       seconds: 8,
       still: 3.2,

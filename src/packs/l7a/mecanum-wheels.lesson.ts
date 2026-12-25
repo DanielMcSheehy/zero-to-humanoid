@@ -124,7 +124,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'When both pairs pull {goal:together}, the robot slides. When they pull {danger:apart}, it spins. In the game, read the arrows first.',
+      say: 'When both pairs pull {goal:together}, the robot slides. When they pull {danger:apart}, it spins. Read the arrows first when you play.',
       alt: 'Two robots. On the left, front and back pair pull to the same side and the robot slides. On the right they pull to opposite sides and the robot spins.',
       seconds: 6,
       still: 3,

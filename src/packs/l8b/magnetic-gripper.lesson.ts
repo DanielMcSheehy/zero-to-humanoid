@@ -130,7 +130,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Car plants feed their presses like this. One sheet becomes a door, but two at once can break the press. In the game, watch {F_2:sheet 2}.',
+      say: 'Car plants feed their presses like this. One sheet becomes a door, but two at once can break the press. When you play, watch {F_2:sheet 2}.',
       alt: 'A magnet carries one steel sheet to a press, and the press makes a car door of it. Then it brings two sheets at once, and the press gets stuck.',
       seconds: 11, still: 4.6,
       draw(p, t) {

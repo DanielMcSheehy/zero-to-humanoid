@@ -59,7 +59,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'It works like a spring to the flag. On a hill, the weight pulls the spring long. The {d:gap} stays, because without it there is no {F:push}.',
+      say: 'It works like a spring to the flag. On a hill, the weight stretches the spring. The {d:gap} stays, because without it there is no {F:push}.',
       alt: 'A spring runs from the robot to the flag. The road tilts up, the robot slides back and the spring gets longer, until its pull is as strong as the weight. On the flat the robot comes back to the flag.',
       seconds: 8,
       still: 4.4,
@@ -118,7 +118,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Loaded robot arms hang a little below their {goal:aim} for the same reason. In the game the road tilts, so watch the {d:gap}.',
+      say: 'Loaded robot arms hang a little below their {goal:aim} for the same reason. When you play the road tilts, so watch the {d:gap}.',
       alt: 'A robot arm holds its hand at a green aim. When a crate is put into the hand, the arm sinks a little below the aim and stays there. Without the crate it comes back up.',
       seconds: 7,
       still: 4,

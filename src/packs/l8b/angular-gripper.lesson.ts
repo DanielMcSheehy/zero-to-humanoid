@@ -18,7 +18,7 @@ export default defineLesson({
   symbols: {
     v: { name: 'bottle speed', color: 'velocity', unit: 'cm/s', times: 100 },
     t: { name: 'closing time', unit: 's', digits: 2 },
-    d: { name: 'way it moves', color: 'signal', unit: 'cm', times: 100 },
+    d: { name: 'distance it moves', color: 'signal', unit: 'cm', times: 100 },
     W: { name: 'width', color: 'signal', unit: 'mm', times: 1000 },
   },
   steps: [
@@ -78,7 +78,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Swinging down takes {t:time}, and the bottle rolls on. So start early, by just the {d:way} it moves while the fingers close.',
+      say: 'Swinging down takes {t:time}, and the bottle rolls on. So start early, by just the {d:distance} it moves while the fingers close.',
       alt: 'Fingers start to swing while the bottle is still to the left, and close just as it arrives. On a belt almost five times as fast they must start much earlier.',
       seconds: 9, still: 7.6,
       formula: 'd = v * t',
@@ -102,7 +102,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'This suits rows of equal parts that never stop, not many sizes. In the game, think how far a bottle gets while the fingers close.',
+      say: 'This suits rows of equal parts that never stop, not many sizes. When you play, think how far a bottle gets while the fingers close.',
       alt: 'On top, a hinged hand picks equal bottles off a belt. Below, it closes on a thin, a fitting and a wide block, and only the fitting one is held flat.',
       seconds: 9, still: 8.2,
       draw(p, t) {

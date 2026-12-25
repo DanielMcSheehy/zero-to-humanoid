@@ -156,7 +156,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Unimate, the first factory robot, was a polar arm for hot castings. In the game, turn and tilt until the line is {goal:green}, then reach.',
+      say: 'Unimate, the first factory robot, was a polar arm for hot castings. Now turn and tilt until the line is {goal:green}, then reach.',
       alt: 'From above, an arm turns past three ovens. A line from its boom turns green when it points into a mouth, and only then the boom slides in.',
       seconds: 10, still: 6.3,
       draw(p, t) {

@@ -176,7 +176,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A heavy parcel moves the {d:dot} too. In the game it slides on the shelf, so watch the dot and not the body.',
+      say: 'A heavy parcel moves the {d:dot} too. When you play it slides on the shelf, so watch the dot and not the body.',
       alt: 'The robot stands upright. The parcel on its shelf slides forward, the centre of mass moves ahead of the axle, and the wheels start to roll. Then the parcel slides back and the same happens the other way.',
       seconds: 9,
       still: 2.9,

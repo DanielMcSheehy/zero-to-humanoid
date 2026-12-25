@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Fingers, feet and wrists of a robot all give such faint signals. In the game you squeeze, and you feel only what the amplifier shows.',
+      say: 'Fingers, feet and wrists of a robot all give such faint signals. Now you squeeze, and you feel only what the amplifier shows.',
       alt: 'Three tubes with the same gain. The raspberry stays in the noise, the paper cup fits, the bottle runs against the rail.',
       seconds: 7,
       still: 4,

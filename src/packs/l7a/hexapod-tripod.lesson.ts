@@ -32,7 +32,7 @@ function patch(p: Pen, feet: readonly P[], color: Paint = 'goal'): void {
 
 export default defineLesson({
   symbols: {
-    d: { name: 'way per move', color: 'signal', unit: 'cm', times: 100, digits: 1 },
+    d: { name: 'distance per move', color: 'signal', unit: 'cm', times: 100, digits: 1 },
     S: { name: 'stride', unit: 'cm', times: 100 },
     n: { name: 'legs up' },
     f: { name: 'feet down' },

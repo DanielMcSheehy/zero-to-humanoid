@@ -136,7 +136,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A 3D printer climbs on lead screws, one thin layer after the other. In the game, feel what one turn does with each thread.',
+      say: 'A 3D printer climbs on lead screws, one thin layer after the other. Now feel what one turn does with each thread.',
       alt: 'A 3D printer with two upright screws. Its nozzle runs left and right and builds a small robot head layer by layer, a little higher each time.',
       seconds: 10,
       still: 9.2,

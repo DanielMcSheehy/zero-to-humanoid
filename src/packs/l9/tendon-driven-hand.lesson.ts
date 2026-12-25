@@ -127,7 +127,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Inside a humanoid, a computer winds in or lets out {force:cable} while the wrist bends, so the grip stays the same. In the game, you do it.',
+      say: 'Inside a humanoid, a computer winds in or lets out {force:cable} while the wrist bends, so the grip stays the same. Now you do it.',
       alt: 'A hand bends slowly to the left and to the right with an egg in it. The drum in the forearm turns along, and the egg stays whole. A robot watches happily.',
       seconds: 8,
       still: 2,

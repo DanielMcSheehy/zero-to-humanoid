@@ -129,7 +129,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Shake tables test robots with such smooth waves. In the game, look at two things in every wave: how tall it is, and how long.',
+      say: 'Shake tables test robots with such smooth waves. When you play, look at two things in every wave: how tall it is, and how long.',
       alt: 'A robot stands on a table that a pin and an upright slot push to and fro. The movement is soft, without any jerk, and the robot sways a little.',
       seconds: 6,
       still: 1.5,

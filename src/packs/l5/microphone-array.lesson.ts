@@ -27,7 +27,7 @@ function trace(p: Pen, x: number, y: number, w: number, at: number, until: numbe
 
 export default defineLesson({
   symbols: {
-    s: { name: 'extra way', color: 'danger', unit: 'cm', digits: 1, times: 100 },
+    s: { name: 'extra distance', color: 'danger', unit: 'cm', digits: 1, times: 100 },
     d: { name: 'gap of the ears', color: 'signal', unit: 'cm', times: 100 },
     a: { name: 'angle', color: 'player', unit: '°', times: 1 / DEG, sign: 'θ' },
     c: { name: 'speed of sound', unit: 'm/s' },
@@ -56,8 +56,8 @@ export default defineLesson({
       },
     },
     {
-      say: 'From above, very slowly: the near ear has the sound already. To the far one it has an {s:extra way} to go, and that takes {t:time}.',
-      alt: 'From above: a ring of sound grows from a loudspeaker. It touches the right microphone first. A red line shows the way still to go to the left one.',
+      say: 'From above, very slowly: the near ear has the sound already. To the far one it has an {s:extra distance} to go, and that takes {t:time}.',
+      alt: 'From above: a ring of sound grows from a loudspeaker. It touches the right microphone first. A red line shows the distance still to go to the left one.',
       seconds: 7, still: 6.4,
       numbers: () => { const s = Math.hypot(5.6, 3.1) - Math.hypot(1.6, 3.1); return { s: s / M, c: SOUND, t: s / M / SOUND }; },
       formula: 's = c * t',
@@ -85,13 +85,13 @@ export default defineLesson({
       },
     },
     {
-      say: 'Move the voice around. Straight ahead, both ears hear it together. The more it comes from the {a:side}, the longer the {s:extra way}.',
-      alt: 'A voice that can be moved from straight ahead to the side. A right triangle on the two ears shows the extra way to the far ear.',
+      say: 'Move the voice around. Straight ahead, both ears hear it together. The more it comes from the {a:side}, the longer the {s:extra distance}.',
+      alt: 'A voice that can be moved from straight ahead to the side. A right triangle on the two ears shows the extra distance to the far ear.',
       seconds: 4, still: 1,
       drag: { a: { label: 'Voice', min: 0, max: 90 * DEG, value: 12 * DEG, step: 3 * DEG, at: ({ a }) => [4.9 * Math.sin(a), -2.1 + 5.4 * Math.cos(a)] } },
       numbers: ({ a }) => ({ a, d: GAP, s: GAP * Math.sin(a), t: (GAP * Math.sin(a)) / SOUND }),
       formula: 's = d * sin(a)',
-      twice: 'Ears twice as far {d:apart}: twice the {s:extra way}, so the angle is easier to hear.',
+      twice: 'Ears twice as far {d:apart}: twice the {s:extra distance}, so the angle is easier to hear.',
       draw(p, t, { a, s, t: delay }) {
         const y = -2.1, half = 2.4, L: P = [-half, y], R: P = [half, y], ux = Math.sin(a), uy = Math.cos(a), way = 2 * half * ux, foot: P = [L[0] + ux * way, L[1] + uy * way];
         p.mat();
@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now this robot can face whoever speaks. In the game, three ears hear one chirp, and you say which box it came from.',
+      say: 'Now this robot can face whoever speaks. Next, three ears hear one chirp, and you say which box it came from.',
       alt: 'A robot stands between two smaller robots. Whoever speaks sends out rings, and the robot in the middle turns its face to them.',
       seconds: 8, still: 2.6,
       draw(p, t) {

@@ -93,9 +93,9 @@ function pose([x, y]: P): [P, P, P] {
 export default defineLesson({
   symbols: {
     b: { name: 'new branch', color: 'signal', unit: 'cm', times: 100 },
-    d: { name: 'way to the dart', color: 'player', unit: 'cm', times: 100 },
+    d: { name: 'distance to dart', color: 'player', unit: 'cm', times: 100 },
     s: { name: 'one step', unit: 'cm', times: 100 },
-    w: { name: 'way free', color: 'danger' },
+    w: { name: 'path free', color: 'danger' },
     P: { name: 'chance', color: 'goal', unit: '%', times: 100 },
     A: { name: 'its land', color: 'goal', unit: 'm²', digits: 2 },
     W: { name: 'whole floor', unit: 'm²', digits: 2 },
@@ -192,7 +192,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'For an arm, a {player:dart} is a whole pose, so nobody has to map millions of poses. In the game, watch where branches turn {danger:red}.',
+      say: 'For an arm, a {player:dart} is a whole pose, so nobody has to map millions of poses. When you play, watch where branches turn {danger:red}.',
       alt: 'A yellow dot lands in a square whose sides are the angles of shoulder and elbow. A yellow ghost arm shows that pose. A tree in the square grows one step towards the dot, and the arm of the robot moves the same step.',
       seconds: 9,
       still: 6.5,
@@ -220,5 +220,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'b = min(d, s) * w', every: 0.5, say: ({ used, lost }) => (used > 0 ? `${num(lost)} of ${num(used)} darts hit a wall.` : 'Every dart pulls the nearest branch.') },
-  won: ({ used, lost }) => `${num(used)} darts, ${num(lost)} of them lost to walls. Random ones led the tree around the walls. Those at the goal paid off once the nearest branch had a clear way.`,
+  won: ({ used, lost }) => `${num(used)} darts, ${num(lost)} of them lost to walls. Random ones led the tree around the walls. Those at the goal paid off once the nearest branch had a clear path.`,
 });

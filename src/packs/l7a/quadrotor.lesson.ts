@@ -151,7 +151,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A parcel makes it heavier, and leaning costs lift. In the game, watch both lines: is the {L:lift} still above the {signal:weight}?',
+      say: 'A parcel makes it heavier, and leaning costs lift. When you play, watch both lines: is the {L:lift} still above the {signal:weight}?',
       alt: 'A drone picks up a parcel. In the graph, the weight line steps up and the lift stays below, so the drone sinks. With more thrust the lift line rises above it and the drone climbs.',
       seconds: 9,
       still: 7.4,

@@ -135,7 +135,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Each part gets its own converter, which switches 100,000 times a second. In the game, your finger is the {D:switch}, and the coil answers late.',
+      say: 'Each part gets its own converter, which switches 100,000 times a second. Next, your finger is the {D:switch}, and the coil answers late.',
       alt: 'A 48 volt battery feeds two converters. One is on half of the time and drives a gripper with 24 volts. The other is on for short moments and feeds a sensor with 5 volts.',
       seconds: 6,
       still: 3.4,

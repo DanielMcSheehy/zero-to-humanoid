@@ -101,7 +101,7 @@ export default defineLesson({
     },
     {
       say: 'The price is {s:rope}. To lift the basket by 10 cm, every single strand must get 10 cm shorter.',
-      alt: 'The basket rises by ten centimetres. The hand pulls down four pieces of rope, each as long as the way of the basket.',
+      alt: 'The basket rises by ten centimetres. The hand pulls down four pieces of rope, each as long as the rise of the basket.',
       seconds: 8,
       still: 5.6,
       formula: 's = n * h',

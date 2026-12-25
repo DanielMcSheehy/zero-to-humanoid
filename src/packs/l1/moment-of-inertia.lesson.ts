@@ -52,7 +52,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Twice as far out, a weight travels twice the {velocity:way}, so it {force:pushes back} twice as hard, and on twice the {r:lever}. That makes 2 × 2 = 4.',
+      say: 'Twice as far out, a weight travels twice the {velocity:distance}, so it {force:pushes back} twice as hard, and on twice the {r:lever}. That makes 2 × 2 = 4.',
       alt: 'An arm with two equal weights speeds up. The outer weight travels twice as far as the inner one, and pushes back twice as hard, at twice the distance.',
       seconds: 7,
       still: 5,
@@ -70,8 +70,8 @@ export default defineLesson({
           p.arrow(x + 0.55 * Math.sin(a), y - 0.55 * Math.cos(a), k * 0.85 * Math.sin(a), -k * 0.85 * Math.cos(a), 'force', { width: 0.32, alpha: gone });
         }
         if (t > 1.6) {
-          p.label('way × 1', ...polar(hub, near, start + (a - start) * 0.25), 'velocity', 'right');
-          p.label('way × 2', ...polar(hub, far, start + (a - start) * 0.25), 'velocity', 'right');
+          p.label('distance × 1', ...polar(hub, near, start + (a - start) * 0.25), 'velocity', 'right');
+          p.label('distance × 2', ...polar(hub, far, start + (a - start) * 0.25), 'velocity', 'right');
         }
         if (t > 3) p.label('push × 2', ...polar(hub, far - 0.5, a - 14 * DEG), 'force', 'left');
       },
@@ -125,7 +125,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'This is why robots carry heavy motors close to the body. In the game, every kilogram has its square on the mat: compare before you swing.',
+      say: 'This is why robots carry heavy motors close to the body. When you play, every kilogram has its square on the mat: compare before you swing.',
       alt: 'Two robot legs swing with the same twist. The one with its motor at the hip swings far and fast. The one with its motor at the foot hardly moves.',
       seconds: 5,
       still: 0.65,
