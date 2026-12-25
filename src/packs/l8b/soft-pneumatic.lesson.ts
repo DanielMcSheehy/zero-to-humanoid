@@ -52,7 +52,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A pufferfish is soft, slippery and alive. Hard jaws {danger:hurt} it. Rubber fingers full of air close around it {goal:gently}.',
+      say: 'A pufferfish is soft, slippery and alive, and hard jaws {danger:hurt} it. Rubber fingers full of air close around it {goal:gently}.',
       alt: 'Two hard plates squeeze a pufferfish, which looks unhappy. Then a hand with two rubber fingers curls them around the fish and lifts it.',
       seconds: 10, still: 8.6,
       draw(p, t) {
@@ -75,7 +75,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Cut one open. {p:Air} makes the chambers longer. The {signal:strip} underneath cannot stretch. One side grows, one cannot: the finger curls.',
+      say: 'Cut one open. {p:Air} makes the chambers longer, but the {signal:strip} underneath cannot stretch. So the finger curls.',
       alt: 'A rubber finger cut open: a row of chambers on a flat strip. Air balls stream in, the top gets longer than the strip, and the row bends down like an arch.',
       seconds: 9, still: 5,
       draw(p, t) {
@@ -93,7 +93,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Drag the tip. Air in curls the finger. Air out bends it the {signal:other way}: that opens the hand wide.',
+      say: 'Drag the tip. Air in curls the finger. Air out bends it the {signal:other way}, which opens the hand wide.',
       alt: 'A rubber finger with a yellow knob at its tip. With more air it curls into a hook. With suction it bends outwards.',
       seconds: 4, still: 2,
       drag: { p: { label: 'Air pressure', min: -20, max: 50, value: 0, step: 1, at: ({ p }) => tipAt(p) } },
@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A fish stops the curl: the finger takes its shape. {p:More air} cannot bend it further now, so it {force:presses harder}.',
+      say: 'A fish stops the curl, and the finger takes its shape. {p:More air} cannot bend it further now, so it {force:presses harder}.',
       alt: 'Two rubber fingers curl until they lie on a fish. Dashed lines show how far they would curl alone. As the air gauge climbs, the fingers hardly move but the arrows on the fish grow until it hurts.',
       seconds: 10, still: 5,
       draw(p, t) {
@@ -138,7 +138,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Good for fish, fruit and bread. Bad for {danger:heavy or prickly} things. In the game, look: do the open fingers fit around the fish?',
+      say: 'They suit fish, fruit and bread, but not {danger:heavy or prickly} things. In the game, look: do the open fingers fit around the fish?',
       alt: 'The rubber hand lifts an apple, then a loaf of bread. Then it grabs a cactus: a thorn pricks a finger, air leaks out, and the finger goes straight and limp.',
       seconds: 10.5, still: 6,
       draw(p, t) {

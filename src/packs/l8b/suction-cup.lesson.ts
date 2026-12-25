@@ -22,7 +22,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Fingers cannot get around a wide, flat tile. A rubber cup just lands on top, and up it goes. What holds it?',
+      say: 'Fingers cannot get around a wide, flat tile. A rubber cup just lands on top and lifts it, and many warehouse robots pick boxes this way.',
       alt: 'Two fingers come down on a wide tile and cannot reach around it. Then a rubber cup lands on the tile and lifts it.',
       seconds: 8, still: 7,
       draw(p, t) {
@@ -40,7 +40,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Air bumps against everything, all the time. Pump it out of the cup, and only the air below still {F:pushes}: up.',
+      say: 'Air bumps against everything, all the time. Pump it out of the cup, and only the air below still {F:pushes}, so the tile stays up.',
       alt: 'A cup cut open, on a tile. Balls of air bump inside the cup and below the tile. A pump takes most balls out of the cup. Now the arrows from below win, and the tile stays up without its blocks.',
       seconds: 9, still: 6.6,
       draw(p, t) {
@@ -70,7 +70,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Every square centimetre of the cup carries 3 N. Make the cup wider: does it hold the tile?',
+      say: 'Every square centimetre of the cup carries 3 N. Make the cup wider until it holds the tile.',
       alt: 'A cup above a tile of 98 newtons, and the same cup from below, with a square for every square centimetre. A narrow cup goes up alone. A wide one lifts the tile.',
       seconds: 4, still: 2,
       drag: { r: { label: 'Radius of the cup', min: 0.01, max: 0.05, value: 0.02, step: 0.001, unit: 'cm', times: 100, digits: 1, at: ({ r }) => [3.5 + r * 40, 1.6] } },
@@ -100,7 +100,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Here the lip sits on a rib. Air rushes in and the {p:vacuum} is gone. A smaller cup finds a spot that is flat all around.',
+      say: 'Here the lip sits on a rib, so air rushes in and the {p:vacuum} is gone. A smaller cup finds a spot that is flat all around.',
       alt: 'A wide cup stands on the ribs of a crate. Air streams in under its lip, the gauge stays low, and the cup goes up alone. A small cup fits on the flat spot, the gauge fills, and the crate comes up.',
       seconds: 10, still: 3,
       draw(p, t) {
@@ -124,7 +124,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Glass and smooth boxes: yes. A sponge or a net lets air through everywhere. In the game, watch for {danger:red} on the lip.',
+      say: 'Glass and smooth boxes suit a cup. A sponge or a net lets air through everywhere. In the game, watch for {danger:red} on the lip.',
       alt: 'A cup tries four things. It lifts a sheet of glass and a box. It cannot lift a sponge or a net: air streams through them.',
       seconds: 10.4, still: 6.6,
       draw(p, t) {

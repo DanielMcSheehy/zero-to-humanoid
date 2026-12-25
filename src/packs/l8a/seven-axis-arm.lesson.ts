@@ -79,13 +79,13 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'The {h:hand} must stay on the button. With six joints, that leaves the elbow one place only, and here comes a gate.',
+      say: 'This robot\'s {h:hand} must stay on the button while a gate comes past. With six joints, the elbow has only one place, so it cannot dodge.',
       alt: 'A robot arm presses a green button. A gate rolls along the table, hits the raised elbow and bounces back.',
       seconds: 9, still: 5.2,
       scene: press(6, ['back', 'top'], COMING, (t) => ({ swing: 0, gate: track(t, [[0, FROM], [0.8, FROM], [4.6, BUMP], [5.6, BUMP + 0.02], [8.6, FROM]]), note: t > 4.5 && t < 7.5 ? 'Bump!' : '', bad: true })),
     },
     {
-      say: 'One more joint, and the {e:elbow} can swing around a circle. Shoulder and {h:hand} stay where they are.',
+      say: 'With one more joint, the {e:elbow} can swing around a circle. Shoulder and {h:hand} stay where they are.',
       alt: 'The same arm with a seventh joint. The elbow swings along a yellow circle towards the viewer, and the gate rolls past.',
       seconds: 10, still: 5,
       scene: press(7, ['back', 'top'], PASSING, (t) => ({ swing: -90 * DEG * ease(t, 0.8, 2.8) * (1 - ease(t, 8.6, 9.8)), gate: track(t, [[0, FROM], [2.4, FROM], [8.2, -0.56]]) })),
@@ -98,7 +98,7 @@ export default defineLesson({
       scene: press(7, [], CLOSE, (_, e) => ({ swing: e })),
     },
     {
-      say: 'A hand asks for six things: three ways to move, three ways to turn. Each takes one joint. The seventh is {k:spare}.',
+      say: 'A hand asks for six things: three ways to move and three ways to turn. Each takes one joint. The seventh is {k:spare}.',
       alt: 'Six cards show three directions to move and three to turn. Numbered joints fill them one by one. The seventh has no card and goes to the elbow.',
       seconds: 11, still: 9.5,
       numbers: (_, t) => ({ j: t < 7 ? 6 : 7, k: t < 7 ? 0 : 1 }),
@@ -118,7 +118,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Your own arm has this spare joint, too. In the game each gate has another gap: look for it before the gate arrives.',
+      say: 'Your own arm has this spare joint too. In the game each gate has another gap, so look for it before the gate arrives.',
       alt: 'A gate with another gap waits next to the arm, while the elbow swings slowly from side to side.',
       seconds: 9, still: 3,
       scene: press(7, ['front', 'top'], COMING, (t) => ({ swing: 60 * DEG * Math.sin((t / 9) * 2 * Math.PI), gate: track(t, [[0, FROM], [3, 0.3], [6, 0.3], [9, FROM]]) })),

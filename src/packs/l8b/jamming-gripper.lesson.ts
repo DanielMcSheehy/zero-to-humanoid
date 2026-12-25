@@ -53,7 +53,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'You know this one: a new pack of coffee is {goal:hard} as a brick. Cut it open, air gets in, and it goes {danger:soft}. Same coffee.',
+      say: 'One robot hand works like a pack of coffee. New, it is {goal:hard} as a brick. Cut it open, air gets in, and the same coffee goes {danger:soft}.',
       alt: 'A small robot stands on a hard brick of coffee. Scissors snip the corner, air streams in, and the pack slumps under the robot.',
       seconds: 9, still: 7,
       draw(p, t) {
@@ -79,7 +79,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'With air in between, grains {danger:slip} past each other. Pump it out, and the air outside {pressure:presses} them together: they lock.',
+      say: 'With air in between, the grains {danger:slip} past each other. Pump it out, and the air outside {pressure:presses} them together, so they lock.',
       alt: 'Two layers of coffee grains between two plates, with an orange push from the left. While air balls sit between the grains the upper layer slides. Once the air is pumped out and arrows press from outside, it stands still.',
       seconds: 10, still: 7.5,
       draw(p, t) {
@@ -110,7 +110,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pump. The harder the {p:air outside squeezes}, the more push the grains can {s:take} before they slide apart.',
+      say: 'Now pump. The harder the {p:air outside squeezes}, the more push the grains can {s:take} before they slide apart.',
       alt: 'A bag of coffee grains with a plate that is pushed to the right. A yellow knob sets the pump. With little suction the upper half of the bag slides away. With more, a green arrow is longer than the orange push and the bag stands.',
       seconds: 4, still: 3.6,
       drag: { p: { label: 'Squeeze', min: 0, max: 8, value: 1, step: 0.5, at: ({ p }) => [-5 + p * 0.55, -4] } },
@@ -142,7 +142,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So the order matters. {danger:Hard first}, and the bag only sits on top. {goal:Soft first}: it flows around the thing, then you pump, and it grips.',
+      say: 'So the order matters. A bag that is {danger:hard first} only sits on top. A {goal:soft} one flows around the thing. Then you pump, and it grips.',
       alt: 'A hard bag comes down on a tap handle, stays round and lifts nothing. Then a soft bag sinks over the handle, the air is pumped out, and the hard bag lifts the handle.',
       seconds: 11, still: 9.4,
       draw(p, t) {
@@ -160,7 +160,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One bag for any small shape, even {goal:several at once}. Not for a {danger:flat sheet}: no sides to grip. Watch how many grains touch.',
+      say: 'One bag takes any small shape, even {goal:several at once}. A {danger:flat sheet} has no sides to grip. In the game, watch how many grains touch.',
       alt: 'The bag sinks over a bolt, a die and a marble together, hardens and lifts all three. Then it presses on a flat sheet, hardens, and goes up without it.',
       seconds: 10, still: 4.2,
       draw(p, t) {

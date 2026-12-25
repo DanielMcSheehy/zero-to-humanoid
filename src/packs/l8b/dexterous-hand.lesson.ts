@@ -28,7 +28,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A two-finger gripper can hold a spray bottle. But who pulls the trigger? A hand holds it with some fingers and works it with others.',
+      say: 'A two-finger gripper can hold a spray bottle, but it cannot pull the trigger as well. A hand holds with some fingers and works with others.',
       alt: 'A gripper with two pads holds a spray bottle and nothing happens. Then a hand holds the bottle with three fingers, the index finger pulls the trigger and water comes out.',
       seconds: 9, still: 6.9,
       draw(p, t) {
@@ -48,7 +48,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Fourteen joints, but each finger has its own {force:cable} and motor. So one finger can curl while the others keep still.',
+      say: 'This hand has fourteen joints, but each finger has its own {force:cable} and motor. So one can curl while the others keep still.',
       alt: 'An open hand from the front with five motors below it. One motor after the other turns and curls its finger, while the other fingers stay straight.',
       seconds: 8, still: 3,
       draw(p, t) {
@@ -92,7 +92,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A trigger is the same: the {d:fingertip} pulls, the lever turns. On this bottle 11 mm of finger is enough to spray.',
+      say: 'A trigger works the same way: the {d:fingertip} pulls, and the lever turns. On this bottle, 11 mm of finger is enough to spray.',
       alt: 'Close view of a yellow trigger on its hinge. A fingertip pulls its end sideways, the lever turns past a green mark, and water sprays out.',
       seconds: 7, still: 3.9,
       formula: 'turn = d / r',
@@ -119,7 +119,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Right for tools made for hands. Too much for a plain box: so many motors to steer. In the game three fingers hold while two work.',
+      say: 'A hand is right for tools made for hands, but too much for a plain box. In the game, three fingers hold while two work.',
       alt: 'With a loose grip the bottle turns away when the thumb pushes the pump. With a firm grip the thumb pumps, the index finger sprays, and a candle goes out.',
       seconds: 10, still: 8.4,
       draw(p, t) {

@@ -76,7 +76,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Sweets race by. This arm carries its {danger:motors} along, and must speed up and stop all that weight. It comes too late.',
+      say: 'Sweets race by, and a robot has to pick them. This arm must speed up and stop its own {danger:motors} each time, so it comes too late.',
       alt: 'An arm with a big motor at its elbow and another at its wrist swings down to a belt. Every time, the pink sweet has already passed.',
       seconds: 8, still: 3.3,
       draw(p, t) {
@@ -101,7 +101,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A delta robot leaves its motors on the {signal:ceiling}. Three of them hold one small hand. Only arms and thin rods move.',
+      say: 'A delta robot leaves its motors on the {signal:ceiling}. Three of them hold one small hand, and only arms and thin rods move.',
       alt: 'A robot hangs under a frame. Three motors stay in place while three blue arms and six thin rods whisk a small hand from side to side.',
       seconds: 8, still: 3.4,
       scene: delta('mint', (t) => {
@@ -115,20 +115,20 @@ export default defineLesson({
       }),
     },
     {
-      say: 'Be the {a_1:left motor}: pull its elbow up and down. The other two hold still, and yet the hand moves sideways and up or down.',
+      say: 'Now you are the {a_1:left motor}. Pull its elbow up and down. The other two hold still, and yet the hand moves sideways and up or down.',
       alt: 'A yellow knob on the left elbow of the robot. When the left arm goes up, the hand is pulled left and up along a green curve. When it goes down, the hand is pushed away to the right.',
       drag: { a_1: { label: 'Left motor', min: LEAST, max: MOST, value: REST, step: DEG, on: 'elbow1' } },
       rule: 'An elbow that lifts pulls the hand closer. An elbow that goes down pushes it away.',
       scene: delta('mint', (_, { a_1 }) => [REST, a_1, REST], path(Array.from({ length: 37 }, (_, i) => handFor(REST, mix(LEAST, MOST, i / 36), REST, new Vector3())))),
     },
     {
-      say: 'Now move the {goal:hand}, and watch the motors. One straight way, and all three turn, each by its own amount.',
+      say: 'Now move the {goal:hand}, and watch the motors. For one straight way, all three turn, each by its own amount.',
       alt: 'A yellow knob on the hand slides along a straight green line. Labels at the three motors show three different angles.',
       drag: { x: { label: 'Hand', min: -0.26, max: 0.26, value: 0.2, step: 0.01, unit: 'cm', times: 100, on: 'hand' } },
       scene: delta('player', (_, { x }) => all(x, 0.27), path([new Vector3(-0.27, 0, 0.27), new Vector3(0.27, 0, 0.27)])),
     },
     {
-      say: 'The same {F:push} on a tenth of the {m:weight}: ten times the {a:speed-up}. In the game you are the motors first, then the hand.',
+      say: 'A tenth of the {m:weight} with the same {F:push} means ten times the {a:speed-up}. In the game you are the motors first, then the hand.',
       alt: 'A slow-motion race with the same push. An arm with motors, 4 kilograms, creeps along. The light delta hand is at the bin after a quarter of a second.',
       seconds: 10, still: 3.6,
       formula: 'a = F / m', twice: 'Half the {m:weight}: twice the {a:speed-up}, with the same motors.',

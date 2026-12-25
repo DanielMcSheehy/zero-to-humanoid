@@ -22,7 +22,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Two flat pads slide together: the most common robot hand. It lifts a block. But a cone shoots out like a wet pip. Why?',
+      say: 'The most common robot hand has two flat pads that slide together. It lifts a block well, but a cone shoots out like a wet pip.',
       alt: 'A gripper with two flat pads lifts a block. Then it squeezes a cone and lifts, and the cone slips down out of the pads.',
       seconds: 10, still: 8,
       draw(p, t) {
@@ -40,7 +40,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pads push straight in. If a face {lean:leans}, part of the push shoves it down. {goal:Friction} can stop only a little. Stand the faces up!',
+      say: 'Pads push straight in. If a face {lean:leans}, part of the push shoves it down, and {goal:friction} can stop only a little. Stand the faces up.',
       alt: 'Two pads squeeze a piece whose sides lean. A green fan shows how much lean friction can hold. With more than 14 degrees the piece slides down and out.',
       seconds: 4, still: 1.8,
       drag: { lean: { label: 'Lean of the faces', min: 0, max: 35 * DEG, value: 28 * DEG, step: DEG, at: ({ lean }) => [1.75 + 1.8 * Math.tan(lean), -1.4] } },
@@ -63,7 +63,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Here both faces lean the same way. So they are {goal:parallel} after all! Tilt the hand, and the pads lie flat.',
+      say: 'Here both faces lean the same way, so they are still {goal:parallel}. Tilt the hand, and the pads lie flat.',
       alt: 'A slanted piece. An upright gripper touches it only at the corners, and it twists out. A gripper tilted by 25 degrees lies flat on both faces and lifts it.',
       seconds: 10, still: 8,
       draw(p, t) {
@@ -81,7 +81,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Flat pads rub on both sides. More {F:squeeze} gives more grip. It must be more than the {force:weight} of the piece: 3.4 N.',
+      say: 'Flat pads rub on both sides, so more {F:squeeze} gives more grip. It must be more than the {force:weight} of the piece, 3.4 N.',
       alt: 'Two pads squeeze a block. At first the green bar for the grip is lower than the weight, and the block slides. With more squeeze the bar grows past it, and the block stays.',
       seconds: 8, still: 6.4,
       formula: 'hold = 2 * mu * F',
@@ -108,7 +108,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Right for boxes, books and tins. Wrong for cones, and a ball turns in it. In the game, look first: where do two edges run parallel?',
+      say: 'This hand is right for boxes, books and tins, but a ball turns in it. In the game, look first where two edges run parallel.',
       alt: 'Four small grippers close: on a box and a tin, with green ticks, and on a ball that turns and a cone that slips, with red crosses.',
       seconds: 8, still: 7.2,
       draw(p, t) {

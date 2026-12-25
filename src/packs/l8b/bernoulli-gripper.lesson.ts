@@ -54,7 +54,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Blow straight down on a thin disc. It should fly away. Instead it {goal:jumps up} and hangs below the plate. Nothing touches it!',
+      say: 'A fingerprint ruins a silicon wafer, so nothing may touch it. This gripper blows straight down on it, and the disc {goal:jumps up} and hangs there.',
       alt: 'A plate with a nozzle comes down over a disc. Air streams down and out over the rim. The disc jumps up, stops just below the plate, and travels with it.',
       seconds: 9, still: 6,
       draw(p, t) {
@@ -70,7 +70,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Look down through the plate. Near the hole the air is squeezed into a tiny ring: {velocity:fast}. The rings get wider, so it slows down.',
+      say: 'Look down through the plate. Near the hole the air is squeezed into a tiny ring, so it is {velocity:fast}. Further out it has room and slows down.',
       alt: 'The gap seen from above. Balls of air leave a hole in the middle and spread out over the round disc. Arrows show that they are fast near the hole and slow at the rim.',
       seconds: 8, still: 4,
       draw(p, t) {
@@ -95,7 +95,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'What slows it down? {pressure:Higher pressure} ahead of it. So around the hole the pressure is lowest. Only at the rim is it as high as in the room.',
+      say: 'It slows down because the {pressure:pressure} ahead is higher. So it is lowest around the hole, and only at the rim is it as high as in the room.',
       alt: 'The plate from the side, with a graph below it. Around the middle the pressure is far below the line of the room, and it climbs back to it at the rim. Arrows from the room push the disc up.',
       seconds: 9, still: 6,
       draw(p, t) {
@@ -143,7 +143,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Good for {goal:thin, flat things} nobody may touch: wafers, solar cells. Bad for heavy ones. And it hardly holds {danger:sideways}: go gently.',
+      say: 'It suits {goal:thin, flat things} such as wafers and solar cells. But it hardly holds {danger:sideways}, so go gently in the game.',
       alt: 'A plate carries a wafer gently across. Then it tries an iron block, which stays on the table. Then it jerks to the side and the wafer slides off and falls.',
       seconds: 11, still: 3,
       draw(p, t) {

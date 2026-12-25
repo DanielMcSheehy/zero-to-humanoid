@@ -39,7 +39,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'This wall is longer than the arm. Bolted to the floor, it paints what lies inside its {a:circle}, and no more.',
+      say: 'This wall is longer than the arm. A robot bolted to the floor can paint only what lies inside its {a:circle}.',
       alt: 'An arm bolted to the floor in front of a long wall paints the middle of a stripe. At the edge of its circle it is stretched out and cannot go on.',
       seconds: 10, still: 7,
       draw(p, t) {
@@ -50,7 +50,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Put it on wheels, and the {a:circle} comes along. Paint, drive, paint: a small arm does a wall of any length.',
+      say: 'Put it on wheels, and the {a:circle} comes along. The robot paints, drives and paints again, so a small arm does a wall of any length.',
       alt: 'The same arm on a cart paints the left part of the stripe, drives to the right and paints the rest.',
       seconds: 11, still: 9,
       draw(p, t) {
@@ -62,7 +62,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Drag the {c:cart}. The {h:hand} stays on its spot: whatever the wheels do, the {a:arm} makes up for it, if it is long enough.',
+      say: 'Drag the {c:cart}. The {h:hand} stays on its spot, because the {a:arm} makes up for what the wheels do, as long as it can reach.',
       alt: 'A yellow knob on the cart. The cart drives and the joints change, while the hand stays on a green spot, until the arm is fully stretched.',
       drag: { c: { label: 'Cart', min: -0.45, max: 0.55, value: -0.3, step: 0.05, at: ({ c }) => [c * U, FLOOR + 0.95] } },
       numbers: ({ c }) => ({ c, h: SPOT, a: SPOT - c }),
@@ -82,7 +82,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Warehouse and home robots work like this. In the game there is a high stripe, too. How much of it does the {a:circle} cover?',
+      say: 'Warehouse and home robots work like this. In the game there is a high stripe too. How much of it does the {a:circle} cover?',
       alt: 'The circle covers a long piece of the low stripe. Then the stripe moves up, where the same circle covers only a short piece.',
       seconds: 12, still: 7.5,
       draw(p, t) {

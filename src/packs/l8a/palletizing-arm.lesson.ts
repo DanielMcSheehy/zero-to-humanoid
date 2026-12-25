@@ -52,7 +52,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Reach out with a stiff wrist, and your hand tips along with your arm. This arm loses its {danger:box} in just that way.',
+      say: 'A robot that stacks boxes must hold them level. When this arm reaches out, its stiff wrist tips along, and it loses the {danger:box}.',
       alt: 'An arm holds a box below its stiff wrist. As the arm reaches out and up, the hand tips further and further, until the box slides off and falls.',
       seconds: 8, still: 3.2,
       draw(p, t) {
@@ -72,7 +72,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The trick: two equal rods side by side. However they swing, the upper plate stays {goal:parallel} to the lower one. With one rod it tips.',
+      say: 'Two equal rods side by side help. However they swing, the upper plate stays {goal:parallel} to the lower one. With only one rod, it tips.',
       alt: 'A plate with a cup stands on two equal rods. The rods swing left and right and the plate stays level. Then one rod is gone, the plate tips with the other, and the cup slides off.',
       seconds: 10, still: 2.4,
       rule: 'Four bars, opposite ones equally long: a parallelogram. Opposite sides always stay parallel.',
@@ -117,7 +117,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A motor in the wrist could keep it level too. But the shoulder must carry its {m:weight} on every trip, and the {r:reach} multiplies it.',
+      say: 'A motor in the wrist could keep it level too. But the shoulder would carry its {m:weight} on every trip, and the {r:reach} multiplies it.',
       alt: 'An arm reaches out with a heavy motor in its wrist. The violet arrow around its shoulder grows with the reach. Thin rods in its place need only a small arrow.',
       seconds: 10, still: 4,
       formula: 'T = m * g * r', twice: 'Twice the {r:reach}: twice the {T:torque}. Thin rods weigh little, so they need little.',
@@ -138,7 +138,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Many desk lamps use the same trick: move the arm, and the light still points down. In the game, watch the {signal:tilt} of the hand.',
+      say: 'Many desk lamps have the same rods: move the arm, and the light still points down. In the game, watch the {signal:tilt} of the hand.',
       alt: 'A desk lamp with two pairs of rods. Its arm moves up, down, near and far, and its shade keeps pointing straight down at an open book.',
       seconds: 8, still: 5,
       draw(p, t) {

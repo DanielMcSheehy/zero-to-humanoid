@@ -99,7 +99,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A flight simulator must rise, tilt and turn. Stack one motor on another, and the lowest carries them all. {danger:The tower wobbles.}',
+      say: 'A flight simulator must rise, tilt and turn. If you stack one motor on another, the lowest carries them all, and {danger:the tower wobbles}.',
       alt: 'A cabin sits on a thin tower of three motors, one on top of the other. The tower bends and shakes, and the pilot looks dizzy.',
       seconds: 7, still: 2.6,
       draw(p, t) {
@@ -126,7 +126,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Six legs from the floor hold this one platform together. They only grow and shrink, and it can move in {goal:all six ways}.',
+      say: 'Here six legs from the floor hold one platform together. They only grow and shrink, and yet it can move in {goal:all six ways}.',
       alt: 'A cabin on six legs moves sideways, back and forth, up and down, nods, tilts and twists. Six bars behind it show that all legs change every time.',
       seconds: 12, still: 8.5,
       scene: platform({
@@ -142,7 +142,7 @@ export default defineLesson({
       }),
     },
     {
-      say: 'Now make {L:one leg} longer or shorter. It tips, slides and twists, all at once: compare the green one. No leg has a job of its own.',
+      say: 'Make {L:one leg} longer or shorter. The platform tips, slides and twists all at once: compare the green one. No leg has a job of its own.',
       alt: 'A yellow knob at the top of one leg. When this leg alone grows, the platform lifts on that side, slides away and twists. The other five legs keep their lengths.',
       drag: { L: { label: 'One leg', min: 0.27, max: 0.39, value: REST[FRONT], step: 0.005, on: `tip${FRONT}` } },
       rule: 'Six leg lengths make one pose. For a clean move, all six must change together.',
@@ -161,7 +161,7 @@ export default defineLesson({
       }, (_, { L }) => poseFor(REST.map((length, i) => (i === FRONT ? L : length)))),
     },
     {
-      say: 'The other way round: you {tilt:tilt}, the computer finds the legs. Each {L:leg} is the slanted side of a triangle.',
+      say: 'It works the other way round too: you {tilt:tilt}, and the computer finds the legs. Each {L:leg} is the slanted side of a triangle.',
       alt: 'A yellow knob tilts the platform. A blue line on the floor and a green upright line make a triangle with one leg, and the leg gets longer or shorter with them.',
       drag: { tilt: { label: 'Tilt', min: -12 * DEG, max: 18 * DEG, value: -8 * DEG, step: DEG, on: 'edge' } },
       numbers({ tilt }) {
@@ -188,7 +188,7 @@ export default defineLesson({
       }, (_, { tilt }) => [0, 0, HOME, 0, tilt, 0]),
     },
     {
-      say: 'Lifted high, the legs are nearly {danger:used up}, and a tilt gets stuck. A little lower it works. In the game, watch the six bars.',
+      say: 'Lifted high, the legs are nearly {danger:used up}, and a tilt gets stuck. A little lower, it works. In the game, watch the six bars.',
       alt: 'The platform rises and moves to the right. Its tilt stops early, and one of the six bars turns red. Then it comes down, and tilts much further.',
       seconds: 10, still: 4.4,
       scene: platform({

@@ -80,7 +80,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A hot casting sits deep in an oven. A bent arm {danger:hits the lip} with its forearm. A straight boom slides in and out.',
+      say: 'A hot casting sits deep in an oven, where nobody wants to reach. A bent arm {danger:hits the lip}. A straight boom slides in and out.',
       alt: 'An oven cut open. The forearm of a bent arm meets the upper lip. Then a straight boom slides through the mouth, takes the casting and pulls it out.',
       seconds: 11, still: 3,
       draw(p, t) {
@@ -101,12 +101,12 @@ export default defineLesson({
       },
     },
     {
-      say: 'Turn, tilt, reach: one motor each. {player:An arc, a piece of a ball, a thick piece}. That is all this arm can reach.',
+      say: 'Turn, tilt and reach have one motor each. They add up to {player:an arc, a piece of a ball, a thick piece}. That is all this arm can reach.',
       alt: 'A 3D arm with a straight boom. Turning draws an arc, tilting widens it to a piece of a ball, sliding the boom in makes that piece thick.',
       seconds: 10, still: 8.4, scene: piece,
     },
     {
-      say: 'Tilt the boom, then slide it. Part of its {r:reach} lifts the tip {h:high}, the rest goes forward. Can you touch the casting?',
+      say: 'Tilt the boom, then slide it. Part of its {r:reach} lifts the tip {h:high}, the rest goes forward. Try to touch the casting.',
       alt: 'A boom with two yellow knobs, one to tilt it and one to slide it out. A triangle shows how high and how far out the tip is.',
       drag: {
         b: { label: 'Tilt', min: -15 * DEG, max: 35 * DEG, value: 6 * DEG, step: DEG, at: ({ b }) => out(b, 0.24) },
@@ -131,7 +131,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The usual mistake: swing while the boom is still {danger:inside}. It jams. First straight {r:out}, then swing to the tank.',
+      say: 'If you swing while the boom is still {danger:inside}, it jams. So pull it straight {r:out} first, then swing to the tank.',
       alt: 'With its boom deep in a slanted oven the arm tries to tilt and jams. Then it pulls the casting straight out, tilts down and drops it into a water tank.',
       seconds: 11, still: 2.6,
       draw(p, t) {
@@ -156,7 +156,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Unimate, the first factory robot, was a polar arm for hot castings. In the game, turn and tilt until the line is {goal:green}. Then reach.',
+      say: 'Unimate, the first factory robot, was a polar arm for hot castings. In the game, turn and tilt until the line is {goal:green}, then reach.',
       alt: 'From above, an arm turns past three ovens. A line from its boom turns green when it points into a mouth, and only then the boom slides in.',
       seconds: 10, still: 6.3,
       draw(p, t) {

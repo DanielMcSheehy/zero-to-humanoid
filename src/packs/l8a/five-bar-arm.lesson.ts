@@ -52,7 +52,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Draw fast, and an arm with a {danger:motor at its elbow} swings on after every corner. Two motors on the base keep the pen crisp.',
+      say: 'When a robot draws fast, a {danger:motor at its elbow} makes the arm swing on after every corner. With both motors on the base, the pen is crisp.',
       alt: 'An arm with a heavy motor at its elbow draws a star with wobbly lines. Then an arm with both motors on its base draws the same star with straight lines.',
       seconds: 10, still: 9.2,
       draw(p, t) {
@@ -76,7 +76,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Two motors, four bars, one hand: a closed loop. Let one motor {goal:rest}: its elbow stands still, and the hand swings around it.',
+      say: 'Two motors, four bars and one hand form a closed loop. Let one motor {goal:rest}: its elbow stands still, and the hand swings around it.',
       alt: 'The left crank stands still while the right motor turns. The hand runs along a circle around the resting left elbow, like a compass. Then the two motors swap roles.',
       seconds: 10, still: 2.6,
       draw(p, t) {
@@ -130,7 +130,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'In the middle, each side holds {F:half} the {W:load}. So two small motors do the work. In the game, see which elbow rests.',
+      say: 'In the middle, each side holds {F:half} the {W:load}, so two small motors can do the work. In the game, see which elbow rests.',
       alt: 'The hand of the arm carries one box, then two. Two equal arrows, one at each long bar, always hold up half of the load each.',
       seconds: 9, still: 6.8,
       formula: 'F = W / 2', twice: 'Twice the {W:load}: twice as much for each side, but still only half of it.',

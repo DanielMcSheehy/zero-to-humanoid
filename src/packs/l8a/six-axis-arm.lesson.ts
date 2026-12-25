@@ -134,7 +134,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'The probe is at the right {goal:spot}, and still it does not go in. It also needs the right {danger:angle}.',
+      say: 'Most factory arms have six joints, and here is why. This probe is at the right {goal:spot}, but it only goes in at the right {danger:angle}.',
       alt: 'An arm pushes a slanted probe into a socket. It jams at the rim. Then the wrist turns the probe upright and it slides in to the bottom.',
       seconds: 10, still: 3.4,
       draw(p, t) {
@@ -157,12 +157,12 @@ export default defineLesson({
       seconds: 6 * TURN, still: 7.3, scene: count,
     },
     {
-      say: 'Three joints reach the {goal:spot}, but the tool arrives at one angle. Each wrist joint frees one more turn. Six: any angle.',
+      say: 'Three joints reach the {goal:spot}, but the tool arrives at one angle only. Each wrist joint frees one more turn, so six give any angle.',
       alt: 'With a locked wrist the tool arrives slanted. Then joint 5 lets it tilt, joint 4 lets it swing sideways and joint 6 lets it spin, always on the same spot.',
       seconds: 11, still: 7, scene: free,
     },
     {
-      say: 'Turn the tool to fit the socket. The tip stays, so every joint has to give. The {c:wrist} makes up what is missing.',
+      say: 'Turn the tool to fit the socket. The tip stays, so every joint has to move along. The {c:wrist} makes up what is missing.',
       alt: 'The tip of the arm stays at a slanted socket. A yellow knob turns the tool around the tip, and shoulder, elbow and wrist follow.',
       drag: { t: { label: 'Tool angle', min: 85 * DEG, max: 180 * DEG, value: 172 * DEG, step: DEG, at: ({ t }) => held(t).wrist } },
       numbers({ t }) {
@@ -170,7 +170,7 @@ export default defineLesson({
         const { a, b } = held(t), whole = (x: number) => Math.round(x / DEG) * DEG;
         return { a: whole(a), b: whole(b), c: whole(t) - whole(a) - whole(b) };
       },
-      formula: 'c = t - a - b', twice: 'No wrist joint? Then c is 0, and the tool angle is just shoulder plus elbow: no choice left.',
+      formula: 'c = t - a - b', twice: 'Without a wrist joint, c is 0, and the tool angle is just shoulder plus elbow. No choice is left.',
       draw(p, _, { t, a, b, c }) {
         const pose = held(t), off = Math.abs(t - FIT) / DEG, fits = off < 5.5;
         p.floor(FLOOR);
@@ -187,7 +187,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Each weld on a car has its own spot and angle: a job for six joints. In the game, turn them one by one, then just drag the hand.',
+      say: 'Each weld on a car has its own spot and angle, a job for six joints. In the game, turn them one by one, then just drag the hand.',
       alt: 'An arm welds four places on the back of a car, from above, from behind and from below. Its tool stands square on the metal each time.',
       seconds: 11, still: 1.4,
       draw(p, t) {

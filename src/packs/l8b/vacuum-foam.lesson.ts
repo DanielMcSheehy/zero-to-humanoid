@@ -32,7 +32,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'One big cup over a gap sucks in air and holds nothing. A pad with many small holes takes both, though some leak.',
+      say: 'Warehouse boxes come in all sizes. One big cup over a gap only sucks in air. A pad with many small holes takes both boxes at once.',
       alt: 'A big suction cup lands over the gap between two boxes. Air streams in and it goes up alone. Then a wide foam pad lands on both boxes and lifts them.',
       seconds: 9, still: 2.4,
       draw(p, t) {
@@ -49,7 +49,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Look inside: every hole has its own narrow throat. A closed one {F:pulls}. An open one only sips air, so the others go on pulling.',
+      say: 'Inside, every hole has its own narrow throat. A closed one {F:pulls}. An open one only sips air, so the others go on pulling.',
       alt: 'The pad cut open. Four channels stand on a box and are empty: arrows pull the box up. Three channels are open, and a thin line of air balls runs through their throats.',
       seconds: 9, still: 5,
       draw(p, t) {
@@ -80,7 +80,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A light touch reaches only the tall box. {signal:Press} deeper: every bit of foam gives way on its own, and the low box is held too.',
+      say: 'A light touch reaches only the tall box. {signal:Press} deeper: every bit of foam gives way on its own, so the low box is held too.',
       alt: 'A foam pad above three boxes of different height. Touching lightly it lifts only the tallest. Pressed down, the foam is short above the tall box and long above the low one, and all three come up.',
       seconds: 10, still: 8.2,
       draw(p, t) {
@@ -96,7 +96,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Still, each open row drinks air, and the {p:vacuum} sinks for all. Shut off the {danger:red} rows: when does the box come up?',
+      say: 'Still, each open row drinks air, and the {p:vacuum} sinks for all. Shut off the {danger:red} rows until the box comes up.',
       alt: 'A pad of twelve rows, with a box under four of them. While all rows suck, eight are open and red, and the box stays down. With fewer open rows the arrow of the pull grows past the weight, and the box hangs on the pad.',
       seconds: 4, still: 2,
       drag: { on: { label: 'Rows that suck', min: UNDER, max: ROWS, value: ROWS, step: 1, at: ({ on }) => [4.8 - on * 0.8, 2.6] } },
@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Rough planks and lumpy sacks: a few leaks do no harm. A wire basket is nearly all holes. In the game, watch the {danger:red} rows.',
+      say: 'On rough planks and lumpy sacks, a few leaks do no harm. A wire basket is nearly all holes. In the game, watch the {danger:red} rows.',
       alt: 'A foam pad tries three things. It lifts a rough plank with a hole and a lumpy sack. It cannot lift a wire basket: most of its cells are red.',
       seconds: 7.8, still: 1.6,
       draw(p, t) {

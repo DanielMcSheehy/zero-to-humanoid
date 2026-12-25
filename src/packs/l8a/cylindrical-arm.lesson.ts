@@ -76,7 +76,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Lift this tray to the upper shelf. An arm that tilts {danger:spills} it. A carriage that climbs a post keeps it level.',
+      say: 'A robot must bring this full tray to the upper shelf. An arm that tilts {danger:spills} it. A carriage that climbs a post keeps it level.',
       alt: 'A tilting boom raises a tray, and two glasses slide off. Then an arm on a post lifts the tray level and slides it onto the high shelf.',
       seconds: 10, still: 3.4,
       draw(p, t) {
@@ -111,12 +111,12 @@ export default defineLesson({
       },
     },
     {
-      say: 'Turn, reach, height: one motor each. {player:A circle, a ring, a thick pipe}. Such a pipe is a cylinder, and that is the name of the arm.',
+      say: 'Turn, reach and height have one motor each. They add up to {player:a circle, a ring, a thick pipe}. A pipe is a cylinder, hence the name.',
       alt: 'A 3D arm on a post. Turning draws a circle, reaching in and out fills it to a ring, and climbing stacks the ring to a thick hollow cylinder.',
       seconds: 10, still: 8.9, scene: reach,
     },
     {
-      say: 'Drag the fork past the post. How far must the boom {r:reach}? It is the long side of a triangle: so far {x:right}, so far {y:back}.',
+      say: 'Drag the fork past the post. How far must the boom {r:reach}? It is the long side of a triangle with the sides {x:right} and {y:back}.',
       alt: 'From above, a yellow knob moves the fork along a line behind the post. A triangle shows how far right, how far back and how far out it is.',
       drag: { x: { label: 'Fork to the right', min: -0.3, max: 0.3, value: -0.21, step: 0.01, at: ({ x }) => over(x, BACK) } },
       numbers: ({ x }) => ({ y: BACK, r: Math.hypot(x, BACK) }),
@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'In below the tray, {goal:lift} it off the shelf, then straight back. Without the lift, the fork comes back empty.',
+      say: 'The fork goes in below the tray, {goal:lifts} it off the shelf and pulls straight back. Without the lift, it comes back empty.',
       alt: 'The fork slides in below a tray and straight out again: the tray stays. The second time it lifts the tray first, and the tray comes along.',
       seconds: 11, still: 8.4,
       draw(p, t) {
@@ -157,7 +157,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Chip factories set machines in a ring around such arms. It pulls in before it turns. In the game, watch the height of each shelf.',
+      say: 'Chip factories set machines in a ring around such arms, which pull in before they turn. In the game, watch the height of each shelf.',
       alt: 'From above: the arm takes a tray out of the left rack, pulls it in, turns past the others and slides it straight into the next rack.',
       seconds: 10, still: 5,
       draw(p, t) {

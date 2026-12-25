@@ -23,7 +23,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'These fingers slide. Even wide open they hang in the way. Fingers on {signal:hinges} swing right up, and everything passes below.',
+      say: 'On a busy belt, sliding fingers hang in the way even when they are wide open. Fingers on {signal:hinges} swing right up, and everything passes below.',
       alt: 'A bottle on a belt runs into an open sliding finger and falls over. Below a hand whose fingers have swung out flat, the bottles pass.',
       seconds: 10, still: 8.2,
       draw(p, t) {
@@ -58,7 +58,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So this hand fits one {W:width}: 38 mm. On wider things the pads lean and push them out. On thinner ones they push up. Try it.',
+      say: 'So this hand fits one {W:width}, 38 mm. On wider things the pads lean and push them out. On thinner ones they push up. Try it.',
       alt: 'Two hinged fingers hold a block from above. On a wide block the pads lean and their arrows point down and out. On a thin one they point up. At 38 millimetres they are level.',
       seconds: 3, still: 1.6,
       drag: { W: { label: 'Width of the thing', min: 0.01, max: 0.1, value: 0.09, step: 0.002, at: ({ W }) => [W * 30, -3.2] } },
@@ -78,7 +78,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Swinging down takes {t:time}, and the bottle rolls on. So start early: by just the {d:way} it moves while the fingers close.',
+      say: 'Swinging down takes {t:time}, and the bottle rolls on. So start early, by just the {d:way} it moves while the fingers close.',
       alt: 'Fingers start to swing while the bottle is still to the left, and close just as it arrives. On a belt almost five times as fast they must start much earlier.',
       seconds: 9, still: 7.6,
       formula: 'd = v * t',
@@ -102,7 +102,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Right for rows of equal parts that never stop. Wrong for many sizes. In the game: how far does a bottle get while the fingers close?',
+      say: 'This suits rows of equal parts that never stop, not many sizes. In the game, think how far a bottle gets while the fingers close.',
       alt: 'On top, a hinged hand picks equal bottles off a belt. Below, it closes on a thin, a fitting and a wide block, and only the fitting one is held flat.',
       seconds: 9, still: 8.2,
       draw(p, t) {

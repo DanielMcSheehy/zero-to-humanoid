@@ -56,7 +56,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Push a strip in the middle and its tip {danger:runs away}. Push a fin ray in the middle and its tip {goal:stays}: it wraps around you.',
+      say: 'Soft food needs fingers that wrap around it. Push a strip, and its tip {danger:runs away}. Push a fin ray, and its tip {goal:stays} and wraps the ball.',
       alt: 'Two balls push a plain strip and a triangular finger in the middle. The strip swings away. The finger caves in around its ball while its tip stays in place.',
       seconds: 9, still: 5,
       draw(p, t) {
@@ -78,7 +78,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Two strips that bend together slide past each other, like pages of a book. Tie their tips and they cannot slide: the end must {goal:bend back}.',
+      say: 'Two strips that bend together slide past each other, like pages of a book. With their tips tied they cannot, so the end must {goal:bend back}.',
       alt: 'The same finger twice. On the left its two strips are not tied at the tip and slide past each other. On the right they are tied, and the lower half bends back towards the ball.',
       seconds: 9, still: 5,
       draw(p, t) {
@@ -102,7 +102,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Push it. A {a:lean} on top takes an even bigger {b:bend back} further down, because there the two strips are closer together.',
+      say: 'Push it. A {a:lean} on top takes an even bigger {b:bend back} further down, because the two strips are closer together there.',
       alt: 'A finger with a yellow knob in the middle. Pushing the knob makes the upper part lean away and the lower part bend back, so that the tip stays on a dashed line.',
       seconds: 4, still: 2,
       drag: { a: { label: 'Lean', min: 0, max: 16 * DEG, value: 3 * DEG, step: DEG, at: ({ a }) => bent(a, 1) } },
@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Flat plates press a round cap at two spots: a {danger:bruise}. Fin rays share the same squeeze over many spots, so each gets little.',
+      say: 'Flat plates press a round cap at two spots, which leaves a {danger:bruise}. Fin rays share the same squeeze over many spots, so each gets little.',
       alt: 'Two hands squeeze a mushroom equally hard. The flat plates touch it at two spots with long arrows and leave brown bruises. The fin rays bend around it with many short arrows.',
       seconds: 9, still: 5,
       draw(p, t) {
@@ -166,7 +166,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Good for {goal:soft food} of any size. Bad for {danger:heavy iron}: soft fingers give way. In the game, watch how many spots touch.',
+      say: 'They suit {goal:soft food} of any size, but {danger:heavy iron} makes them give way. In the game, watch how many spots touch.',
       alt: 'The same fingers pick up a big tomato, then a small egg. Then they grab a heavy iron block. They cannot press hard enough and it slides out.',
       seconds: 10.5, still: 2.6,
       draw(p, t) {

@@ -52,7 +52,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Pick up a cloth and keep it flat. Fingers crumple it. A cup sucks air right through it. A plate full of {electric:charge} just holds it.',
+      say: 'A sewing robot must pick up cloth and keep it flat. Fingers crumple it, and a cup sucks air right through. A plate full of {electric:charge} holds it.',
       alt: 'Two fingers pinch a cloth and crumple it. A suction cup lands on it, but air streams through the threads. An electric plate lifts it flat.',
       seconds: 10.5, still: 9.6,
       draw(p, t) {
@@ -78,7 +78,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Under a thin skin lie strips, {electric:plus} next to minus. They turn the tiny charges inside the cloth, and plus and minus {F:pull} together.',
+      say: 'Under a thin skin lie strips, {electric:plus} next to minus. They turn the tiny charges inside the cloth, so that plus and minus {F:pull} together.',
       alt: 'The plate cut open, with plus and minus strips. In the cloth below lie pairs of a plus and a minus, every way round. When the strips are charged, all pairs turn, and arrows pull the cloth up to the plate.',
       seconds: 8, still: 5,
       draw(p, t) {
@@ -105,7 +105,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Heavy jeans. Find a {V:voltage} that holds them. Too little, and they drop. Too much, and a spark jumps: all {V:charge} is gone.',
+      say: 'These jeans are heavy. Find a {V:voltage} that holds them. With too little they drop. With too much, a spark jumps and the {V:charge} is gone.',
       alt: 'A plate holds a cloth, above a graph of the pull. With little voltage the cloth lies on the table. In the middle it hangs flat. At the top a spark jumps through it.',
       seconds: 4, still: 2,
       drag: { U: { label: 'Voltage', min: 0, max: 5, value: 1, step: 0.1, unit: 'kV', digits: 1, at: ({ U, F }) => onAxes(GRAPH)(U, F) } },
@@ -131,7 +131,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Switch off, and the {V:charge} is still there. It leaks away slowly. Lift too soon, and the cloth comes along. Wait, and it stays flat.',
+      say: 'After you switch off, the {V:charge} leaks away slowly. If you lift too soon, the cloth comes along. If you wait, it stays flat.',
       alt: 'A plate lays a cloth on the table twice, above a graph of its charge. The first time it rises at once and drags the cloth up, and it drops in a heap. The second time it waits until the charge has faded, and the cloth stays flat.',
       seconds: 11, still: 9.4,
       draw(p, t) {
@@ -156,7 +156,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Cloth, paper, thin foil: great. A brick is far too heavy for it. In the game, watch how much {V:charge} is left.',
+      say: 'It suits cloth, paper and thin foil, but a brick is far too heavy for it. In the game, watch how much {V:charge} is left.',
       alt: 'An electric plate tries four things. It lifts a cloth, a sheet of paper and a foil. A brick stays on the table.',
       seconds: 10.4, still: 9.4,
       draw(p, t) {
