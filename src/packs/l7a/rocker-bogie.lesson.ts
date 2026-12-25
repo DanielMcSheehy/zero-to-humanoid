@@ -93,7 +93,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'A stool with three legs never wobbles. A table with four does: on a stone, {danger:one leg always hangs}.',
+      say: 'A Mars rover needs all its wheels on the rocks. A stool with three legs never wobbles, but with four legs, {danger:one always hangs} on a stone.',
       alt: 'A stool with three legs and a table with four legs, each with one foot on a flat stone. The stool stands still. The table tips to and fro, and a red leg hangs in the air.',
       seconds: 5,
       still: 1.2,
@@ -128,7 +128,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Cut the frame in two arms, and put each on a {player:loose pin}. One tips up, the other stays down: now all four wheels stand.',
+      say: 'So cut the frame into two arms on a {player:loose pin}. When one tips up, the other stays down, and now all four wheels stand.',
       alt: 'A rover with four wheels has a stone under one front wheel. Stiff, it rocks and a red wheel hangs. Then two pins get loose, the near arm tips up alone, and every wheel is green. The stone moves up and down, and the wheels follow.',
       seconds: 9,
       still: 7.2,
@@ -178,7 +178,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Six wheels: a short beam with two of them rocks at the end of the arm. Raise the stone! The {signal:hull} climbs only a third.',
+      say: 'With six wheels, a short beam with two of them rocks at the end of the arm. Raise the stone: the {signal:hull} climbs only a third of it.',
       alt: 'A rover with three wheels on this side. The front wheel is on a stone that the player raises. The arm and the short beam tip, all wheels touch the ground, and the hull rises a third as much as the wheel.',
       seconds: 4,
       drag: { h: { label: 'Height of the stone', min: 0, max: 0.09, value: 0.01, step: 0.005, unit: 'cm', digits: 1, times: 100, at: ({ h }) => [0.3 + 0.2 * 19 + 1.1, -3.4 + 19 * h] } },
@@ -241,7 +241,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A wheel in the air pushes {danger:nothing}. In the game, follow the tracks: a gap shows which wheel hung, and where the frame is still stiff.',
+      say: 'A wheel in the air cannot {danger:push}. In the game, follow the tracks: a gap shows which wheel hung, and where the frame is still stiff.',
       alt: 'Two rovers drive over the same stones. The stiff one lifts wheels, and its tracks have gaps. The one that bends keeps all wheels on the ground, and its three tracks have no gap.',
       seconds: 10,
       still: 7.8,

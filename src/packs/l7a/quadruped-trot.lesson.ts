@@ -38,7 +38,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Watch a trotting dog in slow motion. Two feet are always in the air: front left with rear right, then the other two.',
+      say: 'Robot dogs trot to be quick. In slow motion, two feet are always in the air: front left with rear right, then the other two.',
       alt: 'A robot dog trots on the spot while the floor runs by. The two blue legs swing together, then the two pink ones.',
       seconds: 6,
       still: 0.75,
@@ -78,7 +78,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Even a good line is a little off. Seen along it, the lean starts slowly, then {danger:runs away}. Change feet before that.',
+      say: 'Even a good line is a little off. Seen along it, the lean starts slowly and then {danger:runs away}. The feet must change before that.',
       alt: 'The dog seen along the line balances on one point and leans more and more. A curve shows the lean. New feet land in time once, and too late once.',
       seconds: 9,
       still: 7.4,
@@ -105,7 +105,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The dog {velocity:runs} after its weight. That is how you steer. In the game a goose lands on it: watch where the weight goes!',
+      say: 'The dog {velocity:runs} after its weight, and that is how you steer it. In the game a goose lands on it. Watch where the weight goes.',
       alt: 'A trotting dog shifts its body ahead of its feet and starts to run. It shifts back and stays. Then a goose lands on its shoulders, the weight moves ahead, and it runs again.',
       seconds: 10,
       still: 8.6,

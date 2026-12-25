@@ -153,7 +153,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A ball needs no map: it rolls downhill. So make the {goal:goal} the lowest place, and turn every wall into a hill.',
+      say: 'A robot can find its way without a plan, like a ball that rolls downhill. The {goal:goal} is the lowest place, and every wall is a hill.',
       alt: 'A green landscape that slopes down to a green goal, with a blue hill in the way. A ball rolls down, bends around the hill and stops at the goal.',
       seconds: 9,
       still: 4,
@@ -166,7 +166,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A robot does the same with arrows. The goal {goal:pulls}, walls {force:push}. It adds them up and drives {velocity:that way}.',
+      say: 'The robot does this with arrows. The goal {goal:pulls}, the walls {force:push}. It adds them up and drives {velocity:that way}.',
       alt: 'From above, a rover drives past two blocks to a green goal. A green arrow pulls it to the goal, an orange one pushes it away from the nearest block, and the blue sum bends its way around them.',
       seconds: 10,
       still: 3.4,
@@ -191,7 +191,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Far from a wall there is no {P:push}, close to it a huge one. Move the rover: where is the push just as strong as the {goal:pull}?',
+      say: 'Far from a wall there is no {P:push}, close to it a huge one. Move the rover until the push is just as strong as the {goal:pull}.',
       alt: 'A rover drives towards a wall with the goal behind it. The green pull stays the same, the orange push grows quickly near the wall. A graph below shows the push for every distance, and the pull as a flat line.',
       seconds: 4,
       still: 2,
@@ -239,7 +239,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robot arms feel things near them this way, and dodge before they touch. In the game, watch both arrows: when they cancel, you must help.',
+      say: 'Robot arms dodge this way before they touch anything. In the game, watch both arrows: when they cancel, you must help.',
       alt: 'A robot arm holds its hand at a green ring. A big ball comes close, an orange arrow pushes the hand aside, and when the ball leaves, the green arrow pulls it back.',
       seconds: 9,
       still: 4.4,

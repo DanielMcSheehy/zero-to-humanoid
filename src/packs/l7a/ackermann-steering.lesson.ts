@@ -44,7 +44,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'A tyre rolls the way it {velocity:points}. Pull it along any other way, and it {danger:rubs} its rubber off on the road.',
+      say: 'A car that steers badly wears out its tyres. A tyre rolls only the way it {velocity:points}. Pulled any other way, it {danger:rubs} its rubber off.',
       alt: 'Two tyres are pulled along the same road. One points along the road and rolls. The other points to the side and leaves a wide red mark.',
       seconds: 6,
       still: 4.4,
@@ -91,7 +91,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Both front wheels turn the same. Looks right, but it {danger:rubs}. Turn the {velocity:outer wheel} until all lines meet in {signal:one point}.',
+      say: 'Here both front wheels turn by the same angle, and that {danger:rubs}. Turn the {velocity:outer wheel} until all lines meet in {signal:one point}.',
       alt: 'Three lines start at the wheels of a car: one along the rear axle, one from each front wheel. The yellow knob turns the outer front wheel. When all lines meet, the red rubber mark is gone.',
       seconds: 3,
       still: 1.5,
@@ -156,7 +156,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One rod joins both wheels. If its arms {player:lean}, the inner wheel turns more. In the game you choose the lean: watch the two dots.',
+      say: 'One rod joins both wheels. If its arms {player:lean}, the inner wheel turns more. In the game you choose the lean, so watch the two dots.',
       alt: 'Two steering linkages, seen from above. With straight arms both wheels always turn by the same angle. With leaning arms the wheel inside the curve turns more than the outer one.',
       seconds: 6,
       still: 1.5,

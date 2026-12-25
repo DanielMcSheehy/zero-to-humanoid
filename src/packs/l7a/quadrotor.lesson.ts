@@ -55,7 +55,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Propellers throw air down, and that {force:pushes} the drone up. Nothing on it points sideways. So how does it get to the flag?',
+      say: 'A drone flies because its propellers throw air down, and that {force:pushes} it up. None of them points sideways. How does it get to the flag?',
       alt: 'A drone hovers. White puffs of air stream down from its propellers, and orange arrows point up. A flag stands to the right, but no part of the drone points there.',
       seconds: 6,
       still: 3,
@@ -75,7 +75,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'To go right, spin the right ones faster? Wrong way! The {force:stronger side} rises, and the drone leans and slides to the other.',
+      say: 'To go right, you might spin the right ones faster. But the {force:stronger side} rises, and the drone slides left. So the left ones must speed up.',
       alt: 'Two drones want to reach a flag on the right. The first speeds up its right propellers: that side rises and it slides left. The second speeds up its left propellers and slides right to the flag.',
       seconds: 6.5,
       still: 3.4,
@@ -99,7 +99,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {T:thrust} always points out of the top. {a:Lean}, and a part of it pulls sideways. But only the upright part, the {L:lift}, holds the weight.',
+      say: 'The {T:thrust} always points out of the top. When the drone {a:leans}, part of it pulls sideways. Only the upright part, the {L:lift}, holds the weight.',
       alt: 'A drone with one long arrow out of its top. The player leans it: the arrow splits into a part to the side and an upright part, which gets shorter than the weight.',
       seconds: 3,
       drag: { a: { label: 'Lean', min: 0, max: 60 * DEG, value: 5 * DEG, step: DEG, at: ({ a }) => [-2.6 + 5.4 * Math.sin(a), -1.5 + 5.4 * Math.cos(a)] } },
@@ -129,7 +129,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One hop, many photos. {signal:Lean} to get going. Level again, it glides on. To stop, lean the other way.',
+      say: 'This is one hop in many photos. The drone {signal:leans} to get going, glides on when it is level, and leans the other way to stop.',
       alt: 'A row of drone pictures along a flight over a wall. On the way up it leans to the right, above the wall it is level, and on the way down it leans to the left. Its thrust arrow leans with it.',
       seconds: 9.5,
       still: 9.2,

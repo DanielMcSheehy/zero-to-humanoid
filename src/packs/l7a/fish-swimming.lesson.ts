@@ -78,7 +78,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Wave a board in the water: the water goes to the {danger:sides}. A fin that bends throws it {goal:back}, and that pushes the fish on.',
+      say: 'A robot tuna swims without a propeller. A stiff board throws the water to the {danger:sides}. A fin that bends throws it {goal:back}, and that pushes.',
       alt: 'Two robot fish from above. The upper one has a stiff fin: white puffs fly to both sides and it hardly moves. The lower one has a fin that bends: the puffs fly backwards and it swims fast.',
       seconds: 9,
       still: 5.9,
@@ -96,7 +96,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So make it as soft as you can? Try it. Too {signal:soft}, and it folds flat: the water just slips past.',
+      say: 'Should the fin be as soft as possible? Try it. If it is too {signal:soft}, it folds flat, and the water just slips past.',
       alt: 'A robot fish from above. The player sets how stiff its fin is. Stiff, the fin stays straight. Very soft, it folds flat. In between, it bends by about 40 degrees and the fish is fastest.',
       seconds: 9,
       still: 5.9,
@@ -145,7 +145,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The water {T:twists} the fin, and the fin springs back. Quick beats twist harder: only a {k:stiffer} fin still {b:bends} right.',
+      say: 'The water {T:twists} the fin, and the fin springs back. Quick beats twist harder, so only a {k:stiffer} fin still {b:bends} right.',
       alt: 'The tail from above in three pictures. Slow beats bend the soft fin by 39 degrees. Quick beats fold the same fin flat. A fin that is almost six times as stiff bends by 40 degrees again.',
       seconds: 12,
       still: 10.4,

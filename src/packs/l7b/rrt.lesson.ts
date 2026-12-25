@@ -102,7 +102,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Throw a {player:dart} anywhere. The nearest branch grows one step towards it. Again, and again: a tree fills the floor.',
+      say: 'A robot cannot check every spot of a floor, so RRT throws {player:darts}. The nearest branch grows one step towards each, and a tree fills the floor.',
       alt: 'Four yellow darts land one after the other on an empty floor, and each time the nearest point of a dark tree grows towards it. Then many darts follow quickly and the tree spreads everywhere.',
       seconds: 10,
       still: 5.4,
@@ -115,7 +115,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Move the {player:dart}. However far away it lands, the {b:branch} is never longer than one step. And it never goes through a wall.',
+      say: 'Move the {player:dart}. However far away it lands, the {b:branch} is never longer than one step, and it never goes through a wall.',
       alt: 'A small tree below a yellow dart that slides along the top. A dashed line leads to the nearest twig, which grows 20 centimetres towards it. Behind a wall the branch turns red.',
       drag: { x: { label: 'Dart', min: -0.52, max: 0.52, value: 0.08, step: 0.02, unit: 'cm', times: 100, at: ({ x }) => [x * M, HEIGHT * M + 1] } },
       numbers({ x }) {
@@ -141,7 +141,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Why does it spread so well? Darts in the {A:green land} all pull the same branch. Beside empty floor the land is large, so it grows most.',
+      say: 'It spreads well, because darts in the {A:green land} all pull the same branch. Beside empty floor that land is large, so it grows most.',
       alt: 'Every twig of a tree owns the floor nearest to it. A twig in the middle owns a small green patch. The outermost twig owns nearly half of the floor, and most darts land there.',
       seconds: 9,
       still: 7.5,
@@ -166,7 +166,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Aim only at the goal, and a wall stops you for ever. Darts all over the floor lead the tree around it.',
+      say: 'If you aim only at the goal, a wall stops you for ever. Darts all over the floor lead the tree around it.',
       alt: 'Two equal rooms with a goal behind a cup-shaped wall. On the left all darts fly at the goal and the tree stays stuck in the cup. On the right darts land everywhere, and the tree grows around the wall to the goal.',
       seconds: 9,
       still: 8.6,
@@ -192,7 +192,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'For an arm, a {player:dart} is a whole pose, so it needs no map of millions of poses. In the game, watch where branches turn {danger:red}.',
+      say: 'For an arm, a {player:dart} is a whole pose, so nobody has to map millions of poses. In the game, watch where branches turn {danger:red}.',
       alt: 'A yellow dot lands in a square whose sides are the angles of shoulder and elbow. A yellow ghost arm shows that pose. A tree in the square grows one step towards the dot, and the arm of the robot moves the same step.',
       seconds: 9,
       still: 6.5,

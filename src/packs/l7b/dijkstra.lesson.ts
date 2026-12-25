@@ -48,7 +48,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Pour {signal:ink} in at the start. It runs fast on the road and creeps through sand. Its first drop at the goal shows the cheapest way.',
+      say: 'A rover wants the way that costs the least battery. {signal:Ink} can find it: it runs fast on road, creeps through sand, and its first drop wins.',
       alt: 'Dark ink spreads from the start along two ways to the goal. The road is longer, but the ink there arrives first. It is still halfway through the sand.',
       seconds: 8,
       still: 6.4,
@@ -70,7 +70,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Ground has a price. Each square of road costs 1. Change the {g:price of sand}: when does the short cut pay off?',
+      say: 'Each square of road costs 1. Change the {g:price of sand}, and see when the short cut pays off.',
       alt: 'The road is 16 squares long, the sand 10. Two bars show the battery each way needs. With shallow sand the short cut is cheaper, with deep sand the road.',
       drag: { g: { label: 'Battery per sand square', min: 1, max: 4, value: 3.5, step: 0.1, at: ({ r }) => [-5.2 + 0.24 * r, -3.7] } },
       numbers: ({ g }) => ({ g, d: 10, r: 10 * g }),
@@ -94,7 +94,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {n:number} is the battery to get there, so every road leads up. An open number can fall, but never below the {signal:ink}.',
+      say: 'The {n:number} is the battery it takes to get there, so every road leads up. An open number can still fall, but never below the {signal:ink}.',
       alt: 'Junctions hang at the height of their number while dark ink rises. When the ink reaches 6, a cheaper road lowers the next junction from 11 to 8, then the last one from 14 to 11.',
       seconds: 10,
       still: 4.6,
@@ -122,7 +122,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Close 11 while 6 is still open, and you {danger:gamble}. The road to 8 turns up when that junction is already closed.',
+      say: 'If you close 11 while 6 is still open, you {danger:gamble}. The road to 8 turns up when that junction is already closed.',
       alt: 'The same junctions. This time 11 is closed first. Then the ink reaches 6 and a road shows that 8 was possible, but a red cross says it is too late.',
       seconds: 7,
       still: 5.6,

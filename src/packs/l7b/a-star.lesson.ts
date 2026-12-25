@@ -42,7 +42,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'You do not know the way to the harbour, but you see its light. The straight line is a {w:guess}: the real way is never shorter.',
+      say: 'To save time, a robot {w:guesses} how far the goal still is. It takes the straight line, because the real way is never shorter.',
       alt: 'A rover at night sees a lighthouse behind walls. A dashed line runs straight to it. The rover drives around the walls, and the way left is always longer than the line.',
       seconds: 8,
       still: 2.6,
@@ -90,7 +90,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Blue cells were looked at. Without a guess it looks nearly everywhere. Raise the {w:guess} slowly, and watch the way too.',
+      say: 'The blue cells were looked at. Without a guess, that is nearly all of them. Raise the {w:guess} slowly, and watch the way too.',
       alt: 'A room of cells with a wall and pockets. With no guess nearly all cells turn blue. With a guess of 1 only half do. With more, fewer still, but the way found is longer.',
       seconds: 5,
       still: 4.9,
@@ -110,7 +110,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Why not guess high? Then the {goal:good way} looks expensive after a few cells. A* never looks further, and takes a {danger:worse one}.',
+      say: 'If you guess too high, the {goal:good way} looks expensive after a few cells. A* then never follows it, and takes a {danger:worse one}.',
       alt: 'Two ways to the goal. The red one costs 13. The green one really costs 10. When the guess per cell grows from 1 to 3, the total of the green way passes 13 and it is given up.',
       seconds: 8,
       still: 6,

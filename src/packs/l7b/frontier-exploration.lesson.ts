@@ -99,7 +99,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Nobody has a map of this building. The robot draws one: its laser shows what is near. Everything else stays grey.',
+      say: 'A search robot enters a building that nobody has mapped. Its laser shows what is near, and everything else stays grey.',
       alt: 'From above, a building covered in grey squares. A rover drives through it, and around it the squares turn white for floor and dark for walls.',
       seconds: 10,
       still: 5,
@@ -118,7 +118,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Where should it go next? The map knows. A white square beside a grey one is a {goal:frontier}: there the known world ends.',
+      say: 'The map itself says where to go next. A white square beside a grey one is a {goal:frontier}: there the known world ends.',
       alt: 'A few big map squares. A frame visits the white ones and looks at their four neighbours. Each white square with a grey neighbour turns green. Together they make a green edge.',
       seconds: 10,
       still: 9,
@@ -144,7 +144,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Drag the robot along. Where all is white it learns {n:nothing new}. Close to the green edge, every bit of the way pays.',
+      say: 'Drag the robot along. Where all is white, it learns {n:nothing new}. Close to the green edge, every bit of the way pays.',
       alt: 'A long room, half of it white, half grey. The player drags the rover to the right. In the white part nothing changes; near the green edge many new squares appear, tinted green.',
       seconds: 4,
       still: 2,
@@ -167,7 +167,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Same building, same {energy:battery}, two orders. Back and forth between far edges, and it runs empty.',
+      say: 'Here are two orders in the same building, with the same {energy:battery}. Driving back and forth between far edges runs it empty.',
       alt: 'Two maps of the same floor with eight small rooms. In the upper one the rover does the near rooms first and maps everything. In the lower one it runs to and fro, and its battery is empty too early.',
       seconds: 11,
       still: 10.6,
@@ -189,7 +189,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Search robots map caves and ruins like this. In the game: look for a green edge, then ask what the way there costs.',
+      say: 'Robots map caves and ruins like this. In the game, look for a green edge, then ask what the way there costs.',
       alt: 'A cave cut open from the side. A rover with a lamp drives in, and the rock, the hanging stones and a second hall appear out of the grey.',
       seconds: 9,
       still: 6,

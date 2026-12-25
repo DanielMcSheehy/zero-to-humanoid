@@ -38,7 +38,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Walking, in slow motion. The body tips over one foot and {danger:falls} ahead, until the next foot {goal:catches} it.',
+      say: 'A humanoid falls a little with every step. In slow motion, its body tips over one foot and {danger:falls} ahead, until the next foot {goal:catches} it.',
       alt: 'A two-legged robot walks. Above each standing foot its body tips forward, then the other foot lands in front.',
       seconds: 6.4,
       still: 1.5,
@@ -58,7 +58,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'You put the foot down. The {d:ring} is the one place where the fall just runs out. Try short of it, and past it.',
+      say: 'Now you put the foot down. The {d:ring} is the one place where the fall just runs out. Try to land short of it, and past it.',
       alt: 'A robot falls forward and puts a foot down where the yellow knob is. Short of a ring it falls on, on the ring it stands, past the ring it falls back.',
       drag: { p: { label: 'Foot ahead of body', min: 0, max: 0.38, value: 0.05, step: 0.01, unit: 'cm', times: 100, at: ({ p }) => [p * M - 1.7, FLOOR - 0.62] } },
       seconds: 6.5,
@@ -81,7 +81,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The body swings over its foot like a ball over a hill. Faster? Put the hill {d:further ahead}, so that the ball just reaches the top.',
+      say: 'The body swings over its foot like a ball over a hill. To go faster, put the hill {d:further ahead}, so that the ball just reaches the top.',
       alt: 'A robot head on a pole rolls along an arc over the foot and stops exactly on top. More speed, and the foot stands further ahead.',
       drag: { v: { label: 'Speed', min: 0.1, max: 0.8, value: 0.2, step: 0.05, at: ({ v }) => [-2.4 + 5.2 * v, 3.9] } },
       numbers: ({ v }) => ({ h, g: 9.81, d: v * Math.sqrt(h / 9.81) }),
@@ -107,7 +107,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Push a robot that stands, and its catch point runs away. It steps there at once. In the game, a {d:ring} marks this point.',
+      say: 'Push a standing robot, and its catch point runs away, so it steps there at once. In the game, a {d:ring} marks this point.',
       alt: 'A hand pushes a standing robot. A ring on the floor jumps ahead, the robot steps onto it and stands again.',
       seconds: 8,
       still: 2.7,

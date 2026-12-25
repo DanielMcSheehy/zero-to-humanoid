@@ -54,7 +54,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'The same weak motor twice. One robot has a stiff leg. The other keeps each landing in a {E:spring}, and pushes again.',
+      say: 'Both hopping robots have the same weak motor. One has a stiff leg. The other keeps each landing in a {E:spring}, so its hops add up.',
       alt: 'Two robots with one leg. The stiff one makes the same low hop again and again. The one with a spring hops higher each time until it rings a bell.',
       seconds: 8,
       still: 4.9,
@@ -74,7 +74,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One bounce, slowed down. A third of the energy is {danger:lost}: noise, heat. The {E:spring} keeps the rest. The {W:push} refills it.',
+      say: 'Here is one bounce, slowed down. A third of the energy is {danger:lost} as noise and heat. The {E:spring} keeps the rest, and the {W:push} refills it.',
       alt: 'The robot lands, its spring is squeezed, and it takes off again. A bar beside it turns from hop into spring, a part of it goes grey, then an orange part is added.',
       seconds: 8,
       still: 5,
@@ -129,7 +129,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Each landing hands back {E:64 %} of the hop, each push adds the same 10 J. In the game, choose at every landing: push or not?',
+      say: 'Each landing hands back {E:64 %} of the hop, and each push adds the same 10 J. In the game, decide at every landing whether to push.',
       alt: 'Pink bars for the spring grow from landing to landing. An orange block of the same size is added on top of each. The total comes closer to a limit. Without a push, the last hop is lower.',
       seconds: 10,
       still: 8.8,

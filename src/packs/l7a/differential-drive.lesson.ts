@@ -36,7 +36,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Two motors, and nothing to steer with. Same speed: a straight line. Then the left wheel slows down, and look!',
+      say: 'A robot vacuum has two driven wheels and no steering. At equal speeds it goes straight. When the left wheel slows down, it turns left.',
       alt: 'A round robot from above leaves a pink line with its left wheel and a blue line with its right wheel. They run straight, then both bend to the left.',
       seconds: 8,
       still: 6,
@@ -57,7 +57,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Both wheels start and arrive together. But the {velocity:outer} one has the longer way, so it must roll faster.',
+      say: 'On this curve, both wheels start and arrive together. But the {velocity:outer} one has the longer way, so it must roll faster.',
       alt: 'The robot drives half a ring around a point. Then both ink lines are laid out straight, one under the other. The line of the outer wheel is much longer.',
       seconds: 10,
       still: 7.6,
@@ -81,7 +81,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The right wheel does 0.30 m/s. Pull the arrow of the {v_l:left wheel}: a bigger {v_l:difference} turns the robot faster.',
+      say: 'The right wheel does 0.30 m/s. Pull the arrow of the {v_l:left wheel}. The bigger the {v_l:difference}, the faster the robot turns.',
       alt: 'A robot from above with a speed arrow at each wheel. A line through both arrow tips meets the axle line at the turning point. Blue dots show the path, and a ghost drives along it.',
       seconds: 3,
       still: 1.6,
@@ -119,7 +119,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots in warehouses drive like this under heavy shelves. In the game, look for the {signal:turning point}: you always circle around it.',
+      say: 'Warehouse robots drive like this under heavy shelves. In the game, look for the {signal:turning point}: you always circle around it.',
       alt: 'Three robots carry shelves. One drives straight, one circles around a point beside it, and one turns around a point right under itself.',
       seconds: 8,
       still: 3,

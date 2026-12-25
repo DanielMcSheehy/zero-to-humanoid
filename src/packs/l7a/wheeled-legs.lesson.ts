@@ -32,7 +32,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Two equal robots cross the same metre of flat floor. One rolls, one steps. Look at the {U:batteries}.',
+      say: 'Legs climb stairs, but they drain the {U:battery}. These equal robots cross the same metre of flat floor: one rolls, the other steps.',
       alt: 'Two robots with wheels on their legs cross a flat floor. The rolling one hardly uses its battery, the stepping one is almost empty at the end.',
       seconds: 9,
       still: 7.6,
@@ -48,7 +48,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So roll whenever you can! But the edge of a step pushes a wheel back. Change the step: how hard must the robot {force:push}?',
+      say: 'So it should roll whenever it can. But the edge of a step pushes a wheel back. Change the step: how hard must the robot {force:push}?',
       alt: 'A big wheel meets a step. An orange arrow from the edge to the hub lifts the wheel at a low step and only pushes it back at a high one. The push it needs grows and grows.',
       drag: { h: { label: 'Step', min: 0.005, max: 0.1, value: 0.08, step: 0.005, unit: 'cm', times: 100, digits: 1, at: ({ h }) => [1.6, FLOOR2 + h * BIG] } },
       rule: 'A pushed wheel climbs only steps well below its {signal:hub}. The higher the edge, the more it pushes back, not up.',
@@ -77,7 +77,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Too high? Step up. First the body leans, so that its {goal:weight} is between the wheels that stay down. Then a pair lifts.',
+      say: 'If the edge is too high, it steps up. First the body leans, until its {goal:weight} is between the wheels that stay down. Then a pair lifts.',
       alt: 'A robot stands in front of a platform. Its body shifts back, its front wheels rise, it rolls ahead and puts them on the platform.',
       seconds: 9,
       still: 3.4,
@@ -97,7 +97,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Here, one lift costs as much as rolling six metres. In the game, look at each obstacle: can the {s:wheels} do it?',
+      say: 'Here, one lift costs as much as rolling six metres. In the game, look at each obstacle and ask whether the {s:wheels} can do it.',
       alt: 'Two bars of battery blocks. Six metres of rolling take six small blocks. One lift takes a single block of the same length.',
       seconds: 9,
       still: 8.4,

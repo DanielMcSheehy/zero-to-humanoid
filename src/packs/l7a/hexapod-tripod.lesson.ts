@@ -39,7 +39,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Two walkers. Stop both in the middle of a step. One must keep moving or it falls. The other just stands there.',
+      say: 'On rough ground, a robot may have to stop at any moment. Halt these two in the middle of a step: one falls, and the other just stands there.',
       alt: 'A two-legged and a six-legged robot walk. Both freeze in the middle of a step. The one with two legs falls over, the one with six legs stands.',
       seconds: 7,
       still: 5.4,
@@ -55,7 +55,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Three feet hold up a whole {goal:area}, not just a line. Drag the weight across it. Where does the robot tip?',
+      say: 'Three feet hold up a whole {goal:area}, and two only a line. Drag the weight across it, and find out where the robot tips.',
       alt: 'The robot from above. Its three standing feet make a green triangle. When the weight leaves the triangle, the triangle turns red and the robot tips.',
       drag: { x: { label: 'Weight ahead', min: -0.16, max: 0.16, value: 0.15, step: 0.01, unit: 'cm', times: 100, at: ({ x }) => [x * 13 - 0.4, 0] } },
       rule: 'Weight above the area between the standing feet: it stands, even without moving. {danger:Outside}: it tips.',
@@ -72,7 +72,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Two teams take turns. Three feet {goal:stand and push}, three swing ahead. Before they swap, all six are down.',
+      say: 'Two teams take turns. Three feet {goal:stand and push} while three swing ahead. Before they swap, all six are down.',
       alt: 'The robot walks across the mat, seen from above. The blue legs and the pink legs take turns to make a green triangle under the weight.',
       seconds: 8,
       still: 1.2,
@@ -89,7 +89,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'More legs up means fewer that stand, and longer pushes. In the game, look at the green area before each move.',
+      say: 'With more legs up, fewer stand, but each push is longer. In the game, look at the green area before each move.',
       alt: 'Three robots race. The one that lifts one leg at a time creeps, with two it is faster, with three legs up it wins.',
       seconds: 9,
       still: 8.5,

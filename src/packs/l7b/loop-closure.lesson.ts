@@ -86,7 +86,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'One wheel is a bit smaller than the robot believes. It drives around a block, and the map it draws bends more and more.',
+      say: 'This robot maps a block, but one wheel is a little smaller than it believes. So the map it draws bends more and more.',
       alt: 'A rover drives once around a block and comes back to its start. The dotted map it draws on the way bends inwards, so on the map it does not come back.',
       seconds: 10,
       still: 9.4,
@@ -107,7 +107,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Then the lidar sees walls that it knows. Lay the old view and the new one on top of each other: this is the same place!',
+      say: 'Then the lidar sees walls that it knows. Lay the old view and the new one on top of each other: they fit, so this is the same place.',
       alt: 'Two round windows show dots of walls around a rover: the first view and the view now. They slide together and all dots fall onto each other.',
       seconds: 7,
       still: 5.6,
@@ -131,7 +131,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So the end of the trail belongs to its start. Pull it there, and watch all the other places and the walls!',
+      say: 'So the end of the trail belongs to its start. Pull it there, and watch how all the other places and the walls follow.',
       alt: 'The bent map with a yellow knob on the end of its trail. Pulling it back to the start moves all places a little, until the dotted walls lie straight on the real ones.',
       seconds: 3,
       drag: { k: { label: 'Pulled back', min: 0, max: 1, value: 0, step: 0.02, unit: '%', times: 100, at: ({ k }) => place(pulled(Math.round(k * 50) / 50)[STEPS]) } },
@@ -177,7 +177,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robot vacuums close loops too. But one wrong link crumples the map! In the game, ask: has the rover truly been here before?',
+      say: 'Robot vacuums close loops too, but one wrong link crumples the whole map. In the game, ask whether the rover has truly been here before.',
       alt: 'Two places on opposite sides of the block look alike. A red link joins them by mistake, and the whole dotted map crumples.',
       seconds: 8,
       still: 6.6,

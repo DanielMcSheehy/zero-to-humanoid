@@ -70,7 +70,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A robot will make many trips across this floor. First it throws points. Each one asks: could the robot stand here?',
+      say: 'A robot will make many trips across this floor, so a road map pays. First it throws points, and asks at each whether it could stand there.',
       alt: 'A floor from above with shelves, a wall with two doors and four stations. Dots rain down. Dots on a shelf or in a wall turn red and vanish.',
       seconds: 7,
       still: 4.4,
@@ -89,7 +89,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Each point looks at its neighbours. Could the robot drive there in a straight line? Then they get a link.',
+      say: 'Each point looks at its neighbours. If the robot could drive there in a straight line, the two get a link.',
       alt: 'One point sends lines to its neighbours. Lines that cross a shelf turn red and vanish, the others stay. Then every point does the same and a net covers the floor.',
       seconds: 9,
       still: 2.6,
@@ -113,7 +113,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now a trip is only a search along the links. The second trip and the third use the same map. No new points!',
+      say: 'Now a trip is only a search along the links. The second and the third trip use the same map and need no new points.',
       alt: 'A rover drives from station A to C along green links, then from C to B, then from B to D. The net of points stays as it is.',
       seconds: 10,
       still: 4.8,
@@ -130,7 +130,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A door is the hard spot: hardly any point lands in it by luck. Always 80 points. Drag the {A:ring}: how many hit the {d:way through}?',
+      say: 'A door is hard, because few points land in it by luck. There are always 80 points. Drag the {A:ring}: how many hit the {d:way through}?',
       alt: 'A door in a wall, from above, inside a yellow ring full of points. In a wide ring two or three points hit the green way through the door. In a small ring over twenty do.',
       seconds: 3,
       drag: { r: { label: 'Ring, middle to edge', min: 0.15, max: 0.48, value: 0.48, step: 0.01, unit: 'cm', times: 100, at: ({ r }) => [r * M, 0] } },
@@ -152,7 +152,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A door shuts: only its links break, and a few points mend the map. Robot arms plan like this too. In the game, watch the doors!',
+      say: 'When a door shuts, only its links break, and a few points mend the map. Robot arms plan like this too. In the game, watch the doors.',
       alt: 'The upper door shuts and its links turn red and vanish, while the lower door opens. A few new points appear in the lower door and join both halves again.',
       seconds: 9,
       still: 3.2,
