@@ -34,7 +34,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'One hammer, held in two ways. The same {T:twist} of the hand: one hardly turns, the other swings wide.',
+      say: 'An arm with its weight far out is slow to start and hard to stop. A hammer is the same: held by its end, it hardly turns when you {T:twist} it.',
       alt: 'Two hands twist equal hammers to and fro. The hammer held at the end of its handle hardly turns. The one held close to its head turns far.',
       seconds: 6,
       still: 0.75,
@@ -52,7 +52,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Twice as far out: twice the {velocity:way}, so twice the {force:push back}. And on twice the {r:lever}. 2\u00a0×\u00a02\u00a0=\u00a04 times as hard.',
+      say: 'Twice as far out, a weight travels twice the {velocity:way}, so it {force:pushes back} twice as hard, and on twice the {r:lever}. That makes 2 × 2 = 4.',
       alt: 'An arm with two equal weights speeds up. The outer weight travels twice as far as the inner one, and pushes back twice as hard, at twice the distance.',
       seconds: 7,
       still: 5,
@@ -77,7 +77,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Same motor, same 1 kg. Slide the weight and count: there is one ghost for every tenth of a second.',
+      say: 'The motor and the 1 kg weight stay the same. Slide the weight and count the ghosts: there is one for every tenth of a second.',
       alt: 'A motor swings an arm with a weight through half a turn. Pale copies show it every tenth of a second: few when the weight is close in, many when it is far out.',
       seconds: 3,
       still: 2.6,
@@ -125,7 +125,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So robots keep heavy motors close in. In the game, every kilogram has its square on the mat. Compare before you swing.',
+      say: 'This is why robots carry heavy motors close to the body. In the game, every kilogram has its square on the mat: compare before you swing.',
       alt: 'Two robot legs swing with the same twist. The one with its motor at the hip swings far and fast. The one with its motor at the foot hardly moves.',
       seconds: 5,
       still: 0.65,

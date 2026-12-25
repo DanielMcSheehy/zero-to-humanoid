@@ -101,7 +101,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'This battery holds 50 {energy:joules}, one marble each. Full power, one hill, and it is almost empty. Where did they go?',
+      say: 'A robot stops when its battery is empty. This one holds 50 {energy:joules}, one marble each, and one hill at full power uses nearly all of them.',
       alt: 'A tray of fifty marbles is the battery. While a rover races over a hill, the marbles fly into it. Behind the hill only a few are left.',
       seconds: 8,
       still: 3,
@@ -121,7 +121,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Motor off. Roll it from the hill and watch: {H:height} turns into {M:motion}, and back into height. The sum stays.',
+      say: 'With the motor off, roll it down the hill. {H:Height} turns into {M:motion} and back into height, and the sum stays the same.',
       alt: 'A rover on a hill with a yellow knob, and two tubes. When it rolls down, the height tube empties into the motion tube. On the next hill part of it comes back.',
       seconds: 4,
       drag: { x: { label: 'Place on the track', min: -0.45, max: 0.45, value: 0.45, step: 0.01, unit: 'm', digits: 2, at: ({ x }) => [x * 10.4, -2.85 + hills(x, DIP).h * 10.4] } },
@@ -146,7 +146,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Two ways to stop. Hit a bumper, and the {M:motion} becomes {Q:heat}, gone for good. Brake with the motor, and more than half comes back.',
+      say: 'At a bumper, all the {M:motion} becomes {Q:heat} and is lost. If the motor does the braking, more than half goes back into the battery.',
       alt: 'Two rovers carry ten blue marbles of motion. One hits a bumper and all ten turn into red heat. The other brakes with its motor: six go back into the battery, four become heat.',
       seconds: 7,
       still: 6.3,
@@ -175,7 +175,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The first ride again, with every {energy:joule} counted. Racing made {M:motion}, and the bumper at the end turned it into {Q:heat}.',
+      say: 'This is the first ride again, with every {energy:joule} counted. Racing made {M:motion}, and the bumper at the end turned it into {Q:heat}.',
       alt: 'The rover races over the hill. Marbles move from the battery tray to motion, height and heat. At the bumper the motion drops into heat.',
       seconds: 9,
       still: 4.4,
@@ -199,7 +199,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Even holding still, a motor makes {Q:heat}: twice the {force:force}, four times the heat. In the game, the motor is your only brake.',
+      say: 'A motor that only holds a load makes {Q:heat} too: twice the {force:force} gives four times the heat. In the game, the motor is your only brake.',
       alt: 'Two robots stand still and hold a crate. The robot with twice the load loses four marbles to heat while the other one loses one.',
       seconds: 7,
       still: 6.6,
@@ -225,5 +225,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'B + M + H + Q = 50', say: () => 'Only {Q:heat} never comes back.' },
-  won: ({ B, Q, back }) => `Home with {B:${num(B, 1)} J} to spare. {Q:${num(Q)} J} became heat and are gone. Braking with the motor put {B:${num(back, 1)} J} back into the battery: motion, used twice.`,
+  won: ({ B, Q, back }) => `Home with {B:${num(B, 1)} J} to spare. {Q:${num(Q)} J} became heat and are gone. Braking with the motor put {B:${num(back, 1)} J} back into the battery.`,
 });

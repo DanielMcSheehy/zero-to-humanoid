@@ -1,11 +1,12 @@
 # Curriculum
 
 179 concepts, 9 levels, in the order a robot is built. Each line is one playable challenge.
-Format: `id`: **Name**: what the player must come away understanding.
+Format: `id`: **Name**: what the player must come away understanding. The line with `>` under a level is what the menu says there: what the level gives the robot, why now, and what it leads to. At most 230 characters.
 
 IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, ...) match `docs/PLAN.md`.
 
 ## Level 1: Physics, why anything moves at all (pack L1, 15)
+> A robot is a machine that pushes, turns and carries, so it can only do what forces allow. In this level you make those forces visible. Every motor, leg and gripper later on has to deal with them.
 
 - `torque`: **Torque**: twisting force, force times distance; what a motor gives
 - `lever`: **Lever**: a longer arm trades force for distance
@@ -24,6 +25,7 @@ IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, .
 - `impulse`: **Impulse**: force times time; a soft landing over longer time breaks nothing
 
 ## Level 2: Math, how a robot knows where its hand is (pack L2, 15)
+> To pick up a cup, a robot has to work out where its hand is and where the cup is, from joint angles and noisy sensors. This level is about those sums. You need them again for control, navigation and arms.
 
 - `rotation-matrices`: **Rotation matrices**: 3x3 grid that turns a point around an axis
 - `quaternions`: **Quaternions**: 4 numbers for rotation that never get stuck the way angles do
@@ -42,6 +44,7 @@ IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, .
 - `pca`: **PCA**: finds the few directions that matter most in a big pile of data
 
 ## Level 3: The body, mechanisms and motors
+> Now the robot gets joints that move. Most motors turn too fast and too weakly for a knee or a gripper, so gears, screws and rods change their motion. Here you try both halves, and level 4 gives them power.
 
 ### 3A Mechanisms (pack L3A, 15)
 
@@ -80,6 +83,7 @@ IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, .
 - `twisted-string`: **Twisted string**: twist two strings and they shorten with a lot of force
 
 ## Level 4: The nerves, electronics that power and wire it (pack L4, 15)
+> A chip can decide what a motor should do, but it cannot feed one: a motor needs far more current. This level brings power safely from the battery to every part, and signals to and from the chip that runs it all.
 
 - `battery-bms`: **Battery + BMS**: energy plus a board that stops overcharging or catching fire
 - `fuse`: **Fuse**: cheap part that dies so expensive ones don't
@@ -98,6 +102,7 @@ IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, .
 - `can-transceiver`: **CAN transceiver**: lets dozens of motor drivers talk on two wires; cars and humanoids use it
 
 ## Level 5: The senses, how it sees and feels (pack L5, 15)
+> A robot without sensors walks into the table. Every sensor here notices one kind of thing and misses others, so real robots carry several. In level 6, the controllers act on what the sensors report.
 
 - `rgb-camera`: **RGB camera**: colour pictures, cheap and rich, but no distance
 - `depth-camera`: **Depth camera**: distance for every pixel, from infrared patterns or two lenses
@@ -116,6 +121,7 @@ IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, .
 - `microphone-array`: **Microphone array**: several mics that hear where a sound comes from
 
 ## Level 6: The reflexes, the control loop that keeps it steady (pack L6, 14)
+> Loads change and joints rub, so a motor alone never does quite what you ask. A control loop measures the error and corrects it many times a second. Without one, no robot in the next levels could balance or grip.
 
 - `bang-bang`: **Bang-bang**: fully on or fully off; simple but always wobbles around the target
 - `p-control`: **P control**: push in proportion to the error; fast but under load stops short
@@ -133,6 +139,7 @@ IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, .
 - `visual-servoing`: **Visual servoing**: uses the camera image as the error and moves until the part is centered
 
 ## Level 7: Getting around, wheels, legs and path planning
+> With senses and reflexes, the robot can leave its stand. First you try ways to move, on wheels, tracks, legs and rotors. Then the robot learns to find its way on a map without hitting anything.
 
 ### 7A Locomotion (pack L7A, 15)
 
@@ -171,6 +178,7 @@ IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, .
 - `frontier-exploration`: **Frontier exploration**: drives to the edge of what it knows to map new space
 
 ## Level 8: The hands, arms and grippers (extra weight on FK and IK play)
+> A robot that only drives can look at things but not move them. Arms bring a tool to the right place, and grippers hold on. No gripper suits everything, from thin glass to ripe fruit, so you compare many.
 
 ### 8A Arms (pack L8A, 15)
 
@@ -209,6 +217,7 @@ IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, .
 - `dexterous-hand`: **Dexterous hand**: five fingers and many motors, the hardest one to control
 
 ## Level 9: The full body, what's inside a humanoid (pack L9, 15)
+> A humanoid has to carry its own motors, gears and battery on two legs, so every part must be light, strong and safe to bump. You see which parts engineers choose and why. Then your robot is complete and goes for a walk.
 
 Uses full humanoid models, with balance and locomotion play.
 

@@ -41,7 +41,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Two eggs, the same speed. The wall stops one, a hand that gives way stops the other. Why does only one break?',
+      say: 'A robot that lands on stiff legs can break its gears. Eggs are no different: a hard wall cracks one, a hand that gives way saves the other.',
       alt: 'Above, an egg on wheels rolls into a stone wall and cracks. Below, an identical egg meets a hand that moves back with it, and stays whole.',
       seconds: 6,
       still: 5,
@@ -64,7 +64,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Slow motion. Both eggs lose all their speed. The wall {F:pushes} short and hard, the hand long and softly.',
+      say: 'In slow motion you see that both eggs lose all their speed. The wall {F:pushes} short and hard, the hand long and softly.',
       alt: 'A graph of push against time. The wall draws a tall thin spike far above the breaking line of the egg. The hand draws a long low hill below it.',
       seconds: 8,
       still: 7,
@@ -88,7 +88,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Stretch the stop. The dark patch is the {J:impulse}. It never gets smaller, so a longer hill must be a lower one.',
+      say: 'Make the stop last longer. The dark patch is the {J:impulse}. It never gets smaller, so a longer hill has to be a lower one.',
       alt: 'A hill of push against time over a dashed breaking line. A yellow knob at its right foot makes the hill wide and low, and the egg above stays whole.',
       seconds: 4,
       still: 3,
@@ -108,7 +108,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Level the hill, like sand. Its height is the {F:average push}, its width the {t:time}. This egg always needs the same patch.',
+      say: 'Level the hill like sand. Its height is the {F:average push}, its width the {t:time}. This egg always needs a patch of the same size.',
       alt: 'A hill of push against time sinks into a flat block of the same area. Then the block gets twice as wide and half as high.',
       seconds: 8,
       still: 7,
@@ -135,7 +135,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots land on bent knees: more time, less {F:push}. In the game, your tray is the knees, and the egg has weight too.',
+      say: 'Robots land on bent knees to gain time, which makes the {F:push} smaller. In the game, your tray does the job of the knees.',
       alt: 'Two robots jump down. One lands with stiff legs and gets a tall orange arrow. The other bends its knees and gets a short arrow for a longer time.',
       seconds: 5,
       still: 1.95,
