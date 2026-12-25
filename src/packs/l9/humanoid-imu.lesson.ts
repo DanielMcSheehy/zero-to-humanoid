@@ -55,7 +55,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A chip in the chest feels the tilt. Each step shakes its sense of {acceleration:gravity}, and its {velocity:gyro} creeps away. Mixed, they are {goal:right}.',
+      say: 'A humanoid balances by a chip in its chest. Each step shakes its sense of {acceleration:gravity}, and its {velocity:gyro} creeps away. Mixed, they are {goal:right}.',
       alt: 'A humanoid walks. In a graph the line of the gravity sense jumps with every step, the line of the gyro slowly climbs away, and the mixed line stays calm and close to the real tilt.',
       seconds: 8,
       still: 7,
@@ -78,7 +78,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now the chip sits {danger:crooked} on its screws. The computer keeps the chip level, not the body. The body leans, and still feels upright.',
+      say: 'Now the chip sits {danger:crooked} on its screws. The computer keeps the chip level and not the body, so the body leans and still feels upright.',
       alt: 'A humanoid stands upright, and a magnifier shows the chip in its chest. The chip tips forward in its frame. Then the whole body leans back until the chip is level again.',
       seconds: 8,
       still: 6.5,

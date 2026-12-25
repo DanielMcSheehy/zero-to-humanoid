@@ -35,7 +35,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'The motor stands still, but the wind shakes the hand. Between the teeth of plain gears there is always a {gap:gap}.',
+      say: 'This robot holds its motor still, but the wind shakes its hand. Between the teeth of plain gears there is always a {gap:gap}.',
       alt: 'A robot points a lamp at a balloon. Its elbow has two plain gears. Each gust lifts the arm until the teeth touch on the other side, and the light misses.',
       seconds: 6,
       still: 1.6,
@@ -56,7 +56,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A harmonic drive has a thin steel {signal:cup}. An oval plug presses it into a ring on two sides at once. {goal:No gap} is left.',
+      say: 'A harmonic drive has a thin steel {signal:cup}. An oval plug presses it into a ring on two sides at once, so {goal:no gap} is left.',
       alt: 'A round cup with teeth sits loose inside a ring with teeth. An oval plug goes in, the cup bends, and its teeth sit tight in the ring on the left and on the right.',
       seconds: 8,
       still: 6,
@@ -94,7 +94,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Turn the plug once around. The arm hangs on the cup: it creeps {a:18°} the other way, 20 times slower and much stronger.',
+      say: 'Turn the plug once around. The arm hangs on the cup, so it creeps {a:18°} the other way, 20 times slower and much stronger.',
       alt: 'The cup carries a forearm with a lamp. The player turns the plug by its yellow knob. After a whole round the arm has risen by 18 degrees and lights up a balloon.',
       seconds: 3,
       drag: { m: { label: 'Motor angle', min: 30, max: 360, value: 60, step: 5, at: ({ m }) => polar(15 * 0.138, -m * DEG, -2.6, -0.4) } },
@@ -117,7 +117,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Flat and exact: made for the elbow of a humanoid. But a hard {danger:blow} makes the thin cup skip. In the game, look what comes.',
+      say: 'It is flat and exact, which suits the elbow of a humanoid. But a hard {danger:blow} makes the thin cup skip. In the game, watch what comes.',
       alt: 'A robot holds a lamp on a balloon while the wind blows, and nothing shakes. Then a heavy ball drops on the hand, the teeth in the elbow skip, and the arm hangs lower.',
       seconds: 9,
       still: 3,

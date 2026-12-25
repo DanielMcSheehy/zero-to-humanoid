@@ -44,7 +44,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Balance a broom on your hand. Look away for a moment, and it {danger:falls}. A humanoid is such a broom, and its computer must never look away.',
+      say: 'A humanoid stands like a broom on your hand: if you look away for a moment, it {danger:falls}. So its computer must never look away.',
       alt: 'A robot balances a broom on its hand with small quick moves. It looks away, the hand stops, and the broom tips over and falls.',
       seconds: 8,
       still: 5.4,
@@ -63,7 +63,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Its computer feels each tilt and pushes back. Drag how {danger:late} that comes. Too late, and the push fits a tilt that is long gone.',
+      say: 'Its computer feels each tilt and pushes back. Drag how {danger:late} that comes. If it is too late, the push fits a tilt that is long gone.',
       alt: 'A humanoid is nudged. With results a few milliseconds old it stands still again. From fifty milliseconds on each correction overshoots more than the last, and it falls. A line shows its tilt.',
       seconds: 6,
       still: 4.4,
@@ -92,7 +92,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The same computer also runs the eyes, one job after the other. Switch on more {J:vision jobs}: past {danger:100 %}, the next {B:balance} has to wait.',
+      say: 'The same computer runs the eyes too, one job after the other. Switch on more {J:vision jobs}. Past {danger:100 %}, the next {B:balance} has to wait.',
       alt: 'Three rows show three turns of the computer. Each has a balance block and up to two vision blocks. With two, the blocks reach past the end of the turn, and in every row balance starts later. The robot next to it falls.',
       seconds: 6,
       still: 5,

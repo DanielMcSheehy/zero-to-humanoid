@@ -19,7 +19,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'On a cable, a robot walks as far as the cable is long. So a humanoid carries its {m:battery}, the heaviest single part of its body.',
+      say: 'On a cable, a robot walks only as far as the cable is long. So a humanoid carries its {m:battery}, the heaviest single part of its body.',
       alt: 'A humanoid on a cable walks until the cable is tight, and stops. Then it carries a battery on its back and walks on out of the picture.',
       seconds: 9,
       still: 7.5,
@@ -37,7 +37,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Each step lifts the whole body a little. So every kilogram costs {energy:energy} on the way, and the {m:battery} has to carry itself, too.',
+      say: 'Each step lifts the whole body a little. So every kilogram costs {energy:energy} on the way, and the {m:battery} has to carry itself too.',
       alt: 'Two humanoids walk the same way. The one with the crate and the big battery is heavier. Below, its energy bar grows faster.',
       seconds: 7,
       still: 6,
@@ -56,7 +56,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Give it more {m:battery}. The {N:rounds} grow, but ever slower: what counts is the share of the whole weight that is battery.',
+      say: 'Give it more {m:battery}. The {N:rounds} grow, but ever slower, because what counts is the battery\'s share of the whole weight.',
       alt: 'A humanoid with a heavy crate and a battery that can be made taller. A curve shows how many rounds it can walk. It rises steeply, then bends. Behind nine kilograms the graph is red.',
       seconds: 4,
       still: 2,
@@ -88,7 +88,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The knees must carry it all. With a {R:heavy crate} there is room for a small {m:battery} only. In the game, watch the knees and the charge.',
+      say: 'The knees must carry it all, so a {R:heavy crate} leaves room for only a small {m:battery}. In the game, watch the knees and the charge.',
       alt: 'Two robots walk. The left one has a heavy crate and a small battery, the right one a light crate and a big battery. When the left one also gets a big battery, its knees turn red and it sinks down.',
       seconds: 8,
       still: 6.5,

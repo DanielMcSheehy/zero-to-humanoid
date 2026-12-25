@@ -34,7 +34,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Each landing sends a hard {force:blow} up the leg, into the gears of the knee. Here one single tooth takes it all, and {danger:breaks}.',
+      say: 'When a robot lands, a hard {force:blow} runs up its leg into the gears of the knee. Here one single tooth takes it all, and {danger:breaks}.',
       alt: 'A robot jumps and lands on one leg. A round window shows the plain gears in its knee: one tooth glows red and breaks off, and the knee folds.',
       seconds: 7,
       still: 2.2,
@@ -54,7 +54,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now a disc with 11 {goal:lobes} inside 12 pins. A cam pushes it around. It wobbles, and each {i:round} turns it back by just one lobe.',
+      say: 'Now a disc with 11 {goal:lobes} sits inside 12 pins. A cam pushes it around. It wobbles, and each {i:round} turns it back by just one lobe.',
       alt: 'A yellow cam in the middle pushes a wavy disc around inside a ring of pins. The disc rolls along the pins. After one round a green mark has moved back by one lobe.',
       seconds: 10,
       still: 8.4,
@@ -76,7 +76,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Posts stand in the wide holes of the disc. They let it wobble and take out only its slow {goal:turning}. That turns the knee.',
+      say: 'Posts stand in the wide holes of the disc. They let it wobble and take out only its slow {goal:turning}, and that turns the knee.',
       alt: 'Six blue posts stand in the holes of the wobbling disc. The holes are wider than the posts. The posts move in a calm circle and turn a blue shin.',
       seconds: 10,
       still: 5,
@@ -124,7 +124,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Good for hips and knees of humanoids. A second disc cancels the shaking. In the game a pin is cracked: watch which {T:half} takes the {force:blow}.',
+      say: 'It suits the hips and knees of humanoids. In the game a pin is cracked, so watch which {T:half} of the pins takes the {force:blow}.',
       alt: 'A robot hops on one leg. A window at its knee shows two discs on opposite sides of the cam. At each landing six pins glow a little, and nothing breaks.',
       seconds: 6,
       still: 1.9,

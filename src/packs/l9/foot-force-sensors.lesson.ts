@@ -55,7 +55,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Lift a foot without leaning first, and you {danger:tip} to that side: this foot still carried half of you. Lean over the other one, and it comes off.',
+      say: 'If a robot lifts a foot that still carries half its weight, it {danger:tips} to that side. It has to lean over the other foot first.',
       alt: 'Two humanoids from the front lift the same foot. The left one stays in the middle and falls towards the lifted foot. The right one first leans over the other foot, lifts, and stands.',
       seconds: 7,
       still: 5.2,
@@ -92,7 +92,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'On one foot, the {s:pressure point} must stay inside that sole. Lean too far and it reaches the {danger:edge}. Then nothing holds the body any more.',
+      say: 'On one foot, the {s:pressure point} must stay inside that sole. If the robot leans too far, it reaches the {danger:edge}, and nothing holds the body.',
       alt: 'A sole from above with four sensor cells. The pressure point moves from its middle to the outer edge, and the outer cells turn red. Next to it the humanoid leans further and further, and tips over.',
       seconds: 7,
       still: 4.2,
@@ -115,7 +115,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A bag moves the {s:pressure point}, though the robot stands straight. Lean as far as before, and it {danger:tips}. In the game, trust the pads.',
+      say: 'A bag moves the {s:pressure point}, though the robot stands straight. If it leans as far as before, it {danger:tips}. In the game, trust the pads.',
       alt: 'A bag is hung on one side of the humanoid. The force under that foot grows at once and the pressure point moves. The robot then leans as far as it did without the bag, and tips over.',
       seconds: 8,
       still: 3.2,

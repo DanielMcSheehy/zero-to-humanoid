@@ -85,7 +85,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So a {force:cable} runs through the wrist to each finger. The motor winds it in: the finger closes. It lets go: a spring opens it.',
+      say: 'So a {force:cable} runs through the wrist to each finger. When the motor winds it in, the finger closes. When it lets go, a spring opens it.',
       alt: 'A forearm with a drum on top of a hand. The drum turns, an orange cable tightens and a finger closes on an egg. The stand sinks away and the hand holds the egg. Then it comes back, and the finger opens.',
       seconds: 8,
       still: 3.4,
@@ -103,7 +103,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'But the cable passes beside the wrist. {a:Bend} the wrist: one way the cable goes slack, the other way it pulls tight. The motor did nothing!',
+      say: 'But the cable passes beside the wrist. {a:Bend} the wrist one way, and it goes slack. The other way it pulls tight, although the motor rests.',
       alt: 'A hand under a forearm, with an orange cable along the left side of the wrist. Bent to the left the cable sags and the egg falls out. Straight, it holds. Bent to the right the cable is tight and the egg cracks.',
       seconds: 4,
       still: 2,
