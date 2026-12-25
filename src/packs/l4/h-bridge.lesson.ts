@@ -129,7 +129,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'With all four open, the cart rolls on. With both {goal:low ones} closed, the turning motor brakes itself. In the game, choose when.',
+      say: 'With all four open, the cart rolls on. With both {goal:low ones} closed, the turning motor brakes itself. You choose when.',
       alt: 'Two equal carts arrive at the same speed. The upper one, with all switches open, rolls on and on. The lower one, with both low switches closed, stops at once.',
       seconds: 6,
       still: 3.4,

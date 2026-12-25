@@ -157,7 +157,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One twisted pair passes every joint of a robot, and dozens of motor drivers listen to it. In the game, read what the two wires tell you.',
+      say: 'One twisted pair passes every joint of a robot, and dozens of motor drivers listen to it. Now read what the two wires tell you.',
       alt: 'A robot with one pair of wires that runs from its chest past all its joints. A message travels along, and the drivers light up one after another.',
       seconds: 7,
       still: 5.6,

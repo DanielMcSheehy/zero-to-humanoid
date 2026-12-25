@@ -136,7 +136,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A narrow hill is a sure sensor, a wide hill a noisy one. The {x:best guess} stays near the narrow one. In the game, you are the filter.',
+      say: 'A narrow hill is a sure sensor, a wide hill a noisy one. The {x:best guess} stays near the narrow one. Next, you are the filter.',
       alt: 'Two hills show where the wheels and the GPS believe the robot is. In a storm the GPS hill gets wide, on ice the wheel hill does. The green best guess always moves to the narrow hill, and is sharper than both.',
       seconds: 9,
       still: 2,

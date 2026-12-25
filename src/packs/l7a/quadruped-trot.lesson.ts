@@ -105,7 +105,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The dog {velocity:runs} after its weight, and that is how you steer it. In the game a goose lands on it. Watch where the weight goes.',
+      say: 'The dog {velocity:runs} after its weight, and that is how you steer it. Soon a goose lands on it. Watch where the weight goes.',
       alt: 'A trotting dog shifts its body ahead of its feet and starts to run. It shifts back and stays. Then a goose lands on its shoulders, the weight moves ahead, and it runs again.',
       seconds: 10,
       still: 8.6,

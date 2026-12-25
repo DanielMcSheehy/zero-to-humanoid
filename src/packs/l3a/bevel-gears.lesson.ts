@@ -160,7 +160,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robot necks and wrists work this way, because both motors help in every move. In the game, ask first: same way or opposite?',
+      say: 'Robot necks and wrists work this way, because both motors help in every move. When you play, ask first: same way or opposite?',
       alt: 'The robot head nods yes while both motors turn the same way. Then it shakes no while they turn opposite ways.',
       seconds: 10,
       still: 1.6,

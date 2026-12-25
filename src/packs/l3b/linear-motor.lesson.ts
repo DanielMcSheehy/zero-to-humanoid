@@ -141,7 +141,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Maglev trains and chip machines ride such a wave. In the game, you make the wave: watch how far it gets ahead of the cart.',
+      say: 'Maglev trains and chip machines ride such a wave. Now you make the wave: watch how far it gets ahead of the cart.',
       alt: 'A white train floats over a track of coils past hills and trees. A teal wave runs along the track with it.',
       seconds: 8,
       draw(p, t) {

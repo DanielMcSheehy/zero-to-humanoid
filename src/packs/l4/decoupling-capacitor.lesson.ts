@@ -109,7 +109,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Real gulps last less than a millionth of a second, so even {d:centimetres} count. In the game, watch which line of volts starts to sag.',
+      say: 'Real gulps last less than a millionth of a second, so even {d:centimetres} count. When you play, watch which line of volts starts to sag.',
       alt: 'A circuit board from above. A processor and two smaller chips each have a ring of tiny capacitors close around them. When a chip gulps, its own capacitors light up.',
       seconds: 6,
       still: 3.3,

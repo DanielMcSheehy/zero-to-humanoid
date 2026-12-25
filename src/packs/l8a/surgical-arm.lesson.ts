@@ -89,7 +89,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So a big job fits through a small hole. In the game, gas lifts the belly halfway through. Watch what that does to the cut.',
+      say: 'So a big job fits through a small hole. Next, gas lifts the belly halfway through. Watch what that does to the cut.',
       alt: 'The belly swells up with gas. The pivot stays where it was, now below the skin, and the leaning tool pulls at the cut again.',
       seconds: 12, still: 9,
       draw(p, t) {

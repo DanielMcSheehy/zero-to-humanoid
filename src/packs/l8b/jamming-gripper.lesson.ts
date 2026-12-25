@@ -160,7 +160,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One bag takes any small shape, even {goal:several at once}. A {danger:flat sheet} has no sides to grip. In the game, watch how many grains touch.',
+      say: 'One bag takes any small shape, even {goal:several at once}. A {danger:flat sheet} has no sides to grip. Now watch how many grains touch.',
       alt: 'The bag sinks over a bolt, a die and a marble together, hardens and lifts all three. Then it presses on a flat sheet, hardens, and goes up without it.',
       seconds: 10, still: 4.2,
       draw(p, t) {

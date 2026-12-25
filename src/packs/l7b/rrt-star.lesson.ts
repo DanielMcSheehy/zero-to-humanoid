@@ -58,14 +58,14 @@ function knot(p: Pen, at: P, name: string, color: 'signal' | 'goal' | 'player' |
 export default defineLesson({
   symbols: {
     s: { name: 'saved', color: 'goal', unit: 'cm', times: 100 },
-    L: { name: 'old way', color: 'danger', unit: 'm', digits: 2 },
-    c: { name: 'way to the point', color: 'player', unit: 'm', digits: 2 },
+    L: { name: 'old path', color: 'danger', unit: 'm', digits: 2 },
+    c: { name: 'path to the point', color: 'player', unit: 'm', digits: 2 },
     d: { name: 'last bit', color: 'signal', unit: 'm', digits: 2 },
   },
   steps: [
     {
-      say: 'RRT stops at the first way it finds. Random points make it {danger:crooked}, and the rover wastes time and battery on every bend.',
-      alt: 'A rover follows a zigzag way around two walls. A counter shows the metres it has driven. A shorter green way through the same room lights up below its number.',
+      say: 'RRT stops at the first path it finds. Random points make it {danger:crooked}, and the rover wastes time and battery on every bend.',
+      alt: 'A rover follows a zigzag path around two walls. A counter shows the metres it has driven. A shorter green path through the same room lights up below its number.',
       seconds: 8,
       still: 5,
       draw(p, t) {
@@ -82,7 +82,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'RRT* goes on. A {player:new point} joins where its way from the start is shortest. Then its neighbours switch to it if that is {goal:shorter} for them.',
+      say: 'RRT* goes on. A {player:new point} joins where its path from the start is shortest. Then its neighbours switch to it if that is {goal:shorter} for them.',
       alt: 'Three points with their metres from the start. A new yellow point drops in and joins the start. Then the last point lets go of its old branch and hangs on to the new point, and its number falls.',
       seconds: 9,
       still: 7.8,
@@ -99,19 +99,19 @@ export default defineLesson({
         knot(p, LEAF, `${num(swap > 0.5 ? fresh : OLD, 2)} m`, swap > 0.5 ? 'goal' : 'danger', 'up');
         const drop = ease(t, 0.4, 1);
         if (t > 0.4) knot(p, [spot[0], spot[1] + 1.2 * (1 - drop)], joined > 0.9 ? `${num(c, 2)} m` : 'new', 'player', 'down', 'player');
-        p.label(t < 3.2 ? '1. join by the shortest way' : swap < 0.9 ? `2. ${num(fresh, 2)} m is less: switch!` : 'the branch has moved', -0.4, -3.4, t < 3.2 ? 'player' : 'goal', 'down');
+        p.label(t < 3.2 ? '1. join by the shortest path' : swap < 0.9 ? `2. ${num(fresh, 2)} m is less: switch!` : 'the branch has moved', -0.4, -3.4, t < 3.2 ? 'player' : 'goal', 'down');
       },
     },
     {
-      say: 'Move the {c:new point}. See when the way through it beats the {L:old way}, and where it {s:saves} most.',
-      alt: 'The old way bends far up. A yellow point slides up and down between the start and the end. The way through it is shortest when it lies almost on the straight line.',
+      say: 'Move the {c:new point}. See when the path through it beats the {L:old path}, and where it {s:saves} most.',
+      alt: 'The old path bends far up. A yellow point slides up and down between the start and the end. The path through it is shortest when it lies almost on the straight line.',
       drag: { y: { label: 'New point, up or down', min: -0.7, max: 0.9, value: 0.8, step: 0.02, unit: 'm', digits: 2, at: ({ y }) => [0.3, y * M] } },
       numbers({ y }) {
         const spot: P = [0.3, y * M], c = metres(ROOT, spot), d = metres(spot, LEAF);
         return { L: OLD, c, d, s: OLD - (c + d) };
       },
       formula: 's = L - (c + d)',
-      twice: 'If the way to the point grows twice as long, nothing is saved. Then no branch switches.',
+      twice: 'If the path to the point grows twice as long, nothing is saved. Then no branch switches.',
       draw(p, t, { y, s }) {
         const spot: P = [0.3, y * M], good = s > 0.005;
         p.mat();
@@ -123,13 +123,13 @@ export default defineLesson({
         p.disc(...ROOT, 0.24, { fill: 'signal', thick: 0.04 });
         const at = onWay([ROOT, spot, LEAF], ease(t, 0, 6) * lengthOf([ROOT, spot, LEAF]));
         topRover(p, at.x, at.y, at.turn, 1.2);
-        p.label(`old way ${num(OLD, 2)} m`, 1.6, 2.5, 'danger', 'right');
+        p.label(`old path ${num(OLD, 2)} m`, 1.6, 2.5, 'danger', 'right');
         p.label(good ? `saves ${num(s * 100)} cm` : 'longer: no switch', -3, -3.6, good ? 'goal' : 'danger', 'down');
       },
     },
     {
-      say: 'A new point can only help. The way gets {goal:shorter}, quickly at first, then slowly. The more time RRT* has, the better its way.',
-      alt: 'Above, a tree fills a room and its way gets straighter. Below, a curve of the length of the way falls step by step and flattens out near the shortest one.',
+      say: 'A new point can only help. The path gets {goal:shorter}, quickly at first, then slowly. The more time RRT* has, the better its path.',
+      alt: 'Above, a tree fills a room and its path gets straighter. Below, a curve of the length of the path falls step by step and flattens out near the shortest one.',
       seconds: 9,
       still: 8.6,
       draw(p, t) {
@@ -143,7 +143,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The best way lies like a string pulled tight around the walls. In the game you place the points: where would the string touch?',
+      say: 'The best path lies like a string pulled tight around the walls. In the game you place the points: where would the string touch?',
       alt: 'A slack string runs in waves around two walls from the rover to the goal. A hand pulls it and it gets straight, held only by the walls.',
       seconds: 8,
       still: 3.4,
@@ -167,5 +167,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 's = L - (c + d)', say: ({ s, reach }) => (!reach ? 'No branch in reach.' : s > 0.005 ? '{s:Shorter} through your point: it would switch.' : 'Not shorter: no branch would switch.') },
-  won: ({ first, last, points }) => `${num(points)} points cut the way from {L:${num(first, 2)} m} to {s:${num(last, 2)} m}. Branches switched to them, and everything behind those branches got shorter too.`,
+  won: ({ first, last, points }) => `${num(points)} points cut the path from {L:${num(first, 2)} m} to {s:${num(last, 2)} m}. Branches switched to them, and everything behind those branches got shorter too.`,
 });

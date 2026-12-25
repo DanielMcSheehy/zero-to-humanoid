@@ -55,7 +55,7 @@ const VOTES = [1, 1, 0, 1, 1, 1, 0, 1, 1, 1], VOTE = Math.log(0.7 / 0.3);
 
 export default defineLesson({
   symbols: {
-    r: { name: 'way of the beam', color: 'danger', unit: 'm', digits: 2 },
+    r: { name: 'length of beam', color: 'danger', unit: 'm', digits: 2 },
     s: { name: 'one square', unit: 'm', digits: 2 },
     c: { name: 'free squares', color: 'goal' },
   },
@@ -80,7 +80,7 @@ export default defineLesson({
       seconds: 10,
       still: 9,
       formula: 'c = floor(r / s)',
-      twice: 'Twice the {r:way}: twice as many {c:free squares}. Only whole squares count.',
+      twice: 'Twice the {r:distance}: twice as many {c:free squares}. Only whole squares count.',
       numbers: (_, t) => {
         const stop = t < 5 ? 3 : 6, far = stop * CELL + FACE, r = Math.min(far, 0.3 * Math.max(0, (t % 5) - 0.6));
         return { r, s: CELL, c: Math.floor(r / CELL + 1e-6), stop, far };
@@ -105,7 +105,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Grey does not mean free. This robot takes the short way over grey and meets a crate. The long way over white is safe.',
+      say: 'Grey does not mean free. This robot takes the short path over grey and meets a crate. The long path over white is safe.',
       alt: 'A rover drives straight over grey squares and bumps into a hidden crate. Then it drives a detour over white squares and reaches the flagged place.',
       seconds: 10,
       still: 3.4,
@@ -175,7 +175,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'c = floor(r / s)',
-    say: ({ shot, stopped, c }) => (!shot ? 'Shoot a beam to measure a way.' : stopped && c === 0 ? 'The very first square is full.' : stopped ? 'The square after those is full.' : 'Nothing stopped it: all are free.'),
+    say: ({ shot, stopped, c }) => (!shot ? 'Shoot a beam to measure a distance.' : stopped && c === 0 ? 'The very first square is full.' : stopped ? 'The square after those is full.' : 'Nothing stopped it: all are free.'),
   },
-  won: ({ first, second, unknown }) => `You joined the white squares with ${num(first)} and ${num(second)} beams, and ${num(unknown)} squares are still grey. A robot needs no full map, only a way that somebody has looked at.`,
+  won: ({ first, second, unknown }) => `You joined the white squares with ${num(first)} and ${num(second)} beams, and ${num(unknown)} squares are still grey. A robot needs no full map, only a path that somebody has looked at.`,
 });

@@ -270,5 +270,5 @@ export default defineLesson({
   },
   won: ({ stuck }) => (stuck > 0
     ? `Pull and push cancelled ${num(100 * stuck)} cm from the wall. Your extra push came from another side, so the arrows no longer added up to nothing, and the rover slid around.`
-    : 'Your extra push bent the way in time, so pull and push never cancelled. A planner that sees the whole map would have found this way by itself.'),
+    : 'Your extra push bent the path in time, so pull and push never cancelled. A planner that sees the whole map would have found this path by itself.'),
 });

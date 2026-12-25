@@ -46,7 +46,7 @@ export default defineLesson({
     a: { name: 'acceleration', color: 'acceleration', unit: 'm/s²', digits: 1 },
     t_ramp: { name: 'ramp time', color: 'signal', unit: 's', digits: 2 },
     t_trip: { name: 'trip time', color: 'signal', unit: 's', digits: 1 },
-    d: { name: 'way', color: 'velocity', unit: 'm', digits: 1 },
+    d: { name: 'distance', color: 'velocity', unit: 'm', digits: 1 },
   },
   steps: [
     {
@@ -93,8 +93,8 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {d:area} under the line is the way. For the same way, flat ramps need a higher {v:top speed} or more {t_trip:time}.',
-      alt: 'The blue area under a speed curve. The triangle under the last ramp is cut off, turned round, and fills the corner above the first ramp: a rectangle as big as the way. A second curve with longer ramps is higher.',
+      say: 'The {d:area} under the line is the distance. For the same distance, flat ramps need a higher {v:top speed} or more {t_trip:time}.',
+      alt: 'The blue area under a speed curve. The triangle under the last ramp is cut off, turned round, and fills the corner above the first ramp: a rectangle as big as the distance. A second curve with longer ramps is higher.',
       seconds: 10,
       still: 4,
       numbers(_, t) {

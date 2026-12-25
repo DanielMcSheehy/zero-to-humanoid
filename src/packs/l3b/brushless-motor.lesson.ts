@@ -116,7 +116,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Drones, e-bikes and humanoid joints correct that {a:lead} many times a second. In the game, your stick is the field: lead the magnets round.',
+      say: 'Drones, e-bikes and humanoid joints correct that {a:lead} many times a second. Next, your stick is the field: lead the magnets round.',
       alt: 'A robot waves. In each shoulder a small motor turns: teal arrow ahead, dark arrow behind. A drone hovers next to it.',
       seconds: 6,
       still: 1.5,

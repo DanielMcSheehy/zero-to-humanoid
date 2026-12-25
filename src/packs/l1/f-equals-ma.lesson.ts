@@ -134,7 +134,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Empty or loaded, a robot should start just as smoothly. In the game, sand pours in while you {F:push}, so keep an eye on the {m:mass}.',
+      say: 'Empty or loaded, a robot should start just as smoothly. Soon sand pours in while you {F:push}, so keep an eye on the {m:mass}.',
       alt: 'Two rovers drive side by side with equal cyan arrows. The empty one needs a short orange arrow, the one with crates on its back a long one.',
       seconds: 6, still: 3.4,
       draw(p, t) {

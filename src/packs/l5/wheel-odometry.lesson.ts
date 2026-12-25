@@ -18,13 +18,13 @@ function ice(p: Pen, a: number, b: number, road: number): void {
 
 export default defineLesson({
   symbols: {
-    d: { name: 'way', color: 'signal', unit: 'm', digits: 2 },
+    d: { name: 'distance', color: 'signal', unit: 'm', digits: 2 },
     n: { name: 'turns', color: 'velocity', digits: 2 },
     r: { name: 'wheel radius', unit: 'cm', times: 100 },
   },
   steps: [
     {
-      say: 'Without a camera, a robot vacuum measures its way by its wheels. Paint on the rim shows how: one mark per {n:turn}, and every {d:step} is equal.',
+      say: 'Without a camera, a robot vacuum measures distance by its wheels. Paint on the rim shows how: one mark per {n:turn}, every {d:step} the same length.',
       alt: 'A big and a small wheel roll along, each with a blob of blue paint on the rim. They print blue marks, far apart for the big wheel, close together for the small one.',
       seconds: 8, still: 7,
       draw(p, t) {
@@ -39,13 +39,13 @@ export default defineLesson({
       },
     },
     {
-      say: 'Roll the wheel yourself. Its rim lays itself flat on the road, like tape. Count the {n:turns}, and you know the {d:way}.',
+      say: 'Roll the wheel yourself. Its rim lays itself flat on the road, like tape. Count the {n:turns}, and you know the {d:distance}.',
       alt: 'A wheel that can be rolled along. A dark tape comes off its rim and lies on the road: 18.8 centimetres for every turn.',
       seconds: 4, still: 1,
       drag: { n: { label: 'Turns of the wheel', min: 0, max: 2, value: 0.3, step: 0.05, at: ({ n }) => [-4.9 + n * 4.9, 1.1] } },
       numbers: ({ n }) => ({ n, r: R, d: n * ROUND }),
       formula: 'd = n * 2 pi r',
-      twice: 'Twice the {n:turns}, or a wheel twice as big: twice the {d:way}.',
+      twice: 'Twice the {n:turns}, or a wheel twice as big: twice the {d:distance}.',
       draw(p, t, { n, d }) {
         const road = -1.1, circle = 4.9, r = circle / TAU, x0 = -4.9, x = x0 + n * circle;
         // The wheel is drawn with its true rim: one turn is exactly one length of tape.
@@ -88,10 +88,10 @@ export default defineLesson({
     },
     {
       say: 'After the ice, the wheels count well again, but the {danger:gap} stays in the sum for good. The wheels cannot take it back.',
-      alt: 'A graph of the counted way and the real way. They part on the ice and then run side by side, never meeting again.',
+      alt: 'A graph of the counted distance and the real one. They part on the ice and then run side by side, never meeting again.',
       seconds: 8, still: 7.6,
       draw(p, t) {
-        const graph = axes(p, { x: 0, y: 1.1, w: 11.7, h: 7.2, from: [0, 0], to: [10, 10], names: ['time', 'way'] }), now = clamp(t / 6.6) * 10;
+        const graph = axes(p, { x: 0, y: 1.1, w: 11.7, h: 7.2, from: [0, 0], to: [10, 10], names: ['time', 'distance'] }), now = clamp(t / 6.6) * 10;
         const real = (a: number) => (a < 3 ? a : a < 5 ? 3 + 0.2 * (a - 3) : a - 1.6), count = (a: number) => a;
         p.area([graph.at(3, 0), graph.at(5, 0), graph.at(5, 10), graph.at(3, 10)], '#7fb6de', 0.35);
         p.text('ice', ...graph.at(4, 9.2), { size: 0.5 });
@@ -132,5 +132,5 @@ export default defineLesson({
     formula: 'd = n * 2 pi r',
     say: ({ need, left }) => (left ? `The green hatch is {d:${num(need, 2)} m} from the start.` : 'All four balls are in.'),
   },
-  won: ({ slip, resets, time, dry, icy }) => `Four balls in ${num(time)} s, with up to ${num(dry, 2)} m/s on the dry floor and ${num(icy, 2)} m/s on ice. ${resets > 0 ? 'The count had slipped, and the flag set it right.' : `Ghost and robot were never more than ${num(Math.max(0.1, slip * 100), 1)} cm apart at a hatch.`} The {d:way} is true only while the {n:turns} grip.`,
+  won: ({ slip, resets, time, dry, icy }) => `Four balls in ${num(time)} s, with up to ${num(dry, 2)} m/s on the dry floor and ${num(icy, 2)} m/s on ice. ${resets > 0 ? 'The count had slipped, and the flag set it right.' : `Ghost and robot were never more than ${num(Math.max(0.1, slip * 100), 1)} cm apart at a hatch.`} The {d:distance} is true only while the {n:turns} grip.`,
 });

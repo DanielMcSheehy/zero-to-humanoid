@@ -93,5 +93,5 @@ export default defineLesson({
     },
   ],
   live: { formula: 'h = c + a', say: ({ span: s }) => (s > 0 ? `At this height the {a:arm} spans ${num(100 * s)} cm each way.` : 'Up here the {a:arm} reaches nothing.') },
-  won: ({ drove, most }) => `The {c:cart} drove ${num(drove, 1)} m, and the {a:arm} never had to reach further than ${num(100 * most)} cm to a side. Wheels for the long way, joints for the last bit: 1.3 m of wall, twice.`,
+  won: ({ drove, most }) => `The {c:cart} drove ${num(drove, 1)} m, and the {a:arm} never had to reach further than ${num(100 * most)} cm to a side. Wheels for the long distance, joints for the last bit: 1.3 m of wall, twice.`,
 });

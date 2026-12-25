@@ -57,7 +57,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'On this curve, both wheels start and arrive together. But the {velocity:outer} one has the longer way, so it must roll faster.',
+      say: 'On this curve, both wheels start and arrive together. But the {velocity:outer} one has the longer distance to cover, so it must roll faster.',
       alt: 'The robot drives half a ring around a point. Then both ink lines are laid out straight, one under the other. The line of the outer wheel is much longer.',
       seconds: 10,
       still: 7.6,
@@ -119,7 +119,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Warehouse robots drive like this under heavy shelves. In the game, look for the {signal:turning point}: you always circle around it.',
+      say: 'Warehouse robots drive like this under heavy shelves. When you play, look for the {signal:turning point}: you always circle around it.',
       alt: 'Three robots carry shelves. One drives straight, one circles around a point beside it, and one turns around a point right under itself.',
       seconds: 8,
       still: 3,

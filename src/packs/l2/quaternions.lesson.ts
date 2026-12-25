@@ -182,7 +182,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Over the top, two of three angles {danger:jump} by half a turn, but four numbers change smoothly. In the game, find the axle for one single turn.',
+      say: 'Over the top, two of three angles {danger:jump} by half a turn, but four numbers change smoothly. Now you find the axle for one single turn.',
       alt: 'An eye follows a drone from the front over the top to the back. In the upper graph the angle lines jump at the top. In the lower graph the lines of w and x stay smooth.',
       seconds: 9, still: 6.4,
       draw(p, t) {

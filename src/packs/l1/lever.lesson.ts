@@ -103,7 +103,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A robot\'s elbow is a lever too: the hand goes far and fast, so the motor near the joint must pull hard. In the game, watch force and height.',
+      say: 'A robot\'s elbow is a lever too: the hand goes far and fast, so the motor near the joint must pull hard. Now watch force and height.',
       alt: 'A robot arm bends at the elbow. A motor pulls 5 centimetres from the elbow with 140 newtons. The hand, 35 centimetres out, lifts 20 newtons and moves much further.',
       seconds: 6, still: 0.1,
       draw(p, t) {

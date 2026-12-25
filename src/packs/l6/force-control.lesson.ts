@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots that sand, wipe or massage hold the {F:push} and let the {h:height} follow. In the game, a back breathes.',
+      say: 'Robots that sand, wipe or massage hold the {F:push} and let the {h:height} follow. Next comes a back that breathes.',
       alt: 'A robot wipes along a wavy surface. The line of its height goes up and down like the surface, the line of its push stays flat.',
       seconds: 8,
       still: 6.6,

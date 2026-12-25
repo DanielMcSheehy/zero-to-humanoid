@@ -99,7 +99,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The heat leaves slowly. Crouching for long {danger:burns} the coils, standing up {goal:cools} them. In the game, watch the colour of the knees.',
+      say: 'The heat leaves slowly. Crouching for long {danger:burns} the coils, standing up {goal:cools} them. When you play, watch the colour of the knees.',
       alt: 'A graph of the heat in the knees. Low all the way, the line climbs to one hundred percent and the motor burns. Low, then tall, then low again, it stays below.',
       seconds: 10,
       still: 9,

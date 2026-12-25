@@ -177,7 +177,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'With the same damping, an arm swings on longer when it carries more. In the game, check the weight of each new camera.',
+      say: 'With the same damping, an arm swings on longer when it carries more. When you play, check the weight of each new camera.',
       alt: 'Two arms with the same spring and the same damping turn to a target. The light one stops there. The one with a heavy camera swings past and back.',
       seconds: 5,
       still: 1.25,

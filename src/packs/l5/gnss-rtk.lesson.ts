@@ -154,7 +154,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Both must hear the {x:same satellites}, so the base needs an open sky. In the game, you take the {e:error} off by hand.',
+      say: 'Both must hear the {x:same satellites}, so the base needs an open sky. Now you take the {e:error} off by hand.',
       alt: 'A base station next to a barn. Red lines to some satellites are blocked by the roof. It moves into the open and all lines turn green.',
       seconds: 8, still: 6.4,
       draw(p, t) {

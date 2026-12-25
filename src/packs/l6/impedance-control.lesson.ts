@@ -88,7 +88,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {F:push back} has two parts. The spring part grows with the {x:way in}. The damper part is there only while you {v:move}.',
+      say: 'The {F:push back} has two parts. The spring part grows the further you {x:push in}. The damper part is there only while you {v:move}.',
       alt: 'A visitor walks into the hand, then stands still. A graph below stacks two parts of the push: one grows with the distance, the other is a block that ends when the visitor stops.',
       seconds: 9,
       still: 3.4,

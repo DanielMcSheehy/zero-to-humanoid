@@ -48,7 +48,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A walking robot falls when its weight is no longer above its feet. A crate shows how: watch the {x:line} down from its middle as it tips.',
+      say: 'A standing robot falls when its weight is no longer above its feet. A crate shows how: watch the {x:line} down from its middle as it tips.',
       alt: 'A tall crate is tipped on its lower corner. While the line down from its middle is left of the corner it falls back. As soon as it is right of it, the crate falls over.',
       seconds: 9, still: 5.4,
       draw(p, t) {
@@ -142,7 +142,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'To take a careful step, a robot first moves its hips over one foot, then lifts the other. In the game, watch where the {x:line} lands.',
+      say: 'To take a careful step, a robot first moves its hips over one foot, then lifts the other. When you play, watch where the {x:line} lands.',
       alt: 'A walking robot. Its hips and the line from its centre of mass move over the left foot. Only then the right foot leaves the ground, and the green patch shrinks to one foot.',
       seconds: 7, still: 3.6,
       draw(p, t) {

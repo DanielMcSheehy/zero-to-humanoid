@@ -63,7 +63,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A screw makes many turns into a short way and a huge {F:push}. Between screw and nut run threaded {signal:rollers}, so nothing scrapes.',
+      say: 'A screw makes many turns into a short distance and a huge {F:push}. Between screw and nut run threaded {signal:rollers}, so nothing scrapes.',
       alt: 'Left the end of a roller screw: six rollers circle between the yellow screw and the nut like planets. Right the side: the screw turns and the nut travels along it.',
       seconds: 9,
       still: 5,
@@ -109,7 +109,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {L:lead} is the way for one turn. Make it finer, and the same motor {F:pushes} harder, but it climbs slower. Can it lift the robot?',
+      say: 'The {L:lead} is the distance for one turn. Make it finer, and the same motor {F:pushes} harder, but it climbs slower. Can it lift the robot?',
       alt: 'An upright screw with a nut carries a robot. The player drags two ridges closer together. The orange push grows until it lifts the robot, slowly.',
       seconds: 6,
       still: 3,

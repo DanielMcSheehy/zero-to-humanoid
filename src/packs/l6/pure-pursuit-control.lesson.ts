@@ -166,7 +166,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Mowers and tractors steer this way too. In the game you slide the {L:dot} while the rover drives, so watch the road.',
+      say: 'Mowers and tractors steer this way too. Now you slide the {L:dot} while the rover drives, so watch the road.',
       alt: 'A robot mower cuts stripes into a lawn, turns round at the end and comes back. A yellow dot runs ahead of it.',
       seconds: 9,
       still: 5.6,

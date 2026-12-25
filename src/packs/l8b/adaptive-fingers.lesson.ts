@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'These fingers hold odd shapes, but not at an exact place. In the game, finger parts turn red when they press too hard.',
+      say: 'These fingers hold odd shapes, but not at an exact place. When you play, finger parts turn red when they press too hard.',
       alt: 'The same hand wraps a pear, a bone and a rock, each in its own way. Then a key held by it hangs askew next to its lock.',
       seconds: 10, still: 9.4,
       draw(p, t) {

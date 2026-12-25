@@ -122,13 +122,13 @@ export default defineLesson({
       scene: delta('mint', (_, { a_1 }) => [REST, a_1, REST], path(Array.from({ length: 37 }, (_, i) => handFor(REST, mix(LEAST, MOST, i / 36), REST, new Vector3())))),
     },
     {
-      say: 'Now move the {goal:hand}, and watch the motors. For one straight way, all three turn, each by its own amount.',
+      say: 'Now move the {goal:hand}, and watch the motors. For one straight line, all three turn, each by its own amount.',
       alt: 'A yellow knob on the hand slides along a straight green line. Labels at the three motors show three different angles.',
       drag: { x: { label: 'Hand', min: -0.26, max: 0.26, value: 0.2, step: 0.01, unit: 'cm', times: 100, on: 'hand' } },
       scene: delta('player', (_, { x }) => all(x, 0.27), path([new Vector3(-0.27, 0, 0.27), new Vector3(0.27, 0, 0.27)])),
     },
     {
-      say: 'A tenth of the {m:weight} with the same {F:push} means ten times the {a:speed-up}. In the game you are the motors first, then the hand.',
+      say: 'A tenth of the {m:weight} with the same {F:push} means ten times the {a:speed-up}. Now you are the motors first, then the hand.',
       alt: 'A slow-motion race with the same push. An arm with motors, 4 kilograms, creeps along. The light delta hand is at the bin after a quarter of a second.',
       seconds: 10, still: 3.6,
       formula: 'a = F / m', twice: 'Half the {m:weight}: twice the {a:speed-up}, with the same motors.',

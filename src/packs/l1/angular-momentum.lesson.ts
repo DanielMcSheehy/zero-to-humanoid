@@ -146,7 +146,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A spinning satellite turns more slowly once it unfolds its panels. In the game, you use arms and legs in the same way.',
+      say: 'A spinning satellite turns more slowly once it unfolds its panels. You can use your arms and legs in the same way.',
       alt: 'A satellite with a robot face whirls round among the stars. It unfolds two long blue panels and turns slowly.',
       seconds: 8,
       still: 6.5,

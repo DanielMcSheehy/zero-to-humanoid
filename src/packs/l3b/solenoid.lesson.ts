@@ -88,7 +88,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A magnet reaches only a short way. Push the rod towards the coil to close the {g:gap}, and see how steeply the {F:pull} climbs.',
+      say: 'A magnet reaches only a short distance. Push the rod towards the coil to close the {g:gap}, and see how steeply the {F:pull} climbs.',
       alt: 'A rod in front of a coil can be dragged closer. The orange pull arrow grows from 2.5 to 14 newtons, and a curve below climbs steeply.',
       seconds: 3,
       drag: { g: { label: 'Gap', min: NEAR, max: FAR, value: FAR, step: 0.001, at: ({ g }) => [-3.4 + g * 80 + 1.1, 1.9] } },
@@ -111,7 +111,7 @@ export default defineLesson({
     },
     {
       say: 'That is why it clicks. In slow motion, the rod starts lazily, moves further in every hundredth of a second, and snaps in at the end.',
-      alt: 'Seven pictures of the rod below each other, 10 milliseconds apart. First it hardly moves, in the last one it jumps the longest way.',
+      alt: 'Seven pictures of the rod below each other, 10 milliseconds apart. First it hardly moves, in the last one it jumps the furthest.',
       seconds: 8,
       still: 7,
       draw(p, t) {

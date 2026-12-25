@@ -78,7 +78,7 @@ export default defineLesson({
     },
     {
       say: 'A crate drops in the way. The rover could count everything again, but only the {n:dark cells} need a new number.',
-      alt: 'A crate lands on a cell. Six cells whose shortest way led through it turn dark and get higher numbers. All other cells keep theirs.',
+      alt: 'A crate lands on a cell. Six cells whose shortest path led through it turn dark and get higher numbers. All other cells keep theirs.',
       seconds: 7,
       still: 5,
       draw(p, t) {
@@ -115,7 +115,7 @@ export default defineLesson({
         if (settled) p.arrow(left ? -1.7 : 1.7, 2.2, left ? -1.6 : 1.6, 0, 'goal', { width: 0.32 });
         p.label(settled ? `lowest is ${Math.min(a, b)}, plus 1` : 'ask again', 0, 2.7, settled ? 'goal' : 'danger', 'up');
         p.fade(down, () => block(p, -3.9, mix(4.4, 3, down), 1.7));
-        if (t > 2.4) p.label('way blocked: 4 became 9', -2.6, -1.7, 'danger', 'down');
+        if (t > 2.4) p.label('path blocked: 4 became 9', -2.6, -1.7, 'danger', 'down');
       },
     },
     {
@@ -146,7 +146,7 @@ export default defineLesson({
     },
     {
       say: 'People and boxes move all day, but robots that repair their plan hardly stop. In the game you hold the {player:crate}: watch what turns blue.',
-      alt: 'A hall from above, where other machines cross. A crate slides onto the way of a rover. It stops for a moment, the middle part of its way is drawn anew, and it drives around.',
+      alt: 'A hall from above, where other machines cross. A crate slides onto the path of a rover. It stops for a moment, the middle part of its path is drawn anew, and it drives around.',
       seconds: 8,
       still: 4.4,
       draw(p, t) {

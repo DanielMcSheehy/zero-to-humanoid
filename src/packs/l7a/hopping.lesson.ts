@@ -129,7 +129,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Each landing hands back {E:64 %} of the hop, and each push adds the same 10 J. In the game, decide at every landing whether to push.',
+      say: 'Each landing hands back {E:64 %} of the hop, and each push adds the same 10 J. When you play, decide at every landing whether to push.',
       alt: 'Pink bars for the spring grow from landing to landing. An orange block of the same size is added on top of each. The total comes closer to a limit. Without a push, the last hop is lower.',
       seconds: 10,
       still: 8.8,

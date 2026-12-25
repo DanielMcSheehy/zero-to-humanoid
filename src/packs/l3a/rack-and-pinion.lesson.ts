@@ -24,7 +24,7 @@ function roll(p: Pen, x0: number, y: number, teeth: number, turns: number, fill:
 
 export default defineLesson({
   symbols: {
-    x: { name: 'way', color: 'signal', unit: 'cm', times: 100 },
+    x: { name: 'distance', color: 'signal', unit: 'cm', times: 100 },
     r: { name: 'radius', color: 'goal', unit: 'cm', times: 100, digits: 1 },
     n: { name: 'turns', color: 'velocity', digits: 2 },
   },
@@ -103,12 +103,12 @@ export default defineLesson({
       },
     },
     {
-      say: 'Roll it yourself. The {x:way} is one rim for every {n:turn}, and the rim is 2π times the {r:radius}.',
-      alt: 'A gear on a toothed bar with a ruler below. A yellow knob rolls the gear. The dark line of the way grows with the turns.',
+      say: 'Roll it yourself. The {x:distance} grows by one rim with every {n:turn}, and the rim is 2π times the {r:radius}.',
+      alt: 'A gear on a toothed bar with a ruler below. A yellow knob rolls the gear. The dark line of the distance grows with the turns.',
       drag: { n: { label: 'Turns', min: 0, max: 1, value: 0.1, step: 0.05, at: ({ n }) => [-4.1 + n * 0.5 * M, -0.6 + radius(20) * M] } },
       numbers: ({ n }) => ({ r: radius(20), x: TAU * radius(20) * n }),
       formula: 'x = 2 pi * r * n',
-      twice: 'Twice the {r:radius}: twice the {x:way} in every turn, but only half the push.',
+      twice: 'Twice the {r:radius}: twice the {x:distance} in every turn, but only half the push.',
       draw(p, _, { n, x, r }) {
         const x0 = -4.1, y = -0.6, at = [x0 + x * M, y + r * M] as const;
         p.mat();
@@ -127,7 +127,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Printers, lifts and car steering use this. Against {force:wind} the small gear is stronger: its lever is shorter. In the game, watch the weather.',
+      say: 'Printers, lifts and car steering use this. Against {force:wind} the small gear is stronger: its lever is shorter. Watch the weather when you play.',
       alt: 'Two carts with the same motor drive against the same wind. A green line shows the lever from the middle of each gear to the bar. The cart with the big gear is blown back. The one with the small gear and the short lever moves on.',
       seconds: 8,
       still: 5,

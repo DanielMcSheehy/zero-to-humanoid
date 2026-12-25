@@ -175,7 +175,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Walking robots do this for every step: they plan a few, take one, and plan again. In the game, you say how {player:far ahead} to look.',
+      say: 'Walking robots do this for every step: they plan a few, take one, and plan again. Next, you say how {player:far ahead} to look.',
       alt: 'A robot walks from left to right. Pale green footprints show its next four steps. A ball rolls in, and at the next step the footprints lead over a new way around it.',
       seconds: 8,
       still: 4.6,

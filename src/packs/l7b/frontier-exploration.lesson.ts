@@ -144,7 +144,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Drag the robot along. Where all is white, it learns {n:nothing new}. Close to the green edge, every bit of the way pays.',
+      say: 'Drag the robot along. Where all is white, it learns {n:nothing new}. Close to the green edge, every metre pays.',
       alt: 'A long room, half of it white, half grey. The player drags the rover to the right. In the white part nothing changes; near the green edge many new squares appear, tinted green.',
       seconds: 4,
       still: 2,
@@ -189,7 +189,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots map caves and ruins like this. In the game, look for a green edge, then ask what the way there costs.',
+      say: 'Robots map caves and ruins like this. When you play, look for a green edge, then ask what the path there costs.',
       alt: 'A cave cut open from the side. A rover with a lamp drives in, and the rock, the hanging stones and a second hall appear out of the grey.',
       seconds: 9,
       still: 6,

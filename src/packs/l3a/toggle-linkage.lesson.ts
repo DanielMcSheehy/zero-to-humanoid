@@ -126,7 +126,7 @@ export default defineLesson({
     },
     {
       say: 'So a toggle is strong only at the very end. By the time it gives 250 N, the ram has less than {signal:8 mm} left to go.',
-      alt: 'A graph of the press force against the way that the ram still has to go. It stays low for most of the way and shoots up over the last millimetres, where it passes the green line of the nut.',
+      alt: 'A graph of the press force against the distance that the ram still has to go. It stays low for most of the way and shoots up over the last millimetres, where it passes the green line of the nut.',
       seconds: 7,
       still: 4.6,
       draw(p, t) {
@@ -149,7 +149,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A clamp goes just past straight, and then it holds with its motor off. In the game, watch the links when the ram touches the nut.',
+      say: 'A clamp goes just past straight, and then it holds with its motor off. When you play, watch the links when the ram touches the nut.',
       alt: 'A clamp with two links holds a plate while a robot arm works on it. The links go a little past the straight line and stop. Strong pushes from below cannot open it.',
       seconds: 7,
       still: 4.2,
@@ -177,5 +177,5 @@ export default defineLesson({
     formula: 'P = F / (2 * tan(a))',
     say: ({ need }) => `The most it can press here. A nut needs {P:${num(need)} N}.`,
   },
-  won: ({ met, at, force }) => `Every nut cracked at the end of the way. The ram met the last nut with the links bent by only {a:${num(met / DEG)}°}. At {a:${num(at / DEG)}°} your 100 N had become {P:${num(force)} N}.`,
+  won: ({ met, at, force }) => `Every nut cracked at the end of the travel. The ram met the last nut with the links bent by only {a:${num(met / DEG)}°}. At {a:${num(at / DEG)}°} your 100 N had become {P:${num(force)} N}.`,
 });

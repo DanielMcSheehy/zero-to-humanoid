@@ -181,6 +181,6 @@ export default defineLesson({
       },
     },
   ],
-  live: { formula: 'h = r - r_0', say: ({ held }) => (held ? 'You lead: the edge takes the shape of your way.' : 'The edge leads: it repeats what it was shown.') },
+  live: { formula: 'h = r - r_0', say: ({ held }) => (held ? 'You lead: the edge takes the shape of your path.' : 'The edge leads: it repeats what it was shown.') },
   won: () => 'The {r:edge} kept every height you showed it, each at its own angle. When one gate moved, only that part of the edge had to change.',
 });

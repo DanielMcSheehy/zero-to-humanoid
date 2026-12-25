@@ -199,7 +199,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A motor that only holds a load makes {Q:heat} too: twice the {force:force} gives four times the heat. In the game, the motor is your only brake.',
+      say: 'A motor that only holds a load makes {Q:heat} too: twice the {force:force} gives four times the heat. Now try it, with the motor as your only brake.',
       alt: 'Two robots stand still and hold a crate. The robot with twice the load loses four marbles to heat while the other one loses one.',
       seconds: 7,
       still: 6.6,

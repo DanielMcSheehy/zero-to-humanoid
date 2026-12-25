@@ -53,7 +53,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'The tester beeps: cracked. The robot opens the part, and nothing is wrong with it. Trusting every beep would waste many good parts.',
+      say: 'A tester beeps because a part is cracked, but the robot opens it and nothing is wrong. Trusting every beep would waste many good parts.',
       alt: 'A part rolls under a tester. The lamp turns red and rings spread out. The robot opens the part. It is good, and the robot is puzzled.',
       seconds: 7,
       still: 5.8,

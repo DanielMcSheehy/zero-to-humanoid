@@ -135,7 +135,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'With fresh orders 1000 times a second, all joints of a humanoid balance as one body. In the game, see where the data stops.',
+      say: 'With fresh orders 1000 times a second, all joints of a humanoid balance as one body. When you play, see where the data stops.',
       alt: 'A robot stands with a cable that runs around its body through ten joints. A frame runs along it. Then the cable breaks at the feet. Two frames run, one from each end, and the robot keeps standing.',
       seconds: 9,
       still: 7,

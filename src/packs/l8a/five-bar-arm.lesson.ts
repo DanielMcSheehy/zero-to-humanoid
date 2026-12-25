@@ -130,7 +130,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'In the middle, each side holds {F:half} the {W:load}, so two small motors can do the work. In the game, see which elbow rests.',
+      say: 'In the middle, each side holds {F:half} the {W:load}, so two small motors can do the work. See which elbow rests when you play.',
       alt: 'The hand of the arm carries one box, then two. Two equal arrows, one at each long bar, always hold up half of the load each.',
       seconds: 9, still: 6.8,
       formula: 'F = W / 2', twice: 'Twice the {W:load}: twice as much for each side, but still only half of it.',

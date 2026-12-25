@@ -52,7 +52,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Soft robots need muscles that stretch like rubber. What drives them also makes hair stand up: plus and minus {electric:charges} pull on each other.',
+      say: 'Some soft robots have rubber muscles that electric charge drives. Plus and minus {electric:charges} pull on each other, like a balloon and your hair.',
       alt: 'A robot with a tuft of hair. A balloon rubs over it, and when the balloon rises the hair stands up towards it.',
       seconds: 7,
       still: 4.8,
@@ -136,7 +136,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Soft lenses focus like this, without a sound. In the game, watch the {V:voltage}: too much burns a hole in the film.',
+      say: 'Soft lenses focus like this, without a sound. When you play, watch the {V:voltage}: too much burns a hole in the film.',
       alt: 'Rays of light go through a soft lens. As the film around it grows, the lens gets fat and the rays meet exactly on the sensor.',
       seconds: 8,
       still: 4,

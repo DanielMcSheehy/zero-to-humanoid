@@ -93,7 +93,7 @@ const WANT = 22 * DEG; // the tilt of the last step: too much for a high platfor
 export default defineLesson({
   symbols: {
     L: { name: 'leg', color: 'signal', unit: 'cm', times: 100 },
-    d: { name: 'way across', color: 'velocity', unit: 'cm', times: 100 },
+    d: { name: 'distance across', color: 'velocity', unit: 'cm', times: 100 },
     h: { name: 'height', color: 'goal', unit: 'cm', times: 100 },
     tilt: { name: 'tilt', color: 'player', unit: '°', times: 1 / DEG },
   },

@@ -146,7 +146,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Your phone focuses with one of these. In the game, find the {x:place} where all the light meets on the chip, and mind the springs.',
+      say: 'Your phone focuses with one of these. Your task is to find the {x:place} where all the light meets on the chip, and mind the springs.',
       alt: 'Light from a lamp on a robot goes through a lens to a camera chip. As the lens moves, the light meets before, on or behind the chip, and the photo turns from blurred to sharp.',
       seconds: 8,
       still: 4,
