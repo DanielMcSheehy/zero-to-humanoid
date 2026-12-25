@@ -48,6 +48,9 @@ export type MaterialName = keyof typeof MATERIALS;
 /** Mat colour of each level, quiet enough to let the quantity colours stand out. */
 export const LEVEL_COLOR = [0x5f86ab, 0x7f79b5, 0xb67b62, 0x4a9088, 0x966b92, 0x6176b4, 0x789160, 0xb0904f, 0x59607c] as const;
 
+/** The same for the lessons beside the levels. */
+export const EXTRA_COLOR = 0xa65f6c;
+
 export const css = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
 const HEAT = [0x3b6fd6, 0x7fb2e5, 0xf2e9c9, 0xffa73d, 0xe0312f];

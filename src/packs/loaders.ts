@@ -1,6 +1,6 @@
 import type { AnyChallenge } from '../core/challenge.ts';
-import { lessonById } from '../curriculum/index.ts';
-import type { Lesson } from '../lesson/lesson.ts';
+import { extraById, lessonById } from '../curriculum/index.ts';
+import type { Lesson, Teaching } from '../lesson/lesson.ts';
 
 const files = import.meta.glob<{ default: AnyChallenge }>('/src/**/*.challenge.ts');
 
@@ -18,12 +18,15 @@ export async function loadChallenge(id: string): Promise<AnyChallenge> {
   return (await load()).default;
 }
 
-// The lesson of a challenge is the file next to it: `torque.lesson.ts` explains `torque.challenge.ts`.
-const lessonFiles = import.meta.glob<{ default: Lesson }>('/src/**/*.lesson.ts');
-const lessonLoaders = new Map<string, () => Promise<{ default: Lesson }>>();
+// The lesson of a challenge is the file next to it: `torque.lesson.ts` explains `torque.challenge.ts`. An extra lesson stands alone.
+const lessonFiles = import.meta.glob<{ default: Teaching }>('/src/**/*.lesson.ts');
+const lessonLoaders = new Map<string, () => Promise<{ default: Teaching }>>();
 for (const [path, load] of Object.entries(lessonFiles)) {
   const id = path.slice(path.lastIndexOf('/') + 1, -'.lesson.ts'.length);
-  if (!(path.replace('.lesson.ts', '.challenge.ts') in files)) throw new Error(`${path.slice(1)}: there is no ${id}.challenge.ts next to it`);
+  if (!extraById.has(id) && !(path.replace('.lesson.ts', '.challenge.ts') in files)) throw new Error(`${path.slice(1)}: there is no ${id}.challenge.ts next to it, and docs/CURRICULUM.md has no extra lesson with that id`);
   lessonLoaders.set(id, load);
 }
-export const loadLesson = async (id: string): Promise<Lesson | undefined> => (await lessonLoaders.get(id)?.())?.default;
+/** The lesson of a challenge. */
+export const loadLesson = async (id: string): Promise<Lesson | undefined> => (await lessonLoaders.get(id)?.())?.default as Lesson | undefined;
+/** An extra lesson: pictures only, for no game. */
+export const loadExtra = async (id: string): Promise<Teaching> => (await lessonLoaders.get(id)!()).default;

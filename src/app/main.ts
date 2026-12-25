@@ -1,5 +1,5 @@
 import './tokens.css';
-import { lessonById, levels } from '../curriculum/index.ts';
+import { extraById, extras, lessonById, levels } from '../curriculum/index.ts';
 import { isBuilt } from '../packs/registry.ts';
 import { h } from './dom.ts';
 import { FINALE } from './layers.ts';
@@ -23,7 +23,7 @@ function notice(title: string, text: string, ...actions: HTMLElement[]): Mounted
 }
 const menuLink = (text = 'Back to the menu') => h('a', { href: '#/' }, text);
 
-/** `#/`, `#/level/3`, `#/play/torque`, `#/learn/torque` (the lesson, then the game). Anything after `?` is for the page, not the route. */
+/** `#/`, `#/level/3`, `#/play/torque`, `#/learn/torque` (the lesson, then the game), `#/learn/ros2-topics` (a lesson without a game). Anything after `?` is for the page, not the route. */
 const route = () => location.hash.replace(/^#?\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeSafely);
 function decodeSafely(part: string): string {
   try {
@@ -63,7 +63,7 @@ async function open(attempt = 0): Promise<void> {
   delete document.documentElement.dataset.ready;
 
   const [place, name] = route();
-  const toMenu = place === undefined || (place === 'level' && levels.some((l) => String(l.n) === name));
+  const toMenu = place === undefined || (place === 'level' && (levels.some((l) => String(l.n) === name) || extras.some((x) => x.pack === name)));
   try {
     const level = waitingReward(toMenu);
     if (level !== undefined) {
@@ -86,6 +86,12 @@ async function open(attempt = 0): Promise<void> {
     }
 
     if ((place === 'play' || place === 'learn') && name) {
+      if (extraById.has(name) && !isBuilt(name)) {
+        lastPlayed = name;
+        const show = await import('./extra.ts').then(({ prepareExtra }) => prepareExtra(name));
+        if (mine === visit) screen = show();
+        return;
+      }
       if (!isBuilt(name)) {
         const lesson = lessonById.get(name);
         screen = lesson

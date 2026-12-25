@@ -1,9 +1,9 @@
 import './tokens.css';
 import './menu.css';
-import { lessonById, lessons, lessonsOf, levels } from '../curriculum/index.ts';
-import type { Level, Place } from '../curriculum/index.ts';
+import { extraById, extras, lessonById, lessons, lessonsOf, levels } from '../curriculum/index.ts';
+import type { Extra, Lesson, Level } from '../curriculum/index.ts';
 import { hasLesson, isBuilt } from '../packs/registry.ts';
-import { LEVEL_COLOR, css } from '../viz/palette.ts';
+import { EXTRA_COLOR, LEVEL_COLOR, css } from '../viz/palette.ts';
 import { h, reducedMotion } from './dom.ts';
 import type { Mounted } from './dom.ts';
 import { FINALE, LAYERS } from './layers.ts';
@@ -12,13 +12,17 @@ import { saves } from './saves.ts';
 import { playSound } from './sound.ts';
 import type { Stage } from './stage.ts';
 
-type State = 'coming' | 'ready' | 'passed' | 'helped';
+type State = 'coming' | 'ready' | 'passed' | 'helped' | 'lesson' | 'seen';
 const STATE_TEXT: Record<State, string> = {
   coming: 'Coming later',
   ready: 'Ready to play',
   passed: 'Passed',
   helped: 'Passed with the solution',
+  lesson: 'A lesson without a game',
+  seen: 'Lesson seen',
 };
+
+const MARK = { ready: 'play', passed: 'check', helped: 'bulb', lesson: 'book', seen: 'check' } as const;
 
 /** Filled shapes in a 24 x 24 box. They differ in outline, so a state never depends on colour. */
 const ICONS = {
@@ -26,6 +30,7 @@ const ICONS = {
   check: 'M9.6 18.9 3.4 12.7l2.4-2.4 3.8 3.8 8.6-8.6 2.4 2.4z',
   book: 'M11 6.6C9.4 5.3 7 4.7 3.5 4.8A.9.9 0 0 0 2.6 5.7v12a.9.9 0 0 0 .9.9c3.3-.1 5.7.4 7.5 1.8zM13 6.6c1.6-1.3 4-1.9 7.5-1.8a.9.9 0 0 1 .9.9v12a.9.9 0 0 1-.9.9c-3.3-.1-5.7.4-7.5 1.8z',
   bulb: 'M12 2a7 7 0 0 0-4.2 12.6c.7.5 1.2 1.3 1.2 2.1V17h6v-.3c0-.8.5-1.6 1.2-2.1A7 7 0 0 0 12 2zM9 18.5h6V20a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z',
+  graph: 'M6.5 2.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM18 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM6.5 14.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM8.8 6.2l8 4-1 2-8-4zM7.8 15.8l8-4 1 2-8 4z',
   sound: 'M4 9v6h4l5 4.5v-15L8 9zM15.5 8.2v7.6a4.5 4.5 0 0 0 0-7.6zM15.5 3.8v2.1a7 7 0 0 1 0 12.2v2.1a9 9 0 0 0 0-16.4z',
   mute: 'M4 9v6h4l5 4.5v-15L8 9zM22 9.6 20.4 8 18 10.4 15.6 8 14 9.6l2.4 2.4-2.4 2.4 1.6 1.6 2.4-2.4 2.4 2.4 1.6-1.6-2.4-2.4z',
 } as const;
@@ -40,12 +45,13 @@ function icon(name: keyof typeof ICONS): SVGSVGElement {
   return svg;
 }
 
-const colorOf = (level: number) => `--level: ${css(LEVEL_COLOR[level - 1])}`;
+const styleOf = (color: number) => `--level: ${css(color)}`, colorOf = (level: number) => styleOf(LEVEL_COLOR[level - 1]);
 const layersOn = () => new Set(levels.filter((l) => saves.levelDone(l.n)).map((l) => l.n));
 const countPassed = (ids: readonly { id: string }[]) => ids.reduce((n, l) => n + (saves.passed(l.id) ? 1 : 0), 0);
 const stateOf = (id: string): State => {
   const by = saves.passed(id);
-  return by === 'self' ? 'passed' : by === 'solution' ? 'helped' : isBuilt(id) ? 'ready' : 'coming';
+  if (by) return by === 'self' ? 'passed' : 'helped';
+  return isBuilt(id) ? 'ready' : !extraById.has(id) ? 'coming' : saves.learned(id) ? 'seen' : 'lesson';
 };
 /** The first one still open, then the first one worth another try without help. */
 const suggested = () => lessons.find((l) => stateOf(l.id) === 'ready') ?? lessons.find((l) => stateOf(l.id) === 'helped' && isBuilt(l.id));
@@ -60,23 +66,22 @@ export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, fo
 
   // Parts
 
-  const part = (place: Place) => {
-    const { id, name, lesson } = place;
+  const part = ({ id, name, lesson }: Lesson) => {
     const mark = h('span', { class: 'part-mark' }), note = h('span', { class: 'part-note' });
     const inside = [mark, h('span', { class: 'part-text' }, h('span', { class: 'part-name' }, name), note), h('span', { class: 'sr-only', id: `lesson-${id}` }, lesson)];
     const shared = { class: 'part', 'data-id': id, 'aria-describedby': `lesson-${id}` };
     // An unbuilt one has nothing to open, but can still be focused to see what it will teach.
-    const el = isBuilt(id) ? h('a', { ...shared, href: `#/play/${id}` }, ...inside) : h('button', { ...shared, type: 'button', 'aria-disabled': 'true' }, ...inside);
+    const el = isBuilt(id) || extraById.has(id) ? h('a', { ...shared, href: `#/${isBuilt(id) ? 'play' : 'learn'}/${id}` }, ...inside) : h('button', { ...shared, type: 'button', 'aria-disabled': 'true' }, ...inside);
     tiles.set(id, el);
     updates.push(() => {
       const state = stateOf(id), isNext = next?.id === id;
       el.dataset.state = state;
       el.toggleAttribute('data-next', isNext);
       el.setAttribute('aria-label', `${name}. ${STATE_TEXT[state]}${isNext ? '. Suggested next' : ''}`);
-      mark.replaceChildren(...(state === 'coming' ? [] : [icon(state === 'passed' ? 'check' : state === 'helped' ? 'bulb' : 'play')]));
-      note.textContent = isNext ? 'next' : { coming: 'coming', ready: '', passed: '', helped: 'with help' }[state];
+      mark.replaceChildren(...(state === 'coming' ? [] : [icon(MARK[state])]));
+      note.textContent = isNext ? 'next' : state === 'coming' ? 'coming' : state === 'helped' ? 'with help' : '';
     });
-    return h('li', {}, el, hasLesson(id) && h('a', { class: 'part-learn', href: `#/learn/${id}`, 'aria-label': `Learn about ${name}` }, icon('book'), 'Learn'));
+    return h('li', {}, el, isBuilt(id) && hasLesson(id) && h('a', { class: 'part-learn', href: `#/learn/${id}`, 'aria-label': `Learn about ${name}` }, icon('book'), 'Learn'));
   };
 
   const count = (ids: readonly { id: string }[], className: string) => {
@@ -97,22 +102,40 @@ export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, fo
           heading,
           h('p', {}, level.tagline)),
         h('div', { class: 'tray-side' }, count(lessonsOf(level), 'tray-count'), layer)),
+      level.why && h('p', { class: 'tray-why' }, level.why),
       ...level.sections.flatMap((section) => [
         section.title && h('h3', {}, section.title, count(section.lessons, 'section-count')),
-        h('ul', { class: 'parts', 'aria-label': section.title || level.name }, ...section.lessons.map((l) => part(lessonById.get(l.id)!))),
+        h('ul', { class: 'parts', 'aria-label': section.title || level.name }, ...section.lessons.map(part)),
       ]));
+  };
+
+  /** Lessons beside the levels: the same tray, but nothing in it counts for the robot. */
+  const extraTray = (extra: Extra) => {
+    const heading = h('h2', { id: `level-${extra.pack}`, tabindex: -1 }, h('span', { class: 'sr-only' }, 'Extra: '), extra.name);
+    headings.set(extra.pack, heading);
+    return h('section', { class: 'tray', style: styleOf(EXTRA_COLOR), 'aria-labelledby': `level-${extra.pack}` },
+      h('header', { class: 'tray-head' },
+        h('span', { class: 'plate', 'aria-hidden': 'true' }, icon('graph')),
+        h('div', { class: 'tray-title' }, heading, h('p', {}, extra.tagline)),
+        h('div', { class: 'tray-side' }, h('span', { class: 'tray-count' }, 'Extra lessons'), h('p', { class: 'tray-layer' }, 'Not counted in the 9 levels'))),
+      extra.why && h('p', { class: 'tray-why' }, extra.why),
+      h('ul', { class: 'parts', 'aria-label': extra.name }, ...extra.lessons.map(part)));
   };
 
   // Bench: robot, levels, progress
 
+  const jump = (to: string) => (e: MouseEvent) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    history.replaceState(history.state, '', `#/level/${to}`); // no remount, unlike a real navigation
+    goTo(to, reducedMotion() ? 'instant' : 'smooth');
+  };
+  const extraLink = ({ pack, name }: Extra) => h('li', {}, h('a', { class: 'layer', href: `#/level/${pack}`, style: styleOf(EXTRA_COLOR), 'aria-label': `Extra lessons: ${name}`, onclick: jump(pack) },
+    h('span', { class: 'layer-number' }, icon('graph')), h('span', { class: 'layer-name' }, name), h('span', { class: 'layer-count' }, 'extra')));
+
   const overview = (level: Level) => {
     const ids = lessonsOf(level), fill = h('i'), figure = h('span', { class: 'layer-count', 'aria-hidden': 'true' });
-    const el = h('a', { class: 'layer', href: `#/level/${level.n}`, style: colorOf(level.n), onclick: (e: MouseEvent) => {
-      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-      e.preventDefault();
-      history.replaceState(history.state, '', `#/level/${level.n}`); // no remount, unlike a real navigation
-      goTo(String(level.n), reducedMotion() ? 'instant' : 'smooth');
-    } },
+    const el = h('a', { class: 'layer', href: `#/level/${level.n}`, style: colorOf(level.n), onclick: jump(String(level.n)) },
     h('span', { class: 'layer-number', 'aria-hidden': 'true' }, level.n), h('span', { class: 'layer-name' }, level.name), figure, h('span', { class: 'layer-bar', 'aria-hidden': 'true' }, fill));
     updates.push(() => {
       const n = countPassed(ids);
@@ -181,7 +204,7 @@ export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, fo
 
   const showSlip = (id: string, touch: boolean) => {
     clearTimeout(slipTimer);
-    const place = lessonById.get(id), tile = tiles.get(id);
+    const place = lessonById.get(id) ?? extraById.get(id), tile = tiles.get(id);
     if (!place || !tile) return;
     if (slipId && slipId !== id) tiles.get(slipId)?.removeAttribute('data-open');
     slipId = id;
@@ -190,7 +213,7 @@ export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, fo
     slipState.textContent = state === 'helped' ? `${STATE_TEXT[state]}. Try it alone!` : next?.id === id ? 'Suggested next' : STATE_TEXT[state];
     slipName.textContent = place.name;
     slipLesson.textContent = `${place.lesson[0].toUpperCase()}${place.lesson.slice(1)}.`;
-    slip.setAttribute('style', colorOf(place.level.n));
+    slip.setAttribute('style', 'level' in place ? colorOf(place.level.n) : styleOf(EXTRA_COLOR));
     slip.hidden = false;
     slip.classList.toggle('is-sheet', touch);
     slipPlay.hidden = !touch || !isBuilt(id);
@@ -233,12 +256,12 @@ export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, fo
     h('header', { class: 'bench' },
       h('h1', { tabindex: -1 }, 'Zero to Humanoid'),
       h('p', { class: 'pitch' }, `Learn robotics by playing: ${lessons.length} small 3D games with real physics. Every level you finish adds a layer to your robot.`),
-      h('div', { class: 'assembly' }, robotHost, h('nav', { 'aria-label': 'Levels' }, h('ol', { class: 'layers' }, ...levels.map(overview)))),
+      h('div', { class: 'assembly' }, robotHost, h('nav', { 'aria-label': 'Levels' }, h('ol', { class: 'layers' }, ...levels.map(overview), ...extras.map(extraLink)))),
       h('div', { class: 'total' }, totalText, h('span', { class: 'total-bar', 'aria-hidden': 'true' }, totalFill)),
       nextLink,
       h('div', { class: 'bench-tools' }, sound, lessonsButton, resetButton),
       warning),
-    h('main', { class: 'trays' }, h('p', { class: 'sr-only' }, 'Every challenge can be opened in any order. Arrow keys move between them.'), ...levels.map(tray), smallPrint),
+    h('main', { class: 'trays' }, h('p', { class: 'sr-only' }, 'Every challenge can be opened in any order. Arrow keys move between them.'), ...levels.map(tray), ...extras.map(extraTray), smallPrint),
     slip, resetDialog);
 
   const goTo = (id: string, behavior: ScrollBehavior) => {
@@ -274,7 +297,7 @@ export function mountMenu(host: HTMLElement, openStage: () => Promise<Stage>, fo
     if (touch && !(slipId === id && slip.classList.contains('is-sheet'))) {
       e.preventDefault();
       showSlip(id, true);
-    } else if (!isBuilt(id)) showSlip(id, touch);
+    } else if (stateOf(id) === 'coming') showSlip(id, touch);
   });
   trays.addEventListener('keydown', (e) => {
     const tile = tileAt(e);

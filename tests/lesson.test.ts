@@ -142,6 +142,7 @@ describe('the proof of a lesson', async () => {
     ['an arc of NaN', { draw: (p, t) => p.arc(t / 3, 0, 1, NaN, 1) }, /without points/],
     ['a loose bracket', { say: 'A sentence with a {θ lean} in it.' }, /loose bracket/],
     ['a still picture', { draw: (p) => p.disc(0, 0, 0.3) }, /hardly moves/],
+    ['code that a phone cuts off', { code: 'ros2 topic echo /a/name/that/does/not/fit/in/a/line' }, /at most 6 lines of 38/],
     ['a long text', { say: 'word '.repeat(40) }, /the limit is 140/],
     ['an unknown colour', { say: 'A sentence with an {q:unknown} colour.' }, /no symbol/],
     ['more labels than fit', { draw: (p, t) => { for (let i = 0; i < 40; i++) p.label(`label number ${i}`, t / 5, 0); } }, /overlap/],
@@ -152,7 +153,7 @@ describe('every moment of a lesson', async () => {
   const mj = await loadMujoco();
   const drag = { r: { label: 'Distance', min: 0, max: 1, step: 0.01, value: 0.2, at: ({ r }) => [r, 0] } } satisfies Lesson['steps'][number]['drag'];
   const two = { ...drag, q: { ...drag.r, label: 'Force' } };
-  const check = (step: Partial<Lesson['steps'][number]>) => checkFrames({ symbols, steps: [{ say: '', alt: '', seconds: 2, ...step }], live: {}, won: () => '' }, mj).join('\n');
+  const check = (step: Partial<Lesson['steps'][number]>) => checkFrames({ symbols, steps: [{ say: '', alt: '', seconds: 2, ...step }] }, mj).join('\n');
   const posed = (z: (t: number, r: number) => number): Lesson['steps'][number]['scene'] => ({
     camera: { from: [0, -1, 1], look: [0, 0, 0] },
     mjcf: '<mujoco><worldbody><body name="part"><joint name="up" type="slide"/><geom size=".1"/><site name="top"/></body></worldbody></mujoco>',

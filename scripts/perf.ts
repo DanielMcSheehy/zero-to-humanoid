@@ -19,7 +19,7 @@
  * main thread does for one picture, "draw" is the part in our own code, and "gpu" is Chrome's graphics process, which
  * works at the same time and has a frame of its own.
  */
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -81,8 +81,8 @@ const { values, positionals } = parseArgs({
 const seconds = Number(values.seconds ?? (values.lessons ? 2 : 4)), throttle = Number(values.throttle);
 
 const all = readdirSync(join(root, 'src/packs'), { recursive: true, encoding: 'utf8' })
-  .filter((file) => /^[^_].*\.challenge\.ts$/.test(file))
-  .map((file) => { const [pack, name] = file.split(/[\\/]/); return { pack, id: name.replace('.challenge.ts', '') }; })
+  .filter((file) => (values.lessons ? /^[^_].*\.lesson\.ts$/ : /^[^_].*\.challenge\.ts$/).test(file))
+  .map((file) => { const [pack, name] = file.split(/[\\/]/); return { pack, id: name.replace(/\.(challenge|lesson)\.ts$/, '') }; })
   .sort((a, b) => a.pack.localeCompare(b.pack) || a.id.localeCompare(b.id));
 const chosen = positionals.length === 0 ? all : all.filter(({ id, pack }) => positionals.includes(id) || positionals.includes(pack));
 if (chosen.length === 0) { console.error(`No such challenge or pack: ${positionals.join(', ')}`); process.exit(2); }
@@ -372,7 +372,7 @@ async function measureLesson({ page, errors }: Game, pack: string, id: string, s
     return performance.now() - start;
   }, id);
   await page.emulateCPUThrottling(1);
-  await page.waitForFunction(() => window.zthLesson && document.documentElement.dataset.ready === 'play', { timeout: 60_000 });
+  await page.waitForFunction(() => window.zthLesson && /^(play|lesson)$/.test(document.documentElement.dataset.ready ?? ''), { timeout: 60_000 });
   const steps = await page.evaluate(() => window.zthLesson!.steps), rows: StepRow[] = [];
   for (const [step, { drag }] of steps.entries()) {
     const places = [0, 0.5, 1].map((share) => Object.fromEntries(Object.entries(drag ?? {}).map(([key, d]) => [key, reachable(d, valueAt(d, share))])));
@@ -421,7 +421,6 @@ let failed = false;
 for (const size of values.lessons ? (['desk', 'phone'] as const) : (['desk'] as const)) {
   let game: Game | undefined, n = 0;
   for (const { pack, id } of chosen) {
-    if (values.lessons && !existsSync(join(root, 'src/packs', pack, `${id}.lesson.ts`))) continue;
     const name = `${++n}/${chosen.length} ${pack}/${id}`;
     try {
       game ??= await start(browser, base, size);

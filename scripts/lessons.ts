@@ -9,7 +9,7 @@
  *   --frames 8 (a film strip: so many pictures of every step in motion, one step per row, without the words).
  * Set CHROME_PATH if Chrome is somewhere unusual.
  */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -32,11 +32,14 @@ const SIZES = { desk: { width: 1280, height: 800 }, phone: { width: 390, height:
 const root = fileURLToPath(new URL('..', import.meta.url));
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, size: { type: 'string' }, step: { type: 'string' }, at: { type: 'string' }, drag: { type: 'string', multiple: true }, frames: { type: 'string' } } });
 
-const all = (readdirSync(join(root, 'src/packs'), { recursive: true, encoding: 'utf8' })).map((path) => path.split(/[\\/]/)).filter((path) => path.length === 2 && path[1].endsWith('.challenge.ts'))
-  .map(([pack, name]) => ({ pack, id: name.slice(0, -'.challenge.ts'.length) })).map((e) => ({ ...e, has: existsSync(join(root, 'src/packs', e.pack, `${e.id}.lesson.ts`)) }));
+const files = readdirSync(join(root, 'src/packs'), { recursive: true, encoding: 'utf8' }).map((path) => path.split(/[\\/]/)).filter((path) => path.length === 2);
+const named = (end: string) => files.filter(([, name]) => name.endsWith(end)).map(([pack, name]) => ({ pack, id: name.slice(0, -end.length) }));
+const taught = named('.lesson.ts'), same = (a: { pack: string; id: string }) => (b: typeof a) => a.pack === b.pack && a.id === b.id;
+const challenges = named('.challenge.ts').map((e) => ({ ...e, has: taught.some(same(e)) }));
+const all = [...challenges, ...taught.filter((e) => !challenges.some(same(e))).map((e) => ({ ...e, has: true }))]; // with the lessons that have no game
 
 if (positionals.length === 0) {
-  const real = all.filter((e) => !e.pack.startsWith('_')), missing = real.filter((e) => !e.has);
+  const real = challenges.filter((e) => !e.pack.startsWith('_')), missing = real.filter((e) => !e.has);
   for (const pack of [...new Set(missing.map((e) => e.pack))].sort()) console.log(`${pack}: ${missing.filter((e) => e.pack === pack).map((e) => e.id).sort().join(' ')}`);
   console.log(`${real.length - missing.length} of ${real.length} challenges have a lesson, ${missing.length} do not.`);
   process.exit(0);
