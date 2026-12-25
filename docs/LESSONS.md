@@ -7,11 +7,12 @@ Good examples: `l1/torque` (a formula you can feel), `l2/kalman-filter` (statist
 
 ## Plan it before you draw
 
-Play the challenge first. Then answer three questions, in one line each:
+Play the challenge first. Then answer four questions, in one line each:
 
 1. **The one thing to understand.** Torque: distance counts as much as force.
 2. **The usual mistake.** "Pull harder."
 3. **The picture that settles it.** The same 60 N, close to the bolt and far out. Then torque as a block of squares, force high and distance wide.
+4. **Why a robot needs it.** A motor moves an arm by twisting its joint, and with too little torque the arm does not move.
 
 If the picture would work just as well for another lesson, or a still photo would say the same, it is decoration: find another one. Good sources of pictures: slow the moment down, cut the machine open, show the wrong way next to the right one, turn a product into an area, turn noise into a cloud of dots, draw the graph while the thing moves.
 
@@ -19,13 +20,28 @@ The usual steps:
 
 | Step | What it does |
 | --- | --- |
-| Problem | A robot fails, or nearly. No new word yet, or just one |
+| Problem | A robot fails, or nearly, and the text says why this matters. No new word yet, or just one |
 | How it works | One hidden thing made visible, taken apart or slowed down |
 | Touch | One yellow knob. Picture and numbers answer at once. Start it at a bad value, so that moving it pays off |
 | Math | The formula next to the thing it describes, with numbers of this challenge |
 | Bridge | Where every robot has this, and what to watch in the game. Never the answer |
 
-Tone: a friend at a workbench. Short sentences, plain words, "you". The picture explains, the text names what is seen. No word without a picture of it, no "simply" or "obviously", no quiz, no praise.
+## The words
+
+Write as a good teacher would say it aloud: full, natural sentences, plain words, "you". The picture explains, the text says what happens and why. No word without a picture of it.
+
+**Say early why it matters**, normally in the first step: what a real robot cannot do, or what goes wrong, without this. Be concrete and true: a kind of robot, a part, a failure. "Cheap wheel encoders lose count on a slippery floor" is a reason. "Encoders are crucial in robotics" is not.
+Neighbours should not begin alike. Give the reason as a failure, as a job that becomes possible, as a choice an engineer has to make, or as something the picture shows.
+
+Leave out:
+
+- drama and slogans: "the secret", "magic", "the real hero", "Snip!", "Physics never sleeps";
+- contrasts that only sound clever, "not X, but Y", unless somebody really believes X;
+- strings of clipped fragments: "Two carts, same speed, head on. A tie? No.";
+- three examples where one is enough, a last sentence that adds nothing, praise, quiz questions, "simply", "obviously";
+- a comparison that is harder to understand than the plain fact.
+
+Then read the whole level in play order from the rendered text, as a newcomer: `npm run lessons -- l1`. Look for sentences that repeat their neighbours, and for words that nobody has explained yet.
 
 ## A complete lesson
 
@@ -43,7 +59,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A spring pulls back. Stretch it further and it {F:pulls} harder.',
+      say: 'A robot finger with a spring in it can hold an egg without crushing it. Stretch a spring further and it {F:pulls} harder.',
       alt: 'A robot pulls a hanging spring down. An orange arrow grows as the spring gets longer.',
       seconds: 5,
       still: 3,
@@ -177,6 +193,8 @@ In a browser: `#/learn/torque`. Watch the motion there; a film strip gives only 
 ## Checklist
 
 - [ ] A friend who has never heard the word could now say what it is, why a robot needs it, and what the formula says.
+- [ ] The first or second step says why a real robot needs it, with a robot, a part or a failure that you can name.
+- [ ] You read every sentence aloud, and next to the lessons before and after it.
 - [ ] Cover the text: the pictures still tell the story. Cover the pictures: something is lost at every step.
 - [ ] The usual mistake is shown failing.
 - [ ] Every number is true and comes from the challenge. The same colours in lesson, strip and game.

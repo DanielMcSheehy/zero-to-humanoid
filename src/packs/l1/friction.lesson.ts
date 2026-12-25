@@ -27,7 +27,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Press a book against a wall and it stays up. {N:Press} less and it slides. But you push sideways: so what holds it up?',
+      say: 'Wheels only drive and grippers only hold because of friction. Here it holds up a book. {N:Press} less, and the book slides down the wall.',
       alt: 'A robot presses a book against a wall with one hand. When the orange arrow of its press gets short, the book slides down the wall.',
       seconds: 8, still: 5.4,
       draw(p, t) {
@@ -44,7 +44,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Look very close: even flat things touch only at some tips. {N:Press} harder and more tips touch. That is where {f_max:grip} comes from.',
+      say: 'Seen very close, even flat things touch only at a few tips. {N:Press} harder and more tips touch, which gives more {f_max:grip}.',
       alt: 'A magnifying glass shows two rough edges, a rubber wheel and a wall. Pressed gently they touch at a few orange spots, pressed hard at many.',
       seconds: 7, still: 4.2,
       draw(p, t) {
@@ -73,7 +73,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Friction gives just what the robot needs: 12 N. But never more than its {f_max:limit}. {N:Press} harder and the limit grows.',
+      say: 'Friction gives just what the robot needs, here 12 N, but never more than its {f_max:limit}. {N:Press} harder and the limit grows.',
       alt: 'A robot on a tiled wall. With a small press the wall slips past it. When the pale arrow, the most grip there can be, is longer than its weight, it holds.',
       seconds: 5, still: 2.5,
       drag: { N: { label: 'Press', min: 4, max: 50, value: 10, step: 1, unit: 'N', at: ({ N }) => [0.75 - N * 0.11, 0] } },
@@ -97,7 +97,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {mu:grip number} says how much of your {N:press} comes back as {f_max:grip}. On brick all of it, on glass only a part.',
+      say: 'The {mu:grip number} says how much of your {N:press} comes back as {f_max:grip}. On brick it is all of it, on glass only a part.',
       alt: 'Three wheels with the same press of 30 newtons, on brick, wood and glass. Bars behind the wall show the most grip: 30, 18 and only 9 newtons.',
       seconds: 9, still: 4.5,
       formula: 'f_max = mu * N',
@@ -127,7 +127,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A gripper holds an egg like this. Too little {N:press}: it slips. Too much: crack! In the game, too much empties the battery.',
+      say: 'A gripper has the same problem with an egg: too weak a {N:press} and it slips, too strong and it cracks. In the game, pressing costs battery.',
       alt: 'Two fingers hold an egg. With short arrows it slips out, with longer ones it is held, with very long ones it cracks.',
       seconds: 9, still: 4.6,
       draw(p, t) {

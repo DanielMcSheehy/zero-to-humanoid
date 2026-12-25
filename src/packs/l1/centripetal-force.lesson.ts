@@ -33,7 +33,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A robot skates in circles on a rope. Snip! Which way does it go? Not outwards: {v:straight on}.',
+      say: 'A robot that takes a bend too fast slides off the road. A rope shows why: cut it, and the skater does not fly outwards but {v:straight on}.',
       alt: 'Seen from above, a robot circles a pole on a rope. The rope is cut. A dashed line outwards gets a red cross. The robot leaves along the blue arrow, straight on.',
       seconds: 7,
       still: 5,
@@ -63,7 +63,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'It always wants to go {v:straight on}. The rope keeps pulling it {F:inwards}. Both together make the circle.',
+      say: 'By itself the skater would go {v:straight on}. The rope keeps pulling it {F:inwards}, and the two together make the circle.',
       alt: 'The circle is built in ten strides. In each one a blue arrow goes straight on and leaves the circle, and an orange arrow pulls the robot back to it.',
       seconds: 11,
       still: 2.75,
@@ -86,7 +86,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Drag the tip of the blue arrow to skate {v:faster} on the same circle. See how the {F:pull} runs away from you.',
+      say: 'Drag the tip of the blue arrow to skate {v:faster} on the same circle. The {F:pull} grows much faster than the speed.',
       alt: 'A robot on a circle of one metre. A yellow knob stretches its blue speed arrow. The orange rope pull towards the pole grows much faster than the blue arrow.',
       seconds: 6,
       drag: { v: { label: 'Speed', min: 0.4, max: 1.6, value: 0.5, step: 0.1, unit: 'm/s', digits: 1, at: ({ v }) => [-3.6 + 5.4 * v, -3.4] } },
@@ -118,7 +118,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Why? At twice the speed the {v:arrow} is twice as long, and swings round twice as fast. Its tip gets {F:4 times} as far.',
+      say: 'At twice the speed, the {v:arrow} is twice as long and also swings round twice as fast. So its tip travels {F:4 times} as far.',
       alt: 'Two robots on the same circle, one twice as fast. Below, their speed arrows turn for one second. The tip of the long arrow draws an orange arc four times as long.',
       seconds: 9,
       still: 8.5,
@@ -150,7 +150,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'For a rover, the grip of its tyres is the rope. No {F:grip} on ice: it slides straight on. In the game, you are the grip.',
+      say: 'A rover has no rope. The grip of its tyres pulls it round, and without {F:grip}, on ice, it slides straight on. In the game, you are the grip.',
       alt: 'A rover seen from above drives round a bend, pulled inwards by an orange arrow. Then ice covers the bend. The arrow disappears and the rover slides straight off the road.',
       seconds: 8,
       still: 6.7,
@@ -175,8 +175,8 @@ export default defineLesson({
   ],
   live: {
     formula: 'F = m * v^2 / r',
-    say: ({ free, ring, open }) => (free ? 'Last lap above. Now no {F:pull}: it goes straight on.'
+    say: ({ free, ring, open }) => (free ? 'Your last lap. Without a {F:pull} it goes straight on.'
       : open ? 'Let go, and it follows the {v:blue arrow}.' : `The circle that this {F:pull} makes. The ring: {r:${num(ring, 2)} m}.`),
   },
-  won: ({ v1, F1, v2, F2 }) => `On the same ring, {v:${num(v1, 2)} m/s} needed {F:${num(F1, 1)} N} and {v:${num(v2, 2)} m/s} needed {F:${num(F2, 1)} N}: ${num(v2 / v1, 1)} times the speed, ${num(F2 / F1, 1)} times the pull. In the turn, speed counts twice.`,
+  won: ({ v1, F1, v2, F2 }) => `On the same ring, {v:${num(v1, 2)} m/s} needed {F:${num(F1, 1)} N} and {v:${num(v2, 2)} m/s} needed {F:${num(F2, 1)} N}: ${num(v2 / v1, 1)} times the speed, ${num(F2 / F1, 1)} times the pull. The pull grows with the square of the speed.`,
 });

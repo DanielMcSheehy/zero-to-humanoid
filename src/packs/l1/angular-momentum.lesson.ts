@@ -45,7 +45,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'One {force:push}, then nobody touches the turntable. The robot pulls its weights in, and spins three times as fast. How?',
+      say: 'A jumping robot has nothing to push against, yet it can change its spin. This one pulls its weights in and turns three times as fast.',
       alt: 'Seen from above, a robot sits on a turntable with a weight in each hand. After one push it turns slowly. When it pulls the weights in it whirls round, when it stretches out it slows down.',
       seconds: 9,
       still: 4.6,
@@ -72,7 +72,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'In the air you cannot push off. Swing the arms, and the body turns back. The {L:angular momentum} of both together stays.',
+      say: 'Swing the arms one way, and the body turns the other way. The {L:angular momentum} of both together stays the same, because nothing pushes them.',
       alt: 'A robot floats above the Moon. Its arms swing to one side and its body turns to the other side. When the arms stop, the body stops too.',
       seconds: 7,
       still: 2.4,
@@ -93,7 +93,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pull a weight in. In every half second it sweeps a slice of the {L:same size}. A short slice has to be a wide one!',
+      say: 'Pull the weights in. In every half second, each one sweeps a slice of the {L:same size}. So a shorter slice has to be a wider one.',
       alt: 'Two weights on a light bar, seen from above, each sweeping a slice of a pie. When the yellow knob pulls the weights in, the slices get shorter and much wider.',
       seconds: 3,
       still: 2.6,
@@ -122,7 +122,7 @@ export default defineLesson({
       },
     },
     {
-      say: '{I:Moment of inertia} says how hard it is to turn: weight far out counts most. Tuck in, it drops, and the {w:spin} must rise.',
+      say: '{I:Moment of inertia} says how hard it is to turn something. Tuck in, and it drops, so the {w:spin} must rise. One turn a second is 6.3 rad/s.',
       alt: 'A robot turns in the air. Tucked in, its grey bar for the moment of inertia is low and the blue bar for the spin is high. Stretched out, it is the other way round. The dark bar stays.',
       seconds: 9,
       still: 5,
@@ -146,7 +146,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Satellites do it too: they unfold their panels, and turn slower. In the game you have no wings, but arms and legs.',
+      say: 'A spinning satellite turns more slowly once it unfolds its panels. In the game, you use arms and legs in the same way.',
       alt: 'A satellite with a robot face whirls round among the stars. It unfolds two long blue panels and turns slowly.',
       seconds: 8,
       still: 6.5,
@@ -173,7 +173,7 @@ export default defineLesson({
     formula: 'I * w = L',
     say: () => 'In the air, you can only change your shape.',
   },
-  won: ({ slowest, fastest }) => `On your last jump you turned at {w:${num(slowest, 1)} rad/s} stretched out and {w:${num(fastest, 1)} rad/s} tucked in, with the same {L:angular momentum}. Nothing pushed you: you changed your shape.`,
+  won: ({ slowest, fastest }) => `On your last jump you turned at {w:${num(slowest, 1)} rad/s} stretched out and {w:${num(fastest, 1)} rad/s} tucked in, with the same {L:angular momentum}. Only your shape changed.`,
 });
 
 /** 0 is stretched out, 1 is tucked in. */
