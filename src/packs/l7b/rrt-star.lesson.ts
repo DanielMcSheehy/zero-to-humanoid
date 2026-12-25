@@ -64,7 +64,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'RRT stops at the first way it finds. Random points make it {danger:crooked}, and the rover has to drive every bend.',
+      say: 'RRT stops at the first way it finds. Random points make it {danger:crooked}, and the rover wastes time and battery on every bend.',
       alt: 'A rover follows a zigzag way around two walls. A counter shows the metres it has driven. A shorter green way through the same room lights up below its number.',
       seconds: 8,
       still: 5,
@@ -82,7 +82,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'RRT* goes on. A {player:new point} joins where its way from the start is shortest. Then its neighbours ask: is it {goal:shorter through you}?',
+      say: 'RRT* goes on. A {player:new point} joins where its way from the start is shortest. Then its neighbours switch to it if that is {goal:shorter} for them.',
       alt: 'Three points with their metres from the start. A new yellow point drops in and joins the start. Then the last point lets go of its old branch and hangs on to the new point, and its number falls.',
       seconds: 9,
       still: 7.8,
@@ -103,7 +103,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Move the {c:new point}. When does the way through it beat the {L:old way}, and where does it {s:save} most?',
+      say: 'Move the {c:new point}. See when the way through it beats the {L:old way}, and where it {s:saves} most.',
       alt: 'The old way bends far up. A yellow point slides up and down between the start and the end. The way through it is shortest when it lies almost on the straight line.',
       drag: { y: { label: 'New point, up or down', min: -0.7, max: 0.9, value: 0.8, step: 0.02, unit: 'm', digits: 2, at: ({ y }) => [0.3, y * M] } },
       numbers({ y }) {
@@ -128,7 +128,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Every point can only help. The way gets {goal:shorter} and shorter, quickly at first, then slowly: RRT* is as good as its time allows.',
+      say: 'A new point can only help. The way gets {goal:shorter}, quickly at first, then slowly. The more time RRT* has, the better its way.',
       alt: 'Above, a tree fills a room and its way gets straighter. Below, a curve of the length of the way falls step by step and flattens out near the shortest one.',
       seconds: 9,
       still: 8.6,

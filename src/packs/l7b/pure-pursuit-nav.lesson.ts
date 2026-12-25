@@ -48,7 +48,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'One wheel faster than the other, and a rover drives a {R:circle}. Its middle always lies on the line through both wheels.',
+      say: 'A rover needs wheel speeds that follow its plan. When one wheel is faster, it drives a {R:circle}. The middle lies in line with both wheels.',
       alt: 'From above, a rover drives a small circle to the left and then a bigger one to the right, like an eight. A bar from its axle always points at the middle of the circle. The outer wheel has the longer blue arrow.',
       seconds: 10,
       still: 2,
@@ -71,7 +71,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The rover wants to get to the yellow {L:dot}. Which circle leads through it? Slide its middle along the line of the wheels.',
+      say: 'The rover wants to get to the yellow {L:dot}. Slide the middle of the circle along the line of the wheels until the circle leads there.',
       alt: 'A rover and a yellow dot. The player slides the middle of a circle along the line through the wheels. Only one circle goes through the dot.',
       seconds: 5,
       still: 3.4,
@@ -91,7 +91,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The rover looks: how {L:far} is the dot, how far to the {a:side}? That gives the {R:circle}, and it looks again, many times a second.',
+      say: 'The rover measures how {L:far} the dot is and how far to the {a:side}. That gives the {R:circle}. Then it looks again, many times a second.',
       alt: 'A triangle: the dot, the rover and the middle of the circle. When the dot moves to the side, the circle gets smaller. When it moves away, the circle grows.',
       seconds: 9,
       still: 1,
@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Dot far ahead: the rover hurries, but at the end of the shelf its arc cuts the corner. Dot very near: it stays on the line, but it creeps.',
+      say: 'With the dot far ahead, the rover hurries, but its arc cuts the corner of the shelf. With the dot near, it stays on the line, but it creeps.',
       alt: 'A rover follows a line around the end of a shelf. With the dot far ahead it is quick and crashes into the shelf. With the dot very near it stays on the line, but it is slow.',
       seconds: 10,
       still: 2.3,
@@ -146,7 +146,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Hospital robots chase such a dot along their {velocity:plan}. In the game, you are the dot. Watch the yellow arc: that is where it drives next.',
+      say: 'Hospital robots chase such a dot along their {velocity:plan}. In the game you are the dot, and the yellow arc shows where the robot drives next.',
       alt: 'In a corridor a robot carries a parcel along a planned line. A bed rolls into the way, the line bends around it, and the yellow dot leads the robot past.',
       seconds: 9,
       still: 4.6,

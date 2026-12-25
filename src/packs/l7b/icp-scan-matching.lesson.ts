@@ -94,7 +94,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A crane carries the robot off. Its wheels never turned, so they say: 0 cm. But its lidar sees the walls from a new place.',
+      say: 'When a crane carries a robot off, its wheels notice nothing and still say 0 cm. But its lidar sees the walls from a new place.',
       alt: 'A robot in a room marks the walls with dark dots. A crane hook lifts it and puts it down elsewhere. Its new yellow dots, drawn as if it had not moved, miss the walls.',
       seconds: 9,
       still: 8.2,
@@ -117,7 +117,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Each yellow dot looks for the nearest dark dot. The whole scan moves so that these {S:gaps} shrink. New pairs, and again!',
+      say: 'Each yellow dot looks for the nearest dark dot, and the whole scan moves so that these {S:gaps} shrink. Then it finds new pairs and moves again.',
       alt: 'Short blue lines join each yellow dot with the nearest dark dot. The yellow scan moves and turns to shorten them, gets new pairs, and after a few rounds lies on the walls.',
       seconds: 11,
       still: 2.1,
@@ -140,7 +140,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Matching only rolls downhill, into the nearest valley. Drag the first turn of the scan: from where does it find the deep one?',
+      say: 'The matching only rolls downhill, into the nearest valley. Drag the first turn of the scan: from where does it find the deep one?',
       alt: 'Above, a yellow scan lies turned in a room. Below, a line with hills and valleys shows the mean gap for each turn. A ball rolls from the first turn into the nearest valley. Only the one near zero is deep.',
       seconds: 6,
       still: 5.6,
@@ -162,7 +162,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Is it a good fit? Lay all {S:gaps} in one row and share it out over the {n:dots}. It never gets to 0: no beam hits the same spot twice.',
+      say: 'To judge the fit, lay all {S:gaps} in one row and share it out over the {n:dots}. It never gets to 0: no beam hits the same spot twice.',
       alt: 'Ten yellow dots hang above ten dark dots of a wall, joined by blue gaps. The gaps lie end to end in one long row below, cut into ten equal pieces. As the dots come down, row and pieces shrink.',
       seconds: 8,
       still: 3.2,
@@ -191,7 +191,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robot vacuums and cars match scans like this all day long. In the game, look at the gap before you send the robot home!',
+      say: 'Robot vacuums and cars match scans like this all day long. In the game, look at the gap before you send the robot home.',
       alt: 'Two rooms. On the left the scan is stuck in a wrong valley, and the robot that believes it misses home. On the right the scan fits and the robot gets home.',
       seconds: 8,
       still: 6.6,

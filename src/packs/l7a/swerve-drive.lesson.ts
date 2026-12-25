@@ -45,7 +45,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'This robot drives straight on and spins around at the same time. How? Look at what each {velocity:wheel} draws.',
+      say: 'On swerve wheels, a robot can drive straight on and spin at the same time, which no car can do. Look at the line that each {velocity:wheel} draws.',
       alt: 'From above: the middle of a robot moves along a straight line while the robot turns. Each of its four wheels draws a looping curve of its own colour and always points along it.',
       seconds: 9,
       still: 7.5,
@@ -61,7 +61,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Take it apart. {signal:Driving} gives all wheels the same arrow. {w:Turning} gives each its own. Laid tip to tail, they say where to {velocity:roll}.',
+      say: 'Take the move apart. {signal:Driving} gives all wheels the same arrow, {w:turning} gives each its own. Laid tip to tail, they say where to {velocity:roll}.',
       alt: 'A robot from above. First four equal arrows, then four arrows in a ring, then both joined tip to tail. The sum is a different arrow at every wheel, and each wheel turns to follow it.',
       seconds: 10,
       still: 8.4,
@@ -94,7 +94,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A camera robot needs both: drive past the star and keep looking at it. In the game, turn {goal:while} you drive.',
+      say: 'A camera robot needs both, to drive past a star and keep looking at it. In the game, turn {goal:while} you drive.',
       alt: 'A robot drives past a star with a small screen showing its picture. First it never turns, and the star slides out of the picture. Then it turns along, and the star stays in the middle.',
       seconds: 10,
       still: 8.2,

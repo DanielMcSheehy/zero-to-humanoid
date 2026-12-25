@@ -62,7 +62,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'A crawling snake draws one thin line: every part goes where the {velocity:head} went. On ice, the same wave only {danger:smears}.',
+      say: 'Snake robots crawl through rubble and pipes. With good grip, every part follows the {velocity:head} in one thin line. On ice, the wave only {danger:smears}.',
       alt: 'Two robot snakes from above. The upper one glides along a single wavy blue line. The lower one makes the same wave on ice, stays in its place, and wipes a wide red band.',
       seconds: 8,
       still: 6.4,
@@ -84,7 +84,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The secret is under the belly: wheels that roll lengthwise, but {force:grip} sideways. Turn the link, and push it across!',
+      say: 'Under its belly are wheels that roll lengthwise but {force:grip} sideways, much like the scales of a snake. Turn the link, and push it across.',
       alt: 'One link of the snake from above, with two wheels. An orange arrow pushes it from above. Lying straight across the push, it does not move. Turned by the player, it rolls away along its own direction, to the right.',
       seconds: 3.5,
       still: 2.4,
@@ -111,7 +111,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Along the wave, every slope gets such a push. The parts to the {signal:left and right} cancel. The {force:forward} parts add up.',
+      say: 'Along the wave, every slope gets such a push. The parts to the {signal:left and right} cancel, and the {force:forward} parts add up.',
       alt: 'A long snake glides along its line. On every slope an orange arrow pushes at a slant. Below, their forward parts are laid end to end and make one long arrow, and the parts to the sides cancel in pairs.',
       seconds: 9,
       still: 7.5,

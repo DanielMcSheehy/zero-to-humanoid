@@ -51,7 +51,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Two robots, the same {F:weight}, the same deep snow. Why does only one of them sink?',
+      say: 'Rescue robots have to cross snow and mud. These two have the same {F:weight}, but the one with the small feet sinks into the snow.',
       alt: 'Two equal robots step into deep snow. The left one stands on its small feet and sinks in to its belly. The right one wears wide snowshoes and stays on top.',
       seconds: 7,
       still: 5,
@@ -94,7 +94,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Each block is 1 N of {F:weight}. Pull the plate wider: the pile gets lower. That is less {p:pressure}, and the plate sinks less.',
+      say: 'Each block is 1 N of {F:weight}. Pull the plate wider, and the pile gets lower. That is less {p:pressure}, so the plate sinks less.',
       alt: 'A pile of 39 orange blocks stands on a plate in brown mud. Pulled wider, the plate carries a low, wide pile and hardly sinks. Pushed together, the pile is high and the plate sinks deep.',
       seconds: 4,
       still: 2,
@@ -117,7 +117,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The price: in a turn, a long track {danger:scrapes} sideways. So rescue robots can fold theirs. In the game, the ground tells you when.',
+      say: 'But in a turn, a long track {danger:scrapes} sideways. So rescue robots can fold theirs. In the game, the ground tells you when.',
       alt: 'Two robots from above try to turn. On the left all four flippers lie on the ground: red arrows at their ends, and it hardly moves. On the right the flippers are folded up, and it turns round easily.',
       seconds: 6,
       still: 2.4,

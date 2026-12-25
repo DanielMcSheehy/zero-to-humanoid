@@ -59,7 +59,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'In 2005 a car named Stanley crossed 212 km of desert with nobody inside. How did it stay on the road?',
+      say: 'In 2005 a car named Stanley crossed 212 km of desert with nobody inside. A short steering rule kept it on the road.',
       alt: 'A blue car with a scanner on its roof drives through a desert with hills and cacti. A counter shows the kilometres.',
       seconds: 8,
       still: 5,
@@ -92,7 +92,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'It asks two things. Which way does the road {h:point}? How {e:far} away is it? Pointing the right way is not enough: you can drive beside it.',
+      say: 'It asks which way the road {h:points}, and how {e:far} away it is. Pointing the right way is not enough, because you can drive beside it.',
       alt: 'A car from above beside a line. A dark wedge shows the angle between car and line, a red line the distance. When the car points exactly along the line, the wedge is gone but the red gap stays.',
       seconds: 9,
       still: 7,
@@ -142,7 +142,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'How hard should it go for the road? You set the {k:correction}. Weak: it comes too late. Strong: it shoots across and swings.',
+      say: 'You set the {k:correction}: how hard the car goes for the road. If it is weak, it comes too late. If it is strong, it shoots across and swings.',
       alt: 'A fast car starts beside a road that gets narrow. A slider sets the correction. With none it drives beside the road, with a lot it swings from side to side and leaves the road.',
       seconds: 6,
       still: 5.2,
@@ -166,7 +166,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robot cars keep their lane like this. In the game, watch the hand-over: the {e:gap} turns the car in, the {h:heading} turns it straight again.',
+      say: 'Here a robot car keeps its lane. In the game, the {e:gap} turns the car in and the {h:heading} turns it straight again. Watch the hand-over.',
       alt: 'A car drives on a winding street. Two columns show both corrections. First the red one for the gap is long, then the dark one works against it, and the car ends on the line.',
       seconds: 10,
       still: 1.6,

@@ -50,7 +50,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A robot wakes up in a long corridor. It sees a door. But its map shows three doors that look just the same!',
+      say: 'A robot that has just been switched on does not know where it is. It sees a door, but its map shows three doors that look the same.',
       alt: 'A worried robot stands in front of a door. In its thought bubble is a map of a corridor with three equal doors. A question mark hops from door to door.',
       seconds: 6,
       still: 2.6,
@@ -68,7 +68,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So it guesses everywhere at once. Each {k:guess} asks: would I see a door from here? Those that fit get copies, the rest go.',
+      say: 'So it guesses everywhere at once. Each {k:guess} asks whether it would see a door from its place. Those that fit get copies, the rest go.',
       alt: 'Many small dots stand along a corridor with three doors. A window shows that the robot sees a door. Dots at bare wall vanish and copies gather in three heaps, one at each door.',
       seconds: 8,
       still: 6.4,
@@ -86,7 +86,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'All guesses drive along, and each expects what stands at its own place. Drag: how far until only one can be right?',
+      say: 'All guesses drive along, and each expects what stands at its own place. Drag the robot until only one guess can be right.',
       alt: 'Three light blue rovers stand at three doors and drive the same distance to the right. A window shows what the real robot sees. Rovers whose place did not match get a red cross.',
       seconds: 3,
       drag: { d: { label: 'Driven', min: 0, max: 4, value: 0.8, step: 0.1, unit: 'm', digits: 1, at: ({ d }) => [DOORS[0] + d, -0.55] } },
@@ -133,7 +133,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A lost robot with ROS 2 finds itself this way. In the game, compare the rooms next to each guess before you drive!',
+      say: 'A lost robot with ROS 2 finds itself this way. In the game, compare the rooms next to each guess before you drive.',
       alt: 'Two rovers stand in two rooms that look the same. One step down, both see the same walls again. One step to the right one of the two has a wall below, and that guess is crossed out.',
       seconds: 10,
       still: 8.6,

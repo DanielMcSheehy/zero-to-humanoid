@@ -61,7 +61,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A robot draws its map on squared paper. Grey means: nobody has looked. A beam goes round and uncovers what it can reach.',
+      say: 'In a new building, a robot draws its map on squared paper. Grey means nobody has looked. A beam goes round and uncovers what it reaches.',
       alt: 'Grey squares cover a room. The beam of a rover turns once around. Squares that it crosses turn white, crates appear, and squares behind the crates stay grey.',
       seconds: 9,
       still: 7.8,
@@ -75,7 +75,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Every square the beam crosses is {goal:free}. The one that stops it is full. What lies behind, this beam cannot say.',
+      say: 'Every square that the beam crosses is {goal:free}. The one that stops it is full. What lies behind, this beam cannot say.',
       alt: 'From the side, a beam runs from a lidar to a crate. Below, a row of squares turns white one by one as the beam passes. The square of the crate turns dark, those behind it stay grey.',
       seconds: 10,
       still: 9,
@@ -105,7 +105,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Grey is not free! This robot takes the short way over grey and meets a crate. The long way over white is safe.',
+      say: 'Grey does not mean free. This robot takes the short way over grey and meets a crate. The long way over white is safe.',
       alt: 'A rover drives straight over grey squares and bumps into a hidden crate. Then it drives a detour over white squares and reaches the flagged place.',
       seconds: 10,
       still: 3.4,
@@ -132,7 +132,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Each crate throws a shadow of grey. The first look was from the left. Drag the second: from where do you see into the shadows?',
+      say: 'Each crate throws a grey shadow. The first look was from the left. Drag the second one: from where do you see into the shadows?',
       alt: 'A lidar at the lower edge looks into a room with crates. Dragging it along the edge uncovers squares that were hidden from the first place.',
       seconds: 3,
       drag: { x: { label: 'Second look from', min: -4.4, max: 4.4, value: -4.4, step: 0.1, text: (x) => `${num(((x + 5.2) / S) * 15)} cm`, at: ({ x }) => [x, EDGE] } },
@@ -150,7 +150,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Real beams err now and then, so every square counts votes from many beams. In the game each beam is true: watch the white squares!',
+      say: 'Real beams err now and then, so every square counts votes from many beams. In the game each beam is true, so watch the white squares.',
       alt: 'Ten beams vote on one square. Eight say full, two say free. A bar shows how sure the map is: it climbs from 50 percent to almost 100, with two small steps back.',
       seconds: 9,
       still: 8.4,

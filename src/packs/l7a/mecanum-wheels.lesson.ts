@@ -41,7 +41,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'A warehouse robot slides {goal:sideways} into a gap it could never steer into. But its wheels only roll forward and back!',
+      say: 'A warehouse robot slides {goal:sideways} into a gap that it could never steer into. Yet its wheels can only roll forward and back.',
       alt: 'From above: a robot drives along a row of parcels, stops next to a gap and slides sideways into it without turning.',
       seconds: 9,
       still: 5.6,
@@ -57,7 +57,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Look through one wheel at the floor. Its small rollers spin freely, so it only grips along the roller: the wheel pushes {velocity:at a slant}.',
+      say: 'Look through one wheel at the floor. Its small rollers spin freely, so it only grips along a roller. That is why it pushes {velocity:at a slant}.',
       alt: 'A see-through wheel with one slanted roller on the floor. Pushed across, the roller spins and gives way. Along its length it holds, and a blue arrow points that way.',
       seconds: 8,
       still: 6,
@@ -90,7 +90,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Each front wheel gives half its speed ahead, half to the side. Slow the {b:right wheel} down and back it up. Watch the {goal:sum}.',
+      say: 'Each front wheel gives half its speed ahead, half to the side. Slow the {b:right wheel} down, then let it run backwards. Watch the {goal:sum}.',
       alt: 'The front of the robot with two slanted arrows at its wheels. Above, the same arrows are laid tip to tail; the green arrow from start to end swings from forward to sideways.',
       seconds: 3,
       still: 1,
@@ -124,7 +124,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The back pair can help or fight. Pulling {goal:together}, they slide the robot. {danger:Apart}, they spin it. In the game, read the arrows first.',
+      say: 'When both pairs pull {goal:together}, the robot slides. When they pull {danger:apart}, it spins. In the game, read the arrows first.',
       alt: 'Two robots. On the left, front and back pair pull to the same side and the robot slides. On the right they pull to opposite sides and the robot spins.',
       seconds: 6,
       still: 3,

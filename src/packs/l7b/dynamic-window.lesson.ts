@@ -115,7 +115,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Look into a robot\'s head: it tries dozens of short moves in thought. {danger:Red} ones hit something. It drives the {goal:best} of the rest.',
+      say: 'Among people, a robot must choose quickly. It tries dozens of moves in its head. {danger:Red} ones hit something, and it drives the {goal:best} of the rest.',
       alt: 'From above, a rover drives between two blocks. A fan of thin curves runs ahead of it. Curves that touch a block are red, one of the others is thick and green, and the rover follows it.',
       seconds: 10,
       still: 4.2,
@@ -130,7 +130,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Why only these? Motors need time. In the next blink, speed and turn change only a little. This {signal:window} moves along as it drives.',
+      say: 'Motors need time, so in the next moment speed and turn can change only a little. This {signal:window} of moves goes along as the robot drives.',
       alt: 'On the left a chart of all speeds and turns, with a small box around the ones that can be reached now. On the right a rover with one curve for each dot in the box. Slow gives short tight curves, fast gives long flat ones.',
       seconds: 10,
       still: 5,
@@ -156,7 +156,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'And which is best? Three wishes give points: {G:aim} at the goal, {V:speed}, {R:room} around it. Make {c:room} count more, and see who wins.',
+      say: 'Three wishes give points: {G:aim} at the goal, {V:speed}, and {R:room} around it. Make {c:room} count more, and see which move wins.',
       alt: 'Three ways past a person: close, medium and wide. Below, each has a bar of green, blue and dark points. As the wish for room grows, the longest bar changes from the close way to the wide one, and the rover takes that.',
       seconds: 5,
       still: 2.4,

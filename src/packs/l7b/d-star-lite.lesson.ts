@@ -65,7 +65,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Count outwards from the goal: how many {h:steps} is each cell away? Now the rover just rolls to the next lower number, again and again.',
+      say: 'In a busy hall, a plan is soon out of date. This rover counts the {h:steps} from the goal to every cell, then rolls to ever lower numbers.',
       alt: 'Numbers spread over the floor from the goal, one more with every cell. Then the rover drives from 12 down to 0.',
       seconds: 9,
       still: 6.4,
@@ -77,7 +77,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A crate drops in the way. The usual reflex: count everything again. But only the {n:dark cells} need a new number.',
+      say: 'A crate drops in the way. The rover could count everything again, but only the {n:dark cells} need a new number.',
       alt: 'A crate lands on a cell. Six cells whose shortest way led through it turn dark and get higher numbers. All other cells keep theirs.',
       seconds: 7,
       still: 5,
@@ -92,7 +92,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Repairing is easy: a cell asks its {a:neighbours}, takes the lowest number and adds one step. Then the next cell asks.',
+      say: 'The repair is easy. A cell asks its {a:neighbours}, takes the lowest number and adds one step. Then the next cell asks.',
       alt: 'A big cell between two neighbours, 4 and 7. It shows 5. When a crate makes the left neighbour jump to 9, the cell asks again and shows 8.',
       seconds: 8,
       still: 5.6,
@@ -145,7 +145,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'People and boxes move all day. Robots that repair their plan hardly stop. In the game you hold the {player:crate}: watch what turns blue.',
+      say: 'People and boxes move all day, but robots that repair their plan hardly stop. In the game you hold the {player:crate}: watch what turns blue.',
       alt: 'A hall from above, where other machines cross. A crate slides onto the way of a rover. It stops for a moment, the middle part of its way is drawn anew, and it drives around.',
       seconds: 8,
       still: 4.4,

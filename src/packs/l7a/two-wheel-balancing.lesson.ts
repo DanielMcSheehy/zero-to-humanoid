@@ -78,7 +78,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Stand a broom on your hand. Hold still, and it falls. {acceleration:Speed up after it}, and it stays up.',
+      say: 'A robot on two wheels balances like a broom on your hand. If you hold still, it falls. If you {acceleration:speed up after it}, it stays up.',
       alt: 'A robot holds a broom upright on one hand. With a still hand the broom tips over. When the hand speeds up to the side where the broom leans, the broom stays up.',
       seconds: 9,
       still: 3.25,
@@ -102,7 +102,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Here the wheels are the hand. Tip the robot! With the {d:dot}, its centre of mass, ahead of the axle, the wheels must {a:speed up}.',
+      say: 'Here the wheels are the hand. Tip the robot. When the {d:dot}, its centre of mass, is ahead of the axle, the wheels must {a:speed up}.',
       alt: 'A robot on two wheels with a mark at its centre of mass. The more the player tips it, the further the mark is ahead of the axle, and the longer the arrow for the speed-up of the wheels.',
       seconds: 4,
       still: 3.2,
@@ -152,7 +152,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Upright does not mean stop: it {velocity:rolls on}. To brake, the wheels must overtake the {d:dot}, so it leans back.',
+      say: 'An upright robot need not stand still: it {velocity:rolls on}. To brake, the wheels must overtake the {d:dot}, so the robot leans back.',
       alt: 'The robot drives along a floor above a graph of its speed. Leaning forward, the speed climbs. Upright, it stays. Leaning back, it falls to zero.',
       seconds: 9,
       still: 7,
@@ -176,7 +176,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A heavy parcel moves the {d:dot} too. In the game it slides on the shelf: watch the dot, not the body.',
+      say: 'A heavy parcel moves the {d:dot} too. In the game it slides on the shelf, so watch the dot and not the body.',
       alt: 'The robot stands upright. The parcel on its shelf slides forward, the centre of mass moves ahead of the axle, and the wheels start to roll. Then the parcel slides back and the same happens the other way.',
       seconds: 9,
       still: 2.9,
