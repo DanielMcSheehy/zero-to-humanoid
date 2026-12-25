@@ -55,7 +55,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Cut along the {goal:green line}. A joint swings the tool on an {danger:arc} and leaves the line. A rail slides it straight.',
+      say: 'A cutter has to follow the {goal:green line}. A joint swings the tool on an {danger:arc} and leaves the line. A rail slides it straight.',
       alt: 'From above, a jointed arm turns its shoulder and its cut bulges away from a green line. Then a bridge slides along rails and the cut stays on the line.',
       seconds: 10, still: 3.2,
       draw(p, t) {
@@ -80,12 +80,12 @@ export default defineLesson({
       },
     },
     {
-      say: 'Three rails, one motor each. {player:A line, a sheet, a box}. The bridge carries the carriage, the carriage carries the bit.',
+      say: 'One rail covers {player:a line}, two rails a sheet, three rails a box. The bridge carries the carriage, and the carriage carries the bit.',
       alt: 'A gantry in 3D. The bridge slides and draws a line, the carriage slides across it and makes a sheet, the bit goes up and makes a box.',
       seconds: 10, still: 8.9, scene: box,
     },
     {
-      say: 'Slide both motors to a corner of the part. The {x:hand} has the same numbers as the {a:motors}: no angles to solve.',
+      say: 'Slide both motors to a corner of the part. The {x:hand} has the same numbers as the {a:motors}, so there are no angles to work out.',
       alt: 'From above, two rails with yellow knobs and rulers. Dashed lines run from both knobs to the hand. A green outline with six corners lies below.',
       drag: {
         a: { label: 'Motor x', min: -0.2, max: 0.24, value: -0.15, step: 0.01, at: ({ a }) => [on([a, 0])[0], -3.1] },
@@ -133,7 +133,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Printers and big cutters run on rails. The price: the frame is bigger than the work. In the game, lower z only when you are over a line.',
+      say: '3D printers and big cutters run on rails, although the frame is bigger than the work. In the game, lower z only when you are over a line.',
       alt: 'A 3D printer prints a little robot row by row. Its nozzle slides along a rail, and the rail climbs by one row at a time.',
       seconds: 11, still: 8,
       draw(p, t) {

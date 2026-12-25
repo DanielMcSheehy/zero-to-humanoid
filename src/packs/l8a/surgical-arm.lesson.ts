@@ -52,7 +52,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A thin tool goes in through a tiny cut. An ordinary arm swings it from the hand, and the skin gets {s:pulled} along.',
+      say: 'A surgeon works through a tiny cut, because it heals faster. An ordinary arm swings the tool from the hand, and the skin gets {s:pulled} along.',
       alt: 'A robot arm holds a long tool that goes through a small cut into a belly. The tool swings from the top and tears the cut wide open.',
       seconds: 11, still: 4,
       draw(p, t) {
@@ -63,7 +63,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A surgical arm ties every move to one point: the {p:pivot}. The hand goes right, the tip goes left, the cut stays.',
+      say: 'A surgical arm ties every move to one point, the {p:pivot}. When the hand goes right, the tip goes left, and the cut stays in place.',
       alt: 'The tool now turns about a yellow pivot in the cut. Hand and tip swing in opposite directions and the skin does not move.',
       seconds: 11, still: 2.7,
       draw(p, t) {

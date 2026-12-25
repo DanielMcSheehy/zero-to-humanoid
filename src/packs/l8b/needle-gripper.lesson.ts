@@ -37,7 +37,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Suction needs a tight seal, but cloth is full of holes: {danger:air rushes through}. Two rows of short needles pick it up at once.',
+      say: 'A robot cannot lift cloth by suction, because it is full of holes, and {danger:air rushes through}. Two rows of short needles pick it up at once.',
       alt: 'A suction cup sits on a piece of cloth. Air streams up through the cloth, and the cup goes up alone. Then a plate pushes needles into the cloth and lifts it.',
       seconds: 10, still: 8.4,
       draw(p, t) {
@@ -65,7 +65,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Look close: cloth is threads with gaps. A thin {signal:needle} slips in between and pushes them aside. It comes out, and the gap closes.',
+      say: 'Look close: cloth is threads with gaps. A thin {signal:needle} slips in between and pushes them aside. When it comes out, the gap closes.',
       alt: 'A close view of woven threads. A slanted needle slides in between them, the threads next to it move aside, and when it goes out they come back.',
       seconds: 7, still: 3.5,
       draw(p, t) {
@@ -92,7 +92,7 @@ export default defineLesson({
       },
     },
     {
-      say: '{danger:Straight} needles slide out as they went in. {goal:Crossed} ones cannot: to slip off, the cloth would have to squeeze itself together.',
+      say: '{danger:Straight} needles slide out as they went in. {goal:Crossed} ones cannot, because the cloth would have to squeeze itself together.',
       alt: 'Two plates lift the same piece of cloth. The cloth slides off the straight needles. On the needles that lean towards each other it stays, with two arrows that squeeze it towards the middle.',
       seconds: 9, still: 5.5,
       draw(p, t) {
@@ -115,7 +115,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Push them deeper: every millimetre {F:holds} more. But look where this layer ends. One too many, and you lift {danger:two layers}.',
+      say: 'Push them deeper, and every millimetre {F:holds} more. But look where this layer ends. Go too deep, and you lift {danger:two layers}.',
       alt: 'Needles go into the top layer of a pile, as deep as the yellow knob says. A bar grows past the line of the weight. When the tips reach the next layer, that one turns red.',
       seconds: 4, still: 2,
       drag: { x: { label: 'Needle depth', min: 0, max: 0.024, value: 0.003, step: 0.001, at: ({ x }) => [-5, TOP - x * 1e3 * MM] } },
@@ -143,7 +143,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Good for {goal:cloth, foam and felt}. Bad for glass, or a balloon! In the game, look how {signal:thick} each layer is before you push.',
+      say: 'Needles suit {goal:cloth, foam and felt}, but not glass or a balloon. In the game, look how {signal:thick} each layer is before you push.',
       alt: 'Needles lift a carpet and a block of foam. On glass they cannot get in. On a balloon they do, and it pops.',
       seconds: 11, still: 2.3,
       draw(p, t) {

@@ -61,7 +61,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A gecko runs up a window. No glue, no suction, no claws. Its {F:toes} stick, and come off again in a blink. How?',
+      say: 'A gecko runs up a window without glue, suction or claws. Robots copy its {F:toes}, because they stick and come off again in a blink.',
       alt: 'A green gecko climbs a window. Two feet hold on, their toes orange, while the other two let go and step up.',
       seconds: 8, still: 3,
       draw(p, t) {
@@ -79,7 +79,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Very close: tiny hairs. Pull them {F:along} the glass and they lie down. Now each one touches with its whole side, and sticks.',
+      say: 'Very close up, you see tiny hairs. Pull them {F:along} the glass, and they lie down. Now each one touches with its whole side and sticks.',
       alt: 'Under a magnifying glass, hairs reach from a pad to a sheet of glass. First only their tips touch. Then the glass pulls down, the hairs lie flat on it, and long orange patches show where they stick.',
       seconds: 8, still: 5,
       draw(p, t) {
@@ -100,7 +100,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pull with 12 N, but turn the pull. {F:Along} the glass the hairs lie flat and hold. {danger:Away} from it they stand up and peel off.',
+      say: 'Pull with 12 N, but turn the pull. {F:Along} the glass, the hairs lie flat and hold. {danger:Away} from it, they stand up and peel off.',
       alt: 'A pad on a window, pulled by a rope. Pulled down along the glass it stays. The more the pull turns away from the glass, the longer the red arrow and the shorter the green limit, until the pad peels off.',
       seconds: 4, still: 2,
       drag: { a: { label: 'Angle to the glass', min: 0, max: 90, value: 80, step: 1, unit: '°', at: ({ a }) => [0.9 - 3.9 * Math.sin(a * DEG), 1.8 - 3.9 * Math.cos(a * DEG)] } },
@@ -131,7 +131,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Hairs need clean, smooth glass. On dust they only grab the dust. The clean pane hangs, the dusty one slides down.',
+      say: 'Hairs need clean, smooth glass, because on dust they only grab the dust. The clean pane hangs, the dusty one slides down.',
       alt: 'Two pads hold a pane of glass. On the clean pane all six rows of hairs are green, and the pane stays up. On the other one three rows sit on dust and are red, and the pane slides off.',
       seconds: 7, still: 4,
       draw(p, t) {
@@ -158,7 +158,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'In space there is no air, so a cup is useless. A gecko pad works. In the game: where is clean glass, and {F:which way} do you pull?',
+      say: 'In space there is no air for a cup, but a gecko pad works. In the game, ask where the glass is clean and {F:which way} to pull.',
       alt: 'Between stars drifts a solar panel. A suction cup touches it and comes away with nothing. A gecko pad touches it, pulls along it, and tows it away.',
       seconds: 10, still: 8,
       draw(p, t) {

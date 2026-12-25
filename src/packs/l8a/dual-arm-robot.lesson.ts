@@ -50,7 +50,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'One hand grips the cork and pulls. The whole bottle comes along, and the cork stays in.',
+      say: 'A robot with one hand pulls at a cork. The whole bottle comes along, and the cork stays in.',
       alt: 'A robot grips the cork of a bottle with one hand and lifts. The bottle rises from the table with its cork still in. The other hand does nothing.',
       seconds: 9, still: 5,
       draw(p, t) {
@@ -64,7 +64,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Why? A loose bottle pulls back only with its {W:weight}, 4 N. This cork needs 16 N. A longer pull does not help.',
+      say: 'A loose bottle pulls back only with its {W:weight}, 4 N, and this cork needs 16 N. A longer pull does not help.',
       alt: 'An orange arrow pulls up at the cork, a short blue one shows the weight. A meter stays far below the green mark where the cork pops.',
       seconds: 9, still: 5,
       draw(p, t) {
@@ -103,7 +103,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A single arm needs a clamp made for every part. A second hand is a clamp that fits them all.',
+      say: 'A robot with a single arm needs a clamp made for every part. A second hand is a clamp that fits them all.',
       alt: 'A single arm pulls the cork from a bottle in a steel clamp. Then a wide lamp comes, which does not fit into the clamp. A robot with two arms holds the lamp instead.',
       seconds: 11, still: 9,
       draw(p, t) {
@@ -126,7 +126,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'In the game you move both hands. After the bottle comes a lamp, and its plug sits on the side. Which way will you pull?',
+      say: 'In the game you move both hands. After the bottle comes a lamp, and its plug sits on the side. Think which way to pull.',
       alt: 'The robot looks at a lamp whose plug sticks out to the right. Both hands wait, open, in the air.',
       seconds: 9, still: 2,
       draw(p, t) {

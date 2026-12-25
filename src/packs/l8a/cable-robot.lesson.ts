@@ -64,7 +64,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'To film every kick, a camera must cross the whole pitch. An arm that long is a {danger:slow crane}. Two ropes do it with ease.',
+      say: 'To film every kick, a stadium camera must cross the whole pitch. An arm that long would be a {danger:slow crane}. Two ropes do it with ease.',
       alt: 'A long heavy crane arm swings a camera behind a rolling ball and comes too late. Then a camera on two ropes flies along right above the ball.',
       seconds: 10, still: 8.2,
       draw(p, t) {
@@ -88,7 +88,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A rope can {force:pull}, but never push. Let out the left one: the camera sinks to the right, until that rope is {danger:slack} and holds nothing.',
+      say: 'A rope can {force:pull} but never push. Let out the left one, and the camera sinks to the right, until that rope is {danger:slack} and holds nothing.',
       alt: 'The left rope gets longer and longer. The camera swings down until it hangs straight below the right mast. Now the left rope hangs in a bow, and its orange arrow is gone.',
       seconds: 9, still: 6,
       draw(p, t) {
@@ -101,7 +101,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Slide the yellow handles. One rope alone lets the camera swing on an {signal:arc}. With both, it hangs where the arcs cross.',
+      say: 'Slide the yellow handles. One rope alone lets the camera swing on an {signal:arc}. On both, it hangs where the arcs cross.',
       alt: 'Two yellow handles on the masts wind the ropes in and out. An arc around each winch shows where its rope lets the camera go. The camera hangs where the two arcs cross.',
       drag: {
         L: { label: 'Left rope', min: 0.78, max: 1.24, value: 1.2, step: 0.01, at: ({ L }) => [-WIDE * U - 0.24, FLOOR + (L - HANDLE + 0.12) * U] },
@@ -122,7 +122,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Lift the camera. Flat ropes pull {a:sideways} and hardly up. So they must {F:pull} far harder to hold the same {W:weight}.',
+      say: 'Lift the camera. Flat ropes pull {a:sideways} and hardly up, so they must {F:pull} far harder to hold the same {W:weight}.',
       alt: 'A yellow knob lifts the camera. As the two ropes get flatter, their orange arrows grow from 13 newtons to more than 50, though the camera always weighs 20.',
       drag: { a: { label: 'Rope angle', min: 10 * DEG, max: 50 * DEG, value: 46 * DEG, step: DEG, at: ({ a }) => on([0, TOP - WIDE * Math.tan(a)]) } },
       numbers: ({ a }) => ({ W: WEIGHT, F: WEIGHT / (2 * Math.sin(a)) }),
@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Real ones use four ropes and fly over a whole stadium. In the game two are enough: watch where the arcs cross, and how hard they {F:pull}.',
+      say: 'Real ones use four ropes to cover a stadium. In the game two are enough: watch where the arcs cross, and how hard they {F:pull}.',
       alt: 'A stadium from above. Four ropes from the corners hold one small camera, which follows a player from goal to goal while the ropes get longer and shorter.',
       seconds: 9, still: 3,
       draw(p, t) {

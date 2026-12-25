@@ -40,7 +40,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Stiff fingers touch a pear at two spots. Squeeze gently and it drops out. Squeeze harder and it gets crushed.',
+      say: 'A robot that picks pears with stiff fingers touches them at two spots. A gentle squeeze lets them drop, and a harder one crushes them.',
       alt: 'Two straight fingers lift a pear. First they hold it gently and it falls. Then they press hard, and brown dents appear.',
       seconds: 9, still: 7.4,
       draw(p, t) {
@@ -57,7 +57,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now cut the finger into three parts on one {force:cable}. A part that touches stops. The pull goes on and bends the next one.',
+      say: 'Now cut the finger into three parts on one {force:cable}. A part that touches stops, and the pull goes on and bends the next one.',
       alt: 'A finger with three parts bends around a ball. The first part touches and glows, then the second part bends until it touches, then the last.',
       seconds: 8, still: 5.2,
       draw(p, t) {
@@ -77,7 +77,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pull the cable yourself. One motor, six joints, and nobody tells the fingers what shape it is. They find out by touching.',
+      say: 'Pull the cable yourself. One motor moves six joints, and nobody tells the fingers what shape it is. They find out by touching.',
       alt: 'A cable with a yellow knob closes two fingers with three parts each around a pear. Part after part touches, until up to six glow.',
       seconds: 3, still: 1.5,
       drag: { c: { label: 'Pull the cable', min: 0, max: 3.4, value: 0.3, step: 0.05, text: (v) => `${num((v / 3.4) * 100)} %`, at: ({ c }) => [4.6, 2.9 - 1.7 * c] } },
@@ -95,7 +95,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'All {n:spots} share the {S:press}. 24 N on 2 spots is 12 N each: too much for a pear. On 6 spots it is 4 N each.',
+      say: 'All {n:spots} share the {S:press}. 24 N on 2 spots is 12 N each, too much for a pear. On 6 spots it is 4 N each.',
       alt: 'On the left stiff fingers press on two spots with long arrows and crush a pear. On the right bent fingers press on six spots with short arrows.',
       seconds: 8, still: 6.4,
       formula: 'p = S / n',
@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Right for odd shapes nobody measured. Wrong when a thing must sit exactly. In the game, finger parts turn red when they press too hard.',
+      say: 'These fingers hold odd shapes, but not at an exact place. In the game, finger parts turn red when they press too hard.',
       alt: 'The same hand wraps a pear, a bone and a rock, each in its own way. Then a key held by it hangs askew next to its lock.',
       seconds: 10, still: 9.4,
       draw(p, t) {

@@ -49,7 +49,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Current in a coil makes a magnet. It takes steel, also with holes. Aluminium shines too, but the magnet feels nothing there.',
+      say: 'A robot can lift steel without fingers, because current in a coil makes a magnet. Holes do not matter. But aluminium stays where it is.',
       alt: 'A magnet tries four things. It lifts a steel can and a steel plate full of holes. An aluminium can and a block of wood stay on the table.',
       seconds: 10.4, still: 4.2,
       draw(p, t) {
@@ -63,7 +63,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Holding is only half the job. The red magnet never lets go. A coil is a magnet only while {I:current} flows: switch off, and it drops.',
+      say: 'A robot must also let go, and the red magnet never does. A coil is a magnet only while {I:current} flows. Switch it off, and the steel drops.',
       alt: 'Two tools over two bins. A horseshoe magnet shakes, but the steel part stays on it. The current in the coil next to it is switched off, and its part falls into the bin.',
       seconds: 7, still: 5.2,
       draw(p, t) {
@@ -111,7 +111,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The same {I:4 A} on three stacks. Thin sheets catch little, so it reaches all three. Through cardboard, every pull is weak.',
+      say: 'Here are {I:4 A} on three stacks. Thin sheets catch little, so the pull reaches all three. Through cardboard, every pull is weak.',
       alt: 'Three magnets with the same current. From thick steel one sheet comes up. From thin steel all three come up. With cardboard on top of the thin steel, only one.',
       seconds: 7, still: 5,
       draw(p, t) {
@@ -130,7 +130,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Car plants feed their presses like this. One sheet becomes a door. Two at once can break the press. In the game, watch {F_2:sheet 2}.',
+      say: 'Car plants feed their presses like this. One sheet becomes a door, but two at once can break the press. In the game, watch {F_2:sheet 2}.',
       alt: 'A magnet carries one steel sheet to a press, and the press makes a car door of it. Then it brings two sheets at once, and the press gets stuck.',
       seconds: 11, still: 4.6,
       draw(p, t) {

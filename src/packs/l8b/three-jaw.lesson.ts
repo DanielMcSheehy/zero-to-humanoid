@@ -47,7 +47,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'This wheel is clamped a little {e:off the middle}. When it spins, its weight swings around and shakes the whole robot.',
+      say: 'A robot clamped this wheel a little {e:off the middle}. When it spins, its weight swings around and shakes the whole robot.',
       alt: 'A robot holds up a spinning wheel. The wheel sits off its axle, wobbles, and the robot shakes from side to side.',
       seconds: 6, still: 3.2,
       draw(p, t) {
@@ -78,7 +78,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now close three jaws, all tied together. Whoever touches first pushes, until all three touch. That fits in one place only.',
+      say: 'Now close three jaws that are tied together. The first to touch pushes, until all three touch. That fits in one place only.',
       alt: 'Three jaws close from all around on a wheel that lies to one side. One jaw after the other touches and pushes it, until it sits exactly in the middle.',
       seconds: 3, still: 1.5,
       drag: { closed: { label: 'Close the jaws', min: 0, max: 1, value: 0.1, step: 0.05, unit: '%', times: 100, at: ({ o }) => [(o + 0.75) * Math.cos(-30 * DEG), (o + 0.75) * Math.sin(-30 * DEG)] } },
@@ -124,7 +124,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Right for round things and six-sided nuts, wrong for square bars. In the game you place the jaws: where could the wheel slip out?',
+      say: 'Three jaws suit round things and six-sided nuts, but not square bars. In the game you place them: where could the wheel slip out?',
       alt: 'Three jaws close on a round wheel and on a six-sided nut, and hold both in the middle. On a square bar the third jaw finds only an edge, and it sits off the middle.',
       seconds: 9, still: 8.4,
       draw(p, t) {

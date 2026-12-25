@@ -66,7 +66,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'The {goal:spot} sits deep inside an engine, around a corner. An arm with an elbow has stiff links, and they get stuck.',
+      say: 'Somebody must check this {goal:spot} deep inside an engine, around a corner. An arm with an elbow has stiff links, and they get stuck.',
       alt: 'A robot arm with straight links pushes into a curved pipe. The end of its link hits the wall at the corner and cannot go on.',
       seconds: 9, still: 6,
       draw(p, t) {
@@ -95,7 +95,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Two cables run along the body. {force:Pull} one, and all slices tilt a little. Many small tilts make one smooth bend.',
+      say: 'Two cables run along the body. {force:Pull} one, and every slice tilts a little. Many small tilts make one smooth bend.',
       alt: 'A row of discs with a cable above and one below. The upper cable is pulled, all discs tilt a little, and the row curls up into an arc.',
       seconds: 9, still: 4.5,
       draw(p, t) {
@@ -115,7 +115,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Each half has its own cables. Drag the {b:second bend}: where the {h:tip points} is both bends added up.',
+      say: 'Each half has its own cables. Drag the {b:second bend}. Add up both bends, and you know where the {h:tip points}.',
       alt: 'The first half of the arm curves up. A yellow knob on the tip bends the second half, so that the arm can hook over a post to a green spot.',
       drag: { b: { label: 'Second bend', min: -150 * DEG, max: 50 * DEG, value: 20 * DEG, step: 5 * DEG, at: ({ b }) => tipOf(b) } },
       numbers: ({ b }) => ({ a: FIRST, b, h: FIRST + b }),
@@ -135,7 +135,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'That is how engines, and people, get looked at without opening them. In the game: which way must the {h:tip} point each time?',
+      say: 'Doctors look into people like this, too, without a big cut. In the game, think which way the {h:tip} must point each time.',
       alt: 'The arm waits, curling slowly, in front of a post and a pocket above it. First the spot behind the post glows, then the one in the pocket.',
       seconds: 10, still: 2.5,
       draw(p, t) {

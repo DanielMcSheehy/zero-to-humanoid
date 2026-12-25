@@ -108,7 +108,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A chip clicks in when you press with {F:45 N}. This arm presses with its joints, and the joints give way.',
+      say: 'A robot that puts chips on boards must press with {F:45 N} until they click in. This arm presses with its joints, and they give way.',
       alt: 'An upright arm lowers its hand onto a chip above a socket. It pushes and shakes, but the arm is bent back up and the chip stays out.',
       seconds: 7, still: 4.4,
       draw(p, t) {
@@ -131,12 +131,12 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now stand the {signal:axles upright}, like the hinges of a door. Both joints swing flat. A press from above cannot turn them.',
+      say: 'Now the {signal:axles stand upright}, like the hinges of a door. Both joints swing flat, so a press from above cannot turn them.',
       alt: 'A SCARA in 3D. Dark lines show its two upright axles. The arm swings in a flat ring, then only a rod goes down and presses a chip into its socket.',
       seconds: 10, still: 7.6, scene: upright,
     },
     {
-      say: 'Same {F:press} on both. Level axles: the motor holds it, and more the further out. Upright axles: the bearings hold it.',
+      say: 'The {F:press} is the same on both. On level axles the motor holds it, and more the further out it is. On upright axles the bearings hold it.',
       alt: 'Left, an upright arm presses while it reaches out, and the violet load on its motor grows. Right, a SCARA does the same and its motor load stays at zero.',
       seconds: 8, still: 5,
       formula: 'T = F * r', twice: 'Twice the {r:reach}: twice the {T:load}. With upright axles this is 0 at any reach.',
@@ -168,7 +168,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Turn both joints. Each swings the hand on an arc, and mixed they reach any place in the light ring. Can you hit a {goal:socket}?',
+      say: 'Turn both joints. Each swings the hand on an arc, and together they reach any place in the light ring. Try to hit a {goal:socket}.',
       alt: 'A SCARA from above with a yellow knob on its elbow and one on its hand. A ring shows where the hand can go, over a board with three sockets.',
       drag: {
         a: { label: 'Shoulder', min: -75 * DEG, max: 75 * DEG, value: 60 * DEG, step: DEG, at: ({ a }) => on(joints(a, 0)[0]) },
@@ -194,7 +194,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'It places parts on boards: flat, fast, stiff downwards. It cannot tilt a tool. In the game, one elbow hits the tall part. Try the other.',
+      say: 'Such arms fill boards fast, but they cannot tilt a tool. In the game, one elbow hits the tall part. Try the other.',
       alt: 'The first link of a SCARA runs into a tall part next to the socket. The elbow swings over to the other side and the hand reaches the same socket.',
       seconds: 9, still: 7.4,
       draw(p, t) {
