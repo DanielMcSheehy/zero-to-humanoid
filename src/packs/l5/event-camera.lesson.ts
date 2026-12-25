@@ -49,7 +49,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'This machine shakes 30 times a second. A normal camera takes 30 pictures a second, and all look {danger:the same}!',
+      say: 'This machine shakes 30 times a second. A robot\'s camera also takes 30 pictures a second, so they all look {danger:the same} and nothing seems wrong.',
       alt: 'A shaking machine, slowed down, next to the wave of its motion. A normal camera takes one picture per swing, always at the same spot, so all its pictures are equal.',
       seconds: 8, still: 7.2,
       draw(p, t) {
@@ -74,7 +74,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'An event camera takes no pictures. Each pixel waits, and calls out only when it gets {velocity:darker} or brighter.',
+      say: 'An event camera takes no pictures. Each pixel waits, and reports only when it gets {velocity:darker} or brighter.',
       alt: 'A dark ball moves over a grid of large pixels. On the event camera only the pixels at its edges light up: blue in front, white behind.',
       seconds: 6, still: 2.1,
       draw(p, t) {
@@ -90,7 +90,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Watch one pixel. It remembers the {L_0:light} of its last call. Has it {c:changed} by 12 %? It calls again, and remembers anew.',
+      say: 'Watch one pixel. It remembers the {L_0:light} of its last report. When the light has {c:changed} by 12 %, it reports again and remembers that.',
       alt: 'A graph of the light on one pixel. A band lies around the remembered value. Whenever the curve leaves the band, a mark appears below and the band jumps to the new value.',
       seconds: 9, still: 6.2,
       formula: 'c = (L - L_0) / L_0',
@@ -119,7 +119,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Slow your camera down. While it {v:moves}, every edge in sight changes. At rest, only what moves by itself is left.',
+      say: 'Slow your camera down. While it {v:moves}, every edge in sight changes. At rest, only what moves by itself still glows.',
       alt: 'The picture of an event camera that slides past a row of machines. All outlines glow. When the camera stops, everything goes dark except one shaking machine.',
       drag: { v: { label: 'Camera speed', min: 0, max: 10, value: 8, step: 1, at: ({ v }) => [-4 + 0.8 * v, -4.2] } },
       draw(p, t, { v }) {
@@ -145,7 +145,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Calls come within microseconds, so a drone can dodge a ball. In the game, watch what glows when your camera {velocity:rests}.',
+      say: 'The reports come within microseconds, so a drone can dodge a ball. In the game, watch what glows when your camera {velocity:rests}.',
       alt: 'A ball flies towards a drone. The normal camera shows it at a few places only. The event camera draws an unbroken trail, and the drone dips out of the way.',
       seconds: 6, still: 3.4,
       draw(p, t) {

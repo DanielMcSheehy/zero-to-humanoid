@@ -43,7 +43,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'The hand closes, and the camera sees only fingers. What is in there? Now the robot needs {goal:skin}.',
+      say: 'When a robot\'s hand closes, its camera sees only fingers. It no longer knows what it is holding, or how. For that it needs a {goal:skin}.',
       alt: 'A robot looks at a big hand. The fingers close over a small thing, and it is hidden. A question mark appears.',
       seconds: 6,
       still: 4.6,
@@ -64,7 +64,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Skin is a field of tiny feelers on springs. Press it on a toy car: the higher the car, the further a feeler goes in.',
+      say: 'This skin is a field of tiny feelers on springs. Press it on a toy car: the higher the car, the further a feeler goes in.',
       alt: 'Nine feelers in a pad, cut open. Pressed onto a toy car, the ones above its roof are pushed in most and turn red, the ones beside it stay blue.',
       seconds: 4,
       drag: { x: { label: 'Dent of the middle one', min: 0, max: 0.012, value: 0.002, step: 0.0005, at: ({ x }) => [5.1, CAR + (TALL + 27 - x * 1000) * MM] } },
@@ -92,7 +92,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Look at all feelers from above, and their pushes make a picture. Few feelers: a blob. Many feelers: a key!',
+      say: 'Seen from above, the pushes of all feelers make a picture. With few feelers it is a blob. With many, you can see a key.',
       alt: 'A square of coloured tiles. With 9 feelers there is only a blob, with 25 a rough shape, with 81 one can see a key.',
       seconds: 8,
       still: 7,
@@ -114,7 +114,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One number is not enough: both things push with {F:12 N} in total. Only the picture tells a coin from a ring.',
+      say: 'One number is not enough. Both things push with {F:12 N} in total, and only the picture tells the coin from the ring.',
       alt: 'Two pads are pressed onto a coin and onto a ring. Both have a total push of 12 newtons. The coin shows a filled circle, the ring a circle with a hole.',
       seconds: 6,
       still: 4,
@@ -132,7 +132,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'With skin a robot holds an egg without breaking it. In the game a blanket hides everything: read the picture that the skin feels.',
+      say: 'With skin, a robot holds an egg without breaking it. In the game a blanket hides everything, so read the picture that the skin feels.',
       alt: 'Two robot fingers with skin close gently around an egg and lift it. Coloured tiles show where each finger touches.',
       seconds: 6,
       still: 3.6,

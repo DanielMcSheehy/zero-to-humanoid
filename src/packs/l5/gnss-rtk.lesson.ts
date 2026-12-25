@@ -41,7 +41,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Every satellite tells how {g:far} away it is. The circles cross where you are. But the air delays the signals: metres {e:off}!',
+      say: 'A robot tractor must not drive on its plants. Satellites tell how {g:far} away they are, but the air delays their signals. So GPS is metres {e:off}.',
       alt: 'Three satellites each draw a circle, and the circles cross at a tractor. Then the circles grow a little too large and cross two metres away.',
       seconds: 9, still: 8.2,
       draw(p, t) {
@@ -62,7 +62,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Two receivers close together look up through the same air. So both are {e:off by the same arrow}, at every moment.',
+      say: 'Two receivers close together look up through the same air. So at every moment, both are {e:off by the same arrow}.',
       alt: 'A base station and a tractor from above. The GPS dot of each one wanders about, and both dots always move in step.',
       seconds: 9, still: 5,
       draw(p, t) {
@@ -86,7 +86,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The base stands on a measured spot, so it can see the {e:error}. The tractor takes it off. Make the air worse!',
+      say: 'The base stands on a measured spot, so it can see the {e:error}, and the tractor takes it off. Make the air worse and compare.',
       alt: 'A metre scale with a base station at 2 metres and a tractor at 7. Both GPS dots move off by the same red arrow, and the corrected green pin stays on the tractor.',
       seconds: 6, still: 5,
       drag: { e: { label: 'Error of the air', min: 0.2, max: 3, value: 0.6, step: 0.1, at: ({ e }) => [-5.4 + 2 + e, 2.9] } },
@@ -119,7 +119,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Why centimetres? Plain GPS reads a scale with a mark every 300 m. RTK reads the {g:radio wave} itself: a mark every 19 cm.',
+      say: 'Plain GPS reads a scale with a mark every 300 m. RTK reads the {g:radio wave} itself, with a mark every 19 cm. That is how it gets so exact.',
       alt: 'A coarse scale with one mark every 300 metres. A magnifying glass over it shows the radio wave, with a mark every 19 centimetres.',
       seconds: 8, still: 5.2,
       draw(p, t) {
@@ -154,7 +154,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'To compare, both must hear the {x:same satellites}: no roof above the base! In the game, you take the {e:error} off by hand.',
+      say: 'Both must hear the {x:same satellites}, so the base needs an open sky. In the game, you take the {e:error} off by hand.',
       alt: 'A base station next to a barn. Red lines to some satellites are blocked by the roof. It moves into the open and all lines turn green.',
       seconds: 8, still: 6.4,
       draw(p, t) {

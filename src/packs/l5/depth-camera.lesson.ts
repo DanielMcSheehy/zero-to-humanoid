@@ -37,7 +37,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'White parcels on a white table: a colour camera sees nothing. A depth camera measures the {d:distance} in every pixel.',
+      say: 'To a colour camera, white parcels on a white table are invisible. A depth camera finds them, because each pixel measures a {d:distance}.',
       alt: 'A nearly white picture. A line sweeps over it, and behind the line four parcels appear in shades: the taller, the lighter.',
       seconds: 8, still: 4.4,
       draw(p, t) {
@@ -53,7 +53,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'It shines {danger:dots} on everything and looks with two eyes. The nearer a dot, the further apart the two eyes see it.',
+      say: 'It shines {danger:dots} on everything and looks with two eyes. The nearer a dot is, the further apart the two eyes see it.',
       alt: 'A camera bar with two eyes above a parcel. The parcel grows towards the camera, and in the two overlaid pictures the dot moves apart.',
       seconds: 7, still: 3.5,
       draw(p, t) {
@@ -77,7 +77,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now pick one slice of {d:distance}. Only pixels inside it turn {h:green}. The table is one distance too!',
+      say: 'Now pick one slice of {d:distance}. Only the pixels inside it turn {h:green}. The table has a distance too.',
       alt: 'Three parcels under a depth camera, and the depth picture below them. A thin slice moves up and down. Where it cuts a parcel top, that parcel turns green in the picture.',
       drag: { d: { label: 'Slice distance', min: 0.58, max: 0.92, value: 0.92, step: 0.01, at: ({ d }) => [5.3, LENS - d * UNIT] } },
       draw(p, t, { d }) {
@@ -126,7 +126,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots empty bins of equal parts like this: the {d:nearest} one lies on top, so it goes first. In the game, the table moves too.',
+      say: 'Robots empty bins of equal parts like this. The {d:nearest} part lies on top, so it goes first. In the game, the table moves too.',
       alt: 'A bin full of equal grey rings under a depth camera. A slice moves down until the topmost one lights up, and a gripper lifts it out.',
       seconds: 8, still: 3.6,
       draw(p, t) {

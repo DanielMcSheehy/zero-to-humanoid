@@ -49,7 +49,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Everything glows, but in {danger:infrared}: a light no eye can see. The warmer it is, the stronger the glow.',
+      say: 'Rescue robots find people in the dark by their warmth. Everything glows in {danger:infrared}, which no eye can see, and warm things glow more.',
       alt: 'A workbench with a mug, a motor and an empty wall. A round lens slides over it. Inside the lens the mug is red, the motor is orange, and a hand print appears on the wall.',
       seconds: 9, still: 4.4,
       draw(p, t) {
@@ -88,7 +88,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The camera paints temperatures. You choose which one is {T_red:red}. Set it too high, and small differences drown in blue.',
+      say: 'The camera paints temperatures, and you choose which one is {T_red:red}. Set it too high, and small differences drown in blue.',
       alt: 'A thermal picture of three finger prints and a hot mug, next to a colour scale from 20 to 60 degrees. Lowering the red end stretches the colours, and the faint prints appear.',
       drag: { T_red: { label: 'Red means', min: 24, max: 60, value: 60, step: 0.5, at: ({ T_red }) => [3.75, up(T_red)] } },
       numbers: ({ T_red }) => ({ T: 28, T_blue: LOW, s: (28 - LOW) / (T_red - LOW) }),
@@ -110,7 +110,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robots find {danger:people} in the dark this way, and motors that run too hot. In the game, the prints fade while you look.',
+      say: 'The same picture shows a robot which motor runs too hot. In the game, the finger prints fade while you look.',
       alt: 'A dark hall with a robot and three equal motors. On the screen of its thermal camera the middle one slowly turns red.',
       seconds: 7, still: 3.6,
       draw(p, t) {

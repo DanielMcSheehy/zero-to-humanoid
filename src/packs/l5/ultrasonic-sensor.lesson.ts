@@ -32,7 +32,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: '{danger:Light} goes straight through glass. {t:Sound} bounces off it and comes back.',
+      say: 'A rover that looks with {danger:light} drives into a glass door, because light goes straight through. {t:Sound} bounces off it and comes back.',
       alt: 'Two rovers in front of a glass door. The one with a light beam sees nothing and bumps into it. The one with sound gets an echo and stops.',
       seconds: 8, still: 6.6,
       draw(p, t) {
@@ -56,7 +56,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Slow motion. The sensor shouts and starts a clock. It stops when the {t:echo} is back: the way was {d:there} and {t:back}.',
+      say: 'In slow motion, the sensor shouts and starts a clock. The clock stops when the {t:echo} is back, so it has timed the way {d:there} and {t:back}.',
       alt: 'A ping flies from a rover to the glass and back while a clock runs. The way there and the way back are laid end to end: 80 centimetres for a glass at 40.',
       seconds: 8, still: 7.4,
       draw(p, t) {
@@ -112,7 +112,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Slanted glass throws the ping aside, like a ball off a wall. {danger:Silence} does not mean a free road!',
+      say: 'Slanted glass throws the ping aside, like a ball off a wall. So {danger:silence} does not mean that the road is free.',
       alt: 'From above: sound dots fly from a sensor to a slanted glass and bounce away to the side. The sensor turns to face the glass, and one dot comes straight back.',
       seconds: 9, still: 7,
       draw(p, t) {
@@ -150,7 +150,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Parking cars listen like this too. In the game nobody sees the glass. Stop by the {t:echo}, and mistrust silence.',
+      say: 'Parking cars listen like this too. In the game nobody can see the glass. Stop by the {t:echo}, and do not trust silence.',
       alt: 'A car backs towards a wall. Rings of sound run between its bumper and the wall, faster and faster, and the car stops just in time.',
       seconds: 7, still: 5.4,
       draw(p, t) {

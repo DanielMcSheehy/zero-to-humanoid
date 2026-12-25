@@ -25,7 +25,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Close your eyes: you still feel it when you tip. A robot has a chip for that, the IMU. It has two senses.',
+      say: 'A walking robot must feel when it tips over, as you do with your eyes closed. It has a chip for that, the IMU, with two senses in it.',
       alt: 'A robot leans left and right. A magnifier shows the chip in its chest: a spinning part that feels turning, and a ball on springs that hangs down.',
       seconds: 6,
       still: 5.3,
@@ -51,7 +51,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The ball of the {acceleration:accelerometer} hangs down, so it feels tilt. But shake a level box, and the ball swings just the same!',
+      say: 'The ball of the {acceleration:accelerometer} hangs down, so it feels tilt. But when you shake a level box, the ball swings just the same.',
       alt: 'Two boxes with a ball on springs. One is tilted. The other stays level and is shaken to and fro. In both, the ball hangs at the same slant.',
       seconds: 7.2,
       still: 4.2,
@@ -76,7 +76,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {velocity:gyroscope} does not mind shaking. But it feels only turning, and adds it up. Its tiny error adds up too.',
+      say: 'The {velocity:gyroscope} does not mind shaking. It feels only turning, and adds it up. But its tiny error adds up too.',
       alt: 'A rover aims a beam at a green plate. The longer it drives without a check, the further the beam tilts away from level, until it misses the plate.',
       drag: { t: { label: 'Time without a check', min: 0, max: 10, value: 9, step: 0.1, at: ({ t }) => [mix(-4.4, 4.4, t / 10), -3.7] } },
       numbers: ({ t }) => ({ d: DRIFT, e: DRIFT * t }),
@@ -101,7 +101,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So a robot needs both: one sense for moving, one to set it right. In the game you choose when to believe the {acceleration:accelerometer}.',
+      say: 'So a robot needs both: one sense while it moves, and one to set it right at rest. In the game, you choose when to believe the {acceleration:accelerometer}.',
       alt: 'A rover drives: the arrow of the accelerometer swings wildly, the arrow of the gyroscope creeps away. The rover stands: the first arrow hangs still, and the second meets it.',
       seconds: 9,
       still: 5,

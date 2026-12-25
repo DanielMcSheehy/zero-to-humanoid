@@ -35,7 +35,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Eyes shut, and still you know where a voice comes from. The sound reaches one ear a moment {t:earlier}.',
+      say: 'When somebody calls, a robot should turn to them. The trick of your ears helps: the sound reaches one of them a moment {t:earlier}.',
       alt: 'A robot head with closed eyes. Rings of sound come from the left. The left ear lights up first, then the right one.',
       seconds: 6, still: 3.35,
       draw(p, t) {
@@ -56,7 +56,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'From above, very slowly. The near ear has it. To the far one, the sound still has an {s:extra way} to go: that takes {t:time}.',
+      say: 'From above, very slowly: the near ear has the sound already. To the far one it has an {s:extra way} to go, and that takes {t:time}.',
       alt: 'From above: a ring of sound grows from a loudspeaker. It touches the right microphone first. A red line shows the way still to go to the left one.',
       seconds: 7, still: 6.4,
       numbers: () => { const s = Math.hypot(5.6, 3.1) - Math.hypot(1.6, 3.1); return { s: s / M, c: SOUND, t: s / M / SOUND }; },
@@ -85,7 +85,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Walk the voice around. Straight ahead, both ears hear it together. The more to the {a:side}, the longer the {s:extra way}.',
+      say: 'Move the voice around. Straight ahead, both ears hear it together. The more it comes from the {a:side}, the longer the {s:extra way}.',
       alt: 'A voice that can be moved from straight ahead to the side. A right triangle on the two ears shows the extra way to the far ear.',
       seconds: 4, still: 1,
       drag: { a: { label: 'Voice', min: 0, max: 90 * DEG, value: 12 * DEG, step: 3 * DEG, at: ({ a }) => [4.9 * Math.sin(a), -2.1 + 5.4 * Math.cos(a)] } },
@@ -114,7 +114,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One trap: a voice {signal:in front} and one {danger:behind} give two ears the same delay. A {energy:third ear} at the back tells them apart.',
+      say: 'A voice {signal:in front} and one {danger:behind} give two ears the same delay. A {energy:third ear} at the back tells them apart.',
       alt: 'A voice in front and a voice behind reach the left and right ear with the same delay. The pink rear ear hears the front one last and the rear one first.',
       seconds: 10, still: 8.6,
       draw(p, t) {
@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So a robot can turn to whoever speaks. In the game, three ears hear one chirp. Which box was it?',
+      say: 'Now this robot can face whoever speaks. In the game, three ears hear one chirp, and you say which box it came from.',
       alt: 'A robot stands between two smaller robots. Whoever speaks sends out rings, and the robot in the middle turns its face to them.',
       seconds: 8, still: 2.6,
       draw(p, t) {

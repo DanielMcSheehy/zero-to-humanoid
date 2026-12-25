@@ -44,7 +44,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'One flash of laser light flies to the wall and back. Here it is slowed down a billion times.',
+      say: 'Even in the dark, a robot can measure how far a wall is. One flash of its laser flies there and back, here slowed down a billion times.',
       alt: 'A small laser sends a short red flash to a wall. It bounces off and comes back, while a stopwatch counts nanoseconds.',
       seconds: 9, still: 5.5,
       draw(p, t) {
@@ -67,7 +67,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Move the wall. In each {t:nanosecond}, light flies {c:30 cm}. Count the steps: out and back again.',
+      say: 'Move the wall. In each {t:nanosecond}, light flies {c:30 cm}. Count the steps, out and back again.',
       alt: 'A wall that can be moved. The path of the light is drawn out and back, with a mark for every nanosecond.',
       drag: { d: { label: 'Distance', min: 0.15, max: 0.9, value: 0.3, step: 0.01, at: ({ d }) => [-4.4 + 10 * d, -3.6] } },
       numbers: ({ d }) => ({ c: LIGHT * 1e9, t: (2 * d) / LIGHT / 1e9 }),
@@ -93,7 +93,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now turn the laser and shoot again and again. Each shot leaves one {danger:dot}: this way, this {d:far}.',
+      say: 'Now the laser turns and shoots again and again. Each shot leaves one {danger:dot}, which stands for a direction and a {d:distance}.',
       alt: 'A dark room. A robot in the middle turns its laser, and red dots appear where it hits. After one turn they draw the walls and three boxes.',
       seconds: 9, still: 7,
       draw(p, t) {
@@ -113,7 +113,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'No {danger:dots} does not mean free! Behind the box the laser is blind. Drive on, and see who hides there.',
+      say: 'A place without {danger:dots} need not be free. The laser cannot see behind the box. Drive on, and see who hides there.',
       alt: 'A robot in a dark room, with a box above it. The part of the floor that the laser sees is lit. Behind the box is a dark shadow. Driving sideways shows something hidden.',
       drag: { x: { label: 'Robot', min: -4.4, max: 4.4, value: 0, step: 0.1, unit: 'm', digits: 1, times: 0.1, at: ({ x }) => [x, -3.1] } },
       draw(p, t, { x }) {
@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Cars and mapping robots steer by such dots, day and night. In the game some dots {velocity:move}: something is driving there.',
+      say: 'Self-driving cars and mapping robots steer by such dots, day and night. In the game some dots {velocity:move}: something is driving there.',
       alt: 'A robot between dotted walls. The dots of a cart move up and down in front of it, and older dots fade.',
       seconds: 8, still: 3,
       draw(p, t) {

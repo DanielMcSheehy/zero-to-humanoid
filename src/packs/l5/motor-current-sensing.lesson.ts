@@ -29,7 +29,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Nobody sees the end of this drill. But its motor feels it: in wood it draws more {I:current}, in air less.',
+      say: 'A drilling robot cannot see when its bit is through, but its motor tells: in wood it draws more {I:current} than in air.',
       alt: 'A drill goes down through a board, through air and into a second, harder board. Next to it, at the same height, a line shows the current: it bulges out wherever there is wood.',
       seconds: 9,
       still: 8,
@@ -50,7 +50,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Why? {I:Current} is what makes a motor twist. Hold its shaft back, and it needs a stronger twist to keep turning. So more current flows.',
+      say: '{I:Current} is what makes a motor twist. Hold its shaft back, and it needs a stronger twist to keep turning, so more current flows.',
       alt: 'A battery feeds a turning motor through a wire. When two pads squeeze the shaft, more beads run through the wire and the current goes from 0.6 to 2 amperes.',
       seconds: 7,
       still: 4,
@@ -76,7 +76,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {F:push} makes the bit bite, and the bite holds the motor back. Push harder: the {I:current} climbs.',
+      say: 'The {F:push} makes the bit bite, and the bite holds the motor back. Push harder, and the {I:current} climbs.',
       alt: 'A drill in wood with a push arrow, next to a column of current. The lower part, for turning in the air, stays the same. The upper part grows with the push.',
       seconds: 3,
       drag: { F: { label: 'Push on the drill', min: 0, max: 40, value: 4, step: 1, at: ({ F }) => [-4.9, 3 - F * 0.075] } },
@@ -103,7 +103,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'An old, stiff drill draws a lot of {I:current} even in the air. The number alone says nothing. The {I:drop} says: through!',
+      say: 'An old, stiff drill draws a lot of {I:current} even in the air, so the number alone says nothing. When the current {I:drops}, the bit is through.',
       alt: 'A new and an old drill go through a board. The old one shows much more current all the time. Both lines step down at the moment the bit comes out below.',
       seconds: 8,
       still: 6.5,
@@ -128,7 +128,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Robot arms feel a bump this way, with no extra sensor: a jump in {I:current}, and they stop. In the game, watch the line.',
+      say: 'Robot arms feel a bump in the same way, without an extra sensor: the {I:current} jumps, and they stop. In the game, watch the line.',
       alt: 'A robot arm swings towards a friend and touches it. In the graph below the current jumps, and the arm stops and moves back.',
       seconds: 7,
       still: 3.9,
@@ -156,5 +156,5 @@ export default defineLesson({
     formula: 'I = I_0 + b * F',
     say: ({ boards }) => (boards ? `{I:Now:} a lid with ${boards === 1 ? 'one board' : 'two boards'}.` : 'All lids are open.'),
   },
-  won: ({ old, wood }) => `The old drill never went below {I_0:${num(old, 1)} A}, not even in the air. You let go when it fell from {I:${num(wood, 1)} A}: the drop told you, not the number.`,
+  won: ({ old, wood }) => `The old drill never went below {I_0:${num(old, 1)} A}, not even in the air. You let go when it fell from {I:${num(wood, 1)} A}. The drop told you more than the number.`,
 });
