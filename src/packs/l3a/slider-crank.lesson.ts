@@ -55,7 +55,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'An engine, cut open. The piston can only go {signal:up and down}. A rod and a crank turn that into {velocity:round and round}.',
+      say: 'Engines, pumps and some hopping robots need this pair. A rod and a crank join a part that goes {signal:up and down} to a wheel that goes {velocity:round}.',
       alt: 'An engine with a robot head, cut open. A mint piston slides up and down in a cylinder. A steel rod joins it to a brass crank on a spinning wheel.',
       seconds: 6,
       still: 1.3,
@@ -71,7 +71,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The same {F:push}, twice. At the very top, rod and crank are one straight line: the push just presses on the axle.',
+      say: 'Both engines get the same {F:push}. In the left one, rod and crank form one straight line at the top, so the push only presses on the axle.',
       alt: 'Two engines get the same push from above. In the left one, rod and crank stand in one line and the wheel stays still. In the right one the crank points to the side and the wheel turns.',
       seconds: 5,
       still: 2.7,
@@ -92,7 +92,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Follow the line of the rod to the level of the axle: that is the {x:arm} of the push. Turn the {player:crank} and watch it.',
+      say: 'Follow the line of the rod to the level of the axle: that distance is the {x:arm} of the push. Turn the {player:crank} and watch it.',
       alt: 'An engine with a yellow knob on its crank. The line of the rod runs on to a white level line through the axle. The distance from the axle to that crossing is the arm. A violet arrow shows the torque.',
       seconds: 4,
       still: 2,
@@ -117,7 +117,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Never stop pushing, and nothing is gained. What the right half gives, the left half takes back.',
+      say: 'If you never stop pushing, you gain nothing. What the right half of the turn gives, the left half takes back.',
       alt: 'An engine above a graph of its torque over one turn. The curve is above zero for the right half of the turn and just as far below zero for the left half. The wheel speeds up, then slows down again.',
       seconds: 7,
       still: 5.4,
@@ -138,7 +138,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Three pistons on one shaft help each other: one always has an arm. In the game you have just one: watch its {signal:brass pin}.',
+      say: 'With three pistons on one shaft, one of them always has an arm. In the game you have just one, so watch its {signal:brass pin}.',
       alt: 'Three engines side by side turn together, each a third of a turn behind the last. The one that is pushed changes all the time, so that no dead centre ever stops the shaft.',
       seconds: 6,
       still: 1.1,

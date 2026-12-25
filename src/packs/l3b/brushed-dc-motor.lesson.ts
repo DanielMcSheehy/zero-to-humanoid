@@ -48,7 +48,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Put a wire between two magnets. Send {I:current} through it, and it {F:jumps}. Turn the battery round, and it jumps the other way.',
+      say: 'The cheapest motor needs only magnets, wire and a battery. With {I:current}, the wire {F:jumps}. Turn the battery round, and it jumps the other way.',
       alt: 'A wire lies between a rose and a blue magnet. With current it jumps up. The battery turns round, the current runs backwards, and the wire jumps down.',
       seconds: 7,
       still: 2.2,
@@ -71,7 +71,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Bend the wire into a coil: one side is {F:pushed up}, the other down. It turns until it stands upright. There it is {danger:stuck}.',
+      say: 'Bend the wire into a coil, and one side is {F:pushed up}, the other down. It turns until it stands upright, and there it is {danger:stuck}.',
       alt: 'A coil between two magnets turns a quarter turn and stops upright. The current flips, it turns half a turn, and stops upright again.',
       seconds: 8,
       still: 3.2,
@@ -91,7 +91,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Turn it by hand. Two brushes touch a {I:split ring}: it flips the {I:current} at every half turn, so the coil never turns back.',
+      say: 'Turn it by hand. Two brushes touch a {I:split ring}, which reverses the {I:current} at every half turn, so the coil never turns back.',
       alt: 'A coil with a split ring and two brushes. Below, a graph of the twist: it sinks to zero whenever the coil is upright, and rises again.',
       seconds: 4,
       still: 2,
@@ -116,7 +116,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'How strong is the {F:push}? More volts press more {I:current} through the wire. Every tenth of an ampere lifts one more weight.',
+      say: 'More volts drive more {I:current} through the wire, and the {F:push} grows with it. Every tenth of an ampere lifts one more weight.',
       alt: 'A wire floats in front of a magnet and carries weights. When the current rises from 0.3 to 0.6 ampere, it carries six weights instead of three.',
       seconds: 8,
       still: 7.2,
@@ -144,7 +144,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Toys, pumps and small robots drive like this: just add a battery. In the game you are the {I:ring} first, then the ring takes over.',
+      say: 'Toys, pumps and small robots drive like this: just add a battery. In the game you do the job of the {I:ring} first, then it takes over.',
       alt: 'A small rover drives. A round window shows its motor: a coil turns between two magnets while a split ring flips the current.',
       seconds: 6,
       still: 1.2,

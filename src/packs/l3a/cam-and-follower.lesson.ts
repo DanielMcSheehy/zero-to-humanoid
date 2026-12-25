@@ -63,7 +63,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'One motor, always at the same {velocity:speed}. Yet this robot dances. The dance is cut into the wheel: a {signal:cam}.',
+      say: 'A packing machine makes the same move all day, without a computer. The motor keeps one {velocity:speed}, and the move is cut into a wheel: a {signal:cam}.',
       alt: 'A bumpy wheel turns evenly. A small robot on a rod rides up and down on its edge and draws a wavy line on a strip of paper.',
       seconds: 9,
       still: 4,
@@ -82,7 +82,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Only the {r:edge} under the roller counts. The {r_0:round part} lifts nothing. What sticks out is the {h:lift}.',
+      say: 'Only the {r:edge} under the roller counts. The {r_0:round part} lifts nothing. Whatever sticks out beyond it is the {h:lift}.',
       alt: 'The cam turns slowly. A white line runs from the axle to the edge under the roller. A dark arrow shows how far it reaches past the round part.',
       seconds: 9,
       still: 2.4,
@@ -102,7 +102,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Peel the {r:edge} off and lay it flat. It is a graph! The cam is that graph, wound around an axle.',
+      say: 'Peel the {r:edge} off and lay it flat, and you have a graph. A cam is that graph, wound around an axle.',
       alt: 'The edge of the cam unrolls into a flat strip with hills. Then the cam turns, and a dot runs along the hills in step with the roller.',
       seconds: 11,
       still: 8,
@@ -134,7 +134,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Draw one hill of the {h:lift}, and the wheel gets its bump. Watch the robot: it follows your graph, turn after turn.',
+      say: 'Draw one hill of the {h:lift}, and the wheel gets its bump. The robot follows your graph, turn after turn.',
       alt: 'A graph with one hill and a yellow knob on its top. The cam above grows a bump as high as the hill, and lifts the robot once in each turn.',
       seconds: 5,
       still: 1.25,
@@ -158,7 +158,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Engines open their valves with cams: no computer, never late. In the game, watch the edge below the robot.',
+      say: 'Engines open their valves with cams, so the valves can never be late. In the game, watch the edge below the robot.',
       alt: 'Two cams push the two valves of an engine open, one after the other. Blue air flows in through one valve, red gas leaves through the other.',
       seconds: 8,
       still: 1,

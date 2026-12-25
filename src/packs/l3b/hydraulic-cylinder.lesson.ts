@@ -24,7 +24,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'One small robot leans on a thin piston. Oil runs across, and the wide piston lifts 200 kg. No gears, no motor, just oil.',
+      say: 'Excavators lift tons with oil. Here a small robot leans on a thin piston, oil runs across, and the wide piston lifts 200 kg.',
       alt: 'A robot pushes a thin piston down with 250 newtons. Oil flows through a pipe under a wide piston, which slowly raises an iron weight of 200 kilograms.',
       seconds: 8,
       still: 5,
@@ -51,7 +51,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Squeezed oil pushes on {A:every square centimetre} alike. The wide piston has 8 of them, so it gets the same push 8 times.',
+      say: 'Squeezed oil pushes equally hard on {A:every square centimetre}. The wide piston has 8 of them, so it gets the same push 8 times.',
       alt: 'The oil below both pistons, drawn as squares of one square centimetre. The thin piston has one square with one arrow of 250 newtons. The wide one has eight squares with eight equal arrows.',
       seconds: 6,
       still: 3,
@@ -77,7 +77,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'This pump gives 80 bar, that is 800 N on each square centimetre. Make the {A:piston} wider until it can lift the car.',
+      say: 'This pump gives 80 bar, which is 800 N on each square centimetre. Make the {A:piston} wider until it can lift the car.',
       alt: 'A car on a lift above a cylinder. Dragging makes the piston wider, a view from above counts its square centimetres. From 12.5 square centimetres on, the car goes up.',
       seconds: 3,
       drag: { A: { label: 'Piston area', min: 2 * CM2, max: 20 * CM2, value: 4 * CM2, step: 0.5 * CM2, at: ({ A }) => [-2.2 + wideOf(A) / 2 + 0.1, -2.2] } },
@@ -108,7 +108,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now close the valve and switch the pump off. Oil hardly squeezes, so it stands there like a steel post. That costs no power.',
+      say: 'Now close the valve and switch the pump off. Oil can hardly be squeezed, so the piston stands there like a steel post and uses no power.',
       alt: 'A pump fills a cylinder and lifts a weight. Then the valve closes and the pump stops. A second weight drops on top, but the piston does not sink.',
       seconds: 8,
       still: 6.4,
@@ -134,7 +134,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Excavators push with such pistons. In the game you have two: a {A:thick} one is strong, but the pump needs longer to fill it.',
+      say: 'In the game you have two pistons like those of an excavator. The {A:thick} one is strong, but the pump needs longer to fill it.',
       alt: 'An excavator arm moves a weight out and back in. The further out it is, the higher the needle of the pressure gauge climbs towards the red part at 80 bar.',
       seconds: 7,
       still: 3.5,

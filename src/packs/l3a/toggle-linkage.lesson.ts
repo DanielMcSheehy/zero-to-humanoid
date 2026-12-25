@@ -42,7 +42,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'The same robot, the same push of 100 N. Straight down on the nut: nothing. Sideways on a bent knee: {goal:crack}!',
+      say: 'A clamp must press much harder than its motor can push. This robot\'s 100 N do nothing to a nut, but through two hinged links they {goal:crack} it.',
       alt: 'A robot presses on a nut with its hand and nothing happens. Then it pushes sideways against the knee of two hinged links. They straighten, and the nut below them cracks.',
       seconds: 8,
       still: 7.2,
@@ -73,7 +73,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Push the knee in equal steps. The ram gets less and less from each: 20 mm at first, only {goal:2 mm} at the end.',
+      say: 'Push the knee in equal steps. The ram moves less with each of them: 20 mm at first, only {goal:2 mm} at the end.',
       alt: 'The knee of the press moves in five equal steps. Next to the ram, marks show how far it came down each time: the gaps between them shrink from 20 to 2 millimetres.',
       seconds: 8.5,
       still: 6.6,
@@ -99,7 +99,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Small steps, big force. Straighten the links yourself. The {F:push} on the knee stays at 100 N.',
+      say: 'Smaller steps mean more force. Straighten the links yourself, while the {F:push} on the knee stays at 100 N.',
       alt: 'The press with a yellow knob on its knee, next to a bar that shows the force of the ram. A green line marks the 250 newtons that a nut needs. The straighter the links, the higher the bar.',
       seconds: 3,
       still: 1.5,
@@ -125,7 +125,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'So a toggle is strong only at the very end. Above 250 N, the ram has less than {signal:8 mm} left to go.',
+      say: 'So a toggle is strong only at the very end. By the time it gives 250 N, the ram has less than {signal:8 mm} left to go.',
       alt: 'A graph of the press force against the way that the ram still has to go. It stays low for most of the way and shoots up over the last millimetres, where it passes the green line of the nut.',
       seconds: 7,
       still: 4.6,
@@ -149,7 +149,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Clamps use the last step: a hair past straight, they hold with the motor off. In the game, watch the links when the ram touches the nut.',
+      say: 'A clamp goes just past straight, and then it holds with its motor off. In the game, watch the links when the ram touches the nut.',
       alt: 'A clamp with two links holds a plate while a robot arm works on it. The links go a little past the straight line and stop. Strong pushes from below cannot open it.',
       seconds: 7,
       still: 4.2,
@@ -177,5 +177,5 @@ export default defineLesson({
     formula: 'P = F / (2 * tan(a))',
     say: ({ need }) => `The most it can press here. A nut needs {P:${num(need)} N}.`,
   },
-  won: ({ met, at, force }) => `Five nuts, always the same last step. The ram met the last nut with the links bent by only {a:${num(met / DEG)}°}. At {a:${num(at / DEG)}°} your 100 N had become {P:${num(force)} N}.`,
+  won: ({ met, at, force }) => `Every nut cracked at the end of the way. The ram met the last nut with the links bent by only {a:${num(met / DEG)}°}. At {a:${num(at / DEG)}°} your 100 N had become {P:${num(force)} N}.`,
 });

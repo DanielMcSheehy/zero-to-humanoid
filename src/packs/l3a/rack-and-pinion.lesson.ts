@@ -31,7 +31,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'These fingers close in a straight line. But the motor inside can only {velocity:spin}. How does that work?',
+      say: 'Gripper fingers must close in a straight line, but a motor can only {velocity:spin}. One gear between two toothed bars moves both fingers at once.',
       alt: 'A gripper closes on a ball and opens again. Its cover fades: one gear sits between two toothed bars. It spins and pushes the bars in opposite directions, each with a finger.',
       seconds: 8,
       still: 5,
@@ -59,7 +59,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The gear rolls and leaves its rim on the bar, like tape. One {velocity:turn} lays down exactly one rim: here {x:50 cm}.',
+      say: 'As the gear rolls, it lays its rim down on the bar like tape. One {velocity:turn} lays down exactly one rim, here {x:50 cm}.',
       alt: 'A yellow gear with green tape around its rim rolls along a toothed bar. The tape peels off and lies flat. After one turn it is 50 centimetres long: a little more than three gears side by side.',
       seconds: 9,
       still: 7.6,
@@ -83,7 +83,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Both gears get the same one {velocity:turn}. The small one has half the rim, so it only gets {x:half as far}.',
+      say: 'Both gears make one {velocity:turn}. The small one has half the rim, so it only gets {x:half as far}.',
       alt: 'A big and a small gear roll one turn on two bars towards a ball. The big one arrives. The small one stops half way and needs a second turn.',
       seconds: 9,
       still: 4.6,
@@ -103,7 +103,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Roll it yourself. The {x:way} is the rim, 2π times the {r:radius}, as often as the gear {n:turns}.',
+      say: 'Roll it yourself. The {x:way} is one rim for every {n:turn}, and the rim is 2π times the {r:radius}.',
       alt: 'A gear on a toothed bar with a ruler below. A yellow knob rolls the gear. The dark line of the way grows with the turns.',
       drag: { n: { label: 'Turns', min: 0, max: 1, value: 0.1, step: 0.05, at: ({ n }) => [-4.1 + n * 0.5 * M, -0.6 + radius(20) * M] } },
       numbers: ({ n }) => ({ r: radius(20), x: TAU * radius(20) * n }),
@@ -127,7 +127,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Printers, lifts and steering use this. Against {force:wind} the small gear is stronger: a shorter lever. In the game, watch the weather.',
+      say: 'Printers, lifts and car steering use this. Against {force:wind} the small gear is stronger: its lever is shorter. In the game, watch the weather.',
       alt: 'Two carts with the same motor drive against the same wind. A green line shows the lever from the middle of each gear to the bar. The cart with the big gear is blown back. The one with the small gear and the short lever moves on.',
       seconds: 8,
       still: 5,

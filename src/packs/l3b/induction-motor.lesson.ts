@@ -31,7 +31,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'A magnet does not stick to copper. But turn it above a copper disc, and the disc {n_r:comes along}. They never touch!',
+      say: 'Factory motors must run for years, so nothing in them should rub. This magnet never touches the copper disc, yet the disc {n_r:comes along}.',
       alt: 'Seen from above, a bar magnet turns above a copper disc. The disc starts to turn as well, a little slower.',
       seconds: 8,
       still: 5,
@@ -52,7 +52,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A magnet that {n_f:runs past} makes currents swirl in the copper, and they are dragged along. At equal speed nothing swirls: no pull.',
+      say: 'A magnet that {n_f:runs past} makes currents swirl in the copper, and they are dragged along. At equal speed nothing swirls, so nothing pulls.',
       alt: 'Two lanes. Above, a magnet overtakes a copper plate: currents swirl and an orange arrow drags the plate. Below, magnet and plate move at the same speed: no currents, no arrow.',
       seconds: 6,
       still: 3,
@@ -75,7 +75,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now six coils make the {n_f:field} run round a copper cage. The cage must lag: that is {s:slip}. Try how much is good.',
+      say: 'Now six coils make a {n_f:field} run round a copper cage. The cage has to lag behind, and this lag is the {s:slip}. Try how much is good.',
       alt: 'The motor from above over a graph of pull against slip. The pull climbs steeply, is largest at 0.4 turns a second, and sinks slowly after that.',
       seconds: 5,
       still: 1,
@@ -130,7 +130,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Factories run on this motor, and some cars: no magnets, no brushes. In the game, turn the {n_f:field} so that the {n_r:rotor} is right.',
+      say: 'Factories and some cars run on this motor. It has no magnets and no brushes. In the game, turn the {n_f:field} so that the {n_r:rotor} is right.',
       alt: 'A motor with cooling ribs drives a conveyor belt with crates. Its rotor stays a little behind the turning field, and a robot looks on.',
       seconds: 8,
       still: 5,

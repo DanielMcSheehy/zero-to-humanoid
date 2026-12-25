@@ -27,7 +27,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Carry a magnet around a compass. The {signal:needle} chases it, round and round. Nothing touches it, so nothing wears out.',
+      say: 'Brushes wear out, so a drone\'s motor does without them. Like this compass {signal:needle}, it follows a magnet that never touches it.',
       alt: 'A bar magnet moves in a circle around a compass. The needle follows a little behind.',
       seconds: 6,
       still: 2,
@@ -44,7 +44,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now six coils do it, and stand still. Electronics switch them in turn: the {a:field} runs round, and the rim of {signal:magnets} chases it.',
+      say: 'Six fixed coils replace the moving magnet. Electronics switch them in turn, so their {a:field} runs round and the rim of {signal:magnets} follows.',
       alt: 'A wheel with magnets in its rim turns around six fixed coils. The glow of the coils and a teal arrow run ahead, a dark arrow on the rim follows.',
       seconds: 8,
       still: 3,
@@ -59,7 +59,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'How far {a:ahead} should the field run? Turn it. Only the part that pulls {T:sideways} turns the wheel.',
+      say: 'How far {a:ahead} should the field run? Turn it and see. Only the part that pulls {T:sideways} turns the wheel.',
       alt: 'The magnets point up. The player turns the field arrow. The violet twist is zero when both point the same way and largest at a quarter turn.',
       seconds: 3,
       still: 1.2,
@@ -81,7 +81,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'This curve is a {T:sine}. No lead, no twist. A quarter turn ahead pulls hardest. Further round, it fades again.',
+      say: 'This curve is a {T:sine}. Without a lead there is no twist. A quarter turn ahead pulls hardest, and further round it fades again.',
       alt: 'A field arrow turns from zero to half a turn ahead of the magnets. The wheel stretches a spring. A dot runs over a hill: zero, 1.6 newton metres at 90 degrees, zero.',
       seconds: 8,
       still: 4,
@@ -116,7 +116,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Drones, e-bikes and humanoid joints hold that {a:lead} many times a second. In the game, your stick is the field: lead the magnets round.',
+      say: 'Drones, e-bikes and humanoid joints correct that {a:lead} many times a second. In the game, your stick is the field: lead the magnets round.',
       alt: 'A robot waves. In each shoulder a small motor turns: teal arrow ahead, dark arrow behind. A drone hovers next to it.',
       seconds: 6,
       still: 1.5,

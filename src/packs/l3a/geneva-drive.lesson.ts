@@ -54,7 +54,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'A motor just spins and spins. But to fill a cup, the cup must {goal:stop and wait}.',
+      say: 'A machine that fills cups must let each cup {goal:stop and wait}, but its motor spins on. While the belt keeps moving, the balls miss.',
       alt: 'A robot drops balls onto cups on a belt. While the belt runs all the time, the balls land between the cups. When the belt stops for each cup, they land inside.',
       seconds: 9,
       still: 8,
@@ -79,7 +79,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Here is the trick. The {velocity:pin} of the motor slips into a slot, pushes the wheel one step, and leaves again.',
+      say: 'This wheel can do it. The {velocity:pin} of the motor slips into a slot, pushes the wheel one step on, and leaves again.',
       alt: 'A round disc with a pin turns next to a wheel with six slots. The pin enters a slot, turns the wheel by a sixth of a turn, and comes out.',
       seconds: 9,
       still: 4.5,
@@ -95,7 +95,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Between two steps, the round disc sits in a hollow of the wheel. Now nothing can push the wheel out of place.',
+      say: 'Between two steps, the round disc sits in a hollow of the wheel, so nothing can push the wheel out of place.',
       alt: 'The round part of the motor disc glides along a hollow in the wheel. An arrow pushes against the wheel, but it does not turn.',
       seconds: 6,
       still: 3,
@@ -110,7 +110,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Turn the motor yourself. For one third of its turn the wheel moves. For two thirds the wheel {t_wait:waits}.',
+      say: 'Turn the motor yourself. For one third of its turn the wheel moves. For the other two thirds it {t_wait:waits}.',
       alt: 'The machine above a graph. While the motor turns from 0 to 360 degrees, the wheel stays at 0, climbs to 60 between 120 and 240 degrees, and stays there.',
       drag: { m: { label: 'Motor angle', min: 0, max: 360, value: 60, step: 1, unit: '°', at: ({ m }) => {
         const [x, y] = polar(CRANK * 7.4, (m - 180) * DEG);
@@ -129,7 +129,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Six slots always give this share. In the game, drop right after the stop: a faster motor leaves less {t_wait:wait}.',
+      say: 'With six slots, these shares are always the same. In the game, drop right after the stop, because a faster motor leaves less {t_wait:wait}.',
       alt: 'A dial around the motor: two thirds green for waiting, one third dark for turning. Below, a time line. When the motor turns twice as fast, the green waits are half as long.',
       seconds: 10,
       still: 9.9,

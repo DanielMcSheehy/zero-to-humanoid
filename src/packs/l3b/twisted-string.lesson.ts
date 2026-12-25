@@ -59,7 +59,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Sit on a swing and turn round and round. The ropes wrap around each other, and up you go. Nobody pulls.',
+      say: 'A robot finger has no room for gears, but two strings fit in. Twist them, as the ropes of this swing, and they get shorter and pull you up.',
       alt: 'A robot sits on a swing and spins. The two ropes twist around each other and the seat rises, then it all unwinds.',
       seconds: 9,
       still: 4.4,
@@ -76,7 +76,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Where did the height go? Roll the twist over paper: the string leaves a slanted line. Part of it went {w:around}, not down.',
+      say: 'Where did the length go? Roll the twisted string over paper, and it leaves a slanted line. Part of it went {w:around} instead of down.',
       alt: 'A roll with a string wound around it rolls over paper and leaves the string as a straight slanted line: the long side of a triangle.',
       seconds: 8,
       still: 7,
@@ -143,7 +143,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Same load, same lift. Thick strings take few turns, and each one is {torque:hard}. Thin strings take many easy ones.',
+      say: 'Load and lift are the same here. Thick strings take few turns, and each one is {torque:hard}. Thin strings take many easy ones.',
       alt: 'Two motors lift the same iron block to the same height. The thick strings need eight turns and a big twist, the thin ones sixteen turns and half the twist.',
       seconds: 7,
       still: 4.2,
@@ -164,7 +164,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'It weighs a few grams, so it hides in robot fingers. In the game, feel how each turn asks for more {torque:effort}.',
+      say: 'The strings weigh a few grams, so they fit into robot fingers. In the game, feel how each turn asks for more {torque:effort}.',
       alt: 'A robot finger cut open. A small motor in the palm twists two strings, they get shorter and curl the finger around a ball.',
       seconds: 7,
       still: 3.6,

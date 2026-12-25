@@ -31,7 +31,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Turn a screw, and a loose nut spins along. Hold the nut on a rail, and it has no choice: it must {velocity:travel}.',
+      say: 'A 3D printer must raise its nozzle by a hair, and a screw can do that. Keep the nut from spinning, and each turn makes it {velocity:travel} a little.',
       alt: 'Two screws turn. The nut on the upper one spins with it and stays in place. The nut on the lower one sits on a rail and slides along with a robot on top.',
       seconds: 8,
       still: 5,
@@ -58,7 +58,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Unwind the thread, and you see a ramp. Drive up once around the rod, and you are one {L:lead} higher.',
+      say: 'Unwind the thread, and you see a ramp. Go up once around the rod, and you are one {L:lead} higher.',
       alt: 'The thread of an upright rod unrolls like a paper ramp. A small rover drives up the ramp and ends exactly one ridge higher on the rod.',
       seconds: 9,
       still: 7,
@@ -84,7 +84,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Turn it. The nut answers with an exact {x:travel}, always the same for one turn.',
+      say: 'Turn it. The {x:travel} of the nut is exact, and always the same for one turn.',
       alt: 'A graph with a yellow knob on a straight line: turns to the right, travel up. Above it a nut with a pin slides along a screw towards a hole.',
       seconds: 4,
       still: 3,
@@ -108,7 +108,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Many motors turn in clicks. A long {L:lead} is fast, but jumps right over the hole. A short one stops in it, but crawls.',
+      say: 'Many motors turn in clicks. With a long {L:lead}, one click jumps right over the hole. With a short one the pin stops in it, but it crawls.',
       alt: 'Two motors click a pin towards a hole. The coarse thread jumps 12 millimetres at a time and misses. The fine one moves 1 at a time, takes much longer and gets in.',
       seconds: 9,
       still: 7,

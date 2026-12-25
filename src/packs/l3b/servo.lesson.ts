@@ -26,7 +26,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Push this arm away. It swings back to its {a:angle}, again and again. A plain motor would not care. This one does: it is a servo.',
+      say: 'A robot\'s arm should stay where you put it. Push this one away, and it swings back to its {a:angle}. A plain motor would not. This is a servo.',
       alt: 'A finger pushes the white arm of a small blue servo to the side. As soon as the finger lets go, the arm swings back to a dashed line.',
       seconds: 7,
       still: 1.7,
@@ -47,7 +47,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Open the box: a small motor, gears, and a {a:sensor} on the shaft. A chip compares asked and measured. Any {danger:gap}, and the motor turns.',
+      say: 'In the box are a small motor, gears and a {a:sensor} on the shaft. A chip compares asked and measured, and any {danger:gap} makes the motor turn.',
       alt: 'Inside the servo a small gear turns a big one. A sensor sends the measured angle to a chip. The red gap between the asked and the real angle shrinks to nothing.',
       seconds: 8,
       still: 1.45,
@@ -76,7 +76,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'How do you ask for an {a:angle}? With a {p:pulse}: a wire that is on for a thousandth of a second or two. Its length is the message.',
+      say: 'You ask for an {a:angle} with a {p:pulse}: a wire goes on for one or two thousandths of a second. The length of the pulse is the message.',
       alt: 'A graph shows a pulse whose end the player drags. Below, the arm of a servo turns: a short pulse to the left, 1.5 milliseconds straight, a long pulse to the right.',
       seconds: 3,
       still: 1.5,
@@ -104,7 +104,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now hang a weight on it. Same {p:pulse}, same {a:angle}: the servo feels the gap and pushes harder with its {torque:motor}.',
+      say: 'Now hang a weight on it. For the same {p:pulse} you still get the same {a:angle}: the servo feels the gap and pushes harder with its {torque:motor}.',
       alt: 'A crate is hung on the arm. The arm dips, then the violet torque arrow grows and lifts it back to the dashed line.',
       seconds: 7,
       still: 4.8,
@@ -124,7 +124,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Toy robots have one in every joint. You only say {a:which angle}. In the game, find the {p:pulse} that aims the pipe.',
+      say: 'Toy robots have a servo in every joint, and you only say {a:which angle}. In the game, find the {p:pulse} that aims the pipe.',
       alt: 'A small robot dances. Next to each arm a row of short and long pulses shows the angle that the arm is sent.',
       seconds: 6,
       still: 2.4,

@@ -51,7 +51,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Two lifts, and the {danger:power goes out}. Plain gears spin backwards. The worm gear on the right {goal:just stays}.',
+      say: 'When the {danger:power goes out}, a hoist with plain gears drops its load. The worm gear on the right {goal:holds} it, although its motor is off.',
       alt: 'Two hoists pull up a crate. Then the picture gets dark: the power is off. On the left, the crate falls and spins the gears. On the right, a screw drives the wheel, and the crate hangs still.',
       seconds: 9,
       still: 6.4,
@@ -70,7 +70,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The screw is called a worm. One {n_motor:turn} pushes the wheel on by one tooth. So 24 turns bring the {n_wheel:wheel} round once.',
+      say: 'The screw is called a worm. Each {n_motor:turn} pushes the wheel on by one tooth, so 24 turns bring the {n_wheel:wheel} round once.',
       alt: 'A screw turns under a toothed wheel. A marked tooth moves on by one place for every turn of the screw, and a row of dots counts the turns.',
       seconds: 9,
       still: 8,
@@ -102,7 +102,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Why can the wheel not turn the screw? Unroll one round of the thread. It is a very flat {a:ramp}.',
+      say: 'Why can the wheel not turn the screw? Unroll one round of the thread, and you see a very flat {a:ramp}.',
       alt: 'A screw stands upright. One round of its thread unrolls to the right like paper and becomes a long flat ramp with an angle of ten degrees. A tooth of the wheel sits on it and does not slide.',
       seconds: 8,
       still: 6.6,
@@ -127,7 +127,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Tilt the {a:ramp}. As long as it is flat, rubbing holds the tooth. Make it steep, and the load {danger:spins the screw}.',
+      say: 'Tilt the {a:ramp}. As long as it is flat, friction holds the tooth. Make it steep, and the load {danger:spins the screw}.',
       alt: 'A ramp with a tooth on it, next to a screw with the same thread angle. Below 15 degrees the tooth stays. Above, it slides down again and again, and the threads of the screw run.',
       drag: { a: { label: 'Thread angle', min: 4 * DEG, max: 30 * DEG, value: 25 * DEG, step: DEG, at: ({ a }) => [-1.9 + 6.6 * Math.cos(a), -2.4 + 6.6 * Math.sin(a)] } },
       rule: 'A thread flatter than the slip angle carries its load with the motor off. Oil makes that angle smaller, rubber bigger.',
@@ -150,7 +150,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Lifts and strong robot arms {goal:hold} a load like this, with no power at all. In the game, watch the power and the ramp.',
+      say: 'Hoists and strong robot arms {goal:hold} a load like this and use no power. In the game, watch the power and the ramp.',
       alt: 'A robot arm lifts a crate with a worm gear at its shoulder. Then the robot falls asleep, its motor is off, and the arm stays up.',
       seconds: 9,
       still: 6.5,
