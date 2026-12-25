@@ -38,7 +38,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Four cells make one battery. There is plenty of charge left in it. So why does the robot stop on the hill?',
+      say: 'A robot can stop halfway up a hill with plenty of charge left. Its battery has four cells, and it must quit when one of them is empty.',
       alt: 'A rover drives up a hill. Above it, the levels of four cells sink together. The first cell is empty half way up, and the rover stops, although the other three still hold charge.',
       seconds: 7,
       still: 6,
@@ -63,7 +63,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The same current runs through all four, so they sink together. Only what lies below the line is {U:usable}. Fill cell 1!',
+      say: 'The same current runs through all four cells, so they sink together. Only the charge below the line is {U:usable}. Fill cell 1.',
       alt: 'Four cells with 75, 45 and 60 percent, and a first one that can be filled. A line at the level of the weakest cell runs across all of them. What lies above it is pale.',
       drag: { c_1: { label: 'Charge in cell 1', min: 0.05, max: 1, value: 0.15, step: 0.01, at: ({ c_1 }) => [-4.05, top(four(-3.55, 6.8, 1.7, 2.7)[0], c_1)] } },
       numbers: ({ c_1 }) => ({ c_2: CELLS[1], c_3: CELLS[2], c_4: CELLS[3], U: Math.min(c_1, CELLS[1], CELLS[2], CELLS[3]) }),
@@ -114,7 +114,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A BMS board watches every cell. It cuts the power before one is too full, or too empty. In the game, that board is you!',
+      say: 'A BMS board watches every cell. It cuts the power before one gets too full or too empty. In the game, you are that board.',
       alt: 'A board called BMS has a wire to each of four cells. When one cell reaches the upper line while charging, a switch opens. When another reaches the lower line while driving, it opens again.',
       seconds: 9,
       still: 7.4,

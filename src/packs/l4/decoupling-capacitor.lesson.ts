@@ -47,7 +47,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'The battery is full. Yet this chip forgets everything, again and again: each {I:gulp} of current pulls the volts down at its end of the wire.',
+      say: 'A robot\'s chip can restart although the battery is full. Each {I:gulp} of current pulls the volts down at the chip\'s end of the wire.',
       alt: 'A battery feeds a chip through a long thin wire. A line above the wire shows the volts. When the chip gulps, the far end of the line falls below a red mark and the chip restarts.',
       seconds: 6,
       still: 1.4,
@@ -63,7 +63,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A {I:capacitor} is a small tank of charge. The thin wire fills it slowly. When the chip gulps, the tank pours fast.',
+      say: 'A {I:capacitor} is a small tank of charge. The thin wire fills it slowly, but when the chip takes a gulp, the tank gives it at once.',
       alt: 'A thin wire fills a glass tank drop by drop. Next to it a chip takes a sudden gulp: many drops rush from the tank into the chip, and the level in the tank falls. Then the thin wire fills it up again.',
       seconds: 7,
       still: 2.7,
@@ -87,7 +87,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The tank holds the line of volts up where it stands. Only the bare wire behind it sags. Move the tank along the wire!',
+      say: 'The tank holds the volts up where it stands. Only the bare wire behind it sags. Move the tank along the wire.',
       alt: 'The line of volts stays flat from the battery to the tank, and slopes down from the tank to the chip. The closer the tank is to the chip, the shorter the slope and the fewer volts are lost.',
       seconds: 4,
       still: 1.4,
@@ -109,7 +109,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Real gulps last less than a millionth of a second: even {d:centimetres} count. In the game, watch which line of volts starts to sag.',
+      say: 'Real gulps last less than a millionth of a second, so even {d:centimetres} count. In the game, watch which line of volts starts to sag.',
       alt: 'A circuit board from above. A processor and two smaller chips each have a ring of tiny capacitors close around them. When a chip gulps, its own capacitors light up.',
       seconds: 6,
       still: 3.3,

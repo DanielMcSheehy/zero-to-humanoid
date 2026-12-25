@@ -31,7 +31,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'The battery has 48 V, this robot wants 12. A resistor can do that, but it turns {energy:three quarters} of the power into heat.',
+      say: 'This battery gives 48 V, but the robot needs 12. A resistor can lower the voltage, but it turns {energy:three quarters} of the power into heat.',
       alt: 'Packets of power leave a battery four at a time. At a glowing resistor three of them go up as heat, and only one arrives at the robot.',
       seconds: 6,
       still: 3.9,
@@ -63,7 +63,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A {D:switch} is fully on or fully off, so it stays cool. But volts that jump shake the robot. A {electric:coil} smooths them.',
+      say: 'A {D:switch} stays cool, because it is either fully on or fully off. But volts that jump shake the robot, so a {electric:coil} smooths them.',
       alt: 'A yellow switch opens and closes. A graph shows volts that jump between 48 and 0, and the robot shakes. Then a coil slides into the wire: the volts at the robot settle at a calm level.',
       seconds: 9,
       still: 7.6,
@@ -87,7 +87,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Switch on: the battery drives the {electric:current} through the coil. Switch off: the coil keeps it going, round the small loop.',
+      say: 'While the switch is on, the battery drives the {electric:current} through the coil. While it is off, the coil keeps it going round the small loop.',
       alt: 'A circuit in two moments. With the switch closed, beads run from the battery through the coil to the robot and back. With the switch open, they still run through coil and robot, but return through a one-way path.',
       seconds: 8,
       still: 6,
@@ -111,7 +111,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Pour the tall {D:on} blocks out until they are flat. That level is what comes {V_out:out}. Move the share and pour again!',
+      say: 'Pour the tall {D:on} blocks out until they are flat. That level is what comes {V_out:out}. Change the share and pour again.',
       alt: 'Yellow blocks, 48 volts high, stand on a time line. They melt sideways until they touch, and make one flat level. Wider blocks give a higher level.',
       seconds: 7,
       still: 4.6,
@@ -135,7 +135,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One battery feeds them all, each with its own rhythm, 100,000 times a second. In the game, your finger is the {D:switch}. The coil answers late!',
+      say: 'Each part gets its own converter, which switches 100,000 times a second. In the game, your finger is the {D:switch}, and the coil answers late.',
       alt: 'A 48 volt battery feeds two converters. One is on half of the time and drives a gripper with 24 volts. The other is on for short moments and feeds a sensor with 5 volts.',
       seconds: 6,
       still: 3.4,

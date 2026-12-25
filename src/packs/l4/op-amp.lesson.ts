@@ -39,7 +39,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'A finger feels a raspberry, and its sensor {V_in:whispers} 0.3 mV. The chip listens up to 3.3 V. That is 11,000 times more.',
+      say: 'When a robot\'s finger feels a raspberry, its sensor {V_in:whispers} 0.3 mV. The chip listens for up to 3.3 V, so it would notice nothing.',
       alt: 'A robot touches a raspberry. Next to it stands a tall empty tube that reaches 3.3 volts. A magnifier shows a sliver of voltage at its bottom.',
       seconds: 6,
       still: 3,
@@ -63,7 +63,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'An op-amp with two resistors works like a lever. A tiny lift near the hinge, a big lift at the end. Closer to the hinge: more {G:gain}.',
+      say: 'An op-amp with two resistors works like a lever. A tiny lift near the hinge is a big lift at the end. Closer to the hinge means more {G:gain}.',
       alt: 'A long lever with its hinge on the left. A small teal arrow lifts it close to the hinge, a long teal arrow shows the lift at its end. The small arrow moves closer to the hinge and the lift at the end grows.',
       seconds: 10,
       still: 7.4,
@@ -85,7 +85,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Turn the {G:gain}. Too little drowns in the noise of the chip. Too much hits the {U:rail}, and the top is cut off flat.',
+      say: 'Turn the {G:gain}. With too little, the signal drowns in the noise of the chip. With too much, it hits the {U:rail}, and its top is cut off flat.',
       alt: 'A graph of the output while a finger squeezes. With little gain the curve stays in the grey noise. With too much gain it is cut off at 3.3 volts. In between the whole curve is visible.',
       seconds: 8,
       still: 7.9,
@@ -139,7 +139,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Fingers, feet and wrists of a robot all whisper like this. In the game you squeeze, and feel only what the amplifier shows.',
+      say: 'Fingers, feet and wrists of a robot all give such faint signals. In the game you squeeze, and you feel only what the amplifier shows.',
       alt: 'Three tubes with the same gain. The raspberry stays in the noise, the paper cup fits, the bottle runs against the rail.',
       seconds: 7,
       still: 4,

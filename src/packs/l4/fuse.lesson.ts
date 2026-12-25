@@ -67,7 +67,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Both boxes get stuck, and both motors pull with all they have. One motor burns. The other is saved by a wire as thin as a hair.',
+      say: 'A stuck motor draws so much current that it burns. The right one gets stuck too, but a wire as thin as a hair breaks first and saves it.',
       alt: 'Two hoists pull a box up until it hits a beam. The left motor glows and goes up in smoke. In the wire of the right one a glass fuse flashes and breaks, and its motor stays cool.',
       seconds: 7,
       still: 4.6,
@@ -86,7 +86,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'All the {I:current} squeezes through this thin wire and {h:heats} it. At 100 % it melts, and everything stops. Turn the current up!',
+      say: 'All the {I:current} goes through this thin wire and {h:heats} it. At 100 % it melts, and everything stops. Turn the current up.',
       alt: 'A big glass fuse of 1 ampere, seen from close by. With more current the beads run faster and the wire glows. Above 1 ampere it melts and the current stops.',
       seconds: 5,
       still: 4.2,
@@ -114,7 +114,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A {F:small fuse} blows while the motor just works. A big one lets the motor {danger:burn}. Bigger is not safer!',
+      say: 'A {F:small fuse} blows while the motor just does its work. One that is too big lets the motor {danger:burn}. So bigger is not safer.',
       alt: 'The same lift three times, with a graph of the current. A 0.5 ampere fuse blows on the way up. With an 8 ampere fuse the motor burns at the beam. With 2 amperes the fuse blows only when the box is stuck.',
       seconds: 11.4,
       still: 10.9,
