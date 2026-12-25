@@ -2,8 +2,8 @@ import { Vector3 } from 'three';
 import type { MainModule } from '../src/core/mujoco.ts';
 import type { Session } from '../src/core/session.ts';
 import { parse, symbolsIn, wrongIn } from '../src/lesson/formula.ts';
-import type { Lesson, Numbers, Step } from '../src/lesson/lesson.ts';
-import { formulasOf, numbersOf, reachable, secondsOf, shareOf, valueAt, words } from '../src/lesson/lesson.ts';
+import type { Lesson, Numbers, Step, Teaching } from '../src/lesson/lesson.ts';
+import { codeOf, formulasOf, numbersOf, reachable, secondsOf, shareOf, valueAt, words } from '../src/lesson/lesson.ts';
 import { Pen } from '../src/lesson/pen.ts';
 import type { Ink, Paint } from '../src/lesson/pen.ts';
 import { ScenePicture, framed } from '../src/lesson/scene.ts';
@@ -13,6 +13,8 @@ import { Canvas, SIZES } from './lesson-canvas.ts';
 /*
  * What every lesson must do before a person looks at it. It returns all problems at once, each with a way out.
  */
+/** On a phone, 38 characters of code fit in a line. */
+const CODE = { lines: 6, line: 38 };
 const LIMITS = { say: 140, twice: 110, rule: 140, name: 18, label: 24, 'live.say': 60, won: 190 };
 const TIMES = 12;
 
@@ -85,7 +87,16 @@ function drags(step: Step): { dragged: Numbers; few: boolean }[] {
   return all;
 }
 
+/** The strip and the line after a win belong to a game. */
 export function checkLesson(lesson: Lesson, mj: MainModule): string[] {
+  const wrong = checkTeaching(lesson, mj);
+  if (!lesson.steps.some((s) => s.formula || s.rule)) wrong.push('there is no formula. Fix: give one step a `formula`, or a `rule` when no formula is honest');
+  if (!lesson.live.formula && !lesson.live.say) wrong.push('`live` is empty. Fix: give it a `formula` or a `say`');
+  return wrong;
+}
+
+/** Everything that also holds for a lesson without a game. */
+export function checkTeaching(lesson: Teaching, mj: MainModule): string[] {
   const wrong: string[] = [], { steps, symbols } = lesson;
   const text = (where: string, value: string | undefined, limit: number, least = 1) => {
     if (value === undefined) return;
@@ -97,9 +108,7 @@ export function checkLesson(lesson: Lesson, mj: MainModule): string[] {
   };
   if (steps.length < 3 || steps.length > 5) wrong.push(`there are ${steps.length} steps, there must be 3 to 5`);
   if (!steps.some((s) => s.drag)) wrong.push('the player can touch nothing. Fix: give one step a `drag`');
-  if (!steps.some((s) => s.formula || s.rule)) wrong.push('there is no formula. Fix: give one step a `formula`, or a `rule` when no formula is honest');
   if (steps.some((s) => s.formula) && !steps.some((s) => s.twice)) wrong.push('nobody says what the formula means. Fix: add `twice`: what happens when one symbol doubles');
-  if (!lesson.live.formula && !lesson.live.say) wrong.push('`live` is empty. Fix: give it a `formula` or a `say`');
   for (const [key, { name }] of Object.entries(symbols)) text(`the name of the symbol ${key}`, name, LIMITS.name);
 
   steps.forEach((step, i) => {
@@ -126,6 +135,9 @@ export function checkLesson(lesson: Lesson, mj: MainModule): string[] {
       for (const { dragged, few } of drags(step)) for (let k = 0; k < TIMES; k += few ? 5 : 1) {
         const t = (k / (TIMES - 0.01)) * seconds, n = numbersOf(step, t, dragged), when = `${where} at ${t.toFixed(1)} s${Object.entries(dragged).map(([key, value]) => ` with ${key} = ${+value.toFixed(3)}`).join('')}`;
         for (const [key, value] of Object.entries(n)) if (!Number.isFinite(value)) found.add(`${when}: the number "${key}" is ${value}`);
+        const code = codeOf(step, n), rows = code.split('\n');
+        if (rows.length > CODE.lines || rows.some((row) => row.length > CODE.line)) found.add(`${where}: the code needs at most ${CODE.lines} lines of ${CODE.line} characters: "${code}"`);
+        if (/NaN|undefined|Infinity/.test(code)) found.add(`${when}: the code says "${code}"`);
         const sum = node && wrongIn(node, n);
         if (sum) found.add(`${when}: the formula ${step.formula} does not add up: ${sum}`);
         for (const [size, [width, height]] of Object.entries(SIZES)) {

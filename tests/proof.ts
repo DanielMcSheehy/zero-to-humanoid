@@ -4,11 +4,12 @@ import type { ControlSet, ControlSpec } from '../src/core/controls.ts';
 import { live, loadMujoco } from '../src/core/mujoco.ts';
 import { loadFiles, Session } from '../src/core/session.ts';
 import type { Files } from '../src/core/session.ts';
-import { loadChallenge, loadLesson } from '../src/packs/loaders.ts';
-import { allEntries, hasLesson } from '../src/packs/registry.ts';
+import { extras } from '../src/curriculum/index.ts';
+import { loadChallenge, loadExtra, loadLesson } from '../src/packs/loaders.ts';
+import { allEntries, hasLesson, isBuilt } from '../src/packs/registry.ts';
 import type { Entry } from '../src/packs/registry.ts';
 import { checkFrames } from './lesson-frames.ts';
-import { LiveCheck, checkLesson } from './lesson-proof.ts';
+import { LiveCheck, checkLesson, checkTeaching } from './lesson-proof.ts';
 import { Monkey } from './monkey.ts';
 
 /**
@@ -249,10 +250,24 @@ const prove = (entries: Entry[]) => describe.each(entries.map((e) => ({ id: e.id
   });
 });
 
+/** Lessons without a game: the same as for the others, except for what happens in the game. */
+const proveExtras = (names: { id: string; name: string }[]) => describe.each(names)('$name', ({ id, name }) => {
+  const check = async (what: string, look: typeof checkTeaching) => {
+    const lesson = await loadExtra(id), wrong = look(lesson, mj);
+    if (lesson.steps.some((s) => s.scene)) wrong.push('it has a 3D picture, but without a game there is no stage for it');
+    if (wrong.length > 0) failWith(`the lesson ${name} ${what}:\n- ${wrong.join('\n- ')}`, `src/packs/${name}.lesson.ts, see docs/LESSONS.md. Look at it with \`npm run lessons -- ${id}\`.`);
+  };
+  test('is short, moves, stays in the picture and adds up', () => check('breaks a rule', checkTeaching));
+  test('draws in every moment and at every stop of its knobs', () => check('stops or loses a part', checkFrames));
+});
+
 /** One of the four files' share of the challenges. */
 export function provePart(part: number): void {
   const packs = (process.env.PACKS ?? '').split(' ').filter(Boolean), [shard, shards] = (process.env.SHARD ?? '1/1').split('/').map(Number);
-  const mine = allEntries().filter((e) => packs.length === 0 || packs.includes(e.pack)).filter((_, i) => i % (4 * shards) === 4 * (shard - 1) + part);
+  const asked = ({ pack }: { pack: string }) => packs.length === 0 || packs.includes(pack), share = (_: unknown, i: number) => i % (4 * shards) === 4 * (shard - 1) + part;
+  const mine = allEntries().filter(asked).filter(share);
+  const alone = extras.filter(asked).flatMap(({ pack, lessons }) => lessons.filter((l) => !isBuilt(l.id)).map(({ id }) => ({ id, name: `${pack}/${id}` }))).filter(share);
   if (mine.length > 0) prove(mine);
-  else test.skip('no challenge for this file', () => {});
+  if (alone.length > 0) proveExtras(alone);
+  if (mine.length + alone.length === 0) test.skip('no challenge for this file', () => {});
 }

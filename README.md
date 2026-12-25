@@ -71,7 +71,7 @@ npm run preview     # serves dist/ on your machine
 ## ROS 2
 
 The game contains a small ROS graph for the challenges about ROS. It runs inside the browser and has real ROS 2 names and message shapes, but it is not a ROS 2 install. It can link to a real ROS 2 machine through rosbridge, but that link has only been tested against a simulated rosbridge.
-To see it, open the example `#/play/ros`, or press *ROS 2* in a challenge that uses it.
+The menu ends with *ROS 2*: eight extra lessons on the real thing, from what it is to Nav2 and MoveIt 2, and a rover to try. They do not count towards the 179 challenges. You can also press *ROS 2* in a challenge that uses the graph.
 
 ## Docs
 

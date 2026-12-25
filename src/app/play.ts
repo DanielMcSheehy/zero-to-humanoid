@@ -4,7 +4,7 @@ import { loadFiles, Session } from '../core/session.ts';
 import type { SessionEvents } from '../core/session.ts';
 import type { AnyChallenge } from '../core/challenge.ts';
 import { loadMujoco } from '../core/mujoco.ts';
-import { lessonById, lessons } from '../curriculum/index.ts';
+import { extraById, lessonById, lessons } from '../curriculum/index.ts';
 import type { Lesson } from '../lesson/lesson.ts';
 import { loadChallenge, loadLesson } from '../packs/loaders.ts';
 import { hasLesson, isBuilt } from '../packs/registry.ts';
@@ -36,7 +36,7 @@ const WIDE = matchMedia('(min-width: 860px) and (min-height: 521px)');
 const LOW = matchMedia('(min-width: 600px) and (max-height: 520px)');
 
 const debugging = () => /[?&]debug\b/.test(location.href);
-const titleOf = (id: string) => lessonById.get(id)?.name ?? id.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+const titleOf = (id: string) => (lessonById.get(id) ?? extraById.get(id))?.name ?? id.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
 /** The next challenge that can be played, in the suggested order, starting over after the last. */
 function nextAfter(id: string): string | undefined {

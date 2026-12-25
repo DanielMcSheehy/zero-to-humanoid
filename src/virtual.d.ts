@@ -1,6 +1,6 @@
 declare module 'virtual:curriculum' {
-  const levels: import('./curriculum/parse.ts').Level[];
-  export default levels;
+  const curriculum: import('./curriculum/parse.ts').Curriculum;
+  export default curriculum;
 }
 declare module 'virtual:packs' {
   /** `<pack>/<id>` of every challenge file and every lesson file. */

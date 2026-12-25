@@ -1,5 +1,5 @@
 import type { MainModule } from '../src/core/mujoco.ts';
-import type { Drag, Lesson, Numbers, Step, Symbols } from '../src/lesson/lesson.ts';
+import type { Drag, Numbers, Step, Symbols, Teaching } from '../src/lesson/lesson.ts';
 import { numbersOf, reachable, secondsOf, shownAs, sliderOf, stillOf } from '../src/lesson/lesson.ts';
 import { Pen } from '../src/lesson/pen.ts';
 import type { Ink } from '../src/lesson/pen.ts';
@@ -97,7 +97,7 @@ function* placesOf(step: Step): Generator<{ dragged: Numbers; times: readonly nu
 }
 
 /** Every fault of a lesson once, with the first moment that has it. */
-export function checkFrames(lesson: Lesson, mj: MainModule): string[] {
+export function checkFrames(lesson: Teaching, mj: MainModule): string[] {
   const wrong: string[] = [];
   lesson.steps.forEach((step, i) => {
     const found = new Map<string, { first: string; count: number }>();

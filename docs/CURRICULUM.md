@@ -227,3 +227,16 @@ Uses full humanoid models, with balance and locomotion play.
 - `quasi-direct-drive`: **Quasi-direct drive**: strong motor with a small gearbox, so the joint feels impacts
 - `series-elastic-actuator`: **Series elastic actuator**: spring in the joint that absorbs shocks and measures force
 - `tendon-driven-hand`: **Tendon-driven hand**: motors in the forearm pull cables, like your own tendons
+
+## Extra: ROS 2, how the programs of a robot work together (pack ROS2)
+> Many robot teams use ROS 2 to connect their programs. These lessons go from the idea to the tools you will meet, with real commands. The rover at the end runs on a small copy of ROS 2 in your browser. That is not a real install, so there is nothing to set up.
+
+- `ros2-overview`: **What ROS 2 is**: libraries and tools that connect the many programs of one robot
+- `ros2-topics`: **Nodes and topics**: small programs that share data under a name, such as /scan
+- `ros2-qos`: **Messages and QoS**: what a message contains, and what happens when one gets lost
+- `ros2-actions`: **Services and actions**: ask a question with one answer, or start a long job that you can cancel
+- `ros2-tf2`: **tf2 frames**: turns "1 m ahead of the laser" into a place on the map
+- `ros2-launch`: **Launch, parameters, bags**: start a whole robot, adjust it, and record what it did
+- `ros2-control`: **ros2_control**: swap the motors of an arm without rewriting the code that moves it
+- `ros2-nav2-moveit`: **Nav2 and MoveIt 2**: ready-made packages that drive a robot and move an arm
+- `ros`: **Rover on topics**: send goals to a rover that only listens to messages

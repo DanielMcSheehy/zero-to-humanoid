@@ -74,11 +74,16 @@ export interface Step {
   twice?: string;
   /** For ideas without an honest formula: the rule that engineers use. */
   rule?: string;
+  /** What you type on a real machine, or a few lines of a file. It may follow the numbers of this moment. */
+  code?: string | ((n: Numbers) => string);
 }
 
-export interface Lesson {
+/** What the page shows step by step. */
+export interface Teaching {
   symbols: Symbols;
   steps: readonly Step[];
+}
+export interface Lesson extends Teaching {
   /** The strip in the game. Its numbers come from `live` in the challenge. */
   live: {
     /** Several by name, when the tool changes on the way: `live` in the challenge returns `{ formula: 'cone' }`. The first is shown until then. */
@@ -94,6 +99,8 @@ export interface Lesson {
 
 /** The file name is the id of the challenge: `src/packs/l1/torque.lesson.ts`. */
 export const defineLesson = (lesson: Lesson): Lesson => lesson;
+/** A lesson beside the levels, without a game. Its id is in an `Extra` section of docs/CURRICULUM.md. */
+export const defineExtra = (lesson: Teaching): Teaching => lesson;
 
 export const SECONDS = 6;
 export const secondsOf = (step: Step) => step.seconds ?? SECONDS;
@@ -138,6 +145,9 @@ export function numbersOf(step: Step, t: number, dragged: Numbers = {}): Numbers
   for (const [key, { value }] of Object.entries(step.drag ?? {})) d[key] = dragged[key] ?? value;
   return Object.assign(d, step.numbers?.(d, t));
 }
+
+/** The code of a step at one moment. */
+export const codeOf = ({ code = '' }: Step, n: Numbers): string => (typeof code === 'string' ? code : code(n));
 
 /** A text cut at its coloured words: `Pull {r:further out}.` */
 export function words(text: string): { text: string; key?: string }[] {

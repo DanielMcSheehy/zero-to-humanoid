@@ -151,6 +151,14 @@ scene: {
 },
 ```
 
+## Lessons without a game
+
+The ROS 2 lessons stand beside the nine levels. They have pictures and knobs like the others, but no `live` and no `won`, and they count for nothing: `export default defineExtra({ symbols, steps })`. Their ids, names and order come from the `Extra` section of [CURRICULUM.md](CURRICULUM.md). An id there that has a challenge, such as `ros`, is a hands-on end.
+- 2D pictures only: without a game there is no stage for a 3D one.
+- `code` shows what you type on a real machine, or a few lines of a file: at most 6 lines of 38 characters. `code: ({ v }) => ...` follows the knob.
+- Shared parts are in `src/packs/ros2/graph.ts`: nodes, topics, messages, a terminal.
+- Facts and commands were checked against the documentation of ROS 2 Lyrical Luth (supported until May 2031) at docs.ros.org, and against docs.nav2.org, control.ros.org and moveit.picknik.ai. Check them again for a new release. Never call the graph in the browser a real install.
+
 ## Look at it
 
 ```sh

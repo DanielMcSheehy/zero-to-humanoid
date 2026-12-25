@@ -2,8 +2,8 @@ import './lesson.css';
 import { Vector3 } from 'three';
 import { loadMujoco } from '../core/mujoco.ts';
 import { parse } from '../lesson/formula.ts';
-import type { Lesson, Numbers, Step } from '../lesson/lesson.ts';
-import { numbersOf, reachable, secondsOf, shareOf, shownAs, sliderOf, stillOf, valueAt } from '../lesson/lesson.ts';
+import type { Numbers, Step, Teaching } from '../lesson/lesson.ts';
+import { codeOf, numbersOf, reachable, secondsOf, shareOf, shownAs, sliderOf, stillOf, valueAt } from '../lesson/lesson.ts';
 import { Pen } from '../lesson/pen.ts';
 import { drawStep } from '../lesson/picture.ts';
 import { ScenePicture } from '../lesson/scene.ts';
@@ -25,11 +25,14 @@ export interface LessonHost {
   /** The game's stage, once the game no longer needs it. Undefined when there is no game. */
   borrow(): Promise<Stage | undefined>;
   giveBack(): void;
-  closed(): void;
+  /** `finished` when the player went on from the last step. */
+  closed(finished: boolean): void;
+  /** What the last button says when no game follows. */
+  after?: string;
 }
 
 /** Covers the page with a lesson. Everything below it stands still. */
-export function openLesson(lesson: Lesson, host: LessonHost): Mounted {
+export function openLesson(lesson: Teaching, host: LessonHost): Mounted {
   return new Viewer(lesson, host);
 }
 
@@ -38,7 +41,7 @@ interface SceneKnob { key: string; on: string; el: HTMLElement; /** The value th
 interface Stop { value: number; x: number; y: number }
 
 class Viewer implements Mounted {
-  private readonly lesson: Lesson;
+  private readonly lesson: Teaching;
   private readonly host: LessonHost;
   private readonly quit = new AbortController();
   private readonly el: HTMLDialogElement;
@@ -60,6 +63,7 @@ class Viewer implements Mounted {
   private dragged: Numbers = {};
   private formulas: FormulaView[] = [];
   private sliders: { key: string; input: HTMLInputElement; value: Text; stopAt(value: number): number }[] = [];
+  private code: Text | undefined;
   /** The yellow knob that the pointer holds. */
   private held: string | undefined;
   private touched = false;
@@ -70,7 +74,7 @@ class Viewer implements Mounted {
   private borrowed = false;
   private closed = false;
 
-  constructor(lesson: Lesson, host: LessonHost) {
+  constructor(lesson: Teaching, host: LessonHost) {
     this.lesson = lesson;
     this.host = host;
     const { signal } = this.quit;
@@ -85,10 +89,10 @@ class Viewer implements Mounted {
     this.picture = h('div', { class: 'lesson-picture' }, this.canvas);
     this.el = h('dialog', { class: 'lesson', 'aria-label': `Lesson: ${host.title}`, style: `--level: ${css(host.color)}` },
       h('header', {}, h('h2', {}, host.title), h('nav', { 'aria-label': 'Steps' }, ...this.dots),
-        h('button', { type: 'button', class: 'lesson-skip', onclick: () => this.close() }, h('span', {}, 'Skip'), icon('close'))),
+        h('button', { type: 'button', class: 'lesson-skip', onclick: () => this.close() }, h('span', {}, host.after === undefined ? 'Skip' : 'Menu'), icon('close'))),
       this.picture,
       h('div', { class: 'lesson-side' }, h('div', { class: 'lesson-words' }, this.text, this.extra), this.drags,
-        h('label', { class: 'lesson-auto' }, this.auto, 'Show lessons before new games')),
+        host.after === undefined && h('label', { class: 'lesson-auto' }, this.auto, 'Show lessons before new games')),
       h('footer', {}, this.back, this.pauseButton, this.next));
     document.body.append(this.el);
     this.el.showModal();
@@ -96,7 +100,7 @@ class Viewer implements Mounted {
     // The game below listens on the window; while the lesson is open, no key may reach it.
     document.addEventListener('keydown', (e) => this.key(e), { signal, capture: true });
     document.addEventListener('keyup', (e) => e.stopPropagation(), { signal, capture: true });
-    this.el.addEventListener('mousedown', (e) => { if (!(e.target as Element).closest('input, label, button')) e.preventDefault(); }, { signal });
+    this.el.addEventListener('mousedown', (e) => { if (!(e.target as Element).closest('input, label, button, pre')) e.preventDefault(); }, { signal });
     this.listenToPointer(signal);
     this.resizer.observe(this.picture);
     void document.fonts.ready.then(() => this.resize());
@@ -126,16 +130,16 @@ class Viewer implements Mounted {
     this.el.close();
     this.el.remove();
   }
-  private close(): void {
+  private close(finished = false): void {
     if (this.closed) return;
     this.dispose();
-    this.host.closed();
+    this.host.closed(finished);
   }
 
   private get step(): Step { return this.lesson.steps[this.at]; }
 
   private forward(): void {
-    if (this.at === this.lesson.steps.length - 1) this.close();
+    if (this.at === this.lesson.steps.length - 1) this.close(true);
     else this.go(this.at + 1);
   }
   private go(to: number): void {
@@ -158,7 +162,7 @@ class Viewer implements Mounted {
     this.back.style.visibility = to === 0 ? 'hidden' : '';
     if (to === 0 && document.activeElement === this.back) this.next.focus();
     this.next.classList.toggle('start', last);
-    this.next.replaceChildren(...(last ? [icon('play'), h('span', {}, 'Play')] : [h('span', {}, 'Next'), icon('next')]));
+    this.next.replaceChildren(...(last ? [icon('play'), h('span', {}, this.host.after ?? 'Play')] : [h('span', {}, 'Next'), icon('next')]));
     this.el.classList.toggle('last', last);
     this.canvas.setAttribute('aria-label', step.alt);
     this.text.replaceChildren(h('p', {}, ...sentence(step.say, symbols)), h('p', { class: 'sr-only' }, `Picture: ${step.alt}`));
@@ -179,12 +183,17 @@ class Viewer implements Mounted {
     const { symbols } = this.lesson, parts: HTMLElement[] = [], drags: HTMLElement[] = [];
     this.formulas = [];
     this.sliders = [];
+    this.code = undefined;
     if (step.formula) {
       const node = parse(step.formula, symbols);
       this.formulas = (['words', 'signs', 'numbers'] as const).map((mode) => new FormulaView(node, symbols, mode));
       parts.push(h('div', { class: 'lesson-math' }, ...this.formulas.map((f) => h('div', {}, f.el))));
     }
     if (step.rule) parts.push(h('p', { class: 'lesson-rule' }, ...sentence(step.rule, symbols)));
+    if (step.code !== undefined) {
+      this.code = new Text();
+      parts.push(h('pre', { class: 'lesson-code' }, h('code', {}, this.code.node)));
+    }
     if (step.twice) parts.push(h('p', { class: 'lesson-twice' }, ...sentence(step.twice, symbols)));
     for (const [key, drag] of Object.entries(step.drag ?? {})) {
       const { stops, valueAt, stopAt } = sliderOf(drag), value = new Text();
@@ -249,6 +258,7 @@ class Viewer implements Mounted {
   };
   private draw(): void {
     const { step, pen, ctx, scene } = this, n = numbersOf(step, this.t, this.dragged);
+    this.code?.set(codeOf(step, n));
     for (const f of this.formulas) if (f.set(n)) f.fit(this.extra.clientWidth - 28, true);
     for (const { key, input, value, stopAt } of this.sliders) {
       const drag = step.drag![key], share = shareOf(drag, n[key]), at = stopAt(n[key]);

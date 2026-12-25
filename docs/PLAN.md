@@ -24,6 +24,7 @@ A browser game that teaches robotics by play, from physics up to a full humanoid
 
 - An in-browser ROS graph with real ROS 2 names, message shapes and QoS ideas: nodes, topics, services, actions, tf, parameters. A graph and topic inspector panel shows live messages.
 - Used where it fits: Level 5 (sensor topics), Level 6 (`/joint_states`, `/cmd_vel`, controllers), Level 7B (Nav2-style `/map`, `/scan`, `/odom`, `/tf`, `/plan`, `navigate_to_pose`), Level 8 and 9 (joint trajectories, humanoid state).
+- Eight lessons without a game explain ROS 2 itself: nodes, QoS, actions, tf2, launch, ros2_control, Nav2 and MoveIt 2. They have their own section in the menu, after the nine levels, and count for no level and no progress.
 - Optional bridge: connect to a real ROS 2 machine over rosbridge WebSocket. The game must work fully without it, and the UI must not claim the in-browser graph is a real ROS 2 install.
 
 ## Performance budget
