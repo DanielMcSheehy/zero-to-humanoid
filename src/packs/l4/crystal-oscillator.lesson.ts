@@ -37,7 +37,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Cut open a crystal, small as a grain of rice: a tuning fork of quartz. It swings 32,768 times a second, and the chip counts.',
+      say: 'Without an exact clock, a robot cannot tell how long it has been turning. This quartz fork swings 32,768 times a second, and a chip counts.',
       alt: 'A metal can, cut open, with a small tuning fork inside. The fork swings in slow motion. Every swing makes the same wave on a paper strip and adds one to a counter.',
       seconds: 8,
       still: 5.8,
@@ -59,7 +59,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'This clock ticks 6 % too fast. After one tick you see nothing. After 16 ticks it is a whole tick ahead: small errors add up.',
+      say: 'This clock ticks 6 % too fast. After one tick you see nothing. After 16 it is a whole tick ahead, because small errors add up.',
       alt: 'Two rows of tick marks run to the right, one true and one a little too close together. Lines join tick to tick and lean more and more.',
       seconds: 9,
       still: 8.4,
@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A cheap clock fills a small tank with current and starts again. Warm, it fills more slowly. Quartz keeps its beat, cold or hot.',
+      say: 'A cheap clock fills a small tank with current, again and again. When it is warm, that takes longer. Quartz keeps its beat, cold or hot.',
       alt: 'Left a tank that fills and empties, right a quartz fork. As both get warm, the tank gets slower and loses minutes in a day. The fork stays within two seconds.',
       seconds: 9,
       still: 7.6,
@@ -147,7 +147,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Makers trim each fork with a speck of gold. Near the tips it slows the swing. In the game, see which way the {e:drift} runs, and how fast.',
+      say: 'Makers trim each fork with a speck of gold. Near the tips, it slows the swing. In the game, see which way the {e:drift} runs, and how fast.',
       alt: 'Two forks swing side by side. The one with gold near its roots swings faster than the one with gold at its tips. Each writes its own wave.',
       seconds: 8,
       still: 6.4,

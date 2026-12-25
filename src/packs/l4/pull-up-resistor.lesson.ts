@@ -38,7 +38,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'Nobody touches the bumper. Its switch is open, and the {electric:pin} of the chip hangs in the air. So it reads whatever drifts by.',
+      say: 'This rover stops although nothing touched its bumper. While the switch is open, the {electric:pin} of the chip hangs in the air and reads anything.',
       alt: 'A rover drives over an empty table. A graph of its bumper pin wanders up and down. When it falls below a red line, the rover stops as if it had hit something.',
       seconds: 8,
       still: 5.4,
@@ -59,7 +59,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A resistor up to 3.3 V holds the {electric:pin} high, but softly. Press the switch: ground pulls much harder, and wins.',
+      say: 'A resistor to 3.3 V holds the {electric:pin} high, but only softly. Press the switch, and ground pulls much harder and wins.',
       alt: 'A pin between a 3.3 volt rail and ground. Its voltage jumps about until a resistor to the rail holds it up. A finger closes the switch, the pin falls to zero, and when the finger leaves it rises again.',
       seconds: 9,
       still: 6.2,
@@ -84,7 +84,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Which {R:resistor}? Too small, and a pressed switch burns power. Too big, and the pin starts to drift again.',
+      say: 'Choose the {R:resistor}. If it is too small, a pressed switch burns power. If it is too big, the pin starts to drift again.',
       alt: 'On the left a closed switch with beads of current: a small resistor glows hot. On the right the open pin: with a huge resistor its voltage wobbles below the safe band.',
       seconds: 6,
       still: 2.2,
@@ -113,7 +113,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The {R:resistor} decides how much {I:current} may pass while the switch is closed. A bare wire allows far too much: a short circuit.',
+      say: 'The {R:resistor} decides how much {I:current} passes while the switch is closed. A bare wire lets far too much through: a short circuit.',
       alt: 'Two circuits with closed switches. In the left one a resistor lets a few beads of current pass. In the right one a bare wire sparks and the supply gives up.',
       seconds: 8,
       still: 6.8,

@@ -32,7 +32,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'One wire carries a message: high or low. Then a big motor starts beside it. Its {n:noise} moves the wire, and bits arrive wrong.',
+      say: 'A robot\'s motors disturb the wires beside them. This wire carries a message until a big motor starts, and its {n:noise} makes bits arrive wrong.',
       alt: 'A graph of the voltage on one wire. It follows the bars of a message until a motor starts below. Then the line shakes across the dashed limit, and two of the bars that arrive are red.',
       seconds: 9,
       still: 8.7,
@@ -59,7 +59,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A CAN transceiver sends each bar on two wires at once. It pushes one up and the other down. The {d:gap} between them is the message.',
+      say: 'A CAN transceiver sends each bit on two wires at once. It pushes one up and the other down, and the {d:gap} between them is the message.',
       alt: 'A chip drives two wires that run to the right. For a bar it pushes the upper wire up and the lower one down, and a gap travels along them. In between, both lie together.',
       seconds: 8,
       still: 3.4,
@@ -92,14 +92,14 @@ export default defineLesson({
       },
     },
     {
-      say: 'Be the {n:noise}. The wires lie side by side, so you push both alike. One wire alone reads wrong. The {d:gap} does not care.',
+      say: 'Now you make the {n:noise}. The wires lie side by side, so you push both alike. One wire alone reads wrong, but the {d:gap} stays the same.',
       alt: 'Two wires with bars between them. Dragging the noise shifts both wires up together. The bars read from one wire turn red, the bars read from the gap stay right.',
       seconds: 8,
       still: 4,
       drag: { n: { label: 'Noise', min: 0, max: 3, value: 1.8, step: 0.1, at: ({ n }) => [5.2, voltsAt(REST + n)] } },
       numbers: () => ({ H: HIGH, L: LOW, d: HIGH - LOW }),
       formula: '(H + n) - (L + n) = d',
-      twice: 'Twice the {n:noise}: still the same {d:gap}. It cancels itself.',
+      twice: 'Twice the {n:noise}: still the same {d:gap}, because it cancels out.',
       draw(p, t, { n, d }) {
         const x = (bit: number) => mix(-5.3, 4.3, bit / 8), a: P[] = [], b: P[] = [], y = voltsAt;
         p.mat();
@@ -124,7 +124,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'It only works when the {n:noise} hits both wires alike. So the pair is twisted: each wire takes its turn next to the motor.',
+      say: 'This works only when the {n:noise} hits both wires alike. So the pair is twisted, and each wire takes its turn next to the motor.',
       alt: 'Two straight wires above a motor: the near one catches more noise than the far one. Then the wires twist around each other, and both catch the same.',
       seconds: 9,
       still: 7.6,
@@ -157,7 +157,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'One twisted pair visits every joint of a robot, and dozens of motor drivers listen. In the game, read what the two wires tell you.',
+      say: 'One twisted pair passes every joint of a robot, and dozens of motor drivers listen to it. In the game, read what the two wires tell you.',
       alt: 'A robot with one pair of wires that runs from its chest past all its joints. A message travels along, and the drivers light up one after another.',
       seconds: 7,
       still: 5.6,

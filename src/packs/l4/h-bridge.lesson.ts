@@ -36,7 +36,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Turn the battery round, and the motor turns the other way. But nobody sits inside a robot to do that.',
+      say: 'To drive backwards, a robot must reverse its motor. Turning the battery round does that, but nobody sits inside a robot to turn it.',
       alt: 'A robot holds a battery against the two wires of a motor. It turns the battery upside down, and the motor and the cart above it go the other way.',
       seconds: 8,
       still: 6.6,
@@ -53,7 +53,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Four switches do it. Close two on a {U:diagonal}: current enters the motor on the left. Take the other two: it enters on the right.',
+      say: 'Four switches can do it. Close two on a {U:diagonal}, and current enters the motor on the left. Close the other two, and it enters on the right.',
       alt: 'Four switches around a motor form the letter H. With top left and low right closed, current runs through the motor from left to right. With the other two closed it runs from right to left and the motor turns back.',
       seconds: 9,
       still: 2.4,
@@ -74,7 +74,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Each end of the motor hangs on 12\u00a0V, or on 0\u00a0V. Move both ends. The motor only feels the {U:difference}.',
+      say: 'Each end of the motor is connected to 12 V or to 0 V. Move both ends. The motor only feels the {U:difference}.',
       alt: 'The same four switches with a yellow knob at each side. A knob at the top connects that end of the motor to 12 volts, at the bottom to 0 volts. Two equal ends: the motor stands.',
       seconds: 4,
       still: 2,
@@ -106,7 +106,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Never both on one side! The {danger:current} skips the motor: hundreds of amps, and the switches burn. So first open one, then close the other.',
+      say: 'Two closed on one side let the {danger:current} skip the motor. Hundreds of amps burn the switches. So first open one, then close the other.',
       alt: 'Top left closes while low left is still closed. Current rushes straight down the left side and past the motor. Sparks fly, and both switches turn black.',
       seconds: 6,
       still: 2.9,
@@ -129,7 +129,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Two more tricks: all open, and it rolls on. Both {goal:low ones} closed, and the turning motor brakes itself. In the game, choose when.',
+      say: 'With all four open, the cart rolls on. With both {goal:low ones} closed, the turning motor brakes itself. In the game, choose when.',
       alt: 'Two equal carts arrive at the same speed. The upper one, with all switches open, rolls on and on. The lower one, with both low switches closed, stops at once.',
       seconds: 6,
       still: 3.4,

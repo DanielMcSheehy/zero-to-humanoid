@@ -54,7 +54,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'A sensor speaks in {V:voltage}, smooth as a hill. A chip only knows whole {N:numbers}. An ADC turns the hill into stairs.',
+      say: 'A robot\'s sensors answer in {V:voltage}, smooth as a hill, but its chip only knows whole {N:numbers}. An ADC turns the hill into stairs.',
       alt: 'A smooth voltage curve is drawn. Dark stairs follow it, and under each stair a whole number appears.',
       seconds: 9,
       still: 8.6,
@@ -75,7 +75,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The chip cannot see the {V:voltage}. It can only ask: "At least this high?" Each question can rule out one step, or half of them.',
+      say: 'The chip can only ask the {V:voltage}: "At least this high?" A question can rule out one step, or, asked in the middle, half of them.',
       alt: 'Two ladders of 16 steps. On the left the question climbs one step at a time and needs 12 questions. On the right each question rules out half, and four are enough.',
       seconds: 11,
       still: 4.2,
@@ -92,7 +92,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Each question gives one {n:bit}. Add bits: every one more cuts all the steps in two, and the stairs hug the hill.',
+      say: 'Each question gives one {n:bit}. Every further bit cuts all the steps in two, so the stairs follow the hill more closely. Add some.',
       alt: 'A smooth curve and the stairs that the chip sees. With one bit there are two coarse steps, with six bits the stairs almost cover the curve.',
       seconds: 6,
       drag: { n: { label: 'Bits', min: 1, max: 6, value: 1, step: 1, at: ({ n }) => [mix(-3.4, 3.4, (n - 1) / 5), -4] } },
@@ -115,7 +115,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Inside, the chip weighs. It has pieces of 8, 4, 2 and 1 steps, each half the one before. What fits stays, and adds up to the {N:number}.',
+      say: 'The chip weighs the voltage against pieces of 8, 4, 2 and 1 steps, each half the one before. What fits stays and adds up to the {N:number}.',
       alt: 'A balance. A voltage pushes the left pan down. Weights of 8, 4, 2 and 1 are tried on the right pan. 4 is too much and goes back. 8, 2 and 1 stay.',
       seconds: 10,
       still: 8.4,
@@ -153,7 +153,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Fingertip, joint angle, battery: each analog sensor on a robot goes through an ADC. In the game you are the chip, and can only compare.',
+      say: 'Fingertips, joint angles, the battery: a robot reads every analog sensor with an ADC. In the game you are the chip and can only compare.',
       alt: 'A robot moves its arm. Wires from its joint, its battery and its fingertip run into a chip marked ADC, and numbers come out.',
       seconds: 6,
       still: 2.5,

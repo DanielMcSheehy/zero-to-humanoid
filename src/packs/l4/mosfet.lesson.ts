@@ -40,7 +40,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'The pin of a chip has 3.3\u00a0V and almost no {I:current}. The fan needs 5\u00a0A. The black part between them is a MOSFET: a switch without a lever.',
+      say: 'The pin of a robot\'s chip gives 3.3 V and almost no {I:current}, but this fan needs 5 A. A MOSFET is a switch that such a weak pin can work.',
       alt: 'A chip is joined by a thin wire to a MOSFET in a thick loop with a battery and a fan. When the pin goes to 3.3 volts, 5 amperes run round the loop and the fan spins.',
       seconds: 8,
       still: 2.6,
@@ -59,7 +59,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Cut it open. The {signal:gate} is a plate behind glass. Its volts pull {I:electrons} together under the glass, until they form a bridge.',
+      say: 'Inside, the {signal:gate} is a plate behind glass. Its volts pull {I:electrons} together under the glass until they form a bridge.',
       alt: 'A cut through a MOSFET. Two islands full of dots stand left and right. As the voltage of the metal plate above rises, dots gather below the glass, join the islands, and run across.',
       seconds: 9,
       still: 6.5,
@@ -90,7 +90,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Open the gate slowly. The pink block is {P:heat}: as wide as the {V:volts} across the MOSFET, as high as the {I:current} through it.',
+      say: 'Open the gate slowly. The pink block is the {P:heat}: as wide as the {V:volts} across the MOSFET and as high as the {I:current} through it.',
       alt: 'A graph of current against the volts across the MOSFET. A dot slides along a line as the gate opens. The block between the dot and the corner is the heat: flat when off, thin when fully on, fat in the middle.',
       seconds: 4,
       still: 2,
@@ -120,7 +120,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Half speed? Half open {P:cooks} it. Fully on, fully off, thousands of times a second, stays cool, and the fan feels the average.',
+      say: 'At half speed, a half-open gate would {P:cook}. Instead it goes fully on and off, thousands of times a second. The fan feels the average.',
       alt: 'Two fans turn equally fast. The left MOSFET has a steady half voltage and glows. The right one gets a voltage that jumps between nothing and full, and stays cool.',
       seconds: 6,
       still: 3,
@@ -132,7 +132,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Behind every joint motor of a humanoid sit six of these. In the game, keep an eye on both: {I:amps} through, {V:volts} across.',
+      say: 'Six of these work behind every joint motor of a humanoid. In the game, keep an eye on both: {I:amps} through, {V:volts} across.',
       alt: 'A humanoid robot moves its arms. Lines lead from its shoulder to a board with six MOSFETs that switch on and off in turn.',
       seconds: 6,
       still: 2,

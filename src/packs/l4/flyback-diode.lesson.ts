@@ -40,7 +40,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Current in a coil is like a heavy train: it cannot stop at once. Open the switch, and it pushes on, until a {V:spark} jumps the gap.',
+      say: 'Switching a motor off can destroy the switch. The current in its coil cannot stop at once: it pushes on, until a {V:spark} jumps the gap.',
       alt: 'Beads of current run from a battery through a coil and a closed switch. The switch opens. The beads crowd in front of the gap, a red column of voltage shoots up, and a spark burns the switch.',
       seconds: 7,
       still: 4,
@@ -69,7 +69,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'How hard does it push? That depends on how fast you stop it. Give the {I:current} more {t:time}, and watch the {V:voltage}.',
+      say: 'How hard it pushes depends on how fast you stop it. Give the {I:current} more {t:time}, and watch the {V:voltage}.',
       alt: 'A graph of the current falling from 3 amperes to zero. The faster it falls, the higher the red column of voltage next to it. A dashed line at 60 volts shows what a switch survives.',
       seconds: 4,
       still: 2,
@@ -121,7 +121,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Put it across the coil, stripe to plus. Switch on: it is {signal:shut}. Switch off: the {I:current} runs round through it, and fades in peace.',
+      say: 'Put it across the coil, stripe to plus. While the switch is on, it is {signal:shut}. Afterwards the {I:current} runs round through it and fades.',
       alt: 'The circuit with a diode above the coil. With the switch closed, the current runs through battery and switch. After it opens, the current circles through coil and diode, slower and slower.',
       seconds: 9,
       still: 4,
@@ -141,7 +141,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Relays, brakes, motors: all are coils, and all need the way round. In the game, a magnet lets go late. Watch its {I:current} fade!',
+      say: 'Relays, brakes and motors all have coils, so they all need this diode. In the game, a magnet lets go late, so watch its {I:current} fade.',
       alt: 'A magnet on a trolley holds a steel puck. The switch opens, the current bar shrinks, and only when it is half empty the puck falls, a good way further on.',
       seconds: 6,
       still: 3.1,

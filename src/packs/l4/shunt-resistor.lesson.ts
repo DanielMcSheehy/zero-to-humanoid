@@ -27,7 +27,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Two sealed crates. Which one is heavy? The motors know: the one that works harder drinks more {I:current}. But how do you look into a wire?',
+      say: 'These crates look alike, but a robot\'s motors can tell which is heavy: more load draws more {I:current}. How do you measure that in a wire?',
       alt: 'Two motors lift two crates that look the same. More beads of current run to the right motor. At the end the crates show their weight: 4 and 8 kilograms.',
       seconds: 8,
       still: 5,
@@ -49,7 +49,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Make it cross a tiny resistor, a shunt. Every ohm on the way costs some {V:voltage}: here, thousandths of a volt. Send more {I:current}!',
+      say: 'Let it cross a tiny resistor, a shunt. Every ohm on the way costs some {V:voltage}, here thousandths of a volt. Send more {I:current}.',
       alt: 'Beads of current run along a road, down a slope through a piece of steel, and on. The more current, the deeper the step. A chip measures its height in millivolts.',
       seconds: 4,
       still: 2,
@@ -76,7 +76,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Now backwards. The chip reads {V:50\u00a0mV} three times. Is that much {I:current}? You cannot say, until you look at the shunt.',
+      say: 'Now go backwards. The chip reads {V:50 mV} three times. Whether that is much {I:current} depends on the shunt it crossed.',
       alt: 'Three shunts, thick, medium and thin. Each shows 50 millivolts. But most current runs through the thick one, and least through the thin one.',
       seconds: 9,
       still: 1.5,
@@ -103,7 +103,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Why so tiny? With almost no ohms, the {V:reading} drowns in hiss. With too many, the shunt eats the volts, gets {energy:hot}, and the motor starves.',
+      say: 'With almost no ohms, the {V:reading} drowns in noise. With too many, the shunt eats the volts, gets {energy:hot}, and leaves the motor too weak.',
       alt: 'Left, a reading that is only noise. Right, a big resistor glows and a motor cannot lift its crate off the ground.',
       seconds: 7,
       still: 4,
@@ -129,7 +129,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'An arm that touches something feels it: the {I:current} jumps. In the game, not every shunt shows every load. Watch the {V:reading}!',
+      say: 'An arm that touches something feels it, because the {I:current} jumps. In the game, not every shunt shows every load. Watch the {V:reading}.',
       alt: 'A robot arm swings down until it touches a robot. In the graph below, the current jumps at the moment of contact and the arm backs off.',
       seconds: 7,
       still: 3.4,
@@ -154,7 +154,7 @@ export default defineLesson({
   live: {
     formula: 'I = V / R',
     every: 0.4,
-    say: ({ hangs, full, wild }) => (!hangs ? 'Nothing hangs on the motor yet.' : full ? 'Stuck at 150 mV: the chip can read no more.' : wild ? 'Mostly hiss. Is the crate empty, or is it the shunt?' : 'More sand, more {I:current}, more {V:voltage}.'),
+    say: ({ hangs, full, wild }) => (!hangs ? 'Nothing hangs on the motor yet.' : full ? 'Stuck at 150 mV: the chip can read no more.' : wild ? 'Mostly noise. Is the crate empty, or is it the shunt?' : 'More sand, more {I:current}, more {V:voltage}.'),
   },
   won: ({ I_small, R_small, I_big, R_big }) => `A full small crate took only {I:${num(I_small, 1)} A}, a full big one {I:${num(I_big, 1)} A}. Yet both reached the green band: on {R:${num(R_small * 1000)} mΩ} and on {R:${num(R_big * 1000)} mΩ}. Little current needs more ohms.`,
 });

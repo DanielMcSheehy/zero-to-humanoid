@@ -25,7 +25,7 @@ export default defineLesson({
 
   steps: [
     {
-      say: 'A camera on bumpy volts sees stripes. Send them through an {electric:LDO}, a small chip that shaves the bumps off, and the picture is clean.',
+      say: 'With bumpy volts, a robot\'s camera sees stripes. A small chip called an {electric:LDO} takes the bumps off, and the picture is clean.',
       alt: 'A bumpy line of volts runs into a camera and its picture is full of stripes. Then a small chip slides into the wire. The line behind it is flat, and the picture shows a clean smiling face.',
       seconds: 8,
       still: 6.8,
@@ -59,7 +59,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Inside, a valve moves all the time and drops exactly what is {energy:too much}. It needs 0.3 V itself: a dip below {danger:5.3 V} goes through.',
+      say: 'Inside, a valve moves all the time and drops exactly what is {energy:too much}. It needs 0.3 V itself, so a dip below {danger:5.3 V} gets through.',
       alt: 'A tank with a bobbing level on the left, a valve, and a tank with a flat level of 5 volts on the right. When the left level dips below a red line, the valve is wide open and the right level sinks too.',
       seconds: 9,
       still: 6.7,
@@ -88,7 +88,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Move the {V_in:input}. Too low, and dips reach the camera. Too high, and the chip must burn off more and more {energy:volts}.',
+      say: 'Move the {V_in:input}. If it is too low, the dips reach the camera. If it is too high, the chip must burn off more and more {energy:volts}.',
       alt: 'A bumpy band of volts before the chip, pink above 5 volts, and what comes out behind it. A low input lets dips through, a high input heats the chip above 150 degrees.',
       seconds: 6,
       still: 3,
@@ -118,7 +118,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Look at the river from the front: {V_in:volts} make it high, {I:current} makes it wide. The {P:pink part} above 5 V is the heat.',
+      say: 'Think of the power as a block: the {V_in:volts} make it high, the {I:current} makes it wide. The {P:pink part} above 5 V is the heat.',
       alt: 'A block seen from the front, 6 volts high. Its lower part goes to the robot, the pink part on top is heat. As the current grows from 0.1 to 0.8 ampere the block gets eight times as wide, and the pink part too.',
       seconds: 9,
       still: 5,
@@ -142,7 +142,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A buck converter takes the big step, an LDO the last small one. In the game, look upstream: how deep are the dips, how wide is the river?',
+      say: 'A buck converter takes the big step, an LDO the small last one. In the game, look at the supply: how deep are its dips, how big its current?',
       alt: 'Stairs of voltage. A ball of charge jumps from 48 volts down to about 6 at the buck converter, which stays cool, and then takes a tiny step to 5 volts at the LDO, before a gyro sensor.',
       seconds: 6,
       still: 4,
@@ -173,5 +173,5 @@ export default defineLesson({
     every: 0.4,
     say: ({ T }) => `The chip has {P:${num(T)} °C} and gives up at ${LIMIT}.`,
   },
-  won: ({ wavy, wide, hottest }) => `You gave {V_in:${num(wavy, 1)} V} for the deep ripples, so no dip got through, and {V_in:${num(wide, 1)} V} for the wide river, to waste little. The chip never passed {P:${num(hottest)} °C}.`,
+  won: ({ wavy, wide, hottest }) => `You gave {V_in:${num(wavy, 1)} V} for the deep ripples, so no dip got through, and {V_in:${num(wide, 1)} V} for the big current, to waste little. The chip never passed {P:${num(hottest)} °C}.`,
 });

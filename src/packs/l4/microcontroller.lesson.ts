@@ -58,7 +58,7 @@ export default defineLesson({
   },
   steps: [
     {
-      say: 'Balance a broom on your hand, eyes open. Easy! Now look only {signal:once a second}. Between two looks, the broom does what it likes.',
+      say: 'A robot on two wheels must correct its balance all the time. Look at this broom only {signal:once a second}, and it falls between two looks.',
       alt: 'Two robots balance a broom on one hand. The left one keeps its eyes open and corrects all the time. The right one opens its eyes only for moments, and its broom falls.',
       seconds: 7,
       still: 4.6,
@@ -82,7 +82,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A microcontroller is a small computer with one loop: read the sensors, think, drive the motors. And again. One round is one {t_loop:pass}.',
+      say: 'A microcontroller is a small computer that repeats one loop: read the sensors, think, drive the motors. One round is one {t_loop:pass}.',
       alt: 'A ring with three stations: read, think, drive. A bright dot runs round and lights each station in turn. In the middle stands a robot on two wheels.',
       seconds: 6,
       still: 2.2,
@@ -103,7 +103,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'The chip looks once per {t_loop:pass}, then drives on that old {electric:picture}. A push comes. How long may a pass be? Try it.',
+      say: 'The chip looks once per {t_loop:pass}, then drives on that old {electric:picture}. When a push comes, how long may a pass be? Try it.',
       alt: 'A graph of the real lean of a robot, and a staircase of what its chip sees. With short passes the stairs follow the curve and the robot stands. With long passes they lag, the swings grow, and it falls.',
       seconds: 6,
       still: 5,
@@ -131,7 +131,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'Every job in the loop adds its own time. The {t_loop:pass} is as long as all of them together, and balancing has to wait.',
+      say: 'Every job in the loop takes its own time. The {t_loop:pass} is as long as all of them together, and balancing has to wait.',
       alt: 'Blocks of time slide into a row: balance 2, radio 20, camera 20 milliseconds. With balance and radio the row ends just before a red line at 25 milliseconds. With the camera block it reaches far past the line, and the robot below falls.',
       seconds: 9,
       still: 6.6,
@@ -159,7 +159,7 @@ export default defineLesson({
       },
     },
     {
-      say: 'A humanoid has one in every joint, with only {goal:short jobs} inside. Slow thinking runs elsewhere. In the game, run only what you need right now.',
+      say: 'A humanoid has one in every joint, with only {goal:short jobs}. Slow thinking runs elsewhere. In the game, run only what you need right now.',
       alt: 'A humanoid robot with a small fast blinking chip at each joint. Lines join them to one big slow chip beside it.',
       seconds: 6,
       still: 2.5,
