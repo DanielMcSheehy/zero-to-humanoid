@@ -1,6 +1,6 @@
 # Curriculum
 
-179 concepts, 9 levels, in the order a robot is built. Each line is one playable challenge.
+180 concepts, 9 levels, in the order a robot is built. Each line is one playable challenge.
 Format: `id`: **Name**: what the player must come away understanding. The line with `>` under a level is what the menu says there: what the level gives the robot, why now, and what it leads to. At most 230 characters.
 
 IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, ...) match `docs/PLAN.md`.
@@ -24,13 +24,14 @@ IDs are stable: they key save data, deep links and tests. Pack codes (L1, L3A, .
 - `energy`: **Energy**: battery joules become motion and heat; decides how long the robot runs
 - `impulse`: **Impulse**: force times time; a soft landing over longer time breaks nothing
 
-## Level 2: Math, how a robot knows where its hand is (pack L2, 15)
+## Level 2: Math, how a robot knows where its hand is (pack L2, 16)
 > To pick up a cup, a robot has to work out where its hand is and where the cup is, from joint angles and noisy sensors. This level is about those sums. You need them again for control, navigation and arms.
 
 - `rotation-matrices`: **Rotation matrices**: 3x3 grid that turns a point around an axis
 - `quaternions`: **Quaternions**: 4 numbers for rotation that never get stuck the way angles do
 - `homogeneous-transforms`: **Homogeneous transforms**: rotation plus shift in one 4x4 matrix, chained joint by joint
 - `forward-kinematics`: **Forward kinematics**: joint angles in, hand position out
+- `inverse-kinematics`: **Inverse kinematics**: hand position in, joint angles out; often two answers, sometimes none
 - `jacobian`: **Jacobian**: how a small change in each joint moves the hand; used for speed and force
 - `gaussian`: **Gaussian distribution**: bell curve that describes most sensor noise
 - `bayes-rule`: **Bayes rule**: update what you believe when new evidence arrives

@@ -59,7 +59,7 @@ A batch merges when its checks are green. A level is done only when **a differen
 | KH | Humanoid and legged kit: full humanoid, balance and gait controllers | - | F |
 | L1 | Physics | 15 (3 done in F) | F |
 | L3A | Mechanisms | 15 | F |
-| L2 | Math | 15 | KA |
+| L2 | Math | 16 | KA |
 | L3B | Motors and actuators | 15 | F |
 | L4 | Electronics | 15 | F |
 | L5 | Senses | 15 | F |
@@ -69,7 +69,7 @@ A batch merges when its checks are green. A level is done only when **a differen
 | L8A | Arms | 15 | KA |
 | L8B | Grippers | 15 | KA |
 | L9 | Humanoid | 15 | KH |
-| Z | Whole-game pass: difficulty curve, consistency, performance, accessibility | all 179 | all |
+| Z | Whole-game pass: difficulty curve, consistency, performance, accessibility | all 180 | all |
 
 Order: F first, with KA and KH started alongside. After that a rolling queue instead of waves: batches of about five related challenges, each with one builder and one pull request that merges when its checks are green. Each level is reviewed once, when all of it is built. Only the challenges that really use a kit wait for it.
 

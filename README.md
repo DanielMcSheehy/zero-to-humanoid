@@ -2,7 +2,7 @@
 
 ![Zero to Humanoid: learn robotics by playing with it. In the lesson on bevel gears, one motor turns 56 degrees and the other stands still, so the gears between them make the robot's head nod and turn by 28 degrees each](docs/images/hero.webp)
 
-Learn robotics by playing with it. A 3D browser game on real [MuJoCo](https://mujoco.org) physics that goes from "why does anything move?" to a full humanoid, in nine levels and 179 hands-on challenges. No quizzes and no maths problems: every challenge is something you drag, drive, tune or build.
+Learn robotics by playing with it. A 3D browser game on real [MuJoCo](https://mujoco.org) physics that goes from "why does anything move?" to a full humanoid, in nine levels and 180 hands-on challenges. No quizzes and no maths problems: every challenge is something you drag, drive, tune or build.
 
 ![The menu: a robot on a stand gets one more layer for each finished level](docs/images/menu.webp)
 
@@ -17,7 +17,7 @@ Every level you finish adds a layer to the robot in the menu. When all nine are 
 
 ## Status
 
-All nine levels are built: 179 of 179 challenges, and the walk at the end. Each level has been played and reviewed by somebody who did not build it. For every challenge an automatic test proves that it can be solved with the player's own controls, and not by doing nothing or by random input.
+All nine levels are built: 180 of 180 challenges, and the walk at the end. Each level has been played and reviewed by somebody who did not build it. For every challenge an automatic test proves that it can be solved with the player's own controls, and not by doing nothing or by random input.
 
 It has been tested in desktop Chrome, with mouse, keyboard and touch, at the size of a laptop and of a phone. It has not been tested on real phones, in Safari or in Firefox, and not yet with a class of learners.
 
@@ -71,7 +71,7 @@ npm run preview     # serves dist/ on your machine
 ## ROS 2
 
 The game contains a small ROS graph for the challenges about ROS. It runs inside the browser and has real ROS 2 names and message shapes, but it is not a ROS 2 install. It can link to a real ROS 2 machine through rosbridge, but that link has only been tested against a simulated rosbridge.
-The menu ends with *ROS 2*: eight extra lessons on the real thing, from what it is to Nav2 and MoveIt 2, and a rover to try. They do not count towards the 179 challenges. You can also press *ROS 2* in a challenge that uses the graph.
+The menu ends with *ROS 2*: eight extra lessons on the real thing, from what it is to Nav2 and MoveIt 2, and a rover to try. They do not count towards the 180 challenges. You can also press *ROS 2* in a challenge that uses the graph.
 
 ## Docs
 

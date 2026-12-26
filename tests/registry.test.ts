@@ -3,10 +3,10 @@ import { extraById, extras, lessonById, lessons, levels } from '../src/curriculu
 import { loadChallenge, loadExtra } from '../src/packs/loaders.ts';
 import { allEntries, builtIds, hasLesson, isBuilt } from '../src/packs/registry.ts';
 
-test('the curriculum has 9 levels and 179 challenges with unique ids', () => {
+test('the curriculum has 9 levels and 180 challenges with unique ids', () => {
   expect(levels.map((l) => l.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  expect(lessons.length).toBe(179);
-  expect(lessonById.size, 'an id appears twice in docs/CURRICULUM.md').toBe(179);
+  expect(lessons.length).toBe(180);
+  expect(lessonById.size, 'an id appears twice in docs/CURRICULUM.md').toBe(180);
   for (const { n, why } of levels) expect(why.length > 0 && why.length <= 230, `level ${n} needs a reason of at most 230 characters, a line with > in docs/CURRICULUM.md`).toBe(true);
   for (const l of lessons) expect(l.name && l.lesson && l.section.pack, `${l.id} has a name, a lesson and a pack`).toBeTruthy();
 });
