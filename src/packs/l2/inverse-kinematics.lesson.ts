@@ -1,5 +1,6 @@
 import { DEG, arm, clamp, cross, defineLesson, ease, mix, num, tick, track } from '@lesson';
 import type { P, Pen } from '@lesson';
+import { bend } from './l2-bend.ts';
 import { bendTo } from './l2-two-link.ts';
 
 const LONG = 0.32, SHORT = 0.17; // metres: the two links of the game
@@ -56,11 +57,11 @@ export default defineLesson({
   steps: [
     {
       say: 'You tell a robot {goal:where the cup is}, but its motors only take {c:angles}. Inverse kinematics turns the place of the cup into those angles.',
-      alt: 'A card says: forward, from angles to the place of the hand; inverse, from the place to the angles. Below, the place of a cup is known. Two question marks at the joints become angles, and the arm moves to the cup.',
+      alt: 'A card says: forward, from angles to the place of the hand; inverse, from the place to the angles. Below, the place of a cup is known. Two question marks stand at the joints. Then a pale arm shows the bend of each joint, and the arm moves into it.',
       seconds: 9, still: 7.4,
       draw(p, t) {
         const base: P = [-3.4, -1.7], u = 11.5, dx = 0.4, dy = 0.02, { shoulder, elbow } = solve(dx, dy, -1), k = ease(t, 4.6, 6.4) * (1 - ease(t, 8.3, 9));
-        const q = joints(base, u, mix(120 * DEG, shoulder, k), mix(-140 * DEG, elbow, k)), at: P = [base[0] + u * dx + 0.45, base[1] + u * dy - 0.1], known = t > 3.2;
+        const q = joints(base, u, mix(120 * DEG, shoulder, k), mix(-140 * DEG, elbow, k)), goal = joints(base, u, shoulder, elbow), at: P = [base[0] + u * dx + 0.45, base[1] + u * dy - 0.1], known = t > 3.2;
         p.box(0.6, 3.5, 9.4, 2.2, { fill: 'white', round: 0.3 });
         p.box(0.6, 3, 9, 1, { fill: '#d5f2e0', round: 0.2, thick: 0 });
         for (const [y, name, from, to] of [[4.05, 'forward', 'angles', 'place'], [3, 'inverse', 'place', 'angles']] as const) {
@@ -73,16 +74,22 @@ export default defineLesson({
         post(p, base, -4);
         p.box(at[0] + 0.3, (at[1] - 0.6 - 4) / 2, 2, at[1] - 0.6 + 4, { fill: 'wood' });
         cup(p, at[0] + 0.1, at[1] - 0.05, 1.05);
+        if (known) p.fade(0.45, () => { for (let i = 0; i < 2; i++) p.bar(goal[i], goal[i + 1], 0.5, { fill: 'sky' }); });
         arm(p, q, { width: 0.5 });
+        if (known) {
+          bend(p, base, 0, shoulder);
+          bend(p, goal[1], shoulder, elbow, 0.9);
+        }
         if (t > 0.8) p.label(`${num(100 * dx)} cm out, ${num(100 * dy)} cm up`, at[0], at[1] - 0.6, 'goal', 'down');
         p.label(known ? deg(shoulder) : '?', q[0][0], q[0][1], 'signal', 'left');
-        p.label(known ? deg(elbow) : '?', q[1][0], q[1][1] + 0.3, 'signal', 'up');
+        const [x, y] = known ? goal[1] : q[1];
+        p.label(known ? deg(elbow) : '?', x, y + 0.3, 'signal', 'up');
         tick(p, at[0] + 1.5, at[1] + 0.5, t - 6.5, 0.45);
       },
     },
     {
-      say: 'Both links and the {r:distance} to the cup make a triangle. You know its three sides, so {c:its corners} follow. Drag the cup.',
-      alt: 'A flat arm of two links reaches for a cup on a table. A green line from the shoulder to the cup closes a triangle. The corner at the elbow opens as the cup moves away.',
+      say: 'Both links and the {r:distance} make a triangle, so its three sides give {c:its corners}. The elbow\'s bend is its corner minus 180°. Drag the cup.',
+      alt: 'An arm of two links and a green line from its shoulder to a cup make a triangle. A dashed line runs straight on from the upper arm, and an arc from there to the forearm shows the bend. As the cup moves away, the corner opens and the bend gets smaller.',
       drag: { r: { label: 'Distance to the cup', min: 0.2, max: 0.46, value: 0.24, step: 0.01, at: ({ r }) => [-4.3 + 19 * r, -1] } },
       numbers: ({ r }) => ({ r, L_1: LONG, L_2: SHORT, c: corner(r) }),
       formula: 'cos(c) = (L_1^2 + L_2^2 - r^2) / (2 * L_1 * L_2)',
@@ -100,7 +107,10 @@ export default defineLesson({
         p.line([base, q[2]], 'goal', { width: 0.12 });
         p.arc(...q[1], 0.75, back, back + c, 'signal', { width: 0.12 });
         p.arc(...base, 1.3, 0, shoulder, 'signal', { width: 0.12 });
-        p.label(deg(c), q[1][0], q[1][1] + 0.2, 'signal', 'up');
+        bend(p, q[1], shoulder, elbow, 1.2);
+        const middle = shoulder + elbow / 2;
+        p.label(`corner ${deg(c)}`, q[1][0] - 0.5, q[1][1] + 0.2, 'signal', 'up');
+        p.label(`bend ${deg(elbow)}`, q[1][0] + 1.4 * Math.cos(middle), q[1][1] + 1.4 * Math.sin(middle), 'signal', 'right');
         p.label(`${num(100 * r)} cm`, (base[0] + q[2][0]) / 2, base[1] - 0.05, 'goal', 'down');
         p.text('32', (q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2, { size: 0.42 });
         p.text('17', (q[1][0] + q[2][0]) / 2, (q[1][1] + q[2][1]) / 2, { size: 0.42 });
@@ -132,12 +142,13 @@ export default defineLesson({
       },
     },
     {
-      say: 'Some places have {danger:no answer}: they are too far, or too near if one link is longer. With the arm straight, both answers become one.',
-      alt: 'A cup moves away from the shoulder of an arm. Inside a ring two poses reach it. At the outer edge the two poses lie on one straight line. Beyond the edge, and in the hole in the middle, the arm cannot reach the cup.',
+      say: 'Some places have {danger:no answer}: they are too far, or too near if one link is longer. The robot then has to stand somewhere else.',
+      alt: 'Inside a ring, two poses of an arm reach a cup. At the outer edge both lie on one straight line. Beyond the edge, and in the hole in the middle, the arm cannot reach the cup. The robot then slides until the cup is inside the ring again.',
       seconds: 12, still: 5,
       draw(p, t) {
-        const base: P = [-1.2, 0], u = 9, tilt = 12 * DEG, r = track(t, [[0, 0.34], [0.8, 0.34], [2.4, FAR], [4, FAR], [5, 0.6], [6.2, 0.6], [8.6, 0.06], [10.4, 0.06], [12, 0.34]]);
-        const reach = clamp(r, NEAR, FAR), dx = reach * Math.cos(tilt), dy = reach * Math.sin(tilt), at: P = [base[0] + u * r * Math.cos(tilt), base[1] + u * r * Math.sin(tilt)];
+        const u = 9, slide = 0.2 * (ease(t, 5.4, 6.6) - ease(t, 10, 11)), base: P = [-1.2 + u * slide, 0]; // the cup moves, then the robot
+        const out = track(t, [[0, 0.34], [0.8, 0.34], [2, FAR], [3.2, FAR], [4.2, 0.6], [7.2, 0.6], [8.8, 0.26], [11, 0.26], [12, 0.34]]), at: P = [-1.2 + u * out * Math.cos(12 * DEG), u * out * Math.sin(12 * DEG)];
+        const r = Math.hypot(at[0] - base[0], at[1]) / u, tilt = Math.atan2(at[1], at[0] - base[0]), reach = clamp(r, NEAR, FAR), dx = reach * Math.cos(tilt), dy = reach * Math.sin(tilt);
         const none = r > FAR + 0.002 || r < NEAR - 0.002, one = !none && corner(r) > 172 * DEG, a = solve(dx, dy, -1), b = solve(dx, dy, 1), first = joints(base, u, a.shoulder, a.elbow), second = joints(base, u, b.shoulder, b.elbow);
         p.mat();
         p.disc(...base, u * FAR, { fill: 'white', thick: 0 });
@@ -177,7 +188,7 @@ export default defineLesson({
   ],
   live: {
     formula: 'cos(c) = (L_1^2 + L_2^2 - r^2) / (2 * L_1 * L_2)',
-    say: ({ d }) => `Lantern at ${num(100 * d)} cm. The arm reaches from ${num(100 * NEAR)} to ${num(100 * FAR)} cm.`,
+    say: ({ d }) => `The lantern is ${num(100 * d)} cm away. The arm reaches from ${num(100 * NEAR)} to ${num(100 * FAR)} cm.`,
   },
   won: ({ lastR, lastC }) => `You lit the last lantern {r:${num(100 * lastR)} cm} from the shoulder, so the elbow corner had to be {c:${num(lastC / DEG)}°}. The shelf blocked one side, and you brought the elbow in from the other.`,
 });
