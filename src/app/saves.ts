@@ -9,13 +9,26 @@ const KEY = 'zero-to-humanoid';
 /** An unreadable or newer save is copied here before it is first overwritten. */
 const BACKUP = `${KEY}.backup`;
 
+const isObject = (x: unknown): x is Json => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+/** Level 2 as it was in version 1 of the save. */
+const MATH_BEFORE_IK = [
+  'rotation-matrices', 'quaternions', 'homogeneous-transforms', 'forward-kinematics', 'jacobian', 'gaussian', 'bayes-rule', 'kalman-filter',
+  'particle-filter', 'least-squares', 'gradient-descent', 'constrained-optimization', 'ode-integration', 'fourier-transform', 'pca',
+];
+
 /**
  * Entry i turns a version i + 1 save into version i + 2; the current version follows from the length.
  * Never edit an entry that has shipped. Version 1: { version, muted, passed: { [id]: 'self' | 'solution' }, rewarded?: level[], learned?: id[], lessons?: boolean, folded?: boolean }
  */
-const UPGRADES: readonly Upgrade[] = [];
-
-const isObject = (x: unknown): x is Json => typeof x === 'object' && x !== null && !Array.isArray(x);
+const UPGRADES: readonly Upgrade[] = [
+  // Level 2 got inverse-kinematics. Whoever had passed all of its older challenges keeps the level, also when the reward was never seen.
+  (old) => {
+    const { passed, rewarded } = old, seen = Array.isArray(rewarded) ? rewarded : [];
+    if (!isObject(passed) || seen.includes(2) || !MATH_BEFORE_IK.every((id) => passed[id] === 'self' || passed[id] === 'solution')) return old;
+    return { ...old, rewarded: [...seen, 2] };
+  },
+];
 
 /** Reading `localStorage` itself throws when the browser blocks it. */
 function browserStorage(): Storage | undefined {
@@ -60,9 +73,10 @@ export class Saves {
     this.save();
   }
 
+  /** Its layer is on the robot. It stays there when the level gets another challenge later. */
   levelDone(n: number): boolean {
     const level = levelByNumber.get(n);
-    return level !== undefined && lessonsOf(level).every((l) => this.passes.has(l.id));
+    return level !== undefined && (this.rewarded.has(n) || lessonsOf(level).every((l) => this.passes.has(l.id)));
   }
 
   /** The level is done, but the player has not seen its layer go onto the robot. */

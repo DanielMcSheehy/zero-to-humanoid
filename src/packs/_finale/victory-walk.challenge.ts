@@ -34,7 +34,7 @@ const between = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 /** The end of the game, after all levels: see `main.ts`. The robot is the one that level 9 is about. */
 export default defineChallenge({
-  hook: '179 challenges ago, this was a wrench and three bolts.',
+  hook: '180 challenges ago, this was a wrench and three bolts.',
   goal: 'Walk your humanoid through all nine gates, and up to the green stage.',
   why: 'Balance, joints, motors, power, senses, control, steps and hands: a real humanoid is all of it at once, just like yours.',
   hints: ['Push the stick up to walk ahead. Left and right bend the way.', 'Missed a gate? Pull the stick back and go through it again.', 'Aim for the middle of the next gate, then stop on the green stage.'],

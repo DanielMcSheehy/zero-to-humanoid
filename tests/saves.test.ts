@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Saves } from '../src/app/saves.ts';
-import { lessonsOf, levels } from '../src/curriculum/index.ts';
+import { lessons, lessonsOf, levels } from '../src/curriculum/index.ts';
 
 const KEY = 'zero-to-humanoid';
 
@@ -129,6 +129,38 @@ describe('saves', () => {
     expect([s.passed('torque'), s.levelDone(1), s.rewardWaits(1)]).toEqual(['self', true, waits]);
     s.muted = true;
     expect([storage.getItem(`${KEY}.backup`), new Saves(storage).rewardWaits(1)]).toEqual([null, waits]);
+  });
+
+  describe('from before level 2 had inverse-kinematics', () => {
+    const NEW = 'inverse-kinematics';
+    const passedAll = (list: readonly { id: string }[]) => Object.fromEntries(list.filter((l) => l.id !== NEW).map((l) => [l.id, 'self']));
+    const old = (passed: object, rewarded?: number[]) => memory(JSON.stringify({ version: 1, muted: false, passed, rewarded, learned: ['torque'], lessons: true, folded: false }));
+    const every = levels.map((l) => l.n), done = (s: Saves) => every.filter((n) => s.levelDone(n)), waiting = (s: Saves) => every.filter((n) => s.rewardWaits(n));
+
+    it.each([['seen', every], ['not seen yet', every.filter((n) => n !== 2)]])('a full save keeps all layers and the walk, with the reward of level 2 %s', (_, rewarded) => {
+      const storage = old(passedAll(lessons), rewarded), s = new Saves(storage);
+      expect([done(s), waiting(s), s.passed(NEW), s.passed('pca')]).toEqual([every, [], undefined, 'self']);
+      s.markPassed(NEW, 'self'); // written in the new version, and no second reward
+      for (const x of [s, new Saves(storage)]) expect([done(x), waiting(x), x.passed(NEW)]).toEqual([every, [], 'self']);
+      expect(storage.getItem(`${KEY}.backup`)).toBeNull();
+    });
+
+    it('a save with only level 2 complete keeps its layer', () => {
+      const storage = old(passedAll(lessonsOf(levels[1])), [2]), s = new Saves(storage);
+      expect([done(s), waiting(s), s.learned('torque')]).toEqual([[2], [], true]);
+      s.muted = true;
+      expect(done(new Saves(storage))).toEqual([2]);
+      s.reset();
+      expect(done(s)).toEqual([]);
+    });
+
+    it('a level 2 that was not complete needs the new challenge as well', () => {
+      const { pca, ...most } = passedAll(lessonsOf(levels[1])), s = new Saves(old(most, []));
+      s.markPassed('pca', 'self');
+      expect([pca, done(s)]).toEqual(['self', []]);
+      s.markPassed(NEW, 'self');
+      expect([done(s), waiting(s)]).toEqual([[2], [2]]);
+    });
   });
 
   it('give the reward again to a player who starts over', () => {
