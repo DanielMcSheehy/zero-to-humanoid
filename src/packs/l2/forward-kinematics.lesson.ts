@@ -1,5 +1,6 @@
 import { DEG, arm, cross, defineLesson, ease, head, limb, mix, num, tick } from '@lesson';
 import type { P, Pen } from '@lesson';
+import { bend } from './l2-bend.ts';
 
 const ARM = [0.3, 0.34] as const; // metres: the two links of the game, the second one as far as the tip of the hand
 const THREE = [0.3, 0.26, 0.13] as const; // an arm with one joint more
@@ -17,12 +18,6 @@ function joints(base: P, u: number, angles: readonly number[], links: readonly n
     points.push([x + u * links[i] * Math.cos(sum), y + u * links[i] * Math.sin(sum)]);
   });
   return points;
-}
-
-/** The bend of one joint: a dashed line straight on, and an arc from there to the next link. */
-function bend(p: Pen, at: P, from: number, by: number, r = 1.05, color: 'signal' | 'danger' = 'signal'): void {
-  p.line([at, [at[0] + (r + 0.6) * Math.cos(from), at[1] + (r + 0.6) * Math.sin(from)]], 'white', { width: 0.08, dash: true });
-  p.twist(...at, r, from, by, color, { width: 0.14 });
 }
 
 function post(p: Pen, x: number, y: number, floor: number): void {
